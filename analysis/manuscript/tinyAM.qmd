@@ -137,23 +137,119 @@ where $M^{\mathrm{sup}}_{a,y}$ is an optionally supplied rate of natural mortali
 
 As with fishing mortality, ages may be grouped into blocks sharing the same mortality state when process deviations are enabled, requiring supplied rates and predictor components to be constant within each block. Natural mortality deviations can also be restricted to selected ages and years, beginning by default in the second year to reduce potential confounding with initial abundance. Outside these ranges, process deviations are set to zero.
 
+### Process variation {#sec-process-variation}
+
+Process deviations, $\eta$, can be structured to follow independent and identically distributed (IID), random walk (RW), or autoregressive (AR1) processes. Let $\Delta\eta_{a,y}=\eta_{a,y}-\eta_{a,y-1}$. Under IID and RW processes,
+
+$$
+\begin{aligned}
+\eta_{a,y} & ~{\sim}~
+\mathcal{N}(0,\sigma_{\eta,a}^2), && \text{IID},\\[6pt]
+\Delta\eta_{a,y} & ~{\sim}~
+\mathcal{N}(0,\sigma_{\eta,a}^2), && \text{RW},
+\end{aligned}
+$$ {#eq-process-iid-rw}
+
+where $\sigma_{\eta,a}$ is the process standard deviation. The first deviation in each RW trajectory is unpenalized. Under a separable AR1 process, deviations are jointly Gaussian with zero mean and covariance
+
+$$
+\mathrm{Cov}(\eta_{a,y},\eta_{a',y'}) =
+\frac{\sigma_{\eta,a}\sigma_{\eta,a'}}
+{(1-\phi_a^2)(1-\phi_y^2)}
+\phi_a^{|a-a'|}\phi_y^{|y-y'|},
+$$ {#eq-process-ar1}
+
+where $\phi_a$ and $\phi_y$ control correlation across ages and years, respectively ($0\leq\phi_a,\phi_y<1$). Ages may be grouped into blocks, in which case correlation is determined by the distance between ordered blocks rather than individual ages. The AR1 process reduces to a one-dimensional process when there is only one age or age block (e.g., recruitment).
+
+While the RW process assumes independent increments across ages or age blocks, a correlated RW is also available for fishing mortality, whereby annual increments are jointly Gaussian with zero mean and covariance
+
+$$
+\mathrm{Cov}(\Delta\eta_{a,y},\Delta\eta_{a',y}) =
+\sigma_{\eta,a}\sigma_{\eta,a'}\rho^{|a-a'|},
+$$ {#eq-process-cor-rw}
+
+where $\rho$ controls correlation among increments across ages or age blocks ($-1<\rho<1$). Increments remain independent across years.
+
+By default, process standard deviations are constant across ages, but age-dependent variation can be modelled using linear effects,
+
+$$
+\log(\sigma_{\eta,a}) =
+\mathbf{X}_{\sigma_\eta,a}^\top\boldsymbol{\beta}_{\sigma_\eta}.
+$$ {#eq-process-sd}
+
+Process distributions and their parameters are specified separately for each population process, with fishing mortality deviations independent among fleets. When process variation is disabled, $\eta=0$.
+
 ## Observation model {#sec-observation-model}
 
-### Fishery observations {#sec-fishery-observations}
+### Fishery observations (catch) {#sec-fishery-observations}
 
-### Survey observations {#sec-survey-observations}
+Catch in numbers by age, year, and fleet is predicted using the Baranov catch equation,
+
+$$
+\widetilde{C}_{a,y,f} =
+N_{a,y}
+\frac{F_{a,y,f}}{Z_{a,y}}
+\left(1-e^{-Z_{a,y}}\right),
+$$ {#eq-catch}
+
+where total mortality, $Z_{a,y}$, accounts for natural mortality and fishing mortality from all fleets. When catches are aggregated across fleets, the fleet subscript is omitted and total fishing mortality is used. By default, positive catch observations are assumed to follow a lognormal distribution with $\widetilde{C}_{a,y,f}$ as the conditional median (see @sec-observation-error for alternative observation families and dispersion structures).
+
+### Survey observations (index) {#sec-survey-observations}
+
+Age-specific abundance indices for survey $j$ are predicted using population abundance adjusted for survey timing and catchability,
+
+$$
+\widetilde{I}_{a,y,j} =
+q_{a,y,j}N_{a,y}e^{-\tau_{a,y,j}Z_{a,y}},
+$$ {#eq-index}
+
+where $\tau_{a,y,j}$ is the fraction of the year elapsed at sampling and $q_{a,y,j}$ is survey catchability. Catchability can be modelled using linear, structured, and abundance-dependent effects,
+
+$$
+\log(q_{a,y,j}) =
+\mathbf{X}_{q,a,y,j}^\top\boldsymbol{\beta}_q +
+h_{q,a,y,j} +
+(p_{a,y,j}-1)\left(\log(N_{a,y})-\tau_{a,y,j}Z_{a,y}\right),
+$$ {#eq-catchability}
+
+where $\mathbf{X}_{q,a,y,j}$ and $\boldsymbol{\beta}_q$ define linear effects, $h_{q,a,y,j}$ represents structured effects (@sec-structured-effects), and $p_{a,y,j}$ is a positive power parameter governing abundance dependence. By default, $p_{a,y,j}=1$ and catchability is independent of abundance. Alternatively, a logit link can be used to constrain catchability between zero and one. Under this link, parametric selectivity curves are applied multiplicatively on the natural scale rather than additively on the predictor scale, and abundance-dependent effects are not supported. As with catch, positive index observations are assumed to follow a lognormal distribution with $\widetilde{I}_{a,y,j}$ as the conditional median by default (see @sec-observation-error).
 
 ### Observation error {#sec-observation-error}
 
-## Statistical components {#sec-statistical-components}
+By default, positive catch or survey observations, $Y_i$, are assumed to follow a lognormal distribution,
 
-### Process variation {#sec-process-variation}
+$$
+\log(Y_i) ~{\sim}~
+\mathcal{N}\left(\log(\widetilde{Y}_i),\sigma_{Y,i}^2\right),
+$$ {#eq-observation-lognormal}
 
-### Structured effects {#sec-structured-effects}
+where $i$ indexes an observation associated with a specific age, year, and fleet or survey, $\widetilde{Y}_i$ is the corresponding prediction, and $\sigma_{Y,i}$ is the standard deviation on the log scale. Standard deviations can be supplied and/or modelled using linear and structured effects,
+
+$$
+\log(\sigma_{Y,i}) =
+\log(\sigma_{Y,i}^{\mathrm{sup}}) +
+\mathbf{X}_{\sigma_Y,i}^\top\boldsymbol{\beta}_{\sigma_Y} +
+h_{\sigma_Y,i},
+$$ {#eq-observation-sd}
+
+where the supplied standard deviation acts as an optional offset and $h_{\sigma_Y,i}$ represents structured effects (@sec-structured-effects). When standard deviations are supplied, the regression intercept is omitted.
+
+Observation errors are assumed to be conditionally independent by default. Alternatively, correlations across ages within years can be modelled using an AR1 structure,
+
+$$
+\mathrm{Cov}(\log(Y_i),\log(Y_{i'})) =
+\sigma_{Y,i}\sigma_{Y,i'}\rho_j^{|a_i-a_{i'}|},
+$$ {#eq-observation-ar1}
+
+where $a_i$ is the age associated with observation $i$ and $\rho_j$ controls correlation between adjacent ages within fleet or survey $j$ ($0\leq\rho_j<1$). This covariance applies to observations within the same year and fleet or survey; otherwise, observation errors are conditionally independent.
+
+Alternative observation distributions include the gamma, generalized gamma [@monnahan2025], and Tweedie [@foster2013] distributions. Under these distributions, predictions represent conditional arithmetic means rather than medians, and errors are assumed to be conditionally independent. The interpretation of $\sigma_Y$ depends on the distribution: the coefficient of variation for gamma, the Prentice scale parameter for generalized gamma, and the square root of the dispersion parameter for Tweedie. Among these distributions, only Tweedie explicitly accommodates zero observations; zeros are otherwise excluded from the likelihood.
+
+## Structured effects {#sec-structured-effects}
 
 Structured predictor effects, $h$, provide additional flexibility beyond ordinary regression effects. These include Gaussian random effects, parametric curves, monotonic effects, and penalized smooths, described below using general notation applicable to the relevant model components.
 
-#### Gaussian random effects
+### Gaussian random effects
 
 Gaussian random effects can be included in predictors for fishing mortality, natural mortality, survey catchability, and observation-error scales,
 
@@ -163,7 +259,7 @@ $$ {#eq-gaussian-effects}
 
 where $i$ indexes a predictor row, $k_i$ identifies the effect level, and $g_i$ identifies an optional grouping factor. The multiplier $z_i$ is one unless a covariate is supplied to model random slopes. Within each group, effects follow a one-dimensional IID, RW or AR1 process (@sec-process-variation), with the first RW effect fixed at zero. Group-specific trajectories are independent but share process parameters. Specifying the variance of a Gaussian effect allows prior information to be incorporated. For example, adding a Gaussian effect with a specified variance to the logarithm of a supplied natural mortality rate induces a lognormal prior on natural mortality.
 
-#### Parametric curves
+### Parametric curves
 
 Fishing mortality and survey catchability can be structured using parametric selectivity curves. For a numeric predictor, $x$ (e.g., age), supported curves include
 
@@ -186,9 +282,9 @@ e^{-\frac{1}{2}\left(\frac{x-x_{\mathrm{peak}}}{w}\right)^2},
 \end{aligned}
 $$ {#eq-selectivity-curves}
 
-The curve parameters define locations ($x_{50}$ and $x_{\mathrm{peak}}$), slopes ($k$), and widths ($w$), with slopes and widths constrained to be positive. Curve parameters may differ among groups, such as fleets or surveys. Curves act as multiplicative effects on fishing mortality or catchability, contributing to their log-scale predictors. The double-logistic curve is not rescaled to have a maximum of one.
+The parameters $x_{50}$, $x_{50}^{\uparrow}$, and $x_{50}^{\downarrow}$ denote the locations at which the respective logistic components reach half their maximum, while $x_{\mathrm{peak}}$ denotes the location of maximum selectivity for the normal curve. The positive parameters $k$, $w^{\uparrow}$, $w^{\downarrow}$, and $w$ govern the steepness or width of the respective curves. Curve parameters may differ among groups, such as fleets or surveys. Curves act as multiplicative effects on fishing mortality or catchability, equivalent to additive effects on the predictor when a log link is used. The double-logistic curve is not rescaled to have a maximum of one.
 
-#### Monotonic effects
+### Monotonic effects
 
 A monotonic relationship for fishing mortality or catchability can be specified using cumulative non-negative increments,
 
@@ -200,7 +296,7 @@ $$ {#eq-monotonic-selectivity}
 
 where $i$ indexes a predictor row, $k_i$ is the position of its predictor value among ordered levels, and $d_j$ is an estimated increment on the predictor scale. This formulation allows relationships to increase or plateau without imposing a parametric curve.
 
-#### Penalized smooths
+### Penalized smooths
 
 As in the `a4a` framework [@jardim2015], penalized smooths can be used to describe fishing mortality. Smooths can also be included in predictors for survey catchability and observation-error scales. Following the implementation in `sdmTMB` [@anderson2025], `tinyAM` uses `mgcv` [@wood2017] to construct spline bases and represent penalized coefficients as Gaussian random effects. The penalized contribution takes the general form
 
