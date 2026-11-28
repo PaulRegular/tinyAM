@@ -1,5 +1,3 @@
-source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-
 ## Observations ----
 years <- 1992:2025
 ages <- 6:19
@@ -44,7 +42,7 @@ obs <- database_to_tam_obs(
 )
 obs$maturity$spawn_time <- 0
 
-## Comparison and background ----
+## Background and comparisons ----
 age_plus_group <- 19
 source_outputs <- source$outputs
 source_outputs <- source_outputs[
@@ -146,60 +144,30 @@ background <- c(
   "| Survey q/selectivity | Survey scaling and age-specific selectivity; the ecosystem and winter surveys have high selectivity for young fish that declines at older ages. | Separate survey intercepts and age slopes on log q. | This is a compact approximation to the source's survey-specific age-selectivity curves. |",
   "| Biology and SSB | Fixed M, stock weights and model-input maturity; age-2 to 5 are immature. | Published fixed biology for ages 6-19+, with January-start SSB. | The 19+ group uses published mean weight and maturity; native older-cohort detail is unavailable. |",
   "",
-  "Only ages 6-19+ are fitted. The source's age-2 recruitment is not compared to tinyAM's age-6 entry. SSB, age-specific N and F, and Fbar are common-definition approximations; total abundance and total biomass are not comparable.",
-  "",
-  "Package starting values are tried first. A single retry uses aligned official age-6+ N and total F only if numerical checks fail."
+  "Only ages 6-19+ are fitted. The source's age-2 recruitment is not compared to tinyAM's age-6 entry. SSB, age-specific N and F, and Fbar are common-definition approximations; total abundance and total biomass are not comparable."
 )
 
-## Model ----
 index_settings <- list(
   q_form = ~ 0 + survey + survey:age,
   sd_form = ~ 0 + survey
 )
 
-fit_model <- function(...) tinyAM::fit_tam(
-  data = obs,
-  years = years,
-  ages = ages,
-  N_settings = list(process = "off", init = "free"),
-  R_settings = list(process = "ar1", mu_form = ~ 1),
-  F_settings = list(process = "ar1", mu_form = ~ 0 + factor(age), mean_ages = 12:18),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ I(0.05)),
-  catch_settings = list(sd_form = ~ 1),
-  index_settings = index_settings,
-  silent = silent,
-  ...
-)
-
+## Model ----
 fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit <- fit_default_first(
-    fit_model,
-    retry_start = function() {
-      n <- .translation_start_surface(
-        source$outputs, "population", "numbers_at_age", years, ages
-      )
-      total_f <- source$outputs[
-        source$outputs$measure == "fishing_mortality_at_age" &
-          is.na(source$outputs$fleet),
-        , drop = FALSE
-      ]
-      f <- .translation_start_surface(
-        total_f, "mortality", "fishing_mortality_at_age", years, ages
-      )
-      list(
-        log_r0 = log(n[1, 1]),
-        log_r = log(n[-1, 1]),
-        log_n0 = log(n[1, -1]),
-        log_f = log(f)
-      )
-    },
-    attempt_file = file.path(
-      .assessment_cache_root(translation_tier, database = source),
-      source$assessment$assessment_id,
-      "initialization_attempts.rds"
-    )
-  )
+  # An earlier default-start fit passed convergence checks. No source starts were tried.
+  fit <- tinyAM::fit_tam(
+    data = obs,
+    years = years,
+    ages = ages,
+    N_settings = list(process = "off", init = "free"),
+    R_settings = list(process = "ar1", mu_form = ~ 1),
+    F_settings = list(process = "ar1", mu_form = ~ 0 + factor(age), mean_ages = 12:18),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ I(0.05)),
+    catch_settings = list(sd_form = ~ 1),
+    index_settings = index_settings,
+    silent = silent
+)
 }

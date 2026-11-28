@@ -53,7 +53,7 @@ comparison_definitions <- list(
   N = list(status = "approximate", reason = "Observed age compositions include age error; tinyAM treats their bins as population ages."),
   ssb = list(status = "approximate", reason = "Fitted maturity is a plug-in and plus-group biology is approximated; native SSB changes timing in 2023."))
 
-## Background ----
+## Background and comparisons ----
 background <- c(
   "### Gulf of Alaska Pacific ocean perch: preliminary comparison with Official Model 20.1", "",
   print_sources(source$assessment), "",
@@ -67,34 +67,19 @@ background <- c(
   "| Survey timing | Native prediction is q times beginning-year N, selectivity and weights, without within-year survival. | Use effective fraction 0. | This follows the source equation, not the calendar date of the trawl survey. |",
   "| Biology | Model weights in g/fish; estimated female maturity with a 0.5 female fraction. | Convert weights to kg and use the reported maturity ogive as a fixed plug-in, multiplied by 0.5. | Maturity uncertainty is not propagated. Supporting survey and fishery weights are used only for the corresponding conversions. |",
   "| SSB | Beginning-year SSB through 2022, survival to one-third year in 2023. | Common-definition beginning-year mature biomass. | Native SSB is retained separately; equivalence is not claimed. |",
-  "", "Default initialization is attempted first. Official N may initialize one numerical retry after explicit summation of ages 25–29+. F is formula-based and retains package-default starts. No observations are derived from fitted N or F."
+  "", "No observations are derived from fitted N or F."
 )
 
 ## Model ----
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-  source("analysis/comp_assessments/R/source_start_parameters.R", local = TRUE)
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit_model <- function(start_par = NULL) tinyAM::fit_tam(
+  # Earlier default and source-based fits failed checks. The retry used official N only.
+  fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages, N_settings = N_settings,
     R_settings = R_settings, F_settings = F_settings, M_settings = M_settings,
     catch_settings = catch_settings, index_settings = index_settings,
-    start_par = start_par, silent = silent)
-  fit <- fit_default_first(fit_model, retry_start = function() {
-    dat <- tinyAM::prepare_tam(data = obs, years = years, ages = ages,
-      N_settings = N_settings, R_settings = R_settings, F_settings = F_settings,
-      M_settings = M_settings, catch_settings = catch_settings, index_settings = index_settings)
-    states <- source
-    n <- states$outputs[states$outputs$measure == "numbers_at_age", ]
-    n$age <- pmin(n$age, max(ages))
-    pooled <- aggregate(value ~ year + age, n, sum)
-    n <- n[!duplicated(paste(n$year, n$age)), ]
-    n$value <- pooled$value[match(paste(n$year, n$age), paste(pooled$year, pooled$age))]
-    # F is formula-based here; only N initializes, and all coefficients retain defaults.
-    states$outputs <- n
-    source_start_parameters(states, dat)
-  }, attempt_file = file.path(.assessment_cache(source$assessment$assessment_id,
-    translation_tier, database = source), "initialization_attempts.rds"))
+    silent = silent
+  )
 }

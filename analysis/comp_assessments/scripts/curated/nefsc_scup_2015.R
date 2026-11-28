@@ -226,13 +226,15 @@ if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
   fit <- tinyAM::fit_tam(
-    data = obs, years = years, ages = ages,
+    data = obs,
+    years = years,
+    ages = ages,
     N_settings = list(process = "off", init = "exp"),
-    R_settings = list(process = "iid", mu_form = ~1),
-    F_settings = list(process = "ar1", mu_form = ~0 + fleet:age_factor, mean_ages = 3:7),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-    catch_settings = list(sd_form = ~1),
-    index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + survey),
+    R_settings = list(process = "iid", mu_form = ~ 1),
+    F_settings = list(process = "ar1", mu_form = ~ 0 + fleet:age_factor, mean_ages = 3:7),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
+    catch_settings = list(sd_form = ~ 1),
+    index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + survey),
     silent = silent
   )
 }

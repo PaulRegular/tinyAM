@@ -1,5 +1,3 @@
-source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-
 ## Observations ----
 assessment_id <- source$assessment$assessment_id[[1L]]
 years <- 1980:2019
@@ -84,43 +82,25 @@ background <- c(
 )
 
 ## Model ----
-fit_model <- function(...) tinyAM::fit_tam(
-  data = obs,
-  years = years,
-  ages = ages,
-  N_settings = list(process = "iid", init = "free"),
-  R_settings = list(process = "iid", mu_form = ~ 1),
-  F_settings = list(process = "ar1", mu_form = ~ logistic(age), mean_ages = 6:9),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
-  catch_settings = list(sd_form = ~ 1),
-  index_settings = list(
-    q_form = ~ 0 + q_key,
-    sd_form = ~ 0,
-    sd_supplied = ~ relative_sd
-  ),
-  silent = silent,
-  ...
-)
-
 fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit <- fit_default_first(fit_model, retry_start = function() {
-    n <- .translation_start_surface(
-      comparison_outputs, "population", "numbers_at_age", years, ages, 1000
-    )
-    f <- .translation_start_surface(
-      comparison_outputs, "mortality", "fishing_mortality_at_age", years, ages
-    )
-    list(
-      log_r0 = log(n[1L, 1L]),
-      log_r = log(n[-1L, 1L]),
-      log_n0 = log(n[1L, -1L]),
-      log_f = log(f)
-    )
-  }, attempt_file = file.path(
-    .assessment_cache_root(translation_tier, database = source), assessment_id,
-    "initialization_attempts.rds"
-  ))
+  # An earlier default-start fit failed convergence checks. A source-based retry passed.
+  fit <- tinyAM::fit_tam(
+    data = obs,
+    years = years,
+    ages = ages,
+    N_settings = list(process = "iid", init = "free"),
+    R_settings = list(process = "iid", mu_form = ~ 1),
+    F_settings = list(process = "ar1", mu_form = ~ logistic(age), mean_ages = 6:9),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
+    catch_settings = list(sd_form = ~ 1),
+    index_settings = list(
+      q_form = ~ 0 + q_key,
+      sd_form = ~ 0,
+      sd_supplied = ~ relative_sd
+    ),
+    silent = silent
+)
 }

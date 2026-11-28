@@ -1,5 +1,3 @@
-source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-
 ## Observations ----
 years <- 1971:2025
 ages <- 1:10
@@ -24,6 +22,7 @@ obs <- database_to_tam_obs(
 )
 obs$index$q_key <- factor(as.character(obs$index$age), levels = as.character(ages))
 
+## Background and comparisons ----
 age_plus_group <- 10L
 comparison_outputs <- source$outputs
 comparison_aggregates <- c("abundance", "biomass", "ssb", "F_bar")
@@ -75,7 +74,7 @@ background <- c(
   "| Biology and SSB | Annual stock weights, maturity by age, and fixed M. | Use the reported stock weights, maturity and M. | The report's exact SSB timing is not clear; tinyAM uses a start-of-year default. |",
   "| Outputs | N-at-age and F-at-age are reported; recruitment, total biomass, SSB, catch and Fbar include low/value/high values. | Compare N/F and available aggregate series. | The low/high level is not identified in the table; age-specific uncertainty is unavailable. |",
   "",
-  "The Q3 timing of 0.625 is a midpoint assumption for tinyAM, not a reported source-model setting. The five commercial biomass series are retained on their native scales because the report does not state physical units. The fit uses package-default starts first; one retry may use aligned source N/F values only if numerical checks fail."
+  "The Q3 timing of 0.625 is a midpoint assumption for tinyAM, not a reported source-model setting. The five commercial biomass series are retained on their native scales because the report does not state physical units."
 )
 
 ## Model ----
@@ -84,52 +83,17 @@ if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
 
-  fit_model <- function(start_par = NULL) {
-    tinyAM::fit_tam(
-      data = obs,
-      years = years,
-      ages = ages,
-      N_settings = list(process = "iid", init = "exp"),
-      R_settings = list(process = "rw", mu_form = NULL),
-      F_settings = list(process = "ar1", mu_form = ~factor(age), mean_ages = 3:8),
-      M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-      catch_settings = list(sd_form = ~1),
-      index_settings = list(q_form = ~0 + q_key, sd_form = ~1),
-      silent = silent,
-      start_par = start_par
-    )
-  }
-
-  retry_start <- function() {
-    source_N <- .translation_start_surface(
-      source$outputs, "population", "numbers_at_age", years, ages
-    )
-    source_F <- .translation_start_surface(
-      source$outputs, "mortality", "fishing_mortality_at_age", years, ages
-    )
-    dat <- tinyAM::prepare_tam(
-      data = obs, years = years, ages = ages,
-      N_settings = list(process = "iid", init = "exp"),
-      R_settings = list(process = "rw", mu_form = NULL),
-      F_settings = list(process = "ar1", mu_form = ~factor(age), mean_ages = 3:8),
-      M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-      catch_settings = list(sd_form = ~1),
-      index_settings = list(q_form = ~0 + q_key, sd_form = ~1)
-    )
-    start_par <- tinyAM::make_par(dat)
-    start_par$log_r0 <- log(source_N[1L, 1L])
-    start_par$log_r <- log(source_N[-1L, 1L])
-    start_par$log_n <- log(source_N[-1L, -1L, drop = FALSE])
-    start_par$log_f <- log(source_F)
-    start_par
-  }
-
-  fit <- fit_default_first(
-    fit_model,
-    retry_start = retry_start,
-    attempt_file = file.path(
-      .assessment_cache_root(translation_tier, database = source),
-      assessment_id, "initialization_attempts.rds"
-    )
+  # An earlier default-start fit failed convergence checks. A source-based retry passed.
+  fit <- tinyAM::fit_tam(
+    data = obs,
+    years = years,
+    ages = ages,
+    N_settings = list(process = "iid", init = "exp"),
+    R_settings = list(process = "rw", mu_form = NULL),
+    F_settings = list(process = "ar1", mu_form = ~factor(age), mean_ages = 3:8),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
+    catch_settings = list(sd_form = ~1),
+    index_settings = list(q_form = ~0 + q_key, sd_form = ~1),
+    silent = silent
   )
 }

@@ -30,7 +30,6 @@ obs <- database_to_tam_obs(
 ## positive-observation lognormal catch likelihood.
 obs$catch$obs[obs$catch$obs < 0.02] <- 0
 
-
 ## Apply spawning time used in the assessment.
 obs$maturity$spawn_time <- 0.25
 
@@ -47,11 +46,8 @@ obs$index$survey[
 ## and a static logistic age-selectivity curve for each survey. The earlier
 ## survey-by-age q blocks are not used in this final specification.
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 15
-
 
 comparison_age_groups <- list(N = list(`10+` = 10:15), biomass_at_age = list(`3+` = 3:15))
 
@@ -95,7 +91,7 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "off", init = "exp"),
     F_settings = list(process = "cor_rw", mu_form = NULL),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 1),
     index_settings = list(
       q_form = ~ 0 + survey + logistic(age, by = survey),

@@ -38,12 +38,8 @@ obs$index$sd_block <- factor(ifelse(
 ))
 obs$index$relative_sd[!is.finite(obs$index$relative_sd)] <- 1
 
-
 ## Background and comparisons ----
-
 age_plus_group <- max(ages)
-
-
 
 background <- c(
   "### Western Baltic spring-spawning herring: official 2026 SAM assessment",
@@ -79,9 +75,9 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "iid", init = "free"),
     F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 2:5),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 0 + sd_block),
-    index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block, sd_supplied = ~relative_sd),
+    index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block, sd_supplied = ~ relative_sd),
     silent = silent
   )
 }

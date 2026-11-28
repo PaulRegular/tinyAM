@@ -27,6 +27,7 @@ obs <- database_to_tam_obs(
 )
 obs$index$q_key <- factor(paste(obs$index$survey, obs$index$age, sep = "_"))
 
+## Background and comparisons ----
 age_plus_group <- NULL
 comparison_aggregates <- c("abundance", "biomass", "ssb")
 comparison_definitions <- list(
@@ -57,7 +58,6 @@ comparison_definitions <- list(
   )
 )
 
-## Model ----
 
 N_settings <- list(process = "off", init = "free")
 R_settings <- list(process = "rw", mu_form = NULL)
@@ -87,31 +87,18 @@ background <- c(
   "The source reports that absolute ADAPT estimates are unreliable and the model is intended to track trends. Treat agreement as descriptive, not validation of absolute population scale."
 )
 
+## Model ----
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-  source("analysis/comp_assessments/R/source_start_parameters.R", local = TRUE)
-  fit_model <- function(start_par = NULL) tinyAM::fit_tam(
+  fit_stage <- "fit"
+  fit_started <- Sys.time()
+  # An earlier default-start fit failed convergence checks.
+  # A source-based retry was interrupted before returning a fit.
+  fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
     N_settings = N_settings, R_settings = R_settings,
     F_settings = F_settings, M_settings = M_settings,
     catch_settings = catch_settings, index_settings = index_settings,
-    start_par = start_par, silent = silent
-  )
-  fit <- fit_default_first(
-    fit_model,
-    retry_start = function() {
-      dat <- tinyAM::prepare_tam(
-        data = obs, years = years, ages = ages,
-        N_settings = N_settings, R_settings = R_settings,
-        F_settings = F_settings, M_settings = M_settings,
-        catch_settings = catch_settings, index_settings = index_settings
-      )
-      source_start_parameters(source, dat)
-    },
-    attempt_file = file.path(
-      .assessment_cache(assessment_id, translation_tier, database = source),
-      "initialization_attempts.rds"
-    )
+    silent = silent
   )
 }

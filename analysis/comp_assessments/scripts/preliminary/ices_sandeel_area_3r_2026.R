@@ -92,36 +92,25 @@ background <- c(
   "| Surveys | Dredge ages 0-1 over annual interval 0.875-1; Acoustic ages 1-4+ over 0.25-0.35. | Dredge age 1 at 0.9375 and Acoustic ages 1-4+ at 0.3, original scaled values. Acoustic q shared at ages 3/4+; one Acoustic SD. | Midpoints approximate the integrated predictions. Dredge age 0 is omitted; shared q does not pool acoustic observations. |",
   "| Biology and yield | Seasonal weights/maturity; January SSB. | First-half biology and spawning time zero; seasonal observed-catch-weighted catch weights. | For zero-catch cells, equal-half-year mean weights are used only for predicted-yield reporting. No fitted state modifies source observations. All-age SAG catch remains separate. |",
   "| Comparisons | January older N and July age-0 recruitment; annual F sums seasonal F. | January ages 1-4+, same-year age-1 recruitment, common-definition aggregates. | Native July recruitment/aggregates remain source context. Derived aggregates have no invented uncertainty. Terminal F percent difference is unavailable because official F is zero. |",
-  "", "This is a limited annual approximation. The 2025 closure cannot be represented exactly and must be considered when interpreting terminal F and abundance. Exact catch flags, unrounded arrays and the actual production builder revision are unresolved. Defaults are tried first; one aligned source-start retry is permitted only after numerical failure."
+  "", "This is a limited annual approximation. The 2025 closure cannot be represented exactly and must be considered when interpreting terminal F and abundance. Exact catch flags, unrounded arrays and the actual production builder revision are unresolved."
 )
 
 ## Model ----
-fit_model <- function(...) tinyAM::fit_tam(
-  data = obs, years = years, ages = ages,
-  N_settings = list(process = "off", init = "free"),
-  R_settings = list(process = "iid", mu_form = ~1),
-  F_settings = list(process = "rw", mu_form = NULL, mean_ages = 1:2),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-  catch_settings = list(sd_form = ~0 + catch_sd_group),
-  index_settings = list(q_form = ~0 + q_group, sd_form = ~0 + sd_group),
-  silent = silent, ...)
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit <- fit_default_first(fit_model, retry_start = function() {
-    n <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages)
-    f_rows <- comparison_outputs[comparison_outputs$measure == "fishing_mortality_at_age", ]
-    f <- .translation_surface(f_rows, years, ages, "Official annual F")
-    # Keep package log-F starts of zero (F = 1) where source F cannot be logged.
-    log_f <- matrix(0, length(years), length(ages), dimnames = list(year = years, age = ages))
-    positive <- is.finite(f$obs) & f$obs > 0
-    log_f[cbind(match(f$year[positive], years), match(f$age[positive], ages))] <- log(f$obs[positive])
-    list(log_r0 = log(n[1L, 1L]), log_r = log(n[-1L, 1L]),
-      log_n0 = log(n[1L, -1L]), log_f = log_f)
-  }, attempt_file = file.path(.assessment_cache_root(translation_tier, database = source), assessment_id,
-    "initialization_attempts.rds"))
+  # An earlier default-start fit passed convergence checks. No source starts were tried.
+  fit <- tinyAM::fit_tam(
+    data = obs, years = years, ages = ages,
+    N_settings = list(process = "off", init = "free"),
+    R_settings = list(process = "iid", mu_form = ~1),
+    F_settings = list(process = "rw", mu_form = NULL, mean_ages = 1:2),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
+    catch_settings = list(sd_form = ~0 + catch_sd_group),
+    index_settings = list(q_form = ~0 + q_group, sd_form = ~0 + sd_group),
+    silent = silent
+  )
   if (any(!is.finite(fit$pop$ssb$upr))) {
     review_note <- "Exploratory result: SSB has non-finite upper uncertainty limits. The abundance scale is poorly resolved; numerical convergence alone does not make this a usable assessment comparison."
     cli::cli_warn(review_note)

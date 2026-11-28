@@ -111,12 +111,8 @@ obs$catch$age_blocks <- cut_ages(
   c(3, 5, 7, 9, 12)
 )
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 12
-
-
 
 background <- c(
   "### Southern Gulf cod: official detailed assessment to 2018", "", print_sources(source$assessment),
@@ -142,11 +138,11 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "off", init = "exp"),
     F_settings = list(process = "ar1", mu_form = ~ 0 + age_blocks),
-    M_settings = list(process = "iid", mu_form = NULL, mu_supplied = ~M_prior_mean, age_breaks = c(
+    M_settings = list(process = "iid", mu_form = NULL, mu_supplied = ~ M_prior_mean, age_breaks = c(
       3,
       5, 9, 12
     ), first_dev_year = 1971L),
-    catch_settings = list(sd_form = ~1),
+    catch_settings = list(sd_form = ~ 1),
     index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + survey),
     silent = silent
   )
@@ -159,11 +155,11 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "off", init = "exp"),
     F_settings = list(process = "ar1", mu_form = ~ 0 + age_blocks),
-    M_settings = list(process = "rw", mu_form = NULL, mu_supplied = ~M_prior_mean, age_breaks = c(
+    M_settings = list(process = "rw", mu_form = NULL, mu_supplied = ~ M_prior_mean, age_breaks = c(
       3,
       5, 9, 12
     ), first_dev_year = 1971L),
-    catch_settings = list(sd_form = ~1),
+    catch_settings = list(sd_form = ~ 1),
     index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + survey),
     silent = silent,
     start_par = start_par

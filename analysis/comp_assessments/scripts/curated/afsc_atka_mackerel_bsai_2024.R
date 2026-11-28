@@ -1,6 +1,7 @@
 # BSAI Atka mackerel, 2024 operational update of AMAK Model 16.0b.
 # Working specification: logistic mean F with AR1 deviations; monotone survey q plateau at age 7.
 # No official fitted states are used to construct the observations.
+
 ## Observations ----
 years <- 1990:2023
 ages <- 2:11
@@ -98,10 +99,12 @@ if (do_fit) {
   fit_started <- Sys.time()
 
   fit <- tinyAM::fit_tam(
-    data = obs, years = years, ages = ages,
+    data = obs,
+    years = years,
+    ages = ages,
     N_settings = list(process = "off", init = "free"),
     R_settings = list(process = "iid", mu_form = ~ 1),
-    F_settings = list(process = "ar1", mu_form = ~logistic(age)),
+    F_settings = list(process = "ar1", mu_form = ~ logistic(age)),
     M_settings = list(
       process = "off", mu_form = NULL,
       mu_supplied = ~ M_assumption

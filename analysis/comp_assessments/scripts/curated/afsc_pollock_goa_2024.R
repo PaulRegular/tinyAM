@@ -118,13 +118,8 @@ background <- c(
   "SSB remains a definition-sensitive comparison: the official assessment uses spawning-time biomass at fraction 0.21 with spawning weights, whereas this candidate reports beginning-year SSB using stock weights. No updated fit diagnostics or numerical agreement statistics are attributed to this candidate without a separate run."
 )
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 10
-
-
-
 
 ## Model ----
 fit <- NULL
@@ -136,13 +131,13 @@ if (do_fit) {
     years = years,
     ages = ages,
     N_settings = list(process = "off", init = "exp"),
-    R_settings = list(process = "iid", mu_form = ~1, sd = 1.3),
-    F_settings = list(process = "ar1", mu_form = ~logistic(age), mean_ages = 3:10),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption, mean_ages = 3:10),
-    catch_settings = list(sd_form = ~1),
+    R_settings = list(process = "iid", mu_form = ~ 1, sd = 1.3),
+    F_settings = list(process = "ar1", mu_form = ~ logistic(age), mean_ages = 3:10),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption, mean_ages = 3:10),
+    catch_settings = list(sd_form = ~ 1),
     index_settings = list(
       q_form = ~ 0 + survey + logistic(sel_age, by = survey_type) +
-        for_survey("Shelikof winter acoustic", ~0 + environmental_effect) +
+        for_survey("Shelikof winter acoustic", ~ 0 + environmental_effect) +
         rw(year, by = adfg_indicator),
       q_link = "logit",
       sd_form = ~ 0 + survey,

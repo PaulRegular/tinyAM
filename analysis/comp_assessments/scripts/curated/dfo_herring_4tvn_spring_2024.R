@@ -141,8 +141,6 @@ obs$catch$fishery_period <- cut_years(
   c(1978, 1990, 2005, max(obs$catch$year))
 )
 
-
-
 ## Background and comparisons ----
 age_plus_group <- 11
 
@@ -158,7 +156,6 @@ comparison_outputs <- source$outputs[
   drop = FALSE
 ]
 
-
 # Request the additional age-specific SSB comparison in the shared fish/kg calculation.
 comparison_scales <- c(ssb_mat = .001)
 
@@ -169,7 +166,6 @@ comparison_definitions <- list(
     reason = "This common-definition comparison is not the official assessment's April 1 SSB. Source uncertainty is unavailable."
   )
 )
-
 
 background <- c(
   "### Southern Gulf spring-spawning herring: detailed assessment to 2023",
@@ -217,8 +213,6 @@ background <- c(
   "Acoustic values are converted using canonical units. The January 1 mature-biomass comparison is distinct from official April 1 SSB, and the 2026 assessment's updated biomass data are not mixed into the 2024 record."
 )
 
-
-
 ## Model ----
 fit <- NULL
 if (do_fit) {
@@ -241,17 +235,17 @@ if (do_fit) {
     M_settings = list(
       process = "ar1",
       mu_form = NULL,
-      mu_supplied = ~M_process_center,
+      mu_supplied = ~ M_process_center,
       age_breaks = c(2, 7, 11),
       first_dev_year = 1978L
     ),
     catch_settings = list(
-      sd_form = ~1
+      sd_form = ~ 1
     ),
     index_settings = list(
       q_form = ~ 0 + survey +
         mono(age, by = survey) +
-        for_survey("Spring fixed-gear CPUE", ~0 + rw(year)),
+        for_survey("Spring fixed-gear CPUE", ~ 0 + rw(year)),
       q_link = "log",
       sd_form = ~ 0 + survey
     ),

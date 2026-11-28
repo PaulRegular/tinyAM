@@ -57,11 +57,8 @@ levels(obs$index$smith_sound_q_key) <- paste("age", levels(obs$index$smith_sound
 # The RV formula applies the offshore-availability effect in years with >10 kt in Smith Sound.
 obs$index$smith_sound_year <- as.integer(obs$index$year %in% 1995:2007)
 
-
 ## Background and comparisons ----
-
 comparison_scales <- c(Z_bar = 1)
-
 
 background <- c(
   "### Northern cod (2J3KL): official 2025 xteNCAM assessment", "", print_sources(source$assessment),
@@ -94,10 +91,10 @@ if (do_fit) {
     N_settings = list(process = "off", init = "exp"),
     F_settings = list(process = "rw", mu_form = NULL, mean_ages = 5:14),
     M_settings = list(
-      process = "ar1", mu_form = NULL, mu_supplied = ~M_assumption, first_dev_year = 1984,
+      process = "ar1", mu_form = NULL, mu_supplied = ~ M_assumption, first_dev_year = 1984,
       age_breaks = c(3, 5, 7, 9, 11, 14), mean_ages = 5:14
     ),
-    catch_settings = list(sd_form = ~1),
+    catch_settings = list(sd_form = ~ 1),
     index_settings = list(
       q_form = ~ q_key + tinyAM::for_survey(
         "DFO fall RV survey", ~ 0 + smith_sound_year:smith_sound_q_key

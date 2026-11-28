@@ -39,7 +39,7 @@ obs$index$q_key <- factor(vapply(seq_len(nrow(obs$index)), function(i) {
   paste(survey, q_keys[[survey]][obs$index$age[i]], sep = ":")
 }, character(1)))
 
-## Comparison ----
+## Background and comparisons ----
 
 age_plus_group <- 7L
 comparison_outputs <- source$outputs
@@ -77,7 +77,7 @@ comparison_definitions <- list(
 background <- c(
   "### West of Scotland cod: final standalone 2022 assessment",
   "",
-  "**Exploratory fit: severe scale and identifiability problems.** The source-start retry passes numerical checks but gives extremely large abundance, near-zero F and many highly correlated parameters. This dashboard is retained for diagnosis; it does not demonstrate a useful replication of the official assessment.",
+  "**Earlier exploratory fit: severe scale and identifiability problems.** The earlier source-start retry passed numerical checks but gave extremely large abundance, near-zero F and many highly correlated parameters.",
   "", print_sources(source$assessment), "",
   "This is the historical Division 6.a assessment. It was merged into the broader Northern Shelf assessment in 2023 and is not an additional independent contemporary stock.",
   "",
@@ -92,19 +92,17 @@ background <- c(
   "| Biology | Annual stock/catch weights, maturity and fixed M; zero pre-spawning fractions. | Retain source biology and calculate mature biomass at time zero. | Source biological smoothing is treated as fixed. |",
   "| Comparisons | N, F, SSB, recruitment, biomass and arithmetic Fbar. | Compare matched ages and units; recalculate population-weighted Fbar for both models. | Native outputs remain available separately; derived totals have no invented uncertainty. |",
   "",
-  "Catch and index observations are unchanged. In particular, the fitted SAM catch-scaling factors are never used to adjust the tinyAM observations. The source's missing 2021 catches at ages 1 and 2 remain missing, and zeros are omitted by the lognormal observation model.",
-  "",
-  "The model tries normal package starting values first. If numerical checks fail, one retry uses aligned official N, F and q estimates as starting values only. Data, formulas and model assumptions stay unchanged between those attempts. Numerical convergence and agreement with the official assessment are assessed separately."
+  "Catch and index observations are unchanged. In particular, the fitted SAM catch-scaling factors are never used to adjust the tinyAM observations. The source's missing 2021 catches at ages 1 and 2 remain missing, and zeros are omitted by the lognormal observation model."
 )
 
 ## Model ----
 
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit_model <- function(start_par = NULL) tinyAM::fit_tam(
+  # An earlier default-start fit failed convergence checks. A source-based retry passed.
+  fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
     N_settings = list(process = "iid", init = "latent", sd_form = ~1),
     R_settings = list(process = "rw", mu_form = NULL),
@@ -114,36 +112,6 @@ if (do_fit) {
     catch_settings = list(sd_form = ~0 + sd_block, sd_supplied = ~relative_sd),
     index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + survey,
       sd_supplied = ~relative_sd),
-    silent = silent, start_par = start_par
+    silent = silent
   )
-  fit <- fit_default_first(fit_model, retry_start = function() {
-    dat <- tinyAM::prepare_tam(
-      data = obs, years = years, ages = ages,
-      N_settings = list(process = "iid", init = "latent", sd_form = ~1),
-      R_settings = list(process = "rw", mu_form = NULL),
-      F_settings = list(process = "cor_rw", mu_form = NULL,
-        sd_form = ~I(age == 1), mean_ages = 2:5),
-      M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-      catch_settings = list(sd_form = ~0 + sd_block, sd_supplied = ~relative_sd),
-      index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + survey,
-        sd_supplied = ~relative_sd)
-    )
-    starts <- tinyAM::make_par(dat)
-    n <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages)
-    f <- .translation_start_surface(source$outputs, "mortality", "fishing_mortality_at_age", years, ages)
-    starts$log_r0 <- log(n[1, 1])
-    starts$log_n0[] <- log(n[1, -1])
-    starts$log_r[] <- log(n[-1, 1])
-    starts$log_n[,] <- log(n[-1, -1])
-    starts$log_f[,] <- log(f)
-    q <- comparison_outputs[comparison_outputs$measure == "q", ]
-    at <- match(paste(obs$index$survey, obs$index$age), paste(q$survey, q$age))
-    q_log <- log(q$value[at])
-    design <- stats::model.matrix(~0 + q_key, data = obs$index)
-    for (j in seq_len(ncol(design))) {
-      starts$log_q[colnames(design)[j]] <- unique(q_log[design[, j] == 1])
-    }
-    starts
-  }, attempt_file = file.path(.assessment_cache_root(translation_tier, database = source),
-    assessment_id, "initialization_attempts.rds"))
 }

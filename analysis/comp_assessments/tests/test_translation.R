@@ -401,6 +401,33 @@ expect_equal(grepl(
   conditionMessage(stock_weight_error)
 ), TRUE)
 
+joint_sample <- transform(
+  row("catch", "proportion_at_age", "proportion_numbers",
+    fleet = "fishery", year = 2000, age = 1L, value = c(0.25, 0.75), unit = "proportion"
+  ),
+  sex = c("female", "male"), observation_id = "joint sample"
+)
+joint_weights <- transform(
+  row("catch_weight", "weight_at_age", "g_per_fish",
+    fleet = "fishery", year = 2000, age = 1L, value = c(1000, 3000), unit = "g/fish"
+  ),
+  sex = c("female", "male"), observation_id = NA_character_
+)
+joint_total <- transform(
+  row("catch", "total_biomass", "biomass",
+    fleet = "fishery", year = 2000, age = NA_real_, value = 0.01, unit = "thousand t"
+  ),
+  observation_id = NA_character_
+)
+female <- .translation_female_biomass_observations(
+  rbind(joint_weights, joint_total), joint_sample,
+  weight_unit = "g", index_time = 0.5, notes = "Joint-sex fixture."
+)
+expect_equal(female$value, 1000)
+expect_equal(female$sex, "female")
+expect_equal(female$source_reference, "fixture table")
+expect_equal(female$notes, "Joint-sex fixture.")
+
 thousand_inputs <- inputs
 thousand_inputs$unit[thousand_inputs$type == "catch"] <- "thousand fish"
 thousand_obs <- database_to_tam_obs(

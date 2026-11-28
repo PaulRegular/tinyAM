@@ -40,12 +40,8 @@ comparison_outputs$notes[shared_f] <- paste(
   "The shared F state is displayed at age 9 and repeated at age 10+; it is not a pooled age-group rate."
 )
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 8
-
-
 
 background <- c(
   "### North Sea saithe: official 2026 SAM assessment", "", print_sources(source$assessment),
@@ -74,9 +70,9 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "iid", init = "free"),
     F_settings = list(process = "cor_rw", mean_ages = 4:7),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 0 + sd_block),
-    index_settings = list(q_form = ~ mono(q_age), sd_form = ~1),
+    index_settings = list(q_form = ~ mono(q_age), sd_form = ~ 1),
     silent = silent
   )
 }

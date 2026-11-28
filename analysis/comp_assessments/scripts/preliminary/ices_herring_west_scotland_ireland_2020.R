@@ -67,7 +67,7 @@ obs$index$sd_block <- interaction(
   obs$index$survey, sd_age, drop = TRUE, lex.order = TRUE
 )
 
-## Comparisons ----
+## Background and comparisons ----
 age_plus_group <- 9L
 source_F <- source$outputs[
   source$outputs$type == "mortality" &
@@ -161,56 +161,21 @@ background <- c(
   "Catch aggregation and total F are analysis-only transformations. No source observations are adjusted using fitted values. The catch SD pooling and independent survey residuals are explicit likelihood approximations."
 )
 
-settings <- list(
-  N_settings = list(process = "iid", init = "exp"),
-  R_settings = list(process = "iid", mu_form = ~1),
-  F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 3:6),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-  catch_settings = list(sd_form = ~1),
-  index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + sd_block)
-)
-
 ## Model ----
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
   fit_stage <- "fit"
   fit_started <- Sys.time()
 
-  fit_model <- function(start_par = NULL) {
-    do.call(tinyAM::fit_tam, c(
-      list(
-        data = obs, years = years, ages = ages,
-        silent = silent, start_par = start_par
-      ),
-      settings
-    ))
-  }
-
-  fit <- fit_default_first(
-    fit_model,
-    retry_start = function() {
-      model_dat <- do.call(tinyAM::prepare_tam, c(
-        list(data = obs, years = years, ages = ages),
-        settings
-      ))
-      starts <- tinyAM::make_par(model_dat)
-      source_N <- .translation_start_surface(
-        source$outputs, "population", "numbers_at_age", years, ages
-      )
-      source_F <- .translation_start_surface(
-        combined_F, "mortality", "fishing_mortality_at_age", years, ages
-      )
-      starts$log_r0 <- log(source_N[1L, 1L])
-      starts$log_r <- stats::setNames(log(source_N[-1L, 1L]), as.character(years[-1L]))
-      starts$log_n <- log(source_N[-1L, -1L, drop = FALSE])
-      positive_F <- is.finite(source_F) & source_F > 0
-      starts$log_f[positive_F] <- log(source_F[positive_F])
-      starts
-    },
-    attempt_file = file.path(
-      .assessment_cache_root(translation_tier, database = source),
-      assessment_id, "initialization_attempts.rds"
-    )
+  # An earlier default-start fit passed convergence checks. No source starts were tried.
+  fit <- tinyAM::fit_tam(
+    data = obs, years = years, ages = ages,
+    N_settings = list(process = "iid", init = "exp"),
+    R_settings = list(process = "iid", mu_form = ~1),
+    F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 3:6),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
+    catch_settings = list(sd_form = ~1),
+    index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + sd_block),
+    silent = silent
   )
 }

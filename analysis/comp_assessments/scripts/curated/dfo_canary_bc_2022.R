@@ -1,26 +1,23 @@
-# BC Canary Rockfish (Run24 / 24.01): exploratory tinyAM translation.
-# Relies on the existing, source-validated helper. No source model outputs
-# are used to construct catch or survey observations.
-source("analysis/comp_assessments/R/bc_canary_obs.R", local = TRUE)
-
 ## Observations ----
+source("analysis/comp_assessments/R/bc_canary_obs.R", local = TRUE)
 years <- 1977:2022
 source_ages <- 1:60                 # Preserve original sampled ages and all biology.
 ages <- 1:40                        # Trial a 40+ model, with hidden biological ages 40:60+.
 
-catch <- .canary_female_numbers(source$inputs, "catch")
-index <- .canary_female_numbers(source$inputs, "index")
+inputs <- source$inputs
+catch <- .canary_female_numbers(inputs, "catch")
+index <- .canary_female_numbers(inputs, "index")
 
 # Select official sex-specific stock weight and effective reproductive weight.
-weight <- source$inputs[
-  source$inputs$type == "weight" &
-    source$inputs$sex == "female" &
-    !is.na(source$inputs$season) &
-    source$inputs$season == "begin_year", , drop = FALSE
+weight <- inputs[
+  inputs$type == "weight" &
+    inputs$sex == "female" &
+    !is.na(inputs$season) &
+    inputs$season == "begin_year", , drop = FALSE
 ]
-maturity <- source$inputs[
-  source$inputs$measure == "maturity_fecundity_at_age" &
-    source$inputs$sex == "female", , drop = FALSE
+maturity <- inputs[
+  inputs$measure == "maturity_fecundity_at_age" &
+    inputs$sex == "female", , drop = FALSE
 ]
 maturity$value <- maturity$value /
   weight$value[match(maturity$age, weight$age)]
@@ -33,15 +30,12 @@ maturity$notes <- paste(
   "Female abundance is modeled directly; no additional 0.5 factor."
 )
 
-# Preserve the accepted model's supplied, year-specific index log SDs.
-# The existing helper reconstructs female age-specific index observations but
-# does not bring these aggregate-index uncertainty records along with them.
-# The translator joins them by survey and year as obs$index$relative_sd.
-precision <- source$inputs[
-  source$inputs$type == "index" &
-    source$inputs$measure == "log_index_sd" &
-    source$inputs$survey %in% unique(index$survey) &
-    source$inputs$year %in% years, , drop = FALSE
+# Match the official aggregate index log SDs by survey and year.
+precision <- inputs[
+  inputs$type == "index" &
+    inputs$measure == "log_index_sd" &
+    inputs$survey %in% unique(index$survey) &
+    inputs$year %in% years, , drop = FALSE
 ]
 if (!nrow(precision)) {
   stop("Missing native index log SDs for the retained Canary surveys.", call. = FALSE)
@@ -60,8 +54,7 @@ obs$pop_covariates$M_prior_group <- factor("female_stock")
 
 obs$index$age_group <- cut_ages(obs$index$age, c(seq(min(obs$index$age), 30, by = 5), max(obs$index$age)))
 
-# Inspect the index SD join before fitting: the source index SD describes the
-# aggregate survey observation, NOT independent age-composition uncertainty.
+# The log SDs describe aggregate survey observations.
 if (!"relative_sd" %in% names(obs$index) ||
     any(!is.finite(obs$index$relative_sd) | obs$index$relative_sd <= 0)) {
   stop("Source index log SDs were not matched to all reconstructed age rows.",
@@ -123,7 +116,7 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "off", init = "exp"),
     R_settings = list(process = "iid", mu_form = ~ 1, sd = 0.9),
-    F_settings = list(process = "ar1", mu_form = ~logistic(age)),
+    F_settings = list(process = "ar1", mu_form = ~ logistic(age)),
     M_settings = list(
       process = "off",
       mu_form = ~ 0 + iid(M_prior_group, sd = 0.3),

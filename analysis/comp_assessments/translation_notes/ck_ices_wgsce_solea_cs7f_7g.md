@@ -12,11 +12,11 @@ The recipe will fit 1971–2025 and ages 1–10. It retains source catch and sto
 
 The five commercial biomass indices remain in the database but are omitted from the fit because tinyAM's current direct survey likelihood expects age-specific abundance information. Fitting only the age-specific BTS index is an explicit simplification, not a claim that the source model used no commercial indices. Source configuration also specifies a random walk on log age-1 recruitment, an AR(1) F state, and Fbar ages 3–8. tinyAM's abundance and observation-error structures do not reproduce the complete SAM likelihood or covariance specification.
 
-Normal tinyAM starting values are tried first. If numerical checks fail, at most one retry may use the report's N-at-age and F-at-age values as optimizer starting values only. The observations, settings, and estimand remain unchanged; source estimates do not constrain tinyAM parameters.
+The recipe uses package-default starting values. An earlier retry used reported N-at-age and F-at-age as starting values with the same observations and model settings.
 
 ### Numerical review
 
-The default fit failed numerical checks; the permitted source-N/F-start retry
+The earlier default fit failed numerical checks. The source-start retry
 passed them (optimizer code 0, objective 429.111, maximum gradient 0.000099,
 positive-definite Hessian, and successful uncertainty estimation). Despite that
 pass, its absolute population scale is not credible. In 2025 the tinyAM age-1

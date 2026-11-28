@@ -1,5 +1,4 @@
 ## Observations ----
-
 assessment_id <- source$assessment$assessment_id[[1]]
 years <- 1988:2025
 ages <- 1:8
@@ -43,6 +42,7 @@ translation$M$notes <- paste(
 )
 attr(obs, "translation") <- translation
 
+## Background and comparisons ----
 age_plus_group <- 8L
 comparison_aggregates <- c("abundance", "biomass", "ssb")
 comparison_outputs <- source$outputs[!(
@@ -77,8 +77,6 @@ comparison_definitions <- list(
   )
 )
 
-## Model ----
-
 background <- c(
   "### NAFO Division 3M cod and the 2026 assessment",
   "",
@@ -99,6 +97,7 @@ background <- c(
   "Official N and positive F estimates supply starting values. The fit estimates those states from the translated observations."
 )
 
+## Model ----
 fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
@@ -118,7 +117,9 @@ if (do_fit) {
   log_F_start[positive_F] <- log(source_F$obs[positive_F])
 
   fit <- tinyAM::fit_tam(
-    data = obs, years = years, ages = ages,
+    data = obs,
+    years = years,
+    ages = ages,
     N_settings = list(process = "off", init = "free"),
     R_settings = list(process = "rw", mu_form = NULL),
     F_settings = list(
@@ -126,10 +127,10 @@ if (do_fit) {
       age_breaks = c(F_block_ages, 9), mean_ages = 3:5
     ),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
-    catch_settings = list(sd_form = ~0, sd_supplied = ~ I(0.1980422)),
+    catch_settings = list(sd_form = ~ 0, sd_supplied = ~ I(0.1980422)),
     index_settings = list(
       q_form = ~ 0 + q_key + q_power(N, by = q_power_group),
-      sd_form = ~0, sd_supplied = ~ I(0.2935604)
+      sd_form = ~ 0, sd_supplied = ~ I(0.2935604)
     ),
     start_par = list(
       log_r0 = log(source_N[1, 1]),

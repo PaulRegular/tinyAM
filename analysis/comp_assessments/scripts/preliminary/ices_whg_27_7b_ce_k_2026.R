@@ -25,7 +25,7 @@ comparison_definitions <- list(ssb = list(status = "approximate",
   definition = "Source N with shared January weights and production maturity over ages 0–7+.",
   reason = "The production spawning fractions were not recovered; this is common-definition beginning-year mature biomass."))
 
-## Background ----
+## Background and comparisons ----
 background <- c(
   "### Celtic Sea whiting: preliminary comparison with the Official 2026 assessment", "",
   print_sources(source$assessment), "",
@@ -38,36 +38,20 @@ background <- c(
   "| Catch | Reported total numbers; early older-age discards were estimated by SAM. | Retain those reported counts with one estimated lognormal SD. | Composition and aggregate catch likelihoods and unknown landings fractions are not reproduced. |",
   "| Index | VAST Q4 density ages 0–2; a separate commercial biomass/LPUE index. | Fit VAST at an explicit Q4 midpoint 0.875; share q and SD across ages 1–2. | The commercial biomass index has no matching age composition and is omitted. No/km² is converted to thousand fish/km², preserving its area denominator. |",
   "| Biology | Annual January stock weights and fixed production maturity. | Retain these inputs; report common-definition beginning-year mature biomass. | Spawning timing is unresolved, so native SSB equivalence is not claimed. |",
-  "", "No missing observations or likelihood weights are manufactured. Package-default starts are tried first; a numerical failure permits one source N/F retry."
+  "", "No missing observations or likelihood weights are manufactured."
 )
 
 ## Model ----
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-  source("analysis/comp_assessments/R/source_start_parameters.R", local = TRUE)
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit_model <- function(start_par = NULL) tinyAM::fit_tam(
+  # Earlier fits from default and source-based starts both failed convergence checks.
+  fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
     N_settings = N_settings, R_settings = R_settings,
     F_settings = F_settings, M_settings = M_settings,
     catch_settings = catch_settings, index_settings = index_settings,
-    start_par = start_par, silent = silent)
-  fit <- fit_default_first(fit_model, retry_start = function() {
-    dat <- tinyAM::prepare_tam(data = obs, years = years, ages = ages,
-      N_settings = N_settings, R_settings = R_settings,
-      F_settings = F_settings, M_settings = M_settings,
-      catch_settings = catch_settings, index_settings = index_settings)
-    # Source F is shared at ages 6–7; use the block-start ages, not a pooled rate.
-    unblocked <- dat
-    unblocked$F_settings$age_breaks <- NULL
-    unblocked$F_settings$age_blocks <- factor(ages, levels = ages)
-    unblocked$F_settings$age_block_start <- ages
-    starts <- source_start_parameters(source, unblocked)
-    starts$log_f <- starts$log_f[, as.character(dat$F_settings$age_block_start), drop = FALSE]
-    colnames(starts$log_f) <- levels(dat$F_settings$age_blocks)
-    starts
-  }, attempt_file = file.path(.assessment_cache(source$assessment$assessment_id,
-    translation_tier, database = source), "initialization_attempts.rds"))
+    silent = silent
+  )
 }

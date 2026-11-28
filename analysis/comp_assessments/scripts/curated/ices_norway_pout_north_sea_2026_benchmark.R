@@ -208,7 +208,7 @@ dat <- tinyAM::prepare_tam(
     init = "exp"
   ), F_settings = list(process = "ar1", mu_form = ~ factor(age), mean_ages = 1:2), M_settings = list(
     process = "off",
-    mu_form = NULL, mu_supplied = ~M_assumption
+    mu_form = NULL, mu_supplied = ~ M_assumption
   ), catch_settings = list(sd_form = ~ 0 + sd_block),
   index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block)
 )
@@ -331,13 +331,8 @@ comparison_outputs <- rbind(
   comparison_outputs, comparison_f, common_fbar, common_biology
 )
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 3
-
-
-
 
 background <- c(
   "### North Sea Norway pout: official 2026 SESAM benchmark",
@@ -392,7 +387,7 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "iid", init = "free", sd_form = ~ 0 + N_sd_key),
     F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 1:2),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 0 + sd_block),
     index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block),
     silent = silent,

@@ -55,7 +55,7 @@ background <- c(
   "| Weights and maturity | Annual stock and catch weights; maturity varies by birth cohort. | Use annual stock weights and map maturity cohort to calendar year using cohort = year - age. | Age-12 weight and maturity represent the plus group because older single-age abundance is unavailable. |",
   "| SSB | The report supplies SSB and Fbar summaries; Fbar covers ages 5–12+. | Calculate SSB using tinyAM's fixed M surface and default spawning time. | The source's spawning-time and annual M adjustments are not fully available. |",
   "",
-  "Relative standard errors are retained in the database but are not applied in this fit. The fit uses package-default starting values first; one source-based retry is attempted only if numerical checks fail. Source estimates initialize parameters only and do not constrain tinyAM estimates."
+  "Relative standard errors are retained in the database but are not applied in this fit."
 )
 
 ## Model ----
@@ -63,39 +63,14 @@ fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-  fit_model <- function(...) do.call(tinyAM::fit_tam, c(
-    list(data = obs, years = years, ages = ages, silent = silent),
-    model_settings,
-    list(...)
-  ))
-  source_starts <- function() {
-    starts <- tinyAM::make_par(dat)
-    source_N <- .translation_start_surface(
-      source$outputs, "population", "numbers_at_age", years, ages, 1000
-    )
-    source_F <- .translation_start_surface(
-      source$outputs, "mortality", "fishing_mortality_at_age", years, ages
-    )
-    starts$log_r0 <- log(source_N[1L, 1L])
-    starts$log_n0 <- log(source_N[1L, -1L])
-    starts$log_r <- log(source_N[-1L, 1L])
-    starts$log_n <- log(source_N[-1L, -1L, drop = FALSE])
-    starts$log_f <- log(source_F)
-    index <- obs$index
-    n_at_age <- source_N[cbind(match(index$year, years), match(index$age, ages))]
-    q_start <- tapply(index$obs / n_at_age, as.character(index$q_key),
-      stats::median, na.rm = TRUE
-    )
-    starts$log_q[paste0("q_key", names(q_start))] <- log(q_start)
-    starts
-  }
-  fit <- fit_default_first(
-    fit_model,
-    retry_start = source_starts,
-    attempt_file = file.path(
-      .assessment_cache_root(translation_tier, database = source),
-      source$assessment$assessment_id[[1L]], "initialization_attempts.rds"
-    )
+  # An earlier default-start fit passed convergence checks. No source starts were tried.
+  fit <- tinyAM::fit_tam(
+    data = obs, years = years, ages = ages,
+    N_settings = model_settings$N_settings,
+    F_settings = model_settings$F_settings,
+    M_settings = model_settings$M_settings,
+    catch_settings = model_settings$catch_settings,
+    index_settings = model_settings$index_settings,
+    silent = silent
   )
 }

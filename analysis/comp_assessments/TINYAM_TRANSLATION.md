@@ -6,9 +6,20 @@ Canonical records, importers, source reviews, discovery registers, DATABASE_STRU
 
 Translations are registered in translations.csv and stored under scripts/curated/ or preliminary/. The curated set is inherited from main; preliminary scripts and alternatives require explicit selection. A successful fit does not promote a script. Default batches and plots select only curated entries.
 
+Organize runnable stock scripts into **Observations**, **Background and comparisons**,
+and **Model**. Use the shared observation converter where it supports the source data.
+Keep decisions about units, age ranges, fleet or sex pooling, and fit settings visible.
+Put the direct `fit_tam()` call under **Model** and guard it with `if (do_fit)`.
+Use **Source readiness** for a stock blocked by missing data.
+[Northern cod recipe](scripts/curated/dfo_cod_2j3kl_2025.R)
+
 Stock-specific model choices and inherited fitting notes are kept in [translation_notes/](translation_notes/README.md). Official source evidence belongs in SAIO, even when a downstream comparison revealed the issue. The registered recipe and its tier define current settings; transferred notes do not constitute a new fit or review.
 
-All local outputs, including dashboards and initialization logs, belong under results/<tier>/, with fits and checkpoints separated by SAIO revision in cache/<revision>/, never a shared output directory or SAIO source_cache/. Source evidence is maintained in SAIO; a recipe needing a native starting-value artifact uses a separately copied local source_cache file. Migrated legacy results retain their provenance and are not newly validated results.
+Keep exported results under `results/<tier>/` and fitted models and checkpoints
+in its `cache/<revision>/` folder. Retain historical initialization logs with
+the corresponding fits. Source evidence
+is maintained in SAIO. Migrated results retain their original provenance and
+validation status.
 
 ## Purpose
 
@@ -134,12 +145,11 @@ scripts should not duplicate converters or parse native source files. Keep
 source-import scripts separate; they are used when repairing the database,
 not on every model run. Keep these database-specific helpers analysis-local.
 
-Keep years, ages,
-survey selections, formulas, processes and initialization visible in the stock
-script. Guard all fitting with `if (do_fit)`, including any explicit warm-start
-call. The runner supplies `source`, `do_fit` and `silent` in an isolated
-environment; `fit = FALSE` must not run a preliminary fit. Fitted settings live
-in `fit$dat`, rather than a duplicate `result$settings` object.
+Keep years, ages, survey selections, formulas, processes, and deliberate
+initialization choices visible in the script. Use a direct `fit_tam()` call
+inside `if (do_fit)`. The runner supplies `source`, `do_fit`, and `silent` in
+an isolated environment. Fitting is disabled with `fit = FALSE`. The fitted
+settings are available in `fit$dat`.
 
 A useful directory structure is:
 
@@ -1292,20 +1302,19 @@ diagnostics for failed or non-converged attempts, identify the reason, and
 continue with other requested stocks. Report numerical convergence separately
 from biological plausibility and source-model agreement.
 
-Initialize new or revised fits with tinyAM's package-default starting values.
-Use explicit source-based starts only after numerical checks fail, and make at
-most one documented retry when suitable official estimates are available. Align
-starts to the model's year and age grids with the existing helpers; leave
-unavailable components at package defaults. Keep observations, formulas, and
-model settings identical between attempts. Starting values must not constrain
-the estimates, and poor agreement with the official assessment alone is not a
-reason to retry. Do not keep changing data or model structure merely to obtain
-convergence.
+Start new or revised recipes with tinyAM's package-default starting values and
+one direct fit call. Keep deliberately chosen starting values visible in the
+call and document why they were used. Record numerical failures with the run
+diagnostics. Preserve historical initialization diagnostics with the fits they
+describe.
 
-For the twelve new Pacific cases, preserve diagnostics from the default attempt
-and identify the final initialization strategy in the diagnostic notes and
-stock review. Preparation with fitting disabled must run neither attempt.
-Existing stock scripts retain their documented starting-value workflows.
+Investigate convergence problems separately from the registered recipe. If
+suitable official estimates are available, a documented manual investigation
+can compare a fit with aligned starting values against the default fit. Keep
+the observations, formulas, and model settings the same to isolate the effect
+of initialization. Leave unavailable components at package defaults and treat
+source estimates as initial guesses. Record the setup and result in the stock
+translation notes.
 
 For a converged fit, `run_assessment()` returns the fitted object, source
 reference, detailed differences, and summary in memory. The fit is cached only

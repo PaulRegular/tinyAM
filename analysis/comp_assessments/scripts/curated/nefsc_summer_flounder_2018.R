@@ -15,11 +15,8 @@ obs <- database_to_tam_obs(
   assumptions = source$assumptions
 )
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 7
-
 
 background <- c(
   "### Summer flounder: official 2018 ASAP assessment", "", print_sources(source$assessment),
@@ -47,9 +44,9 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "iid", init = "exp"),
     F_settings = list(process = "ar1", mu_form = ~ factor(age), mean_ages = 4),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-    catch_settings = list(sd_form = ~1),
-    index_settings = list(q_form = ~ 0 + q_key, sd_form = ~1),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
+    catch_settings = list(sd_form = ~ 1),
+    index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 1),
     silent = silent
   )
 }

@@ -22,7 +22,7 @@ comparison_definitions <- list(ssb = list(
   definition = "Common-definition mature biomass: source N with shared stock weights and female maturity ogives over ages 4–16+.",
   reason = "The separate official SSB-weight surface, sex convention and spawning-time definition are not fully recoverable; this is not a direct comparison with native female SSB."))
 
-## Background ----
+## Background and comparisons ----
 background <- c(
   "### Icelandic Atlantic wolffish: preliminary comparison with the Official 2026 assessment", "",
   print_sources(source$assessment), "",
@@ -37,28 +37,20 @@ background <- c(
   "| Index | Spring and autumn age-specific indices on an unresolved native scale. | Retain both surveys, survey-age q, survey-specific SD, and source timing approximations 0.17 and 0.83. | Physical multipliers and exact source likelihood weights remain unknown. The published 2011 autumn row is retained with its source qualification. |",
   "| Weights | Annual stock and catch weights; the separate SSB-weight export is empty. | Use recorded stock weights, converting g/fish to kg/fish. | Missing SSB weights are not invented or replaced in SAIO. |",
   "| Maturity and SSB | Female maturity ogives; native SSB is reported as mature female biomass. | Use the annual ogives and compare a labelled common-definition mature biomass from source N and the same translated biology. | Sex convention, missing SSB weights and unresolved spawning timing prevent claiming native SSB equivalence. Native SSB remains available separately. |",
-  "", "The source provides N and F at age without age-specific uncertainty. The 2026 forecast is outside the comparison period. Starts use package defaults; numerical failure permits one aligned source N/F retry."
+  "", "The source provides N and F at age without age-specific uncertainty. The 2026 forecast is outside the comparison period."
 )
 
 ## Model ----
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-  source("analysis/comp_assessments/R/source_start_parameters.R", local = TRUE)
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit_model <- function(start_par = NULL) tinyAM::fit_tam(
+  # An earlier default-start fit passed convergence checks. No source starts were tried.
+  fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
     N_settings = N_settings, R_settings = R_settings,
     F_settings = F_settings, M_settings = M_settings,
     catch_settings = catch_settings, index_settings = index_settings,
-    start_par = start_par, silent = silent)
-  fit <- fit_default_first(fit_model, retry_start = function() {
-    dat <- tinyAM::prepare_tam(data = obs, years = years, ages = ages,
-      N_settings = N_settings, R_settings = R_settings,
-      F_settings = F_settings, M_settings = M_settings,
-      catch_settings = catch_settings, index_settings = index_settings)
-    source_start_parameters(source, dat)
-  }, attempt_file = file.path(.assessment_cache(source$assessment$assessment_id,
-    translation_tier, database = source), "initialization_attempts.rds"))
+    silent = silent
+  )
 }

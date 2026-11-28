@@ -1,5 +1,3 @@
-source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-
 ## Observations ----
 years <- 1980:2025
 ages <- 1:7
@@ -52,6 +50,7 @@ if (anyNA(f_index) || anyNA(m_index)) {
 }
 obs$maturity$spawn_time <- (fraction_f$value[f_index] + fraction_m$value[m_index]) / 2
 
+## Background and comparisons ----
 age_plus_group <- 7L
 comparison_aggregates <- c("abundance", "biomass", "ssb")
 comparison_definitions <- list(
@@ -77,7 +76,6 @@ comparison_definitions <- list(
   )
 )
 
-## Model ----
 background <- c(
   "### Celtic Sea cod: official 2026 ICES SAM assessment",
   "",
@@ -98,7 +96,13 @@ background <- c(
   "The source report and native SAM fit object are cached locally. The stock-annex PDF was attempted but returned HTTP 401; the final SAM object supplies the fitted settings and numerical inputs. The package-default fit was attempted first. Its optimizer failed with an NA/NaN gradient; one retry initialized N, recruitment and F states from aligned official estimates. That retry returned false convergence (code 1), so no dashboard is available yet."
 )
 
-fit_model <- function(...) tinyAM::fit_tam(
+## Model ----
+fit <- NULL
+if (do_fit) {
+  fit_stage <- "fit"
+  fit_started <- Sys.time()
+  # Earlier fits from default and source-based starts both failed convergence checks.
+  fit <- tinyAM::fit_tam(
     data = obs,
     years = years,
     ages = ages,
@@ -108,47 +112,6 @@ fit_model <- function(...) tinyAM::fit_tam(
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
     catch_settings = list(sd_form = ~0 + obs_sd_group),
     index_settings = list(q_form = ~0 + q_key, sd_form = ~1),
-    silent = silent,
-    ...
-  )
-
-fit_start <- function() {
-  model_dat <- tinyAM::prepare_tam(
-    data = obs,
-    years = years,
-    ages = ages,
-    N_settings = list(process = "iid", init = "exp"),
-    R_settings = list(process = "rw", mu_form = NULL),
-    F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 2:5),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-    catch_settings = list(sd_form = ~0 + obs_sd_group),
-    index_settings = list(q_form = ~0 + q_key, sd_form = ~1)
-  )
-  source_N <- .translation_start_surface(
-    source$outputs, "population", "numbers_at_age", years, ages
-  )
-  source_F <- .translation_start_surface(
-    source$outputs, "mortality", "fishing_mortality_at_age", years, ages
-  )
-  start <- tinyAM::make_par(model_dat)
-  start$log_r0 <- log(source_N[1L, 1L])
-  start$log_r <- log(source_N[match(names(start$log_r), rownames(source_N)), 1L])
-  start$log_n <- log(source_N[rownames(start$log_n), colnames(start$log_n), drop = FALSE])
-  start$log_f <- log(source_F[rownames(start$log_f), colnames(start$log_f), drop = FALSE])
-  start
-}
-
-fit <- NULL
-if (do_fit) {
-  fit_stage <- "fit"
-  fit_started <- Sys.time()
-  fit <- fit_default_first(
-    fit_model,
-    retry_start = fit_start,
-    attempt_file = file.path(
-      .assessment_cache_root(translation_tier, database = source),
-      source$assessment$assessment_id[[1]],
-      "initialization_attempts.rds"
-    )
+    silent = silent
   )
 }

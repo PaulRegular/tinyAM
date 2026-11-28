@@ -1,32 +1,22 @@
-pkgload::load_all(".", quiet = TRUE)
+source("analysis/comp_assessments/tests/helper_stock.R")
 source("analysis/comp_assessments/R/run_assessment.R")
 
 database <- read_database()
 source_before <- read_assessment("nefsc_white_hake_2025", database)
 result <- run_assessment("nefsc_white_hake_2025", database, fit = FALSE, silent = TRUE)
 obs <- result$obs
-prepared <- .assessment_stock(source_before, do_fit = FALSE, silent = TRUE)
-stopifnot(is.null(prepared$error))
-settings <- prepared$env$model_settings
-dat <- do.call(tinyAM::prepare_tam, c(
-  list(data = obs, years = 1963:2024, ages = 1:9), settings
-))
-starts <- prepared$env$source_starts()
-reported_r <- subset(source_before$outputs, measure == "recruitment")
-reported_r <- as.numeric(reported_r$value[match(1963:2024, reported_r$year)])
+prepared <- .test_stock(source_before)
+settings <- prepared$settings
+dat <- prepared$dat
 stopifnot(
   identical(all.vars(settings$R_settings$mu_form), character()),
   identical(settings$R_settings$process, "iid"),
   !any(grepl("sr_alpha|sr_beta", names(tinyAM::make_par(dat)))),
-  isTRUE(all.equal(unname(exp(starts$log_r0)), reported_r[1L])),
-  isTRUE(all.equal(unname(exp(starts$log_r)), reported_r[-1L])),
   !"sd_supplied" %in% names(settings$index_settings),
-  is.null(prepared$env$fit)
+  is.null(prepared$fit),
+  is.null(prepared$warm_call),
+  !"start_par" %in% names(prepared$fit_call)
 )
-prepared$env$source$outputs$unit[
-  prepared$env$source$outputs$measure == "recruitment"
-] <- "fish"
-testthat::expect_error(prepared$env$source_starts(), "thousand fish")
 
 reported_ssb <- subset(source_before$outputs, measure == "SSB")
 reported_ssb <- as.numeric(reported_ssb$value[match(1963:2024, reported_ssb$year)])
@@ -37,8 +27,8 @@ template <- list(dat = dat,
   obs_pred = list(), fixed_par = data.frame(), random_par = list())
 ref <- database_to_tam_ref("nefsc_white_hake_2025", source_before$outputs,
   template = template, age_plus_group = 9,
-  comparison_aggregates = prepared$env$comparison_aggregates,
-  comparison_definitions = prepared$env$comparison_definitions)
+  comparison_aggregates = prepared$comparison_aggregates,
+  comparison_definitions = prepared$comparison_definitions)
 ssb_comparison <- subset(.assessment_percent_differences(ref), metric == "ssb")
 stopifnot(
   nrow(ssb_comparison) == 62L,

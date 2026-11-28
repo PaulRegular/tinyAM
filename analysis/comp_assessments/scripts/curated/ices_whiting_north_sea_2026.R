@@ -34,7 +34,6 @@ obs$index$q_key <- interaction(obs$index$survey, obs$index$q_block,
   drop = TRUE, lex.order = TRUE
 )
 
-
 source_N <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages, 1)
 source_F <- .translation_start_surface(source$outputs, "mortality", "fishing_mortality_at_age", years, ages)
 source_M <- .translation_start_surface(source$outputs, "mortality", "natural_mortality_at_age", years, ages)
@@ -61,12 +60,8 @@ start_par <- list(
   log_q = q_start
 )
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 8
-
-
 
 background <- c(
   "### North Sea whiting: official 2026 SAM assessment",
@@ -106,9 +101,9 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "iid", init = "latent"),
     F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 2:5),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-    catch_settings = list(sd_form = ~1),
-    index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + survey, sd_supplied = ~relative_sd),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
+    catch_settings = list(sd_form = ~ 1),
+    index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + survey, sd_supplied = ~ relative_sd),
     silent = silent,
     start_par = start_par
   )
