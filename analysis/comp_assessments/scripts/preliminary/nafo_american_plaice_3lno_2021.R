@@ -27,11 +27,11 @@ obs <- database_to_tam_obs(
 )
 obs$index$q_key <- factor(paste(obs$index$survey, obs$index$age, sep = "_"))
 
+## Background and comparisons ----
 age_plus_group <- 15L
 comparison_aggregates <- character()
 comparison_outputs <- source$outputs[0, , drop = FALSE]
 
-## Model ----
 
 N_settings <- list(process = "off", init = "free")
 R_settings <- list(process = "rw", mu_form = NULL)
@@ -61,24 +61,17 @@ background <- c(
   "The 2021 source warns that its absolute population estimates are unreliable. A fit or trend comparison would not validate absolute stock size. The 2026 interim-monitoring record remains a separate current record and is not a model-fitting target."
 )
 
+## Model ----
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-  fit_model <- function(start_par = NULL) tinyAM::fit_tam(
+  fit_stage <- "fit"
+  fit_started <- Sys.time()
+  # An earlier default-start fit passed convergence checks. No source starts were tried.
+  fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
     N_settings = N_settings, R_settings = R_settings,
     F_settings = F_settings, M_settings = M_settings,
     catch_settings = catch_settings, index_settings = index_settings,
-    start_par = start_par, silent = silent
-  )
-  fit <- fit_default_first(
-    fit_model,
-    retry_start = function() {
-      cli::cli_abort("The 2021 report does not provide aligned annual N-at-age or F-at-age surfaces for a source-based retry.")
-    },
-    attempt_file = file.path(
-      .assessment_cache(assessment_id, translation_tier, database = source),
-      "initialization_attempts.rds"
-    )
+    silent = silent
   )
 }

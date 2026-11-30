@@ -38,6 +38,7 @@ dat <- tinyAM::prepare_tam(
   index_settings = index_settings
 )
 
+## Background and comparisons ----
 comparison_aggregates <- "ssb"
 comparison_definitions <- list(
   F_bar = list(
@@ -66,84 +67,26 @@ background <- c(
   "| Biology and SSB | Annual stock/catch/landings/discard weights, fixed maturity, and start-of-year SSB timing. | Use the archived biology surfaces and zero pre-spawning mortality. | No biological surfaces are substituted. |",
   "| Comparison outputs | SAG reports recruitment, SSB and Fbar, with 95% intervals. | Compare age-1 recruitment and start-of-year SSB; show Fbar as non-equivalent. | Official N-at-age, F-at-age and total abundance are unavailable. The local pinned SAM refit did not reproduce the published SAG estimates, so its state estimates are not reported as official. |",
   "",
-  "The fit first uses package-default starting values. If numerical checks fail, one retry uses N, F, and survey-q values from the cached local refit of the pinned SAM model as starting values only; tinyAM estimates all parameters freely. That local refit does not reproduce SAG's published aggregate estimates and is not treated as an official output source. Catch data and model inputs come from the public SAM archive; annual catch-at-age totals agree with SAG catches to rounding. Fbar is retained as an FYI comparison only: ICES reports an unweighted ages 3-6 mean, while tinyAM reports abundance-weighted F. The archive configuration also says fbarRange=3 7, so the published reporting definition is kept and the discrepancy is noted in the source review."
+  "A previous retry used N, F and survey q from a local refit of the pinned SAM model as starting values. The local SAM refit does not reproduce SAG's published aggregate estimates and is not treated as an official output source. Catch data and model inputs come from the public SAM archive; annual catch-at-age totals agree with SAG catches to rounding. Fbar is retained as an FYI comparison only: ICES reports an unweighted ages 3-6 mean, while tinyAM reports abundance-weighted F. The archive configuration also says fbarRange=3 7, so the published reporting definition is kept and the discrepancy is noted in the source review."
 )
 
+## Model ----
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit_model <- function(start_par = NULL) {
-    tinyAM::fit_tam(
-      data = obs,
-      years = years,
-      ages = ages,
-      N_settings = N_settings,
-      R_settings = R_settings,
-      F_settings = F_settings,
-      M_settings = M_settings,
-      catch_settings = catch_settings,
-      index_settings = index_settings,
-      silent = silent,
-      start_par = start_par
-    )
-  }
-  retry_start <- function() {
-    source_fit_file <- file.path(
-      file.path("analysis", "comp_assessments", "source_cache", "ices_plaice_7d_2026"),
-      "fit_local_locked.RData"
-    )
-    if (!file.exists(source_fit_file)) {
-      cli::cli_abort("The cached, pinned SAM refit needed for the one retry is unavailable.")
-    }
-    source_fit_env <- new.env(parent = emptyenv())
-    suppressWarnings(load(source_fit_file, envir = source_fit_env))
-    source_fit <- source_fit_env[["fit"]]
-    if (is.null(source_fit) || !is.list(source_fit[["pl"]])) {
-      cli::cli_abort("The cached SAM refit does not contain fitted process states.")
-    }
-
-    log_N <- t(source_fit[["pl"]][["logN"]])
-    log_F <- t(source_fit[["pl"]][["logF"]])
-    if (!identical(dim(log_N), c(length(years), length(ages))) ||
-      !identical(dim(log_F), c(length(years), length(ages) - 1L)) ||
-      !identical(as.integer(source_fit[["data"]][["years"]]), years)) {
-      cli::cli_abort("The cached SAM N/F state surfaces do not align with this translation.")
-    }
-    log_F <- cbind(log_F, log_F[, ncol(log_F)])
-
-    starts <- tinyAM::make_par(dat)
-    starts[["log_r0"]] <- log_N[1L, 1L]
-    starts[["log_r"]] <- log_N[-1L, 1L]
-    starts[["log_n"]] <- log_N[-1L, -1L, drop = FALSE]
-    starts[["log_f"]] <- log_F
-
-    index <- obs$index
-    n_at_index <- exp(log_N[cbind(
-      match(index$year, years),
-      match(index$age, ages)
-    )])
-    q_start <- tapply(
-      index$obs / n_at_index,
-      as.character(index$q_key),
-      stats::median,
-      na.rm = TRUE
-    )
-    names(q_start) <- paste0("q_key", names(q_start))
-    if (!setequal(names(q_start), names(starts[["log_q"]])) ||
-      any(!is.finite(q_start)) || any(q_start <= 0)) {
-      cli::cli_abort("Could not align positive survey-q starting values to the fitted groups.")
-    }
-    starts[["log_q"]][names(q_start)] <- log(q_start)
-    starts
-  }
-  fit <- fit_default_first(
-    fit_model,
-    retry_start = retry_start,
-    attempt_file = file.path(
-      file.path(.assessment_cache_root(translation_tier, database = source), "ices_plaice_english_channel_7d_2026"),
-      "initialization_attempts.rds"
-    )
+  # An earlier default-start fit failed convergence checks.
+  # A retry with starts from the local SAM refit passed.
+  fit <- tinyAM::fit_tam(
+    data = obs,
+    years = years,
+    ages = ages,
+    N_settings = N_settings,
+    R_settings = R_settings,
+    F_settings = F_settings,
+    M_settings = M_settings,
+    catch_settings = catch_settings,
+    index_settings = index_settings,
+    silent = silent
   )
 }

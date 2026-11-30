@@ -1,5 +1,3 @@
-source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-
 ## Observations ----
 years <- 1982:2025
 ages <- 1:11
@@ -53,7 +51,7 @@ obs$index$sd_block <- ifelse(
 )
 obs$maturity$spawn_time <- 0
 
-## Model and comparison ----
+## Background and comparisons ----
 age_plus_group <- 11L
 N_settings <- list(process = "iid", init = "exp")
 R_settings <- list(process = "rw", mu_form = NULL)
@@ -164,43 +162,17 @@ background <- c(
   "The survey-index scale is unresolved, so the reported index values are not rescaled. Stock weights for 1982–2003 are reconstructed in the source report. The comparison retains published aggregate SSB and uses a common biological calculation for SSB-at-age; canonical Table 17.19 values remain unchanged."
 )
 
+## Model ----
 fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit_model <- function(start_par = NULL) {
-    arguments <- c(
-      list(data = obs, years = years, ages = ages),
-      list(
-        N_settings = N_settings, R_settings = R_settings,
-        F_settings = F_settings, M_settings = M_settings,
-        catch_settings = catch_settings, index_settings = index_settings,
-        silent = silent
-      )
-    )
-    if (!is.null(start_par)) arguments$start_par <- start_par
-    do.call(tinyAM::fit_tam, arguments)
-  }
-  retry_start <- function() {
-    source_N <- .translation_start_surface(
-      source$outputs, "population", "numbers_at_age", years, ages
-    )
-    source_F <- .translation_start_surface(
-      source$outputs, "mortality", "fishing_mortality_at_age", years, ages
-    )
-    start_par <- tinyAM::make_par(dat)
-    start_par$log_r0 <- log(source_N[1L, 1L])
-    start_par$log_r <- log(source_N[-1L, 1L])
-    start_par$log_n <- log(source_N[-1L, -1L, drop = FALSE])
-    start_par$log_f <- log(source_F)
-    start_par
-  }
-  fit <- fit_default_first(
-    fit_model,
-    retry_start = retry_start,
-    attempt_file = file.path(
-      .assessment_cache_root(translation_tier, database = source),
-      assessment_id, "initialization_attempts.rds"
-    )
+  # Earlier fits from default and source-based starts both failed convergence checks.
+  fit <- tinyAM::fit_tam(
+    data = obs, years = years, ages = ages,
+    N_settings = N_settings, R_settings = R_settings,
+    F_settings = F_settings, M_settings = M_settings,
+    catch_settings = catch_settings, index_settings = index_settings,
+    silent = silent
   )
 }

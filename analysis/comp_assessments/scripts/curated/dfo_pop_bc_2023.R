@@ -1,4 +1,4 @@
-## Comparison readiness ----
+## Source readiness ----
 background <- c(
   "### British Columbia Pacific ocean perch: official 2023 assessment", "",
   print_sources(source$assessment), "",

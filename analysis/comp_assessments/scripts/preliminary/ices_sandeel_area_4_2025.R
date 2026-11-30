@@ -108,32 +108,25 @@ background <- c(
   "| Observation errors | Separate q/SD by survey era and source age; survey SDs estimated with a 0.3 lower-bound penalty. Catch log-SDs profiled by age group and season. | Four q and index-SD groups; catch SDs estimated for ages 1-2 and 3-4+. | The survey floor and profiled seasonal catch SD construction are not reproduced. Boundary estimates at 0.3 are not treated as known errors. |",
   "| Catch and yield | Seasonal positive age-count likelihood, age 0 excluded. Zero-coded counts can coexist with positive total landings. Native Yield sums predictions only at positive-observation cells. | Sum seasonal age counts and convert million to thousand fish. Catch reporting uses observed-catch-weighted seasonal weights, or duration means for zero cells. | Do not equate zero-coded age arrays to zero landings. Biomass observations are left missing in those years unless SAG also reports zero. Unrestricted tinyAM yield is not the native conditional Yield. |",
   "| Comparisons | January adults, July recruitment, annual F and native aggregates. | Same-year January N1 recruitment and January ages 1-4+ common-definition aggregates. | No cohort-year shift is applied to outputs. Derived sums have no invented uncertainty; terminal F percent differences are unavailable for official zero F. |",
-  "", "This is a limited annual approximation. Native data files, exact zero-catch flags and the fitted object are missing. The source fit has 50 parameters; tinyAM does not reproduce its likelihood. Defaults are tried first, with one aligned source-start retry only after numerical failure."
+  "", "This is a limited annual approximation. Native data files, exact zero-catch flags and the fitted object are missing. The source fit has 50 parameters; tinyAM does not reproduce its likelihood."
 )
 
 ## Model ----
-fit_model <- function(...) tinyAM::fit_tam(
-  data = obs, years = years, ages = ages,
-  N_settings = list(process = "off", init = "free"),
-  R_settings = list(process = "iid", mu_form = ~1),
-  F_settings = list(process = "rw", mu_form = NULL, mean_ages = 1:2),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-  catch_settings = list(sd_form = ~0 + catch_sd_group),
-  index_settings = list(q_form = ~0 + q_group, sd_form = ~0 + sd_group),
-  silent = silent, ...)
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit <- fit_default_first(fit_model, retry_start = function() {
-    n <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages)
-    f <- .translation_surface(comparison_outputs[comparison_outputs$measure == "fishing_mortality_at_age", ], years, ages, "Official annual F")
-    log_f <- matrix(0, length(years), length(ages), dimnames = list(year = years, age = ages))
-    positive <- is.finite(f$obs) & f$obs > 0
-    log_f[cbind(match(f$year[positive], years), match(f$age[positive], ages))] <- log(f$obs[positive])
-    list(log_r0 = log(n[1L, 1L]), log_r = log(n[-1L, 1L]), log_n0 = log(n[1L, -1L]), log_f = log_f)
-  }, attempt_file = file.path(.assessment_cache_root(translation_tier, database = source), assessment_id, "initialization_attempts.rds"))
+  # Earlier fits from default and source-based starts both failed convergence checks.
+  fit <- tinyAM::fit_tam(
+    data = obs, years = years, ages = ages,
+    N_settings = list(process = "off", init = "free"),
+    R_settings = list(process = "iid", mu_form = ~1),
+    F_settings = list(process = "rw", mu_form = NULL, mean_ages = 1:2),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
+    catch_settings = list(sd_form = ~0 + catch_sd_group),
+    index_settings = list(q_form = ~0 + q_group, sd_form = ~0 + sd_group),
+    silent = silent
+  )
   if (any(!is.finite(fit$pop$ssb$upr))) {
     note <- "Exploratory result: SSB has non-finite upper uncertainty limits. Numerical convergence alone does not establish a usable abundance scale."
     cli::cli_warn(note)

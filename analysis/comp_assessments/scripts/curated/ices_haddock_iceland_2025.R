@@ -9,12 +9,8 @@ obs <- database_to_tam_obs(
   assumptions = source$assumptions
 )
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 12
-
-
 
 background <- c(
   "### Icelandic haddock: 2025 benchmark assessment", "", print_sources(source$assessment),
@@ -38,7 +34,6 @@ background <- c(
   "The official reference biomass is defined by fish length (45 cm and larger). This cannot be reconstructed exactly from the available age-based tinyAM inputs and is not used as a directly comparable total-biomass metric."
 )
 
-
 ## Model ----
 fit <- NULL
 if (do_fit) {
@@ -50,8 +45,8 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "iid", init = "free"),
     F_settings = list(process = "cor_rw", mu_form = NULL),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-    catch_settings = list(sd_form = ~1),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
+    catch_settings = list(sd_form = ~ 1),
     index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + survey),
     silent = silent
   )

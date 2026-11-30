@@ -22,19 +22,17 @@ obs$index$q_key <- interaction(obs$index$survey, q_age,
   drop = TRUE, sep = "."
 )
 
-
 dat <- tinyAM::prepare_tam(
   data = obs, years = years, ages = ages, N_settings = list(
     process = "iid",
     init = "exp"
   ), F_settings = list(process = "rw", mu_form = NULL, mean_ages = 3:5), M_settings = list(
     process = "off",
-    mu_form = NULL, mu_supplied = ~M_assumption
-  ), catch_settings = list(sd_form = ~1),
+    mu_form = NULL, mu_supplied = ~ M_assumption
+  ), catch_settings = list(sd_form = ~ 1),
   index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block)
 )
 start_par <- tinyAM::make_par(dat)
-
 
 source_N <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages, 1000)
 source_F <- .translation_start_surface(source$outputs, "mortality", "fishing_mortality_at_age", years, ages)
@@ -52,11 +50,8 @@ q_start <- tapply(index$obs / n_at_age, as.character(index$q_key),
 names(q_start) <- paste0("q_key", names(q_start))
 start_par$log_q[names(q_start)] <- log(q_start)
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 8
-
 
 background <- c(
   "### Baltic sprat: official 2026 SAM assessment", "", print_sources(source$assessment),
@@ -84,8 +79,8 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "iid", init = "exp"),
     F_settings = list(process = "rw", mu_form = NULL, mean_ages = 3:5),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-    catch_settings = list(sd_form = ~1),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
+    catch_settings = list(sd_form = ~ 1),
     index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block),
     silent = silent,
     start_par = start_par

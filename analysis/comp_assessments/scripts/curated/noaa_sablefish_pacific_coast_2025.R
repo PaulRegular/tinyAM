@@ -1,4 +1,4 @@
-## Source observations and biology ----
+## Observations ----
 years <- 1983:2024
 ages <- 0:30
 fleets <- c("Trawl", "Hook-and-line", "Pot",
@@ -23,7 +23,11 @@ weight_at <- function(year, age, sex, fleet, measure) {
   sex <- rep_len(sex, length(age))
   lookup <- function(sex) weights$value[match(
     paste(weight_year, fleet, measure, pmin(age, max(ages)), sex), weight_key)]
-  value <- ifelse(sex == "combined", (lookup("female") + lookup("male")) / 2, lookup(sex))
+  value <- ifelse(
+    sex == "combined",
+    (lookup("female") + lookup("male")) / 2,
+    lookup(sex)
+  )
   if (any(!is.finite(value) | value < 0)) {
     cli::cli_abort("Sablefish source weights do not cover the requested cells.")
   }
@@ -37,14 +41,14 @@ age_share <- function(type, stream, year) {
     stream_name %in% stream, ]
   x <- x[x$sex_code == if (any(x$sex_code == "3")) "3" else "0", ]
   if (!nrow(x) || sum(x$value) <= 0) return(NULL)
-  sample <- sub("-(female|male|combined)$", "", x$observation_id)
-  stopifnot(length(unique(sample)) == 1L, !anyDuplicated(paste(x$age, x$sex)),
+  sample_id <- sub("-(female|male|combined)$", "", x$observation_id)
+  stopifnot(length(unique(sample_id)) == 1L, !anyDuplicated(paste(x$age, x$sex)),
     all(is.finite(x$value) & x$value >= 0))
   x$share <- x$value / sum(x$value)
   x
 }
 
-## Separate retained and dead-discard catches ----
+# Separate retained and dead-discard catches.
 catch <- expand.grid(year = years, age = ages, fleet = fleets, KEEP.OUT.ATTRS = FALSE,
   stringsAsFactors = FALSE)
 catch$obs <- NA_real_
@@ -65,7 +69,7 @@ for (i in seq_len(nrow(catch_totals))) {
   share <- age_share("catch", total$fleet, total$year)
   if (is.null(share)) next
   w <- weight_at(total$year, share$age, share$sex, total$fleet, "catch_weight_at_age")
-  numbers <- total$value * share$share / sum(share$share * w)
+  numbers <- .translation_numbers_from_biomass(total$value, share$share, w)
   annual <- aggregate(cbind(numbers, tonnes = numbers * w) ~ age,
     data.frame(age = pmin(share$age, max(ages)), numbers = numbers, w = w), sum)
   rows <- catch$year == total$year & catch$fleet == total$fleet
@@ -119,7 +123,7 @@ pot_groups <- rbind(
   c("0", "late 1", "late 2", "tail"))
 catch$discard_group[pot_discard] <- pot_groups[cbind(pot_period, catch$F_age[pot_discard] + 1L)]
 
-## Survey biomass expanded with observed age compositions ----
+# Expand survey biomass using the observed age compositions.
 totals <- subset(inputs, type == "index" & measure == "total_biomass" &
   survey %in% surveys & year %in% years)
 stopifnot(!anyDuplicated(paste(totals$survey, totals$year)),
@@ -132,7 +136,7 @@ for (i in seq_len(nrow(totals))) {
   share <- age_share("index", total$survey, total$year)
   if (is.null(share)) next
   w <- weight_at(total$year, share$age, share$sex, total$survey, "weight_at_age")
-  numbers <- total$value * share$share / sum(share$share * w)
+  numbers <- .translation_numbers_from_biomass(total$value, share$share, w)
   rows <- aggregate(obs ~ age,
     data.frame(age = pmin(share$age, max(ages)), obs = numbers), sum)
   index_rows[[i]] <- transform(rows, year = total$year, survey = total$survey,
@@ -140,15 +144,21 @@ for (i in seq_len(nrow(totals))) {
   index_reconstruction$reconstructed_biomass_index[i] <- sum(numbers * w)
 }
 index <- do.call(rbind, index_rows)
-index$q_age <- with(index, ifelse(survey == "Early Triennial survey",
-  ifelse(age %in% 1:3, 1, pmin(age, 5)), ifelse(survey == "Late Triennial survey",
-  pmin(age, 8), ifelse(survey == "NWFSC Slope Survey", pmin(age, 6), pmin(age, 2)))))
+index$q_age <- with(index, ifelse(
+  survey == "Early Triennial survey",
+  ifelse(age %in% 1:3, 1, pmin(age, 5)),
+  ifelse(
+    survey == "Late Triennial survey",
+    pmin(age, 8),
+    ifelse(survey == "NWFSC Slope Survey", pmin(age, 6), pmin(age, 2))
+  )
+))
 index$slope_age <- pmin(index$age, 4)
 index$slope_tail <- pmin(pmax(index$age - 4, 0), 2)
 index$wcgbts_order <- factor(index$age, levels = c(0L, 2:30, 1L),
   labels = c("0", rep("2+", 29), "1"))
 
-## Pooled stock biology and official reference ----
+# Pool stock biology across sexes.
 biology <- expand.grid(year = years, age = ages, KEEP.OUT.ATTRS = FALSE)
 biology$weight <- with(biology, weight_at(year, age, "combined",
   "beginning-season population", "start_weight_at_age"))
@@ -164,6 +174,7 @@ obs <- tinyAM::as_tam_data(list(catch = catch, index = index,
     spawn_time = 0),
   pop_covariates = transform(biology[c("year", "age")], M_prior_group = factor("stock"))))
 
+## Background and comparisons ----
 age_plus_group <- max(ages)
 source("analysis/comp_assessments/R/pool_source_states.R", local = TRUE)
 source_history <- subset(source$outputs, year %in% years)
@@ -185,7 +196,6 @@ comparison_definitions <- list(
   F = list(status = "approximate", reason = "Fleet F summed, then N-weighted across sexes and terminal ages."),
   ssb = list(status = "approximate", reason = "Female mature mass weighted by an assumed 1:1 sex ratio."))
 
-## Background ----
 background <- c(
   "### Assessment and translation", "",
   print_sources(source$assessment), "",
@@ -233,26 +243,28 @@ if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
   fit <- tinyAM::fit_tam(
-    data = obs, years = years, ages = ages,
+    data = obs,
+    years = years,
+    ages = ages,
     N_settings = list(process = "iid", init = "exp"),
-    R_settings = list(process = "iid", mu_form = ~1),
+    R_settings = list(process = "iid", mu_form = ~ 1),
     F_settings = list(process = "off", mean_ages = 3:15, age_breaks = F_breaks,
-      mu_form = ~0 + ar1(year, by = fleet) +
+      mu_form = ~ 0 + ar1(year, by = fleet) +
         fixed_gear_young + fixed_gear_rise + fixed_gear_decline + fixed_gear_shift +
         for_fleet("Trawl", ~ logistic(F_age, by = retained_period) + trawl_tail) +
-        for_fleet("Hook-and-line", ~1) +
-        for_fleet("Pot", ~1) +
+        for_fleet("Hook-and-line", ~ 1) +
+        for_fleet("Pot", ~ 1) +
         for_fleet("Trawl discard", ~ normal(trawl_discard_age) + discard_young_2011 + discard_young_2019) +
         for_fleet("Hook-and-line discard", ~ factor(discard_group)) +
         for_fleet("Pot discard", ~ factor(discard_group))),
     M_settings = list(process = "off", mu_supplied = ~ I(exp(-2.63061660)),
-      mu_form = ~0 + iid(M_prior_group, sd = 0.19036084)),
-    catch_settings = list(sd_form = ~0 + fleet),
-    index_settings = list(sd_form = ~0 + survey, q_form = ~0 +
-      for_survey("Early Triennial survey", ~0 + factor(q_age)) +
+      mu_form = ~ 0 + iid(M_prior_group, sd = 0.19036084)),
+    catch_settings = list(sd_form = ~ 0 + fleet),
+    index_settings = list(sd_form = ~ 0 + survey, q_form = ~ 0 +
+      for_survey("Early Triennial survey", ~ 0 + factor(q_age)) +
       for_survey("Late Triennial survey", ~ double_logistic(q_age)) +
-      for_survey("NWFSC Slope Survey", ~logistic(slope_age) + slope_tail) +
-      for_survey("WCGBTS", ~mono(wcgbts_order))),
+      for_survey("NWFSC Slope Survey", ~ logistic(slope_age) + slope_tail) +
+      for_survey("WCGBTS", ~ mono(wcgbts_order))),
     silent = silent
   )
   # Show the native annual catch total even where catch-at-age is absent.

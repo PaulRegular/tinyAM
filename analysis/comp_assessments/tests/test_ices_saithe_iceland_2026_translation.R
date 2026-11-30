@@ -36,34 +36,9 @@ stopifnot(
   identical(dat$M_settings$process, "off"),
   identical(paste(deparse(dat$index_settings$q_form), collapse = ""), "~0 + q_block"),
   is.null(translated$fit),
-  is.function(translated$fit_model),
-  is.function(translated$fit_start),
-  "start_par" %in% names(translated$fit_call),
-  identical(as.character(translated$fit_call$start_par), "start_par"),
+  is.null(translated$warm_call),
+  !"start_par" %in% names(translated$fit_call),
   identical(original_inputs, source_data$inputs)
 )
 
-source_start <- translated$fit_start()
-source_N <- .translation_start_surface(
-  source_data$outputs, "population", "numbers_at_age", translated$years, translated$ages
-)
-source_F <- .translation_start_surface(
-  source_data$outputs, "mortality", "fishing_mortality_at_age", 1980:2025, translated$ages
-)
-positive_F <- is.finite(source_F) & source_F > 0
-stopifnot(
-  all(is.finite(source_start$log_n0)),
-  all(is.finite(source_start$log_r)),
-  all(is.finite(source_start$log_n)),
-  all(is.finite(source_start$log_f)),
-  isTRUE(all.equal(unname(source_start$log_r0), log(source_N[1L, 1L]))),
-  isTRUE(all.equal(unname(source_start$log_n0), unname(log(source_N[1L, -1L])))),
-  isTRUE(all.equal(unname(source_start$log_r), unname(log(source_N[-1L, 1L])))),
-  isTRUE(all.equal(unname(source_start$log_n), unname(log(source_N[-1L, -1L, drop = FALSE])))),
-  isTRUE(all.equal(
-    unname(source_start$log_f[as.character(1980:2025), , drop = FALSE][positive_F]),
-    unname(log(source_F)[positive_F])
-  ))
-)
-
-cat("Icelandic saithe 2026 translation preparation and source starts passed.\n")
+cat("Icelandic saithe 2026 translation preparation and default fit call passed.\n")

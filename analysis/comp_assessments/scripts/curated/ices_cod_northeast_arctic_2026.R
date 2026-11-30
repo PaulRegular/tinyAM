@@ -16,11 +16,8 @@ obs$index$q_key <- interaction(
   lex.order = TRUE
 )
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 12
-
 
 background <- c(
   "### Northeast Arctic cod: official 2026 SAM assessment", "", print_sources(source$assessment),
@@ -48,8 +45,8 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "iid", init = "free"),
     F_settings = list(process = "rw", mu_form = NULL),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-    catch_settings = list(sd_form = ~1),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
+    catch_settings = list(sd_form = ~ 1),
     index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + survey),
     silent = silent
   )

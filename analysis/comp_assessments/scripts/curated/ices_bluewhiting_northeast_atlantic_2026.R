@@ -18,7 +18,6 @@ obs$index$q_key <- interaction(obs$index$survey, q_group,
   drop = TRUE, sep = "."
 )
 
-
 source_N <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages, 1)
 source_F <- .translation_start_surface(source$outputs, "mortality", "fishing_mortality_at_age", years, ages)
 names(dimnames(source_N)) <- names(dimnames(source_F)) <- c("year", "age")
@@ -56,11 +55,8 @@ start_par <- list(
   log_q = log(q_start)
 )
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 10
-
 
 background <- c(
   "### Northeast Atlantic blue whiting: official 2026 SAM assessment", "", print_sources(source$assessment),
@@ -87,7 +83,7 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "off", init = "latent"),
     F_settings = list(process = "rw", mu_form = NULL, mean_ages = 3:7),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 0 + sd_group),
     index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_group),
     silent = silent,

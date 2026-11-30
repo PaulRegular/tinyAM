@@ -43,7 +43,7 @@ comparison_definitions <- list(ssb = list(status = "approximate",
   definition = "Source N and F with shared January stock weights and maturity, surviving to fraction 0.4.",
   reason = "The official spawning-weight schedule differs from January weights; native SSB remains separate."))
 
-## Background ----
+## Background and comparisons ----
 background <- c(
   "### Acadian redfish: preliminary comparison with the Official 2025 WHAM assessment", "",
   print_sources(source$assessment), "",
@@ -57,28 +57,20 @@ background <- c(
   "| Index | Spring and fall number indices, separate number compositions, native multipliers unspecified. | Multiply each total by its own age proportions; retain native scale and timing 3.5/12 and 9.5/12. | Derived ages share a total. Independent age errors with survey SDs approximate the native aggregate/composition likelihood; aggregate CVs are not treated as per-age SDs. |",
   "| q | Fall selectivity fixed at ages 4+; spring at ages 7+. | Retain those q plateaus with separate younger-age groups. | Younger relative q coefficients remain unconstrained. |",
   "| Biology and SSB | Static catch, spawning and January weight schedules; SSB at fraction 0.4. | Use January weights and maturity with spawning fraction 0.4. | Common-definition SSB is approximate because tinyAM uses one weight surface; native source SSB uses separate spawning weights. |",
-  "", "Source observations and outputs are never substituted for missing catch compositions. Default starts are attempted first; a numerical failure permits one aligned N/F-state retry, leaving unavailable parameter starts at package defaults."
+  "", "Source observations and outputs are never substituted for missing catch compositions."
 )
 
 ## Model ----
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-  source("analysis/comp_assessments/R/source_start_parameters.R", local = TRUE)
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit_model <- function(start_par = NULL) tinyAM::fit_tam(
+  # Earlier fits from default and source-based starts both failed convergence checks.
+  fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
     N_settings = N_settings, R_settings = R_settings,
     F_settings = F_settings, M_settings = M_settings,
     catch_settings = catch_settings, index_settings = index_settings,
-    start_par = start_par, silent = silent)
-  fit <- fit_default_first(fit_model, retry_start = function() {
-    dat <- tinyAM::prepare_tam(data = obs, years = years, ages = ages,
-      N_settings = N_settings, R_settings = R_settings,
-      F_settings = F_settings, M_settings = M_settings,
-      catch_settings = catch_settings, index_settings = index_settings)
-    source_start_parameters(source, dat)
-  }, attempt_file = file.path(.assessment_cache(source$assessment$assessment_id,
-    translation_tier, database = source), "initialization_attempts.rds"))
+    silent = silent
+  )
 }

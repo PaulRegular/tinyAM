@@ -65,10 +65,10 @@ if (do_fit) {
     F_settings = list(process = "ar1", mu_form = ~ 0 + factor(age), mean_ages = 6:10),
     M_settings = list(
       process = "off", mu_form = NULL,
-      mu_supplied = ~M_assumption
+      mu_supplied = ~ M_assumption
     ),
-    catch_settings = list(sd_form = ~1),
-    index_settings = list(q_form = ~0 + q_age, sd_form = ~1),
+    catch_settings = list(sd_form = ~ 1),
+    index_settings = list(q_form = ~ 0 + q_age, sd_form = ~ 1),
     silent = silent
   )
 }

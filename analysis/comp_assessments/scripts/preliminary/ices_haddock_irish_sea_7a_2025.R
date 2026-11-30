@@ -1,5 +1,4 @@
-source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-
+## Observations ----
 years <- 1993:2024
 ages <- 0:5
 
@@ -20,6 +19,7 @@ obs$index$q_key <- interaction(obs$index$survey, obs$index$age,
   drop = TRUE, lex.order = TRUE
 )
 
+## Background and comparisons ----
 age_plus_group <- 5L
 comparison_outputs <- source$outputs[
   source$outputs$assessment_id == source$assessment$assessment_id[[1]] &
@@ -69,35 +69,22 @@ background <- c(
   "The default-start fit converged (optimizer code 0, maximum absolute gradient 0.00087, and successful positive-definite sdreport). Agreement remains poor: mean absolute percent differences are 178.9% for recruitment and 523.5% for approximate SSB; terminal differences are +258.5% and +842.3%, respectively. Recruitment trend correlation is 0.695. This is a runnable structural approximation, not a close replication. Official N-at-age and F-at-age are unavailable, so no source-aligned population-start retry was possible."
 )
 
+## Model ----
 fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit_model <- function(start_par = NULL) {
-    arguments <- list(
-      data = obs,
-      years = years,
-      ages = ages,
-      N_settings = list(process = "iid", init = "exp"),
-      R_settings = list(process = "rw", mu_form = NULL),
-      F_settings = list(process = "cor_rw", mean_ages = 2:4),
-      M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-      catch_settings = list(sd_form = ~1),
-      index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + survey),
-      silent = silent
-    )
-    if (!is.null(start_par)) arguments$start_par <- start_par
-    do.call(tinyAM::fit_tam, arguments)
-  }
-  retry_start <- function() {
-    stop("The official outputs have no N-at-age or F-at-age surfaces for aligned source starts.")
-  }
-  fit <- fit_default_first(
-    fit_model,
-    retry_start = retry_start,
-    attempt_file = file.path(
-      .assessment_cache_root(translation_tier, database = source),
-      source$assessment$assessment_id[[1]], "initialization_attempts.rds"
-    )
+  # An earlier default-start fit passed convergence checks. No source starts were tried.
+  fit <- tinyAM::fit_tam(
+    data = obs,
+    years = years,
+    ages = ages,
+    N_settings = list(process = "iid", init = "exp"),
+    R_settings = list(process = "rw", mu_form = NULL),
+    F_settings = list(process = "cor_rw", mean_ages = 2:4),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
+    catch_settings = list(sd_form = ~1),
+    index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + survey),
+    silent = silent
   )
 }

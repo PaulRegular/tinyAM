@@ -20,6 +20,7 @@ obs <- database_to_tam_obs(
   assumptions = source$assumptions
 )
 
+## Background and comparisons ----
 comparison_outputs <- source$outputs
 ssb_rows <- comparison_outputs$type == "biomass" &
   comparison_outputs$measure == "spawning_biomass"
@@ -49,7 +50,6 @@ comparison_definitions <- list(
   )
 )
 
-## Model ----
 
 background <- c(
   "### Southern Argentine hake, south of 41 degrees S: INIDEP 2025 assessment",
@@ -63,11 +63,10 @@ background <- c(
   "| Survey | Winter global-survey numbers-at-age in selected years; other inputs include juvenile indices, reproductive biomass indices and CPUE. | Winter global-survey numbers-at-age only. | Aggregate or age-2 indices are omitted because they do not provide the same age-specific observation series. |",
   "| Biology and timing | Fixed M = 0.3 per year; population weights at 1 January and 1 July; source maturity schedule. | Fixed source M and maturity; the 1 July weight vector is used for the annual model. Survey timing is set to 0.5. | tinyAM uses one annual weight surface; the report describes the survey as winter but gives no precise sampling fraction. |",
   "| Processes | Statistical catch-at-age model with source recruitment and fleet-specific fishing mortality. | IID recruitment, an RW process on log F with independent increments across ages, and no additional N process. | tinyAM does not reproduce the source model's recruitment, selectivity and fleet structure. |",
-  "| Outputs | Annual N-at-age, biomass, spawning biomass, recruitment and a scalar F summary are reported. | Compare N-at-age, total biomass, SSB and recruitment. | Age-specific F is unavailable. The source spawning_biomass field is mapped to SSB for the dashboard. |",
-  "",
-  "The default fit uses package starting values. If it fails numerical checks, one retry uses aligned official N-at-age values only as starting values; unavailable parameters retain package defaults. Starting values do not constrain the estimates."
+  "| Outputs | Annual N-at-age, biomass, spawning biomass, recruitment and a scalar F summary are reported. | Compare N-at-age, total biomass, SSB and recruitment. | Age-specific F is unavailable. The source spawning_biomass field is mapped to SSB for the dashboard. |"
 )
 
+## Model ----
 N_settings <- list(process = "off", init = "exp")
 R_settings <- list(process = "iid", mu_form = ~1)
 F_settings <- list(process = "rw", mu_form = NULL, mean_ages = 3:6)
@@ -78,45 +77,18 @@ index_settings <- list(q_form = ~1, sd_form = ~1)
 fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-  source("analysis/comp_assessments/R/source_start_parameters.R", local = TRUE)
-
-  fit_model <- function(start_par = NULL) {
-    tinyAM::fit_tam(
-      data = obs,
-      years = years,
-      ages = ages,
-      N_settings = N_settings,
-      R_settings = R_settings,
-      F_settings = F_settings,
-      M_settings = M_settings,
-      catch_settings = catch_settings,
-      index_settings = index_settings,
-      silent = silent,
-      start_par = start_par
-    )
-  }
-
-  fit <- fit_default_first(
-    fit_model,
-    retry_start = function() {
-      model_dat <- tinyAM::prepare_tam(
-        data = obs,
-        years = years,
-        ages = ages,
-        N_settings = N_settings,
-        R_settings = R_settings,
-        F_settings = F_settings,
-        M_settings = M_settings,
-        catch_settings = catch_settings,
-        index_settings = index_settings
-      )
-      source_start_parameters(source, model_dat)
-    },
-    attempt_file = file.path(
-      .assessment_cache_root(translation_tier, database = source),
-      source$assessment$assessment_id[[1]],
-      "initialization_attempts.rds"
-    )
+  fit_started <- Sys.time()
+  # An earlier default-start fit passed convergence checks. No source starts were tried.
+  fit <- tinyAM::fit_tam(
+    data = obs,
+    years = years,
+    ages = ages,
+    N_settings = N_settings,
+    R_settings = R_settings,
+    F_settings = F_settings,
+    M_settings = M_settings,
+    catch_settings = catch_settings,
+    index_settings = index_settings,
+    silent = silent
   )
 }

@@ -33,7 +33,6 @@ obs$index$q_key[heras] <- paste0("HERAS_", heras_q)
 obs$index$q_key[q3] <- paste0("IBTS-Q3_", obs$index$age[q3])
 obs$index$q_key <- factor(obs$index$q_key)
 
-
 obs$catch$F_sd_group <- cut(obs$catch$age, c(0, 2, 6, 9), right = FALSE)
 
 model_dat <- tinyAM::prepare_tam(
@@ -42,7 +41,7 @@ model_dat <- tinyAM::prepare_tam(
     init = "free"
   ), F_settings = list(process = "rw", mu_form = NULL, mean_ages = 2:6), M_settings = list(
     process = "off",
-    mu_form = NULL, mu_supplied = ~M_assumption
+    mu_form = NULL, mu_supplied = ~ M_assumption
   ), catch_settings = list(sd_form = ~ 0 + sd_block),
   index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block, cor_struct = c(`IBTS-Q3` = "ar1"))
 )
@@ -56,12 +55,8 @@ start_par$log_n <- log(source_N[-1, -1, drop = FALSE])
 start_par$log_f <- log(source_F[, as.character(0:7), drop = FALSE])
 colnames(start_par$log_f)[8L] <- "7-8"
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 8
-
-
 
 background <- c(
   "### North Sea autumn-spawning herring: official 2026 single-fleet assessment",
@@ -99,7 +94,6 @@ background <- c(
   "The four larval abundance indices and their partial spawning-component likelihoods are omitted. Comparisons therefore assess whether the simplified age-structured model can approximate the official historical stock dynamics without reproducing the full observation likelihood."
 )
 
-
 ## Model ----
 fit <- NULL
 if (do_fit) {
@@ -114,7 +108,7 @@ if (do_fit) {
       process = "cor_rw", mu_form = NULL, age_breaks = c(0:7, 9),
       sd_form = ~ 0 + F_sd_group, mean_ages = 2:6
     ),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 0 + sd_block),
     index_settings = list(
       q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block,

@@ -1,4 +1,4 @@
-## Source observations and biology ----
+## Observations ----
 years <- 1979:2018
 ages <- 0:45
 fishery <- "TRAWL_FISHERY_BC"
@@ -21,14 +21,18 @@ age_numbers <- function(composition, totals, weights, stream) {
     all(grepl("^kg", weights$unit)), all(is.finite(w) & w > 0),
     all(is.finite(composition$value) & composition$value >= 0), !anyNA(total_row))
   groups <- split(seq_len(nrow(composition)), total_row)
-  stopifnot(all(vapply(groups, function(i) {
-    length(i) == 2L * (length(ages) - 1L) &&
-      setequal(composition$sex[i], c("female", "male")) &&
-      setequal(composition$age[i], ages[-1L])
-  }, logical(1))))
-  mean_mass <- ave(composition$value * w, total_row, FUN = sum)
-  stopifnot(all(mean_mass > 0))
-  composition$numbers <- totals$value[total_row] * composition$value / mean_mass
+  composition$numbers <- numeric(nrow(composition))
+  for (i in groups) {
+    stopifnot(
+      length(i) == 2L * (length(ages) - 1L),
+      setequal(composition$sex[i], c("female", "male")),
+      setequal(composition$age[i], ages[-1L]),
+      sum(composition$value[i] * w[i]) > 0
+    )
+    composition$numbers[i] <- .translation_numbers_from_biomass(
+      totals$value[total_row[i[1L]]], composition$value[i], w[i]
+    )
+  }
   composition$tonnes <- composition$numbers * w
   composition$samp_time <- totals$sampling_time[total_row]
   composition
@@ -103,7 +107,7 @@ obs <- tinyAM::as_tam_data(list(
 catch_reporting <- list(weights = data.frame(year = catch$year, age = catch$age, weight = catch_kg),
   totals = data.frame(year = catch_total$year, yield = 1000 * catch_total$value))
 
-## Official reference and dashboard background ----
+## Background and comparisons ----
 source("analysis/comp_assessments/R/pool_source_states.R", local = TRUE)
 age_plus_group <- max(ages)
 source_history <- subset(source$outputs, year %in% years &
@@ -165,7 +169,9 @@ if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
   fit <- tinyAM::fit_tam(
-    data = obs, years = years, ages = ages,
+    data = obs,
+    years = years,
+    ages = ages,
     N_settings = list(process = "off", init = "exp"),
     R_settings = list(process = "iid", mu_form = ~ 1, sd = 0.9),
     F_settings = list(process = "off", mu_form = ~ logistic(age) + ar1(year), mean_ages = 9:20),

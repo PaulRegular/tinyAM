@@ -30,8 +30,10 @@
       any(!is.finite(total$value) | total$value < 0)) {
       cli::cli_abort("Canary conversion needs matching original catch or survey biomass totals.")
     }
+    sample$value <- .translation_numbers_from_biomass(
+      1000 * sum(total$value), sample$value, weight
+    )
     female <- sample[sample$sex == "female", ]
-    female$value <- 1000 * sum(total$value) * female$value / sum(sample$value * weight)
     female$measure <- "numbers_at_age"
     female$basis <- "numbers"
     female$unit <- "fish"

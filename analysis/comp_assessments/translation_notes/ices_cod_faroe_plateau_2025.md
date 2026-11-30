@@ -10,7 +10,7 @@ Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegu
 
 The translation retains the model years and age groups, both survey identities and timing, observed catch and index scales, source age-sharing for q and observation SDs, available annual biology, and fixed source M. It uses a separate random-walk recruitment process and one shared IID SD for older cohort-survival deviations, plus correlated random-walk F with mean F defined over ages 3–7. The recruitment and survival processes each have their own SD, corresponding to SAM's separate age-1 recruitment variance and shared age-2–10 survival variance. These settings do not reproduce SAM's initial-state treatment or full covariance conventions.
 
-tinyAM has independent index residuals, so it does not represent the summer survey's AR(1) age correlation. The source model has no estimated F state at age 1; tinyAM's F model includes age 1, so that boundary is an approximation. The source model's observation slots omitted because they are missing remain missing in tinyAM. Source values are used only as comparison references. The fit tries package defaults first and uses one aligned source-based retry only if numerical checks fail.
+tinyAM has independent index residuals, so it does not represent the summer survey's AR(1) age correlation. The source model has no estimated F state at age 1; tinyAM's F model includes age 1, so that boundary is an approximation. The source model's observation slots omitted because they are missing remain missing in tinyAM. Source values are used only as comparison references. The recipe uses package-default starting values.
 
 ### tinyAM fitting result
 

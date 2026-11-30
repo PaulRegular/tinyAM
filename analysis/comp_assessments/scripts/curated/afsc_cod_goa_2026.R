@@ -1,4 +1,15 @@
-## Reconstruct the age-structured observations from official length data ----
+## Observations ----
+assessment_id <- source$assessment$assessment_id[[1]]
+years <- 2007:2025
+ages <- 1:10
+survey <- "NMFS bottom-trawl survey"
+
+inputs <- source$inputs[source$inputs$assessment_id == assessment_id, , drop = FALSE]
+outputs <- source$outputs[source$outputs$assessment_id == assessment_id, , drop = FALSE]
+inputs$fleet[is.na(inputs$fleet)] <- ""
+inputs$survey[is.na(inputs$survey)] <- ""
+
+### Age-length keys
 
 # Pool conditional age-at-length samples by source fleet/survey and length bin.
 .goa_age_length_key <- function(inputs, years) {
@@ -61,21 +72,10 @@
       stop("GOA age-length-key reconstruction does not cover every model age.", call. = FALSE)
     }
     data.frame(year = year, fleet = fleet, survey = survey,
-               age = shares$age, proportion = shares$joint)
+      age = shares$age, proportion = shares$joint)
   })
   do.call(rbind, shares_by_year)
 }
-
-## Observations ----
-assessment_id <- source$assessment$assessment_id[[1]]
-years <- 2007:2025
-ages <- 1:10
-survey <- "NMFS bottom-trawl survey"
-
-inputs <- source$inputs[source$inputs$assessment_id == assessment_id, , drop = FALSE]
-outputs <- source$outputs[source$outputs$assessment_id == assessment_id, , drop = FALSE]
-inputs$fleet[is.na(inputs$fleet)] <- ""
-inputs$survey[is.na(inputs$survey)] <- ""
 
 # Fleet-specific age shares; survey shares are derived separately.
 age_key <- .goa_age_length_key(inputs, years)
@@ -87,7 +87,7 @@ catch_shares <- do.call(rbind, lapply(fishery_fleets, function(fleet) {
 }))
 index_shares <- .goa_age_shares(inputs, age_key, "index", "", survey, years, ages)
 
-## Biological inputs ----
+### Biological inputs
 growth <- outputs[
   outputs$type == "biology" &
     outputs$measure %in% c("growth_length_at_age", "growth_rate"),
@@ -123,7 +123,7 @@ maturity <- plogis(
     (length - parameter("maturity_length_50_percent_cm"))
 )
 
-## Reconstruct catch-at-age ----
+### Catch-at-age
 catch_totals <- inputs[
   inputs$type == "catch" & inputs$measure == "total_biomass" &
     inputs$year %in% years, , drop = FALSE
@@ -142,22 +142,20 @@ catch_rows <- do.call(rbind, lapply(seq_len(nrow(catch_totals)), function(i) {
 
   age_shares <- share$proportion[match(ages, share$age)]
   mean_weight <- sum(age_shares * weight)
-  tonnes_to_kg <- if (tolower(total$unit) == "t") {
-    1000
-  } else if (tolower(total$unit) == "kg") {
-    1
-  } else NA_real_
-  if (!is.finite(tonnes_to_kg)) stop("Unsupported GOA catch biomass unit.", call. = FALSE)
+  if (!tolower(total$unit) %in% c("t", "kg")) {
+    stop("Unsupported GOA catch biomass unit.", call. = FALSE)
+  }
+  biomass_kg <- .translation_biomass_to_kg(total$value, total$unit)
   data.frame(
     year = total$year, age = ages,
-    numbers = total$value * tonnes_to_kg / mean_weight * age_shares,
+    numbers = biomass_kg / mean_weight * age_shares,
     fleet = total$fleet
   )
 }))
 catch_rows <- aggregate(numbers ~ year + age, catch_rows, sum)
 catch_totals_by_year <- aggregate(numbers ~ year, catch_rows, sum)
 
-## Reconstruct bottom-trawl index-at-age ----
+### Bottom-trawl index-at-age
 index_totals <- inputs[
   inputs$type == "index" & inputs$survey == survey &
     inputs$measure == "total_numbers" & inputs$year %in% years,
@@ -186,7 +184,7 @@ index_rows <- do.call(rbind, lapply(seq_len(nrow(index_totals)), function(i) {
   )
 }))
 
-## Source M on the tinyAM year–age grid ----
+### Natural mortality
 m_outputs <- outputs[
   outputs$type == "mortality" & outputs$measure == "natural_mortality_at_age",
   , drop = FALSE
@@ -196,7 +194,7 @@ m_values <- m_outputs$value[match(
   paste(m_outputs$year, m_outputs$age)
 )]
 
-## Provenance-preserving reconstructed inputs ----
+### Reconstructed input rows
 row <- function(type, measure, basis = "", fleet = "", survey = "",
                 year = NA_real_, age = NA_real_, value, unit,
                 sampling_time = NA_real_, source_reference, transformation, notes) {
@@ -320,7 +318,7 @@ if (any(!is.finite(translation_inputs$value[translation_inputs$type == "M"]))) {
   stop("GOA official M does not cover the selected fit years and ages.", call. = FALSE)
 }
 
-## tinyAM observations ----
+### Assemble observations
 obs <- database_to_tam_obs(
   assessment_id, translation_inputs, years = years, ages = ages,
   weight_survey = "", index_weight_source = "stock",
@@ -329,7 +327,7 @@ obs <- database_to_tam_obs(
   assumptions = source$assumptions
 )
 
-## Official comparisons ----
+## Background and comparisons ----
 # Keep native source SSB in tonnes. The comparison code handles unit conversion.
 comparison_outputs <- outputs[
   outputs$measure %in% c("SSB", "total_biomass", "recruitment") &
@@ -340,9 +338,9 @@ if (!any(comparison_outputs$measure == "SSB")) {
 }
 biomass_rows <- comparison_outputs$measure %in% c("SSB", "total_biomass")
 if (any(tolower(trimws(comparison_outputs$unit[biomass_rows])) != "t") ||
-    any(tolower(trimws(comparison_outputs$unit[
-      comparison_outputs$measure == "recruitment"
-    ])) != "billion fish")) {
+  any(tolower(trimws(comparison_outputs$unit[
+    comparison_outputs$measure == "recruitment"
+  ])) != "billion fish")) {
   stop("GOA aggregate biomass and recruitment outputs have unexpected units.", call. = FALSE)
 }
 
@@ -360,7 +358,6 @@ comparison_outputs$notes[ssb_rows] <- ifelse(
   paste(comparison_outputs$notes[ssb_rows], ssb_note)
 )
 
-## Background and comparisons ----
 age_plus_group <- 10
 
 comparison_aggregates <- "ssb"

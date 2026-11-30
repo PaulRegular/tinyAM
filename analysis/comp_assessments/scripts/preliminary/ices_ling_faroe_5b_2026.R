@@ -23,7 +23,7 @@ index_settings <- list(q_form = ~0 + q_key, sd_form = ~0 + survey)
 age_plus_group <- 12L
 comparison_aggregates <- c("abundance", "ssb")
 
-## Background ----
+## Background and comparisons ----
 background <- c(
   "### Faroes ling: preliminary comparison with the Official 2026 SAM assessment", "",
   print_sources(source$assessment), "",
@@ -37,28 +37,20 @@ background <- c(
   "| Index | Spring ages 4–11 and summer ages 3–11. Gear-change years were downweighted by unknown factors. | Retain both native series, with survey-age q and survey-specific SD. | February/March and August are represented by fractions 2/12 and 7.5/12. No effort division or unavailable downweight is invented. |",
   "| Weights | The benchmark selected catch weights as stock weights; kg/fish is inferred from consistency with reported biomass. | Retain the published annual values on that inferred kg scale. | There is no numerical rescaling beyond the shared unit conversion. |",
   "| Maturity and SSB | Fixed age ogive; report N and biology reproduce aggregate biomass within rounding. | Retain the ogive and compare mature biomass at the start of the year. | Native SSB and arithmetic Fbar remain separate from common-definition comparisons. |",
-  "", "Source scale, survey timing and gear-change downweights remain unresolved. Starts come from package defaults; only a numerical failure permits one aligned N/F retry."
+  "", "Source scale, survey timing and gear-change downweights remain unresolved."
 )
 
 ## Model ----
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-  source("analysis/comp_assessments/R/source_start_parameters.R", local = TRUE)
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit_model <- function(start_par = NULL) tinyAM::fit_tam(
+  # Earlier fits from default and source-based starts both failed convergence checks.
+  fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
     N_settings = N_settings, R_settings = R_settings,
     F_settings = F_settings, M_settings = M_settings,
     catch_settings = catch_settings, index_settings = index_settings,
-    start_par = start_par, silent = silent)
-  fit <- fit_default_first(fit_model, retry_start = function() {
-    dat <- tinyAM::prepare_tam(data = obs, years = years, ages = ages,
-      N_settings = N_settings, R_settings = R_settings,
-      F_settings = F_settings, M_settings = M_settings,
-      catch_settings = catch_settings, index_settings = index_settings)
-    source_start_parameters(source, dat)
-  }, attempt_file = file.path(.assessment_cache(source$assessment$assessment_id,
-    translation_tier, database = source), "initialization_attempts.rds"))
+    silent = silent
+  )
 }

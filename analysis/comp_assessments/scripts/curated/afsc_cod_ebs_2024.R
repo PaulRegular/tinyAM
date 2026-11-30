@@ -1,4 +1,4 @@
-## Observations and biology ----
+## Observations ----
 years <- 2000:2023
 ages <- 1:12
 inputs <- source$inputs

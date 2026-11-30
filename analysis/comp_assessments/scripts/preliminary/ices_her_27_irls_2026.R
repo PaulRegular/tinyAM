@@ -50,7 +50,7 @@ comparison_definitions <- list(ssb = list(status = "approximate",
   definition = "Reported native SSB compared with April-origin mature biomass using published spawning weights.",
   reason = "Exact spawning survival fractions are unavailable; one weight surface cannot represent distinct within-year biological schedules."))
 
-## Background ----
+## Background and comparisons ----
 background <- c(
   "### Celtic Sea herring: preliminary comparison with the Official 2026 ASAP assessment", "",
   print_sources(source$assessment), "",
@@ -69,16 +69,14 @@ background <- c(
 ## Model ----
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit <- fit_default_first(function() tinyAM::fit_tam(
+  # An earlier default-start fit passed convergence checks. No source starts were tried.
+  fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
     N_settings = N_settings, R_settings = R_settings,
     F_settings = F_settings, M_settings = M_settings,
     catch_settings = catch_settings, index_settings = index_settings,
-    silent = silent), retry_start = function() {
-      cli::cli_abort("Aligned official N/F states are unavailable; no source-state retry is possible.")
-    }, attempt_file = file.path(.assessment_cache(
-      source$assessment$assessment_id, translation_tier, database = source), "initialization_attempts.rds"))
+    silent = silent
+  )
 }

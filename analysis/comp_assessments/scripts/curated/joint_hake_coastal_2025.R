@@ -1,5 +1,3 @@
-source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-
 ## Observations ----
 years <- 1975:2024
 ages <- 2:15
@@ -93,15 +91,17 @@ if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
   fit <- tinyAM::fit_tam(
-    data = obs, years = years, ages = ages,
+    data = obs,
+    years = years,
+    ages = ages,
     N_settings = list(process = "off", init = "exp"),
-    R_settings = list(process = "iid", mu_form = ~1, sd = 1.4),
+    R_settings = list(process = "iid", mu_form = ~ 1, sd = 1.4),
     F_settings = list(process = "cor_rw"),
     M_settings = list(
       process = "off", mu_form = ~ 0 + iid(M_prior_group, sd = 0.1),
       mu_supplied = ~ I(exp(-1.60944))
     ),
-    catch_settings = list(sd_form = ~1),
+    catch_settings = list(sd_form = ~ 1),
     index_settings = list(
       q_form = ~ q_block,
       sd_form = ~ 1,

@@ -29,6 +29,7 @@ obs$index$q_key <- interaction(
   drop = TRUE, sep = "."
 )
 
+## Background and comparisons ----
 comparison_aggregates <- c("abundance", "ssb")
 comparison_age_groups <- list(
   F = list(`4-9` = 4:9, `10+` = 10:16),
@@ -83,11 +84,11 @@ if (do_fit) {
     R_settings = list(process = "rw", mu_form = NULL),
     F_settings = list(process = "cor_rw", mu_form = NULL),
     M_settings = list(
-      process = "rw", mu_form = NULL, mu_supplied = ~M_assumption,
+      process = "rw", mu_form = NULL, mu_supplied = ~ M_assumption,
       age_breaks = c(4, 10, 16)
     ),
-    catch_settings = list(sd_form = ~1),
-    index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + q_key),
+    catch_settings = list(sd_form = ~ 1),
+    index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + q_key),
     silent = silent
   )
 }

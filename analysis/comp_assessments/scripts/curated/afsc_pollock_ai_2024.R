@@ -1,5 +1,3 @@
-source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-
 ## Observations ----
 years <- 1978:2018
 ages <- 1:15
@@ -30,29 +28,25 @@ background <- c(
   "| Maturity and SSB | Adopted GOA female maturity, combined-sex fraction 0.5 and March spawning. | Same maturity and fraction; spawning time 2/12. | Native SSB is compared approximately because population weights differ. Shared-biology total biomass is labelled separately. |",
   "",
   "Official N is rounded to one million fish; native recruitment has finer precision and its own SE. Historical F-at-age is unavailable. The reported arithmetic mean F is not tinyAM’s population-weighted Fbar, and the terminal selectivity curve is not copied backwards.",
-  "Default initialization runs first. Failed numerical checks permit one retry from aligned official N and constant M; historical F starts remain at package defaults. No observations are adjusted using fitted outputs."
+  "No observations are adjusted using fitted outputs."
 )
 
 ## Model ----
-fit_model <- function(...) tinyAM::fit_tam(
-  data = obs, years = years, ages = ages,
-  N_settings = list(process = "off", init = "free"),
-  R_settings = list(process = "iid", mu_form = ~ bh(ssb)),
-  F_settings = list(process = "rw"),
-  M_settings = list(process = "off", mu_form = ~ 1, mu_supplied = NULL),
-  catch_settings = list(sd_form = ~ 1),
-  index_settings = list(q_form = ~ q_block, sd_form = ~ 1),
-  silent = silent, ...
-)
+# Earlier fits from default and source-based starts both failed convergence checks.
 fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit <- fit_default_first(fit_model, retry_start = function() {
-    n <- .translation_start_surface(source$outputs, "population", "numbers_at_age",
-                                     years, ages, 1e6)
-    list(log_r0 = log(n[1, 1]), log_r = log(n[-1, 1]),
-         log_n0 = log(n[1, -1]), mu_m = log(.206))
-  }, attempt_file = file.path(.assessment_cache_root(translation_tier, database = source),
-    source$assessment$assessment_id, "initialization_attempts.rds"))
+  fit <- tinyAM::fit_tam(
+    data = obs,
+    years = years,
+    ages = ages,
+    N_settings = list(process = "off", init = "free"),
+    R_settings = list(process = "iid", mu_form = ~ bh(ssb)),
+    F_settings = list(process = "rw"),
+    M_settings = list(process = "off", mu_form = ~ 1, mu_supplied = NULL),
+    catch_settings = list(sd_form = ~ 1),
+    index_settings = list(q_form = ~ q_block, sd_form = ~ 1),
+    silent = silent
+  )
 }

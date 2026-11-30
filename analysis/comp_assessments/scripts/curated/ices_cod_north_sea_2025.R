@@ -100,13 +100,8 @@ comparison_outputs[[length(comparison_outputs) + 1L]] <- aggregate_rows(
 )
 comparison_outputs <- do.call(rbind, comparison_outputs)
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 7
-
-
-
 
 background <- c(
   "### Northern Shelf cod: official 2025 three-substock SAM assessment",
@@ -146,9 +141,9 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "iid", init = "free"),
     F_settings = list(process = "cor_rw", mu_form = NULL),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-    catch_settings = list(sd_form = ~1),
-    index_settings = list(q_form = ~ mono(q_key), sd_form = ~1, sd_supplied = ~relative_sd),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
+    catch_settings = list(sd_form = ~ 1),
+    index_settings = list(q_form = ~ mono(q_key), sd_form = ~ 1, sd_supplied = ~ relative_sd),
     silent = silent
   )
 }

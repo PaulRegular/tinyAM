@@ -8,7 +8,7 @@ The source assessment includes multiple fishing fleets, additional CPUE and juve
 
 The tinyAM RW process has an unpenalized first row and independent increments across ages. The comparison maps the source output named spawning_biomass to tinyAM's SSB panel. It compares available N-at-age, biomass, SSB and recruitment. The source report's age-specific F series is not available in the curated output table, so F-at-age remains unavailable for comparison. Aggregate CVs remain in the SAIO source records and are not converted to standard errors in this recipe.
 
-The fitting policy is package defaults first. If numerical checks fail, the single permitted retry initializes aligned N states from official N-at-age estimates; those values do not constrain the fit. Inspect the current attempt log and dashboard before interpreting estimates.
+The recipe uses package-default starting values. Inspect the fit diagnostics and dashboard before interpreting estimates.
 
 ## Fit and comparison
 

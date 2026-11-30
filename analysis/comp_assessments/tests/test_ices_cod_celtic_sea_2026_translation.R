@@ -6,13 +6,6 @@ source_data <- read_assessment("ices_cod_celtic_sea_2026")
 translated <- .test_stock(source_data)
 obs <- translated$obs
 dat <- translated$dat
-source_start <- translated$fit_start()
-source_N <- .translation_start_surface(
-  source_data$outputs, "population", "numbers_at_age", 1980:2025, 1:7
-)
-source_F <- .translation_start_surface(
-  source_data$outputs, "mortality", "fishing_mortality_at_age", 1980:2025, 1:7
-)
 
 stopifnot(
   tinyAM::check_tam_data(obs),
@@ -47,19 +40,9 @@ stopifnot(
   identical(dat$F_settings$mean_ages, 2:5),
   dat$M_settings$process == "off",
   setequal(unique(obs$index$q_key), c("age1", "age2", "age3")),
-  identical(dimnames(source_start$log_f), list(as.character(1980:2025), as.character(1:7))),
-  identical(dimnames(source_start$log_n), list(as.character(1981:2025), as.character(2:7))),
-  identical(names(source_start$log_r), as.character(1981:2025)),
-  isTRUE(all.equal(unname(source_start$log_r0),
-    log(source_data$outputs$value[source_data$outputs$measure == "numbers_at_age" &
-      source_data$outputs$year == 1980 & source_data$outputs$age == 1]))),
-  isTRUE(all.equal(source_start$log_r, log(source_N[-1L, 1L]))),
-  isTRUE(all.equal(source_start$log_n, log(source_N[-1L, -1L, drop = FALSE]))),
-  isTRUE(all.equal(source_start$log_f, log(source_F))),
-  all(is.finite(source_start$log_f)),
-  all(is.finite(source_start$log_n)),
-  all(is.finite(source_start$log_r)),
-  is.null(translated$fit_call$start_par),
+  is.null(translated$fit),
+  is.null(translated$warm_call),
+  !"start_par" %in% names(translated$fit_call),
   grepl("aggregate commercial LPUE likelihood", paste(translated$background, collapse = " ")),
   grepl("stock-annex PDF was attempted but returned HTTP 401", paste(translated$background, collapse = " "))
 )

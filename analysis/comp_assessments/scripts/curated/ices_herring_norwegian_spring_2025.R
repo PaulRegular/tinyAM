@@ -23,15 +23,14 @@ obs <- database_to_tam_obs(
   assumptions = source$assumptions
 )
 
-
 dat <- tinyAM::prepare_tam(
   data = obs, years = years, ages = ages, N_settings = list(
     process = "iid",
     init = "free"
   ), F_settings = list(process = "rw", mu_form = NULL, mean_ages = 5:12), M_settings = list(
     process = "off",
-    mu_form = NULL, mu_supplied = ~M_assumption
-  ), catch_settings = list(sd_form = ~1),
+    mu_form = NULL, mu_supplied = ~ M_assumption
+  ), catch_settings = list(sd_form = ~ 1),
   index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + survey)
 )
 start_par <- tinyAM::make_par(dat)
@@ -50,11 +49,8 @@ q_start <- tapply(index$obs / n_at_age, as.character(index$q_key),
 )
 start_par$log_q[paste0("q_key", names(q_start))] <- log(q_start)
 
-
 ## Background and comparisons ----
-
 age_plus_group <- 12
-
 
 background <- c(
   "### Norwegian spring-spawning herring: official 2025 SAM assessment", "", print_sources(source$assessment),
@@ -82,8 +78,8 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "iid", init = "free"),
     F_settings = list(process = "rw", mu_form = NULL, mean_ages = 5:12),
-    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-    catch_settings = list(sd_form = ~1),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
+    catch_settings = list(sd_form = ~ 1),
     index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + survey),
     silent = silent,
     start_par = start_par

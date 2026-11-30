@@ -96,29 +96,23 @@ background <- c(
   "| Surveys | Dredge ages 0-1 averages abundance over annual times 0.875-1; RTM ages 1-3 uses configured time 0. | Dredge age 1 at midpoint 0.9375; RTM ages 1-3 at time 0. Separate survey-age q; RTM ages 2-3 share SD. | Midpoint timing approximates the Dredge integral. Original scaled index values are preserved; q is not restricted to one. |",
   "| Biology and reporting | Seasonal weights/maturity; January SSB. | First-half biology, spawning time zero; catch totals use observed-catch-weighted seasonal catch weights. | Catch reporting is ages 1-4+ only, rather than SAG all-age landings. No source estimates alter observations. |",
   "| Comparisons | Native N0 is July recruitment, older N is January; annual F sums both seasons. | Compare January ages 1-4+, same-year age-1 recruitment and common-definition aggregates. | Native July recruitment and native aggregates remain source context. Derived aggregates have no invented uncertainty. |",
-  "", "This is a limited annual approximation, not a reproduction of the seasonal model. Two seasonal effort rows, exact catch flags and unrounded native arrays are unavailable. The precise production software version is also unverified. The fit starts with package defaults; one aligned source-start retry is permitted only after numerical failure."
+  "", "This is a limited annual approximation, not a reproduction of the seasonal model. Two seasonal effort rows, exact catch flags and unrounded native arrays are unavailable. The precise production software version is also unverified."
 )
 
 ## Model ----
-fit_model <- function(...) tinyAM::fit_tam(
-  data = obs, years = years, ages = ages,
-  N_settings = list(process = "off", init = "free"),
-  R_settings = list(process = "iid", mu_form = ~1),
-  F_settings = list(process = "iid", mu_form = ~0 + F_mean_group + log_effort, mean_ages = 1:2),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-  catch_settings = list(sd_form = ~0 + catch_sd_group),
-  index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + index_sd_group),
-  silent = silent, ...)
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit <- fit_default_first(fit_model, retry_start = function() {
-    n <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages)
-    f <- .translation_start_surface(comparison_outputs, "mortality", "fishing_mortality_at_age", years, ages)
-    list(log_r0 = log(n[1L, 1L]), log_r = log(n[-1L, 1L]),
-      log_n0 = log(n[1L, -1L]), log_f = log(f))
-  }, attempt_file = file.path(.assessment_cache_root(translation_tier, database = source), assessment_id,
-    "initialization_attempts.rds"))
+  # An earlier default-start fit passed convergence checks. No source starts were tried.
+  fit <- tinyAM::fit_tam(
+    data = obs, years = years, ages = ages,
+    N_settings = list(process = "off", init = "free"),
+    R_settings = list(process = "iid", mu_form = ~1),
+    F_settings = list(process = "iid", mu_form = ~0 + F_mean_group + log_effort, mean_ages = 1:2),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
+    catch_settings = list(sd_form = ~0 + catch_sd_group),
+    index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + index_sd_group),
+    silent = silent
+  )
 }

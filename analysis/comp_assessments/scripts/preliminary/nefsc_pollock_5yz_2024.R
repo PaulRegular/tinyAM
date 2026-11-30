@@ -136,39 +136,21 @@ background <- c(
 )
 
 ## Model ----
-source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-
-fit_model <- function(...) tinyAM::fit_tam(
-  data = obs,
-  years = years,
-  ages = ages,
-  N_settings = list(process = "iid", init = "exp"),
-  F_settings = list(process = "ar1", mu_form = ~ factor(age), mean_ages = 5:7),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-  catch_settings = list(sd_form = ~1),
-  index_settings = list(q_form = ~ 0 + q_key, sd_form = ~0,
-    sd_supplied = ~relative_sd),
-  silent = silent,
-  ...
-)
-
 fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit <- fit_default_first(fit_model, retry_start = function() {
-    n <- .translation_start_surface(source$outputs,
-      "population", "numbers_at_age", years, ages)
-    f <- .translation_start_surface(source$outputs,
-      "mortality", "fishing_mortality_at_age", years, ages)
-    list(
-      log_r0 = log(n[1L, 1L]),
-      log_r = log(n[-1L, 1L]),
-      log_n0 = log(n[1L, -1L]),
-      log_f = log(f)
-    )
-  }, attempt_file = file.path(
-    .assessment_cache_root(translation_tier, database = source), assessment_id,
-    "initialization_attempts.rds"
-  ))
+  # Earlier fits from default and source-based starts both failed convergence checks.
+  fit <- tinyAM::fit_tam(
+    data = obs,
+    years = years,
+    ages = ages,
+    N_settings = list(process = "iid", init = "exp"),
+    F_settings = list(process = "ar1", mu_form = ~ factor(age), mean_ages = 5:7),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
+    catch_settings = list(sd_form = ~1),
+    index_settings = list(q_form = ~ 0 + q_key, sd_form = ~0,
+      sd_supplied = ~relative_sd),
+    silent = silent
+)
 }

@@ -71,8 +71,6 @@ Set `SAIO_REPO` if the checkout is in another location. If its LFS objects
 are missing locally, run `git lfs fetch origin <sha>` from the SAIO checkout.
 Pass the same `database` to the fitting and overview scripts.
 
-One preliminary English Channel plaice recipe retains its documented native-SAM starting-value retry. That optional retry needs `source_cache/ices_plaice_7d_2026/fit_local_locked.RData`, copied manually from the reviewed source artifact.
-
 ## 2. Fit assessments
 
 For one stock, open `scripts/run_stock.R`, select `translation_tier` and `assessment_id`, and source its Fit section. The literal model call remains in the registered recipe. The workspace exposes its inputs, fit and comparison context. Rerun the Preview line after editing the model; previewing never refits it.

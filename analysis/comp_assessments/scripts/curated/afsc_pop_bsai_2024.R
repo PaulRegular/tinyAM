@@ -1,5 +1,3 @@
-source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-
 ## Observations ----
 years <- 1960:2024
 ages <- 3:40
@@ -42,33 +40,26 @@ background <- c(
   "| Surveys | AI and EBS slope biomass indices and age samples; annual-average survival; constant q with logistic age selectivity. | Reconstructed age indices, separate rising logistic q curves and survey SDs; time 0.5. | Mid-year survival approximates an annual average. Source q priors, observation weights and ageing error are omitted. |",
   "| Biology and SSB | Supplied constant weights in grams; fitted female maturity; April 1 female SSB. | Original weights converted to kg, plug-in fitted maturity with female fraction 0.5, spawning time 0.25. | Maturity is held at the official point estimate. Plus-group age composition and coefficient rounding can affect SSB. |",
   "",
-  "Comparisons use common historical years and reported 40+ groups. Native SSB and biomass remain available separately from quantities calculated under shared biology. Derived sums and F have no invented uncertainty.",
-  "Default package starting values are tried first. Only failed numerical checks permit one retry from aligned official N and F; that retry changes initialization only."
+  "Comparisons use common historical years and reported 40+ groups. Native SSB and biomass remain available separately from quantities calculated under shared biology. Derived sums and F have no invented uncertainty."
 )
 
 ## Model ----
-fit_model <- function(...) tinyAM::fit_tam(
-  data = obs, years = years, ages = ages,
-  N_settings = list(process = "off", init = "free"),
-  R_settings = list(process = "iid", mu_form = ~ rec_era),
-  F_settings = list(process = "rw"),
-  M_settings = list(process = "off", mu_form = ~ 1, mu_supplied = NULL),
-  catch_settings = list(sd_form = ~ age + I(age^2)),
-  index_settings = list(q_form = ~ 0 + survey + logistic(age, by = survey),
-                        sd_form = ~ 0 + survey),
-  silent = silent, ...
-)
+# An earlier default-start fit reached its time limit before a source-based retry.
 fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit <- fit_default_first(fit_model, retry_start = function() {
-    n <- .translation_start_surface(source$outputs, "population", "numbers_at_age",
-                                     years, ages, 1000)
-    f <- .translation_start_surface(source$outputs, "mortality", "fishing_mortality_at_age",
-                                     years, ages)
-    list(log_r0 = log(n[1, 1]), log_r = log(n[-1, 1]),
-         log_n0 = log(n[1, -1]), log_f = log(f))
-  }, attempt_file = file.path(.assessment_cache_root(translation_tier, database = source),
-    source$assessment$assessment_id, "initialization_attempts.rds"))
+  fit <- tinyAM::fit_tam(
+    data = obs,
+    years = years,
+    ages = ages,
+    N_settings = list(process = "off", init = "free"),
+    R_settings = list(process = "iid", mu_form = ~ rec_era),
+    F_settings = list(process = "rw"),
+    M_settings = list(process = "off", mu_form = ~ 1, mu_supplied = NULL),
+    catch_settings = list(sd_form = ~ age + I(age^2)),
+    index_settings = list(q_form = ~ 0 + survey + logistic(age, by = survey),
+                          sd_form = ~ 0 + survey),
+    silent = silent
+  )
 }

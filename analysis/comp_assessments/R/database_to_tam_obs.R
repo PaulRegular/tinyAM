@@ -231,6 +231,49 @@
   .translation_abort(paste("Cannot convert weight-at-age unit to kg per fish:", unit))
 }
 
+# Biomass and individual weight units determine the resulting count scale.
+.translation_numbers_from_biomass <- function(biomass, proportions, weights) {
+  biomass * proportions / sum(proportions * weights)
+}
+
+.translation_female_biomass_observations <- function(inputs, compositions, weight_unit,
+                                                      index_time, notes) {
+  samples <- split(compositions, compositions$observation_id)
+  observations <- lapply(samples, function(sample) {
+    type <- sample$type[1L]
+    year <- sample$year[1L]
+    total <- inputs[inputs$type == type & inputs$measure == "total_biomass" &
+      inputs$year == year, ]
+    # A composition sample can exist in a year without an aggregate index.
+    if (!nrow(total)) return(NULL)
+
+    weight_type <- if (type == "catch") "catch_weight" else "weight"
+    stream <- if (type == "catch") "fleet" else "survey"
+    weights <- inputs[inputs$type == weight_type & inputs$year == year &
+      !is.na(inputs[[stream]]), ]
+    matched <- match(paste(sample$sex, sample$age), paste(weights$sex, weights$age))
+    weight_kg <- .translation_weight_to_kg(weights$value[matched], weight_unit)
+    if (nrow(total) != 1L || any(!is.finite(weight_kg)) ||
+      !isTRUE(sum(sample$value * weight_kg) > 0)) {
+      .translation_abort(paste(
+        "Joint-sex biomass allocation needs one total and matched weights with a positive weighted sum for",
+        type, year
+      ))
+    }
+
+    biomass_kg <- .translation_biomass_to_kg(total$value, total$unit)
+    sample$value <- .translation_numbers_from_biomass(biomass_kg, sample$value, weight_kg)
+    sample <- sample[sample$sex == "female", ]
+    sample$measure <- "numbers_at_age"
+    sample$basis <- "numbers"
+    sample$unit <- "fish"
+    sample$sampling_time <- if (type == "index") index_time else NA_real_
+    sample$notes <- notes
+    sample
+  })
+  do.call(rbind, observations)
+}
+
 .translation_catch_weights <- function(x, composition) {
   weights <- .translation_measure(x, "catch_weight", "weight_at_age")
   columns <- c("year", "fleet", "sex", "region", "season")
@@ -389,7 +432,7 @@
           biomass <- .translation_biomass_to_kg(total$value, total$unit)
           if (cp$basis[[1]] == "proportion_numbers") {
             if (sum(p * w) <= 0) .translation_abort("Catch number proportions need a positive weighted sum.")
-            numbers <- biomass * p / sum(p * w)
+            numbers <- .translation_numbers_from_biomass(biomass, p, w)
             method <- "Total catch biomass (kg) times number proportions divided by sum(number proportions times catch weight (kg/fish))"
           } else {
             numbers <- biomass * p / w
@@ -695,7 +738,7 @@
         } else {
           total_kg <- .translation_biomass_to_kg(total_value, total$unit[[1]])
           if (basis == "proportion_numbers") {
-            age_numbers <- total_kg * p / sum(p * ww)
+            age_numbers <- .translation_numbers_from_biomass(total_kg, p, ww)
           } else {
             age_numbers <- total_kg * p / ww
           }

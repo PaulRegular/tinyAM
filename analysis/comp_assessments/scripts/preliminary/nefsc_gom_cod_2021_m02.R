@@ -15,7 +15,7 @@ obs$maturity$spawn_time <- 0
 obs$index$q_key <- interaction(obs$index$survey, obs$index$age, drop = TRUE)
 obs$catch$relative_sd <- sqrt(log1p(0.05^2))
 
-## Comparison and background ----
+## Background and comparisons ----
 age_plus_group <- 9
 comparison_outputs <- source$outputs[
   source$outputs$measure %in% c("SSB", "recruitment"), , drop = FALSE
@@ -63,36 +63,22 @@ background <- c(
 )
 
 ## Model ----
-source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
-model_settings <- list(
-  N_settings = list(process = "off", init = "exp"),
-  R_settings = list(process = "iid", mu_form = ~ 1),
-  F_settings = list(process = "ar1", mu_form = ~ logistic(age)),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
-  catch_settings = list(sd_form = ~ 0, sd_supplied = ~ relative_sd),
-  index_settings = list(
-    q_form = ~ 0 + survey + logistic(age, by = survey),
-    sd_form = ~ 0 + survey
-  )
-)
-fit_model <- function(...) do.call(tinyAM::fit_tam, c(
-  list(data = obs, years = years, ages = ages, silent = silent),
-  model_settings,
-  list(...)
-))
-
 fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit <- fit_default_first(
-    fit_model,
-    retry_start = function() cli::cli_abort(
-      "No official age-specific N or F estimates are available for a source-based retry."
+  # An earlier default-start fit passed convergence checks. No source starts were tried.
+  fit <- tinyAM::fit_tam(
+    data = obs, years = years, ages = ages,
+    N_settings = list(process = "off", init = "exp"),
+    R_settings = list(process = "iid", mu_form = ~ 1),
+    F_settings = list(process = "ar1", mu_form = ~ logistic(age)),
+    M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
+    catch_settings = list(sd_form = ~ 0, sd_supplied = ~ relative_sd),
+    index_settings = list(
+      q_form = ~ 0 + survey + logistic(age, by = survey),
+      sd_form = ~ 0 + survey
     ),
-    attempt_file = file.path(
-      .assessment_cache_root(translation_tier, database = source), assessment_id,
-      "initialization_attempts.rds"
-    )
+    silent = silent
   )
 }

@@ -33,7 +33,7 @@ obs$index$sd_group <- interaction(
   drop = TRUE, lex.order = TRUE
 )
 
-## Comparison ----
+## Background and comparisons ----
 comparison_outputs <- source$outputs
 comparison_aggregates <- c("abundance", "biomass", "ssb", "recruitment", "F_bar")
 comparison_definitions <- list(
@@ -87,105 +87,34 @@ background <- c(
   "| M and biology | M is fixed by age. Annual stock, catch, landings and discard weights and fixed maturity are supplied. | Use the same M and native stock-weight and maturity surfaces. | Zero pre-spawning F and M fractions are retained. |",
   "| Catch | Combined landings and discards are in thousand fish; source relative precision weights are retained. | Retain catch-at-age and scale the shared observation SD by the inverse square root of the source weight. | This represents relative precision; the weighted SAM likelihood is not reproduced exactly. |",
   "| Survey and q | One VAST-standardized French–Irish Q4 index covers ages 0–7 at sampling time 0.875; q is age-specific. | Retain the native index scale, timing and age-specific q; estimate two observation SD groups for ages 0–5 and 6–7. | The index physical unit is unresolved, and tinyAM does not reproduce the full SAM likelihood. |",
-  "| Outputs | SAM reports N, F, recruitment, SSB, total biomass and Fbar. | Compare N/F-at-age and the available aggregate quantities. | Total abundance is derived from SAM N-at-age and has no uncertainty. |",
-  "",
-  "The source fit first uses tinyAM's default initialization. If its numerical checks fail, one retry uses year- and age-aligned SAM N, F and q estimates as starting values only."
+  "| Outputs | SAM reports N, F, recruitment, SSB, total biomass and Fbar. | Compare N/F-at-age and the available aggregate quantities. | Total abundance is derived from SAM N-at-age and has no uncertainty. |"
 )
 
 ## Model ----
 fit <- NULL
 if (do_fit) {
-  source("analysis/comp_assessments/R/fit_default_first.R", local = TRUE)
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  fit_model <- function(start_par = NULL) {
-    tinyAM::fit_tam(
-      data = obs,
-      years = years,
-      ages = ages,
-      N_settings = list(process = "iid", init = "exp", sd_form = ~1),
-      R_settings = list(process = "rw", mu_form = NULL),
-      F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 3:5),
-      M_settings = list(
-        process = "off", mu_form = NULL,
-        mu_supplied = ~M_assumption
-      ),
-      catch_settings = list(
-        sd_form = ~0 + sd_scale,
-        sd_supplied = ~relative_sd
-      ),
-      index_settings = list(
-        q_form = ~0 + q_key,
-        sd_form = ~0 + sd_group
-      ),
-      silent = silent,
-      start_par = start_par
-    )
-  }
-  fit <- fit_default_first(
-    fit_model,
-    retry_start = function() {
-      model_dat <- tinyAM::prepare_tam(
-        data = obs,
-        years = years,
-        ages = ages,
-        N_settings = list(process = "iid", init = "exp", sd_form = ~1),
-        R_settings = list(process = "rw", mu_form = NULL),
-        F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 3:5),
-        M_settings = list(
-          process = "off", mu_form = NULL,
-          mu_supplied = ~M_assumption
-        ),
-        catch_settings = list(
-          sd_form = ~0 + sd_scale,
-          sd_supplied = ~relative_sd
-        ),
-        index_settings = list(
-          q_form = ~0 + q_key,
-          sd_form = ~0 + sd_group
-        )
-      )
-      starts <- tinyAM::make_par(model_dat)
-      source_N <- .translation_start_surface(
-        source$outputs, "population", "numbers_at_age", years, ages
-      )
-      starts$log_r0 <- log(source_N[1L, 1L])
-      starts$log_r <- stats::setNames(log(source_N[-1L, 1L]), as.character(years[-1L]))
-      starts$log_n <- log(source_N[-1L, -1L, drop = FALSE])
-
-      source_F <- matrix(NA_real_, length(years), length(ages),
-        dimnames = list(as.character(years), as.character(ages))
-      )
-      source_F[, -1L] <- .translation_start_surface(
-        source$outputs, "mortality", "fishing_mortality_at_age", years, ages[-1L]
-      )
-      positive_F <- is.finite(source_F) & source_F > 0
-      starts$log_f[positive_F] <- log(source_F[positive_F])
-
-      index_rows <- cbind(match(obs$index$year, years), match(obs$index$age, ages))
-      index_numbers <- source_N[index_rows]
-      index_F <- source_F[index_rows]
-      pop_rows <- match(
-        paste(obs$index$year, obs$index$age),
-        paste(obs$pop_covariates$year, obs$pop_covariates$age)
-      )
-      index_M <- obs$pop_covariates$M_assumption[pop_rows]
-      vulnerable_numbers <- index_numbers * exp(-(index_F + index_M) * obs$index$samp_time)
-      q_design <- stats::model.matrix(~0 + q_key, data = obs$index)
-      q_start <- vapply(seq_len(ncol(q_design)), function(j) {
-        keep <- q_design[, j] == 1 & is.finite(obs$index$obs) &
-          obs$index$obs > 0 & is.finite(vulnerable_numbers) & vulnerable_numbers > 0
-        if (!any(keep)) return(NA_real_)
-        stats::median(log(obs$index$obs[keep] / vulnerable_numbers[keep]))
-      }, numeric(1))
-      names(q_start) <- colnames(q_design)
-      q_start <- q_start[is.finite(q_start)]
-      starts$log_q[names(q_start)] <- q_start
-      starts
-    },
-    attempt_file = file.path(
-      .assessment_cache_root(translation_tier, database = source),
-      assessment_id, "initialization_attempts.rds"
-    )
+  # Earlier fits from default and source-based starts both failed convergence checks.
+  fit <- tinyAM::fit_tam(
+    data = obs,
+    years = years,
+    ages = ages,
+    N_settings = list(process = "iid", init = "exp", sd_form = ~1),
+    R_settings = list(process = "rw", mu_form = NULL),
+    F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 3:5),
+    M_settings = list(
+      process = "off", mu_form = NULL,
+      mu_supplied = ~M_assumption
+    ),
+    catch_settings = list(
+      sd_form = ~0 + sd_scale,
+      sd_supplied = ~relative_sd
+    ),
+    index_settings = list(
+      q_form = ~0 + q_key,
+      sd_form = ~0 + sd_group
+    ),
+    silent = silent
   )
 }

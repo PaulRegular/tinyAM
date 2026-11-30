@@ -1,0 +1,270 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="180mm" height="162.667mm" viewBox="0 0 1080 976" role="img" aria-labelledby="figure-title figure-description" font-family="Arial, Helvetica, sans-serif">
+<title id="figure-title">Preparing, fitting and assessing age-structured models with tinyAM</title>
+<desc id="figure-description">Three steps connect tidy inputs to a pair of model calls and a schematic survey dashboard. The models share the logistic form for catchability and differ in whether cohort survival has independent process deviations. The table shows Northern cod catches. The dashboard curves and residuals are illustrative.</desc>
+<g id="background" inkscape:groupmode="layer" inkscape:label="Background">
+<rect x="0" y="0" width="1080" height="976" rx="0" fill="#ffffff" stroke="none" stroke-width="1"/>
+<line x1="24" y1="226" x2="1056" y2="226" stroke="#c9d5d8" stroke-width="1" />
+<line x1="24" y1="546" x2="1056" y2="546" stroke="#c9d5d8" stroke-width="1" />
+</g>
+<g id="prepare" inkscape:groupmode="layer" inkscape:label="1 · Prepare inputs">
+<rect x="24" y="21" width="29" height="28" rx="5" fill="#003e56" stroke="none" stroke-width="1"/>
+<text x="38.5" y="42" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">1</text>
+<text x="65" y="43" font-size="26" fill="#182f3c" font-weight="700" >Prepare inputs</text>
+<text x="476" y="43" font-size="23" fill="#182f3c" font-weight="700" >Tidy tables</text>
+<rect x="24" y="65" width="412" height="137" rx="6" fill="#f4f7f8" stroke="none" stroke-width="1"/>
+<rect x="24" y="69" width="3" height="129" rx="1" fill="#a6b9c0" stroke="none" stroke-width="1"/>
+<text x="42" y="95" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve">dat &lt;- <tspan fill="#182f3c" font-weight="600">make_tam_data</tspan>(</text>
+<text x="42" y="123" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve">  catch = <tspan fill="#006e69" font-weight="600">catch</tspan>, index = index,</text>
+<text x="42" y="151" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve">  weight = weight,</text>
+<text x="42" y="179" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve">  maturity = maturity)</text>
+<line x1="461" y1="135" x2="445" y2="135" stroke="#728790" stroke-width="1.7" />
+<path d="M 450,130 l -5,5 l 5,5" fill="none" stroke="#728790" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+<g id="input-table" inkscape:label="Catch table and input names">
+<rect x="476" y="64" width="580" height="141" rx="5" fill="#ffffff" stroke="#c9d5d8" stroke-width="1"/>
+<rect x="477" y="65" width="578" height="32" rx="0" fill="#eaf0f2" stroke="none" stroke-width="1"/>
+<rect x="477" y="65" width="120" height="32" rx="0" fill="#deefec" stroke="none" stroke-width="1"/>
+<rect x="477" y="95" width="120" height="3" rx="0" fill="#006e69" stroke="none" stroke-width="1"/>
+<text x="536" y="87" font-size="17" fill="#006e69" font-weight="700" text-anchor="middle">catch</text>
+<text x="667" y="87" font-size="17" fill="#4c626c" font-weight="500" text-anchor="middle">index</text>
+<text x="809" y="87" font-size="17" fill="#4c626c" font-weight="500" text-anchor="middle">weight</text>
+<text x="965" y="87" font-size="17" fill="#4c626c" font-weight="500" text-anchor="middle">maturity</text>
+<text x="550" y="120" font-size="16.5" fill="#182f3c" font-weight="700" text-anchor="middle">year</text>
+<text x="679" y="120" font-size="16.5" fill="#182f3c" font-weight="700" text-anchor="middle">age</text>
+<text x="789" y="120" font-size="16.5" fill="#182f3c" font-weight="700" text-anchor="middle">obs</text>
+<text x="950" y="120" font-size="16.5" fill="#182f3c" font-weight="700" text-anchor="middle">unit</text>
+<line x1="492" y1="128" x2="1040" y2="128" stroke="#c9d5d8" stroke-width="1" />
+<text x="550" y="149" font-size="16.5" fill="#182f3c" font-weight="400" text-anchor="middle">2018</text>
+<text x="679" y="149" font-size="16.5" fill="#182f3c" font-weight="400" text-anchor="middle">5</text>
+<text x="789" y="149" font-size="16.5" fill="#182f3c" font-weight="400" text-anchor="middle">101</text>
+<text x="950" y="149" font-size="16.5" fill="#4c626c" font-weight="400" text-anchor="middle">thousand fish</text>
+<text x="550" y="172" font-size="16.5" fill="#182f3c" font-weight="400" text-anchor="middle">2018</text>
+<text x="679" y="172" font-size="16.5" fill="#182f3c" font-weight="400" text-anchor="middle">6</text>
+<text x="789" y="172" font-size="16.5" fill="#182f3c" font-weight="400" text-anchor="middle">596</text>
+<text x="950" y="172" font-size="16.5" fill="#4c626c" font-weight="400" text-anchor="middle">thousand fish</text>
+<text x="550" y="195" font-size="16.5" fill="#182f3c" font-weight="400" text-anchor="middle">2018</text>
+<text x="679" y="195" font-size="16.5" fill="#182f3c" font-weight="400" text-anchor="middle">7</text>
+<text x="789" y="195" font-size="16.5" fill="#182f3c" font-weight="400" text-anchor="middle">1,072</text>
+<text x="950" y="195" font-size="16.5" fill="#4c626c" font-weight="400" text-anchor="middle">thousand fish</text>
+</g>
+</g>
+<g id="fit" inkscape:groupmode="layer" inkscape:label="2 · Fit two models">
+<rect x="24" y="247" width="29" height="28" rx="5" fill="#003e56" stroke="none" stroke-width="1"/>
+<text x="38.5" y="268" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">2</text>
+<text x="65" y="269" font-size="26" fill="#182f3c" font-weight="700" >Fit two models</text>
+<text x="476" y="269" font-size="23" fill="#182f3c" font-weight="700" >Model assumptions</text>
+<rect x="24" y="291" width="412" height="228" rx="6" fill="#f4f7f8" stroke="none" stroke-width="1"/>
+<rect x="24" y="295" width="3" height="220" rx="1" fill="#a6b9c0" stroke="none" stroke-width="1"/>
+<text x="42" y="320" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve"><tspan fill="#003e56" font-weight="600">m0</tspan> &lt;- fit_tam(dat,</text>
+<text x="42" y="348" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve">  N_settings = list(process = <tspan fill="#003e56" font-weight="600">&quot;off&quot;</tspan>),</text>
+<text x="42" y="376" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve">  index_settings = list(</text>
+<text x="42" y="404" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve">    q_form = ~ <tspan fill="#006e69" font-weight="600">logistic(age)</tspan>))</text>
+<text x="42" y="458" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve"><tspan fill="#aa4016" font-weight="600">m1</tspan> &lt;- update(<tspan fill="#003e56" font-weight="600">m0</tspan>,</text>
+<text x="42" y="486" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve">  N_settings = list(process = <tspan fill="#aa4016" font-weight="600">&quot;iid&quot;</tspan>))</text>
+<line x1="445" y1="405" x2="461" y2="405" stroke="#728790" stroke-width="1.7" />
+<path d="M 456,400 l 5,5 l -5,5" fill="none" stroke="#728790" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+<g id="population" inkscape:label="Population equations">
+<text x="476" y="308" font-size="18" fill="#182f3c" font-weight="700" >Cohort survival</text>
+<rect x="476" y="328" width="4" height="59" rx="0" fill="#003e56" stroke="none" stroke-width="1"/>
+<text x="488" y="346" font-size="17.5" fill="#003e56" font-weight="700" >m0</text>
+<text x="533" y="348" font-family="Georgia, 'Times New Roman', serif" font-size="26" fill="#182f3c">log <tspan font-style="italic">N</tspan> = log <tspan font-style="italic">Ñ</tspan></text>
+<text x="488" y="376" font-size="16" fill="#4c626c" font-weight="400" >Survivors follow the cohort prediction.</text>
+<rect x="476" y="400" width="4" height="59" rx="0" fill="#f05c28" stroke="none" stroke-width="1"/>
+<text x="488" y="419" font-size="17.5" fill="#aa4016" font-weight="700" >m1</text>
+<text x="533" y="421" font-family="Georgia, 'Times New Roman', serif" font-size="26" fill="#182f3c">log <tspan font-style="italic">N</tspan> = log <tspan font-style="italic">Ñ</tspan><tspan fill="#aa4016"> + </tspan><tspan fill="#aa4016" font-style="italic">η</tspan><tspan dy="5" font-size="16" fill="#aa4016">N</tspan></text>
+<text x="488" y="448" font-size="16" fill="#4c626c" font-weight="400" >Independent deviations in log abundance.</text>
+<text x="476" y="491" font-size="15.5" fill="#4c626c" font-weight="400" >Ñ is the expected number of survivors.</text>
+<text x="476" y="512" font-size="15.5" fill="#4c626c" font-weight="400" >Applies after recruitment and initialization.</text>
+</g>
+<line x1="808" y1="297" x2="808" y2="517" stroke="#c9d5d8" stroke-width="1" />
+<g id="survey-curve" inkscape:label="Shared survey catchability form">
+<text x="831" y="308" font-size="18" fill="#182f3c" font-weight="700" >Survey catchability</text>
+<line x1="859" y1="414" x2="1039" y2="414" stroke="#74868c" stroke-width="1.4" />
+<line x1="859" y1="414" x2="859" y2="334" stroke="#74868c" stroke-width="1.4" />
+<text x="847" y="370" font-size="20" fill="#006e69" font-weight="400" font-family="Georgia, serif" font-style="italic" text-anchor="end">q</text>
+<text x="952" y="439" font-size="16" fill="#4c626c" font-weight="400" text-anchor="middle">Age</text>
+<path d="M 864,406 C 885,406 905,403 919,392 C 936,379 946,358 965,350 C 982,342 1003,341 1033,341" fill="none" stroke="#006e69" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+<text x="831" y="480" font-size="16.5" fill="#006e69" font-weight="700" >Same logistic form</text>
+<text x="831" y="502" font-size="16.5" fill="#4c626c" font-weight="400" >in both models.</text>
+</g>
+</g>
+<g id="assess" inkscape:groupmode="layer" inkscape:label="3 · Assess the fits">
+<rect x="24" y="566" width="29" height="28" rx="5" fill="#003e56" stroke="none" stroke-width="1"/>
+<text x="38.5" y="587" font-size="18" fill="#ffffff" font-weight="700" text-anchor="middle">3</text>
+<text x="65" y="588" font-size="26" fill="#182f3c" font-weight="700" >Assess the fits</text>
+<text x="476" y="588" font-size="23" fill="#182f3c" font-weight="700" >Interactive dashboard</text>
+<rect x="24" y="610" width="412" height="186" rx="6" fill="#f4f7f8" stroke="none" stroke-width="1"/>
+<rect x="24" y="614" width="3" height="178" rx="1" fill="#a6b9c0" stroke="none" stroke-width="1"/>
+<text x="42" y="643" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve">vis_tam(<tspan fill="#003e56" font-weight="600">m0</tspan>, <tspan fill="#aa4016" font-weight="600">m1</tspan>)</text>
+<text x="42" y="672" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve">cAIC(<tspan fill="#003e56" font-weight="600">m0</tspan>, <tspan fill="#aa4016" font-weight="600">m1</tspan>)</text>
+<text x="42" y="728" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve">retros &lt;- fit_retro(<tspan fill="#003e56" font-weight="600">m0</tspan>, <tspan fill="#aa4016" font-weight="600">m1</tspan>)</text>
+<text x="42" y="757" font-family="Consolas, 'Liberation Mono', monospace" font-size="17.6" fill="#182f3c" xml:space="preserve">vis_tam(retros, model = <tspan fill="#003e56" font-weight="600">&quot;m0&quot;</tspan>)</text>
+<line x1="445" y1="683" x2="461" y2="683" stroke="#728790" stroke-width="1.7" />
+<path d="M 456,678 l 5,5 l -5,5" fill="none" stroke="#728790" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
+<text x="26" y="838" font-size="20" fill="#182f3c" font-weight="700" >Do survival deviations improve fit?</text>
+<text x="26" y="868" font-size="18" fill="#4c626c" font-weight="400" >Compare predictions and residuals, then</text>
+<text x="26" y="894" font-size="18" fill="#4c626c" font-weight="400" >check how estimates change as the most</text>
+<text x="26" y="920" font-size="18" fill="#4c626c" font-weight="400" >recent years are removed.</text>
+<g id="dashboard" inkscape:label="Survey dashboard">
+<rect x="476" y="610" width="580" height="324" rx="4" fill="#fff" stroke="#aabac0" stroke-width="1"/>
+<rect x="476" y="610" width="580" height="34" rx="0" fill="#007187" stroke="none" stroke-width="1"/>
+<text x="488" y="632" font-size="16" fill="#ffffff" font-weight="500" >Tiny Assessment Model Dashboard</text>
+<text x="806" y="632" font-size="14.5" fill="#eff9fa" font-weight="400" >Fisheries</text>
+<rect x="873" y="611" width="90" height="32" rx="0" fill="#005c70" stroke="none" stroke-width="1"/>
+<text x="884" y="632" font-size="14.5" fill="white" font-weight="700" >Surveys ▾</text>
+<text x="984" y="632" font-size="14.5" fill="#eff9fa" font-weight="400" >Trends</text>
+<g id="index-panel" inkscape:label="Aggregate index panel">
+<rect x="484" y="652" width="564" height="135" rx="2" fill="#fff" stroke="#ccd6d9" stroke-width="1"/>
+<line x1="485" y1="678" x2="1047" y2="678" stroke="#ccd6d9" stroke-width="1" />
+<rect x="485" y="653" width="139" height="24" rx="0" fill="#f4f8f9" stroke="none" stroke-width="1"/>
+<rect x="485" y="653" width="139" height="2" rx="0" fill="#003e56" stroke="none" stroke-width="1"/>
+<text x="495" y="671" font-size="15" fill="#182f3c" font-weight="700" >Aggregate index</text>
+<text x="637" y="671" font-size="14.5" fill="#4c626c" font-weight="400" >Index-at-age</text>
+<text x="747" y="671" font-size="14.5" fill="#4c626c" font-weight="400" >Catchability</text>
+<text x="499" y="697" font-size="14" fill="#4c626c" font-weight="400" >Abundance index</text>
+<line x1="535" y1="712" x2="1030" y2="712" stroke="#e1e8e9" stroke-width="1" />
+<line x1="535" y1="733" x2="1030" y2="733" stroke="#e1e8e9" stroke-width="1" />
+<line x1="535" y1="754" x2="1030" y2="754" stroke="#e1e8e9" stroke-width="1" />
+<line x1="535" y1="761" x2="1030" y2="761" stroke="#adbcc0" stroke-width="1" />
+<path d="M542,752 C577,748 599,738 623,727 S662,706 690,713 S735,730 765,735 S817,747 852,740 S915,714 949,714 S994,716 1023,728" fill="none" stroke="#003e56" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M542,755 C581,748 603,735 628,725 S671,714 693,718 S738,735 771,739 S816,741 849,736 S911,718 945,711 S992,719 1023,724" fill="none" stroke="#f05c28" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="7 4"/>
+<circle cx="542" cy="754" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="575" cy="742" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="607" cy="734" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="639" cy="715" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="671" cy="706" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="703" cy="720" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="735" cy="723" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="767" cy="745" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="799" cy="730" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="831" cy="743" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="863" cy="740" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="895" cy="717" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="927" cy="716" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="959" cy="708" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="991" cy="725" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="1023" cy="727" r="2.8" fill="#666666" fill-opacity=".78"/>
+<circle cx="805" cy="693" r="3" fill="#666" />
+<text x="814" y="698" font-size="13" fill="#4c626c" font-weight="400" >Observed</text>
+<line x1="900" y1="693" x2="916" y2="693" stroke="#003e56" stroke-width="2.5" />
+<text x="922" y="698" font-size="13" fill="#003e56" font-weight="700" >m0</text>
+<line x1="967" y1="693" x2="983" y2="693" stroke="#f05c28" stroke-width="2.5" stroke-dasharray="5 3"/>
+<text x="989" y="698" font-size="13" fill="#aa4016" font-weight="700" >m1</text>
+<text x="782" y="779" font-size="13.5" fill="#4c626c" font-weight="400" text-anchor="middle">Year</text>
+</g>
+<g id="residual-panel" inkscape:label="Residual bubble panel">
+<rect x="484" y="793" width="564" height="134" rx="2" fill="#fff" stroke="#ccd6d9" stroke-width="1"/>
+<line x1="485" y1="819" x2="1047" y2="819" stroke="#ccd6d9" stroke-width="1" />
+<rect x="485" y="794" width="166" height="24" rx="0" fill="#f4f8f9" stroke="none" stroke-width="1"/>
+<rect x="485" y="794" width="166" height="2" rx="0" fill="#003e56" stroke="none" stroke-width="1"/>
+<text x="495" y="812" font-size="15" fill="#182f3c" font-weight="700" >Residuals (age, year)</text>
+<text x="670" y="812" font-size="14" fill="#4c626c" font-weight="400" >(year)</text>
+<text x="732" y="812" font-size="14" fill="#4c626c" font-weight="400" >(age)</text>
+<text x="788" y="812" font-size="14" fill="#4c626c" font-weight="400" >(cohort)</text>
+<text x="871" y="812" font-size="14" fill="#4c626c" font-weight="400" >(expected)</text>
+<text x="495" y="841" font-size="13.5" fill="#182f3c" font-weight="400" >Residuals</text>
+<rect x="564" y="824" width="83" height="22" rx="2" fill="white" stroke="#a6b5ba" stroke-width="1"/>
+<text x="571" y="840" font-size="13.5" fill="#182f3c" font-weight="400" >Quantile ▾</text>
+<text x="670" y="841" font-size="13.5" fill="#182f3c" font-weight="400" >Model</text>
+<rect x="714" y="824" width="57" height="22" rx="2" fill="white" stroke="#a6b5ba" stroke-width="1"/>
+<text x="721" y="840" font-size="13.5" fill="#003e56" font-weight="400" >m0 ▾</text>
+<text x="876" y="841" font-size="13" fill="#4c626c" font-weight="400" >Sign</text>
+<circle cx="915" cy="836" r="3.3" fill="#003e56" />
+<text x="922" y="841" font-size="13" fill="#182f3c" font-weight="400" >+</text>
+<circle cx="957" cy="836" r="3.3" fill="#f05c28" />
+<text x="964" y="841" font-size="13" fill="#182f3c" font-weight="400" >−</text>
+<text x="500" y="884" font-size="14" fill="#4c626c" font-weight="400" >Age</text>
+<line x1="541" y1="856" x2="1029" y2="856" stroke="#e7eced" stroke-width="1" />
+<line x1="541" y1="867" x2="1029" y2="867" stroke="#e7eced" stroke-width="1" />
+<line x1="541" y1="878" x2="1029" y2="878" stroke="#e7eced" stroke-width="1" />
+<line x1="541" y1="889" x2="1029" y2="889" stroke="#e7eced" stroke-width="1" />
+<line x1="541" y1="900" x2="1029" y2="900" stroke="#e7eced" stroke-width="1" />
+<circle cx="544" cy="856" r="2.23" fill="#003e56" fill-opacity=".84"/>
+<circle cx="576" cy="856" r="3.78" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="608" cy="856" r="1.52" fill="#003e56" fill-opacity=".84"/>
+<circle cx="640" cy="856" r="2.39" fill="#003e56" fill-opacity=".84"/>
+<circle cx="672" cy="856" r="4.06" fill="#003e56" fill-opacity=".84"/>
+<circle cx="704" cy="856" r="1.99" fill="#003e56" fill-opacity=".84"/>
+<circle cx="736" cy="856" r="1.68" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="768" cy="856" r="3.57" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="800" cy="856" r="2.23" fill="#003e56" fill-opacity=".84"/>
+<circle cx="832" cy="856" r="3.32" fill="#003e56" fill-opacity=".84"/>
+<circle cx="864" cy="856" r="1.52" fill="#003e56" fill-opacity=".84"/>
+<circle cx="896" cy="856" r="2.70" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="928" cy="856" r="1.96" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="960" cy="856" r="3.32" fill="#003e56" fill-opacity=".84"/>
+<circle cx="992" cy="856" r="1.86" fill="#003e56" fill-opacity=".84"/>
+<circle cx="1024" cy="856" r="1.71" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="544" cy="867" r="1.61" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="576" cy="867" r="3.17" fill="#003e56" fill-opacity=".84"/>
+<circle cx="608" cy="867" r="3.75" fill="#003e56" fill-opacity=".84"/>
+<circle cx="640" cy="867" r="2.08" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="672" cy="867" r="2.42" fill="#003e56" fill-opacity=".84"/>
+<circle cx="704" cy="867" r="3.17" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="736" cy="867" r="1.37" fill="#003e56" fill-opacity=".84"/>
+<circle cx="768" cy="867" r="2.89" fill="#003e56" fill-opacity=".84"/>
+<circle cx="800" cy="867" r="2.02" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="832" cy="867" r="2.61" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="864" cy="867" r="2.05" fill="#003e56" fill-opacity=".84"/>
+<circle cx="896" cy="867" r="3.66" fill="#003e56" fill-opacity=".84"/>
+<circle cx="928" cy="867" r="2.36" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="960" cy="867" r="1.80" fill="#003e56" fill-opacity=".84"/>
+<circle cx="992" cy="867" r="3.01" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="1024" cy="867" r="2.14" fill="#003e56" fill-opacity=".84"/>
+<circle cx="544" cy="878" r="3.10" fill="#003e56" fill-opacity=".84"/>
+<circle cx="576" cy="878" r="1.92" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="608" cy="878" r="2.48" fill="#003e56" fill-opacity=".84"/>
+<circle cx="640" cy="878" r="3.44" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="672" cy="878" r="1.86" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="704" cy="878" r="2.92" fill="#003e56" fill-opacity=".84"/>
+<circle cx="736" cy="878" r="2.23" fill="#003e56" fill-opacity=".84"/>
+<circle cx="768" cy="878" r="2.05" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="800" cy="878" r="1.71" fill="#003e56" fill-opacity=".84"/>
+<circle cx="832" cy="878" r="3.04" fill="#003e56" fill-opacity=".84"/>
+<circle cx="864" cy="878" r="3.69" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="896" cy="878" r="2.48" fill="#003e56" fill-opacity=".84"/>
+<circle cx="928" cy="878" r="2.95" fill="#003e56" fill-opacity=".84"/>
+<circle cx="960" cy="878" r="1.65" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="992" cy="878" r="1.89" fill="#003e56" fill-opacity=".84"/>
+<circle cx="1024" cy="878" r="4.00" fill="#003e56" fill-opacity=".84"/>
+<circle cx="544" cy="889" r="2.36" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="576" cy="889" r="3.07" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="608" cy="889" r="1.74" fill="#003e56" fill-opacity=".84"/>
+<circle cx="640" cy="889" r="2.33" fill="#003e56" fill-opacity=".84"/>
+<circle cx="672" cy="889" r="1.86" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="704" cy="889" r="1.37" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="736" cy="889" r="3.29" fill="#003e56" fill-opacity=".84"/>
+<circle cx="768" cy="889" r="2.45" fill="#003e56" fill-opacity=".84"/>
+<circle cx="800" cy="889" r="1.52" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="832" cy="889" r="3.60" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="864" cy="889" r="2.89" fill="#003e56" fill-opacity=".84"/>
+<circle cx="896" cy="889" r="1.68" fill="#003e56" fill-opacity=".84"/>
+<circle cx="928" cy="889" r="2.64" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="960" cy="889" r="3.17" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="992" cy="889" r="2.64" fill="#003e56" fill-opacity=".84"/>
+<circle cx="1024" cy="889" r="1.77" fill="#003e56" fill-opacity=".84"/>
+<circle cx="544" cy="900" r="1.80" fill="#003e56" fill-opacity=".84"/>
+<circle cx="576" cy="900" r="2.48" fill="#003e56" fill-opacity=".84"/>
+<circle cx="608" cy="900" r="3.26" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="640" cy="900" r="2.02" fill="#003e56" fill-opacity=".84"/>
+<circle cx="672" cy="900" r="3.82" fill="#003e56" fill-opacity=".84"/>
+<circle cx="704" cy="900" r="2.54" fill="#003e56" fill-opacity=".84"/>
+<circle cx="736" cy="900" r="1.99" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="768" cy="900" r="2.45" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="800" cy="900" r="2.33" fill="#003e56" fill-opacity=".84"/>
+<circle cx="832" cy="900" r="2.95" fill="#003e56" fill-opacity=".84"/>
+<circle cx="864" cy="900" r="2.54" fill="#003e56" fill-opacity=".84"/>
+<circle cx="896" cy="900" r="2.86" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="928" cy="900" r="1.89" fill="#003e56" fill-opacity=".84"/>
+<circle cx="960" cy="900" r="2.33" fill="#003e56" fill-opacity=".84"/>
+<circle cx="992" cy="900" r="3.23" fill="#f05c28" fill-opacity=".84"/>
+<circle cx="1024" cy="900" r="2.05" fill="#003e56" fill-opacity=".84"/>
+<text x="782" y="920" font-size="13.5" fill="#4c626c" font-weight="400" text-anchor="middle">Year</text>
+</g>
+</g>
+</g>
+<g id="figure-note" inkscape:groupmode="layer" inkscape:label="Figure note">
+<line x1="24" y1="947" x2="1056" y2="947" stroke="#c9d5d8" stroke-width="1" />
+<text x="24" y="968" font-size="15" fill="#4c626c" font-weight="400" >Catch rows are from the Northern cod data. Curves and residuals illustrate the workflow.</text>
+</g>
+</svg>

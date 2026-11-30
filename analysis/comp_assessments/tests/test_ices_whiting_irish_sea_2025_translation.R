@@ -32,9 +32,9 @@ stopifnot(
   identical(translated$settings$F_settings$process, "cor_rw"),
   identical(translated$settings$M_settings$process, "off"),
   identical(deparse(translated$settings$catch_settings$sd_form), "~1"),
-  length(translated$warm_call) > 0L,
-  !"start_par" %in% names(translated$warm_call),
-  "start_par" %in% names(translated$fit_call),
+  is.null(translated$fit),
+  is.null(translated$warm_call),
+  !"start_par" %in% names(translated$fit_call),
   any(grepl("AR-correlated across ages", translated$background, fixed = TRUE)),
   any(grepl("independent index residuals", translated$background, fixed = TRUE))
 )

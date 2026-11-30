@@ -8,7 +8,7 @@ Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegu
 
 ### tinyAM translation
 
-The translation retains both surveys and their source timing, uses the package's normal initialization first, and permits one retry with year/age-aligned SAM estimates as starting values. It uses IID N survival deviations, random-walk recruitment, a correlated F random walk, and the official fixed M. Survey residual age correlation and shared oldest F states remain approximations.
+The translation retains both surveys and their source timing and uses package-default starting values. It uses IID N survival deviations, random-walk recruitment, a correlated F random walk, and the official fixed M. Survey residual age correlation and shared oldest F states remain approximations.
 
 During the 2026-10-23 source audit, catch and survey observations were found to have been flattened in age-major order against year-major labels. The importer now matches every observation to the native SAM year, age and fleet map before writing; regression checks include off-diagonal source cells and preserve the source zero catches. Survey numerators are corrected with their matching indices; effort, biological inputs and official outputs retain their source values. The importer can replace this assessment's existing rows without changing other assessments.
 
