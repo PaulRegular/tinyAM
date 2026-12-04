@@ -24,7 +24,7 @@
 #' predictor before any multiplicative selectivity curve. In `sd_form`,
 #' contributions enter the log of the observation SD. A positive effect
 #' increases residual spread. Catch and index SD smooths each have their
-#' own coefficients and penalties. The `cor_struct` setting controls
+#' own coefficients and penalties. The `cor_str` setting controls
 #' correlation among observation errors. Ordinary terms provide intercepts, and
 #' `sd_supplied` continues to supply an offset on the log-SD scale.
 #'

@@ -18,8 +18,8 @@
 }
 
 .prepare_obs_correlation <- function(dat, surveys = unique(as.character(dat$obs$index$survey))) {
-  catch <- .obs_cor_structure(dat$catch_settings$cor_struct, dat$fleets, "catch_settings$cor_struct")
-  index <- .obs_cor_structure(dat$index_settings$cor_struct, surveys, "index_settings$cor_struct")
+  catch <- .obs_cor_structure(dat$catch_settings$cor_str, dat$fleets, "catch_settings$cor_str")
+  index <- .obs_cor_structure(dat$index_settings$cor_str, surveys, "index_settings$cor_str")
   if (!any(c(catch, index) == "ar1")) return(NULL)
 
   d <- dat$obs_map
@@ -33,7 +33,7 @@
     for (name in names(structures)[structures == "ar1"]) {
       rows <- which(d$type == type & series == name)
       if (any(!lognormal[rows])) {
-        cli::cli_abort("Series {.val {name}} requires independent observation errors for its family. Remove its {.code cor_struct = 'ar1'} setting.")
+        cli::cli_abort("Series {.val {name}} requires independent observation errors for its family. Remove its {.code cor_str = 'ar1'} setting.")
       }
       rows <- rows[dat$is_observed[rows]]
       by_year <- split(rows, d$year[rows])

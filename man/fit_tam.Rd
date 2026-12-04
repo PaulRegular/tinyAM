@@ -14,8 +14,8 @@ fit_tam(
         mean_ages = NULL),
   M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~I(0.2), sd_form = ~1,
         age_breaks = NULL, first_dev_year = NULL, mean_ages = NULL),
-  catch_settings = list(sd_form = ~1, sd_supplied = NULL, cor_struct = "independent", family = lognormal()),
-  index_settings = list(sd_form = ~1, sd_supplied = NULL, cor_struct = "independent", family = lognormal(),
+  catch_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal()),
+  index_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal(),
         q_form = ~q_block, q_link = "log"),
   proj_settings = NULL,
   interval = 0.95,
@@ -215,7 +215,7 @@ Prentice scale, or square root of Tweedie dispersion. Supported families allow o
 \item \code{sd_supplied}: optional one-sided formula giving positive values on the
 family's dispersion scale. Supplied values act as offsets, with the
 intercept removed from \code{sd_form}.
-\item \code{cor_struct}: correlation of log observation errors among modeled ages
+\item \code{cor_str}: correlation of log observation errors among modeled ages
 in each fleet and year. The default is \code{"independent"}. Use \code{"ar1"} for
 positive correlation that decays with age distance in every fleet, or a
 named vector such as \code{c(Gillnet = "ar1")} to select fleets. Unlisted fleets
@@ -229,7 +229,7 @@ stay independent. A catch table without fleet labels has one series named
 a named list by survey.
 \item \code{sd_form}, \code{sd_supplied}: as for catch. For example, for lognormal series
 \code{~ survey + s(age, k = 5, by = survey)} gives each survey its own age curve.
-\item \code{cor_struct}: as for catch, with names taken from the \code{survey} column.
+\item \code{cor_str}: as for catch, with names taken from the \code{survey} column.
 Each selected survey or fleet estimates its own correlation from
 years with at least two observed ages. If there are no such years, the
 series is fitted with independent errors and a warning.
