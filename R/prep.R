@@ -489,7 +489,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' - `sd_supplied`: optional one-sided formula giving positive values on the
 #'   family's dispersion scale. Supplied values act as offsets, with the
 #'   intercept removed from `sd_form`.
-#' - `cor_struct`: correlation of log observation errors among modeled ages
+#' - `cor_str`: correlation of log observation errors among modeled ages
 #'   in each fleet and year. The default is `"independent"`. Use `"ar1"` for
 #'   positive correlation that decays with age distance in every fleet, or a
 #'   named vector such as `c(Gillnet = "ar1")` to select fleets. Unlisted fleets
@@ -500,7 +500,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   a named list by survey.
 #' - `sd_form`, `sd_supplied`: as for catch. For example, for lognormal series
 #'   `~ survey + s(age, k = 5, by = survey)` gives each survey its own age curve.
-#' - `cor_struct`: as for catch, with names taken from the `survey` column.
+#' - `cor_str`: as for catch, with names taken from the `survey` column.
 #'   Each selected survey or fleet estimates its own correlation from
 #'   years with at least two observed ages. If there are no such years, the
 #'   series is fitted with independent errors and a warning.
@@ -604,8 +604,8 @@ prepare_tam <- function(
       process = "off", mu_form = NULL, mu_supplied = ~ I(0.2), sd_form = ~1,
       age_breaks = NULL, first_dev_year = NULL, mean_ages = NULL
     ),
-    catch_settings = list(sd_form = ~1, sd_supplied = NULL, cor_struct = "independent", family = lognormal()),
-    index_settings = list(sd_form = ~1, sd_supplied = NULL, cor_struct = "independent", family = lognormal(),
+    catch_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal()),
+    index_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal(),
                           q_form = ~q_block, q_link = "log"),
     proj_settings = NULL
 ) {

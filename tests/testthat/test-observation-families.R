@@ -64,10 +64,10 @@ test_that("only supported delta zeros join the likelihood", {
   sim <- nll_fun(make_par(dat), dat, simulate = TRUE)
   expect_true(all(sim$log_obs[structural] == -Inf))
   expect_true(is.na(sim$log_obs[missing]))
-  args$catch_settings$cor_struct <- "ar1"
+  args$catch_settings$cor_str <- "ar1"
   expect_error(do.call(prepare_tam, args), "requires independent")
-  args$catch_settings$cor_struct <- NULL
-  args$index_settings <- list(cor_struct = "ar1")
+  args$catch_settings$cor_str <- NULL
+  args$index_settings <- list(cor_str = "ar1")
   mixed <- do.call(prepare_tam, args)
   expect_identical(mixed$obs_correlation$groups, "index:Fall 2J3KL")
   expect_true(all(is.finite(make_tape(mixed)$gr())))

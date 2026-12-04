@@ -1,6 +1,6 @@
 # A deterministic model at fixed parameter values isolates observation diagnostics
 # from optimizer and latent-state approximation errors.
-observation_cor_fixture <- function(cor_struct = "ar1") {
+observation_cor_fixture <- function(cor_str = "ar1") {
   data <- cod_obs
   data$index$obs[data$index$year == 1983 & data$index$age == 3] <- 0
   data$catch$obs[data$catch$year == 1983 & data$catch$age == 3] <- NA
@@ -8,8 +8,8 @@ observation_cor_fixture <- function(cor_struct = "ar1") {
     N_settings = list(process = "off"),
     R_settings = list(process = "off", mu_form = ~1),
     F_settings = list(process = "off", mu_form = ~1),
-    catch_settings = list(cor_struct = cor_struct),
-    index_settings = list(cor_struct = cor_struct, q_form = ~1))
+    catch_settings = list(cor_str = cor_str),
+    index_settings = list(cor_str = cor_str, q_form = ~1))
   p <- make_par(d)
   p$log_sd_catch[] <- log(.8)
   p$log_sd_index[] <- log(.6)

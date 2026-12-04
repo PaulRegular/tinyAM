@@ -144,9 +144,9 @@ test_that("family assignments protect observation comparisons and dispersion sem
   settings$index_settings$sd_form <- ~ 0 + survey
   dat <- do.call(prepare_tam, settings)
   expect_identical(names(make_par(dat)$eta_gengamma_Q_index), "RV")
-  settings$index_settings$cor_struct <- c(RV = "ar1")
+  settings$index_settings$cor_str <- c(RV = "ar1")
   expect_error(do.call(prepare_tam, settings), "requires independent")
-  settings$index_settings$cor_struct <- c(Aux = "ar1")
+  settings$index_settings$cor_str <- c(Aux = "ar1")
   mixed <- do.call(prepare_tam, settings)
   expect_true(.obs_has_correlation(mixed))
   tape <- RTMB::MakeADFun(function(p) nll_fun(p, mixed), make_par(mixed), silent = TRUE)
@@ -165,7 +165,7 @@ test_that("family assignments protect observation comparisons and dispersion sem
   expect_error(do.call(prepare_tam, settings), "finite.*mean|mean.*finite")
 
   settings <- gamma_workflow_settings()
-  settings$catch_settings$cor_struct <- "ar1"
+  settings$catch_settings$cor_str <- "ar1"
   expect_error(do.call(prepare_tam, settings), "requires independent")
 })
 

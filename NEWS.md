@@ -1,5 +1,9 @@
 # tinyAM 0.1.1.9001
 
+* **Breaking change:** Use `cor_str` to configure observation correlation in
+  `catch_settings` and `index_settings`. Update model calls and refit saved
+  models that use the previous setting name.
+
 * **Breaking change:** Use `R_settings` in place of `rec_settings` to configure
   recruitment, matching the model's notation. Update model calls and refit
   models saved with the old setting name.
@@ -42,7 +46,7 @@
   survey catchability. Document all four selectivity markers together.
 
 * Allow positive within-year age AR1 observation correlation separately for
-  catch fleets and surveys with `cor_struct`. Independent errors remain the default.
+  catch fleets and surveys with `cor_str`. Independent errors remain the default.
 
 * Allow penalized mgcv `s()` and age-year `t2()` terms in catch and index
   observation SD formulas. Estimate smoothness jointly with the assessment.

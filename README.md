@@ -218,7 +218,7 @@ independent across fleets even when they share correlation parameters.
 Structural zeros in F apply to the same ages throughout the time series.
 
 Observation errors are independent by default. Use
-`index_settings = list(cor_struct = c(RV = "ar1"))` to estimate positive
+`index_settings = list(cor_str = c(RV = "ar1"))` to estimate positive
 age correlation in RV log observation errors within each year. The same
 setting in `catch_settings` selects catch fleets.
 See [observation settings](https://paulregular.github.io/tinyAM/reference/prepare_tam.html).

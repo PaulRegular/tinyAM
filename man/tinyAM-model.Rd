@@ -341,7 +341,7 @@ All supplied SDs and M offsets must be positive and finite; formula covariates
 must produce one finite design row per observation.
 Predictions \eqn{\widetilde Y} are conditional medians. Arithmetic means
 are \eqn{\widetilde Y\exp(\tau^2/2)}.
-Observation errors are independent by default. With \code{cor_struct = "ar1"},
+Observation errors are independent by default. With \code{cor_str = "ar1"},
 a survey or catch fleet has within-year log-error covariance
 \deqn{\operatorname{Cov}(\log Y_a,\log Y_b)=\tau_a\tau_b\rho^{|a-b|},
 \qquad 0 < \rho < 1.}

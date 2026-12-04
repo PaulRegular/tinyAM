@@ -25,8 +25,8 @@
     <text x="289" y="255" text-anchor="middle" font-size="30" font-weight="700" fill="#003e56">2</text>
     <text x="19" y="106" font-size="24" font-weight="700">Fit models</text>
     <rect id="code-box-2" x="19" y="117" width="239" height="72" rx="6" fill="#f1f2f3"/>
-    <text font-family="Consolas, 'Liberation Mono', monospace" font-size="17.5" x="27" y="145"><tspan fill="#003e56" font-weight="700">m0</tspan> &lt;- fit_tam(dat, ...)</text>
-    <text font-family="Consolas, 'Liberation Mono', monospace" font-size="17.5" x="27" y="170"><tspan fill="#9e411b" font-weight="700">m1</tspan> &lt;- update(<tspan fill="#003e56" font-weight="700">m0</tspan>, ...)</text>
+    <text font-family="Consolas, 'Liberation Mono', monospace" font-size="17.5" x="27" y="145"><tspan fill="#003e56" font-weight="700">m0</tspan> &lt;- <tspan fill="#006e69" font-weight="700">fit_tam</tspan>(dat, ...)</text>
+    <text font-family="Consolas, 'Liberation Mono', monospace" font-size="17.5" x="27" y="170"><tspan fill="#9e411b" font-weight="700">m1</tspan> &lt;- <tspan fill="#006e69" font-weight="700">update</tspan>(<tspan fill="#003e56" font-weight="700">m0</tspan>, ...)</text>
     <text font-size="16.8" fill="#435c66" x="19" y="209">Explore assumptions about</text>
     <text font-size="16.8" fill="#435c66" x="19" y="232">recruitment, mortality, selectivity</text>
     <text font-size="16.8" fill="#435c66" x="19" y="255">or observation error.</text>
