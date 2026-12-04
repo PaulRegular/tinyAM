@@ -191,7 +191,7 @@ With already pooled catches and older biological ages, use
 \code{proj_settings = list(F_mult = 1)} in \code{\link[=fit_hindcast]{fit_hindcast()}}.
 
 Gamma, generalized gamma, delta and Tweedie errors are conditionally
-independent. \code{cor_struct = "ar1"} applies only to ordinary lognormal
+independent. \code{cor_str = "ar1"} applies only to ordinary lognormal
 series, including those in mixed-family fits. Standardized and quantile
 residuals use marginal distributions and retain any across-age dependence.
 OSA is supported only for all-lognormal fits; see \code{\link[=residuals.tam_fit]{residuals.tam_fit()}}.

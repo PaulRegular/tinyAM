@@ -44,7 +44,7 @@ stopifnot(
   identical(as.integer(obs$catch$F_sd_group[match(0:8, obs$catch$age)]),
     c(1L, 1L, 2L, 2L, 2L, 2L, 3L, 3L, 3L)),
   ncol(dat$process_sd$F$matrix) == 3L,
-  identical(dat$index_settings$cor_struct, c(`IBTS-Q3` = "ar1")),
+  identical(dat$index_settings$cor_str, c(`IBTS-Q3` = "ar1")),
   dat$M_settings$process == "off",
   max(dat$years) == 2025,
   translated$comparison_scales[["F_bar"]] == 1,

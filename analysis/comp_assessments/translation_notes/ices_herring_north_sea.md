@@ -10,7 +10,7 @@ Table 2.6.2.7 of the 2026 HAWG report assigns one F state to ages 7–8
 and groups F innovation SDs over ages 0–1, 2–5, and 6–8. The single-fleet
 FLSAM control also uses one age-correlation parameter for IBTS-Q3.
 The curated recipe represents these settings with F age blocks, an F SD
-formula, and survey-specific `cor_struct`.
+formula, and survey-specific `cor_str`.
 
 Both tinyAM fits passed numerical checks on SAIO snapshot `54474f12`.
 On the same 711 matched F-at-age cells, the median absolute percentage

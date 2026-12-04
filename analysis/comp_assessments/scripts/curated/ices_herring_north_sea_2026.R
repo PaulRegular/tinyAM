@@ -43,7 +43,7 @@ model_dat <- tinyAM::prepare_tam(
     process = "off",
     mu_form = NULL, mu_supplied = ~ M_assumption
   ), catch_settings = list(sd_form = ~ 0 + sd_block),
-  index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block, cor_struct = c(`IBTS-Q3` = "ar1"))
+  index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block, cor_str = c(`IBTS-Q3` = "ar1"))
 )
 start_par <- tinyAM::make_par(model_dat)
 source_N <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages, 1)
@@ -112,7 +112,7 @@ if (do_fit) {
     catch_settings = list(sd_form = ~ 0 + sd_block),
     index_settings = list(
       q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block,
-      cor_struct = c(`IBTS-Q3` = "ar1")
+      cor_str = c(`IBTS-Q3` = "ar1")
     ),
     silent = silent,
     start_par = start_par

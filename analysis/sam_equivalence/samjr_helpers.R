@@ -99,7 +99,7 @@ samjr_inputs <- function(native) {
     survey_ages <- sort(unique(aux$age[aux$fleet == ar]))
     stopifnot(length(survey_ages) >= 3L, all(diff(survey_ages) == 1L),
       all(cf$keyCorObs[ar, match(head(survey_ages, -1L), ages)] == 0L))
-    settings$index_settings$cor_struct <- setNames("ar1", paste0("Survey ", ar - 1L))
+    settings$index_settings$cor_str <- setNames("ar1", paste0("Survey ", ar - 1L))
   }
   list(obs = obs, settings = settings, years = years, ages = ages, aux = aux)
 }
@@ -244,7 +244,7 @@ samjr_compare <- function(native, label) {
   }
   rho_index <- which(names(tiny$par) == "logit_rho_obs")
   if (has_ar) {
-    survey <- names(input$settings$index_settings$cor_struct)
+    survey <- names(input$settings$index_settings$cor_str)
     obs <- dat$obs_map[dat$is_observed, ]
     suitable <- which(obs$type == "index" & obs$survey == survey)
     by_year <- split(suitable, obs$year[suitable])
