@@ -156,6 +156,26 @@ where $M^{\mathrm{sup}}_{a,y}$ is an optionally supplied rate of natural mortali
 
 As with fishing mortality, ages may be grouped into blocks sharing the same mortality state when process deviations are enabled, requiring supplied rates and predictor components to be constant within each block. Natural mortality deviations can also be restricted to selected ages and years, beginning by default in the second year to reduce potential confounding with initial abundance. Outside these ranges, process deviations are set to zero.
 
+### Measured annual covariates {#sec-latent-covariates}
+
+An environmental survey can provide an annual estimate and its measurement error. Following @stock2021, an annual covariate can be estimated jointly with the stock. Write $x_y$ for the underlying state on the modelling scale, $z_y$ for its measurement, and $s_y$ for the supplied measurement SD. A stationary AR(1) process has
+
+$$
+z_y \mid x_y \sim \mathcal{N}(x_y,s_y^2), \qquad
+x_y = \mu + \phi(x_{y-1}-\mu)+\epsilon_y, \qquad
+\epsilon_y\sim\mathcal{N}(0,\sigma_x^2).
+$$ {#eq-covariate}
+
+The first AR(1) state has variance $\sigma_x^2/(1-\phi^2)$. Independent states use $\phi=0$. A random walk has annual normally distributed increments and an estimated starting level. Missing measurements leave the corresponding states in the process. Each declared series contributes its measurements once per year, including in models that omit its effect on fish.
+
+For a prey biomass index $C_y$ with log state $x_y=\log C_y$, the observation is the log index and its measurement SD is approximated by the reported CV. If mortality depends on food per unit of predator biomass, the additional term in @eq-natural-mortality is
+
+$$
+\beta\,[x_y-\log B_y], \qquad B_y=\sum_a w_{a,y}N_{a,y}.
+$$ {#eq-resource-ratio}
+
+Here $B_y$ uses stock weights and numbers on 1 January, including the plus group. A negative slope implies that doubling prey and halving predator biomass have the same effect on mortality. The baseline is interpreted at a ratio of one on the chosen common biomass units. With exponential initialization the first year's mortality determines initial numbers at age, so the feedback begins in year two.
+
 ### Process variation {#sec-process-variation}
 
 Process deviations, $\eta$, can be structured to follow independent and identically distributed (IID), random walk (RW), or autoregressive (AR1) processes. Let $\Delta\eta_{a,y}=\eta_{a,y}-\eta_{a,y-1}$. Under IID and RW processes,
@@ -365,11 +385,13 @@ where `q_block` groups ages that may share catchability parameters in the models
 
 Models are fitted using `fit_tam()`, which accepts the prepared data and optional `years` and `ages` arguments to define the modelled period and age range. The oldest modelled age becomes the plus group, with catch and survey observations at that age and above aggregated and biological inputs retained to calculate effective plus-group weight and maturity. The remaining settings allow users to explore alternative assumptions about population and observation processes (@fig-specification), and specify future projection scenarios, as described below.
 
-```{r fig-specification, fig.cap="Model specification in `tinyAM`, with example arguments and formulas for each setting. Solid arrows connect input tables to the settings that use their observations or predictors. Dashed arrows show how stock weight and maturity combine with abundance to give spawning biomass, which can drive recruitment.", out.width="100%", fig.align="center"}
+```{r fig-specification, fig.cap="Model specification in `tinyAM`, with example arguments and formulas for each setting. Solid arrows connect inputs to the settings that use them. Dashed arrows show how abundance, weight and maturity give spawning biomass for recruitment. The lower panel shows how an observed covariate and its measurement error inform a shared annual trajectory. The example links prey per unit of January stock biomass to natural mortality.", out.width="100%", fig.align="center"}
 knitr::include_graphics("tinyam-specification.svg")
 ```
 
 #### Population process settings {#sec-population-process-settings}
+
+Declaring a series in `covariate_settings` identifies measurements and their matching `_sd` column in an existing input table. The same annual state can enter several predictors. For example, `~ density_dependent(capelin / B)` in the natural mortality mean estimates the prey-to-predator effect in @eq-resource-ratio. A model with the same covariate settings and no capelin term provides a null comparison on the same observations.
 
 Four lists control cohort survival (`N_settings`), recruitment (`R_settings`), fishing mortality (`F_settings`), and natural mortality (`M_settings`). Each allows users to specify assumptions about expected patterns and unexplained variation. Formulas (`mu_form`) describe systematic relationships with age, year, or supplied covariates, while `process` controls whether stochastic deviations are absent (`"off"`), independent (`"iid"`), follow a random walk (`"rw"`), or exhibit autoregressive correlation (`"ar1"`). Fishing mortality also supports a correlated random walk (`"cor_rw"`). Additional arguments control initial states (`init`), process variability (`sd` or `sd_form`), and supplied natural mortality rates (`mu_supplied`).
 

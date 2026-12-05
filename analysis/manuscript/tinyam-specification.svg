@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <svg
    width="180mm"
-   height="132.75mm"
-   viewBox="0 0 1120 826"
+   height="149.46mm"
+   viewBox="0 0 1120 930"
    role="img"
    aria-labelledby="title description"
    font-family="Arial, Helvetica, sans-serif"
@@ -85,7 +85,7 @@
      x="0"
      y="0"
      width="1120"
-     height="826"
+     height="930"
      rx="0"
      fill="#ffffff"
      id="rect2" />
@@ -982,9 +982,22 @@
          id="path101" />
     </g>
   </g>
+  <g id="annual-covariates">
+    <rect x="24" y="776" width="194" height="89" rx="7" fill="#f6f9fa" stroke="#a3b8be"/>
+    <text x="37" y="802" class="section">Annual covariate</text>
+    <text x="37" y="827" class="fields">capelin, capelin_sd</text>
+    <text x="37" y="850" class="body">In an existing table</text>
+    <path class="direct" d="M218 820H282" marker-end="url(#arrow-direct)"/>
+    <rect x="285" y="776" width="811" height="89" rx="7" fill="#eaf2f2"/>
+    <text x="298" y="805" class="setting">covariate_settings</text>
+    <text x="494" y="805" class="arg">process</text>
+    <text x="649" y="805" class="code">"iid", "rw", "ar1"</text>
+    <text x="298" y="844" class="body">Example effect on natural mortality</text>
+    <text x="649" y="844" class="code">~ <tspan class="fn">density_dependent</tspan>(capelin / B)</text>
+  </g>
   <g
      id="reading-notes"
-     transform="translate(0,-55)">
+     transform="translate(0,49)">
     <path
        class="rule"
        d="M24 831H1096"
