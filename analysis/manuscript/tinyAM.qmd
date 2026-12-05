@@ -136,7 +136,7 @@ h_{F,a,y,f} +
 \eta_{F,a,y,f},
 $$ {#eq-fishing-mortality}
 
-where $\mathbf{X}_{F,a,y,f}$ and $\boldsymbol{\beta}_F$ define regression effects and $\eta_{F,a,y,f}$ is a process deviation (@sec-process-variation). Throughout the model equations, $h$ denotes optional structured predictor effects, including Gaussian random effects, parametric selectivity curves, monotonic effects, and penalized smooths (@sec-structured-effects).
+where $\mathbf{X}_{F,a,y,f}$ and $\boldsymbol{\beta}_F$ define regression effects and $\eta_{F,a,y,f}$ is a process deviation (@sec-process-variation). Throughout the model equations, $h$ denotes optional structured predictor effects, including Gaussian random effects, parametric selectivity curves, monotonic effects, penalized smooths, and density dependence (@sec-structured-effects).
 
 For a single fleet or when catches are aggregated across fleets, the fleet subscript is omitted; otherwise, total fishing mortality is $F_{a,y} = \sum_f F_{a,y,f}$. Fishing mortality can also be shared across blocks of ages, requiring predictor components and process deviations to be constant within each block, or fixed at zero for unfished ages.
 
@@ -152,9 +152,21 @@ h_{M,a,y} +
 \eta_{M,a,y},
 $$ {#eq-natural-mortality}
 
-where $M^{\mathrm{sup}}_{a,y}$ is an optionally supplied rate of natural mortality, $\mathbf{X}_{M,a,y}$ and $\boldsymbol{\beta}_M$ define regression effects, $h_{M,a,y}$ represents Gaussian random effects (@sec-structured-effects), and $\eta_{M,a,y}$ is a process deviation (@sec-process-variation). When mortality rates are supplied, the regression intercept is omitted.
+where $M^{\mathrm{sup}}_{a,y}$ is an optionally supplied rate of natural mortality, $\mathbf{X}_{M,a,y}$ and $\boldsymbol{\beta}_M$ define regression effects, $h_{M,a,y}$ can include Gaussian random effects and density dependence (@sec-structured-effects), and $\eta_{M,a,y}$ is a process deviation (@sec-process-variation). When mortality rates are supplied, the regression intercept is omitted.
 
 As with fishing mortality, ages may be grouped into blocks sharing the same mortality state when process deviations are enabled, requiring supplied rates and predictor components to be constant within each block. Natural mortality deviations can also be restricted to selected ages and years, beginning by default in the second year to reduce potential confounding with initial abundance. Outside these ranges, process deviations are set to zero.
+
+### Measured annual covariates {#sec-latent-covariates}
+
+An environmental survey can provide an annual estimate and its measurement error. Following @stock2021, an annual covariate can be estimated jointly with the stock. Let $x_y$ denote the underlying state, $z_y$ its measurement and $s_y$ the measurement standard deviation, all on the modelling scale. For a positive covariate modelled on the log scale, $z_y$ is the log of the measured value and $s_y$ is approximated by its coefficient of variation. A stationary AR(1) process has
+
+$$
+z_y \mid x_y \sim \mathcal{N}(x_y,s_y^2), \qquad
+x_y = \mu + \phi(x_{y-1}-\mu)+\epsilon_y, \qquad
+\epsilon_y\sim\mathcal{N}(0,\sigma_x^2).
+$$ {#eq-covariate}
+
+The first AR(1) state has variance $\sigma_x^2/(1-\phi^2)$. Independent states use $\phi=0$. A random walk has annual normally distributed increments and an estimated starting level. Missing measurements leave the corresponding states in the process. Each declared series contributes its measurements once per year, including in models that omit its effect on fish.
 
 ### Process variation {#sec-process-variation}
 
@@ -231,7 +243,7 @@ h_{q,a,y,j} +
 (p_{a,y,j}-1)\left(\log(N_{a,y})-\tau_{a,y,j}Z_{a,y}\right),
 $$ {#eq-catchability}
 
-where $\mathbf{X}_{q,a,y,j}$ and $\boldsymbol{\beta}_q$ define linear effects, $h_{q,a,y,j}$ represents structured effects (@sec-structured-effects), and $p_{a,y,j}$ is a positive power parameter governing abundance dependence. By default, $p_{a,y,j}=1$ and catchability is independent of abundance. Alternatively, a logit link can be used to constrain catchability between zero and one. Under this link, parametric selectivity curves are applied multiplicatively on the natural scale rather than additively on the predictor scale, and abundance-dependent effects are not supported. As with catch, positive index observations are assumed to follow a lognormal distribution with $\widetilde{I}_{a,y,j}$ as the conditional median by default (see @sec-observation-error).
+where $\mathbf{X}_{q,a,y,j}$ and $\boldsymbol{\beta}_q$ define linear effects, $h_{q,a,y,j}$ represents other structured effects (@sec-structured-effects), and $p_{a,y,j}$ is a positive exponent governing abundance dependence (@sec-density-dependence). By default, $p_{a,y,j}=1$ and catchability is independent of abundance. Alternatively, a logit link can be used to constrain catchability between zero and one. Under this link, parametric selectivity curves are applied multiplicatively on the natural scale rather than additively on the predictor scale, and abundance-dependent effects are not supported. As with catch, positive index observations are assumed to follow a lognormal distribution with $\widetilde{I}_{a,y,j}$ as the conditional median by default (see @sec-observation-error).
 
 ### Observation error {#sec-observation-error}
 
@@ -266,7 +278,7 @@ Alternative observation distributions include the gamma, generalized gamma [@mon
 
 ## Structured effects {#sec-structured-effects}
 
-Structured predictor effects, $h$, provide additional flexibility beyond ordinary regression effects. These include Gaussian random effects, parametric curves, monotonic effects, and penalized smooths, described below using general notation applicable to the relevant model components.
+Structured predictor effects, $h$, provide additional flexibility beyond ordinary regression effects. These include Gaussian random effects, parametric curves, monotonic effects, penalized smooths, and responses to population density.
 
 ### Gaussian random effects
 
@@ -329,6 +341,23 @@ $$ {#eq-penalized-smooths}
 
 where $\mathbf{b}_{j,i}$ is a vector of basis function values and $\mathbf{u}_j$ is a vector of penalized coefficients. Unpenalized basis components are included in the linear predictor. Both univariate and tensor-product smooths are supported, with smoothness estimated during model fitting.
 
+### Density dependence {#sec-density-dependence}
+
+Natural mortality can respond to the stock's own biomass or to an annual covariate measured per unit of stock biomass. In @eq-natural-mortality, the corresponding contribution to log mortality is
+
+$$
+h^{\mathrm{density}}_{M,y} = \beta_D \log D_y, \qquad
+D_y =
+\begin{cases}
+B_y, & \text{stock biomass},\\[4pt]
+U_y/B_y, & \text{covariate per unit of stock biomass}.
+\end{cases}
+$$ {#eq-density-mortality}
+
+In the natural mortality mean formula, `density_dependent(B)` uses stock biomass on 1 January, including the plus group (@eq-biomass). `density_dependent(u / B)` uses the same year's biomass and a positive annual covariate $U_y$ estimated on the log scale (@sec-latent-covariates). The slope $\beta_D$ can take either sign and is shared across ages. The contribution is zero in the initialization year and applies from the second year onward.
+
+For survey catchability, `density_dependent(N)` and `q_power(N)` specify the final term in @eq-catchability under the log link. Here density is abundance at the survey's sampling time. The index is proportional to this abundance raised to the power $p_{a,y,j}$. Catchability rises as abundance declines for exponents below one and rises with abundance for exponents above one. One exponent is shared by default. Groups with separate exponents can be identified using `by`.
+
 ## Model fitting {#sec-model-fitting}
 
 Models are fitted by maximum likelihood using RTMB [@kristensen2026]. The joint likelihood combines observation and process densities with Gaussian random-effect densities. Latent states and random effects are integrated using the Laplace approximation, and nlminb() minimizes the resulting marginal negative log-likelihood with respect to the remaining parameters. Approximate standard errors and confidence intervals are obtained using automatic differentiation and the estimated likelihood curvature.
@@ -365,9 +394,11 @@ where `q_block` groups ages that may share catchability parameters in the models
 
 Models are fitted using `fit_tam()`, which accepts the prepared data and optional `years` and `ages` arguments to define the modelled period and age range. The oldest modelled age becomes the plus group, with catch and survey observations at that age and above aggregated and biological inputs retained to calculate effective plus-group weight and maturity. The remaining settings allow users to explore alternative assumptions about population and observation processes (@fig-specification), and specify future projection scenarios, as described below.
 
-```{r fig-specification, fig.cap="Model specification in `tinyAM`, with example arguments and formulas for each setting. Solid arrows connect input tables to the settings that use their observations or predictors. Dashed arrows show how stock weight and maturity combine with abundance to give spawning biomass, which can drive recruitment.", out.width="100%", fig.align="center"}
+```{r fig-specification, fig.cap="Model specification in `tinyAM`, with example arguments and formulas for each setting. Solid arrows connect inputs to the settings that use them. Dashed arrows show how abundance, weight and maturity give spawning biomass for recruitment. The arrows into `covariate_settings` show two possible sources of annual covariate measurements.", out.width="95%", fig.align="center"}
 knitr::include_graphics("tinyam-specification.svg")
 ```
+
+An annual covariate measured with uncertainty can be registered in `covariate_settings` by name. Its measurements and matching `_sd` column come from the same input table. The estimated annual states (@sec-latent-covariates) can be shared across population and survey catchability formulas.
 
 #### Population process settings {#sec-population-process-settings}
 

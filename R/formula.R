@@ -1027,7 +1027,8 @@ mono <- function(x, by = NULL) {
         as.vector(z[-1L, , drop = FALSE] - z[-ny, , drop = FALSE])
       }, numeric((ny - 1L) * (length(dat$ages) - 1L)))
     }
-    if (!ncol(design) || nrow(informative) < ncol(design) || qr(informative)$rank < ncol(design)) {
+    if ((!ncol(design) && !length(dat$covariate_terms$N)) ||
+        (ncol(design) && (nrow(informative) < ncol(design) || qr(informative)$rank < ncol(design)))) {
       cli::cli_abort(c("N_settings$mu_form has redundant or unsupported mean directions.",
         i = if (dat$N_settings$process == "rw") "Constant mean directions cancel under an intrinsic RW. Use ~ 0 + time-varying covariates with independent temporal contrasts." else "Remove redundant columns and provide variation over destination years and ages."))
     }

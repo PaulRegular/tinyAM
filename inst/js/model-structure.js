@@ -175,7 +175,18 @@
     });
     svg.replaceChildren();
     svg.setAttribute('viewBox', '0 0 ' + extent.width + ' ' + extent.height);
-    edgesFor(layout, graph.getAttribute('data-feedback') === 'true').forEach(function(edge) {
+    var edges = edgesFor(layout, graph.getAttribute('data-feedback') === 'true');
+    graph.querySelectorAll('[data-from][data-to]').forEach(function(link) {
+      var src = link.getAttribute('data-from'), dst = link.getAttribute('data-to');
+      if (src === 'population' && dst === 'natural') {
+        var ports = layout === 'wide' ? ['bottom', 'top'] :
+          layout === 'compact' ? ['top', 'bottom'] : ['right', 'right'];
+        edges.push([src, dst, ports[0], ports[1], .28, .6]);
+      } else {
+        edges.push([src, dst, layout === 'stacked' ? 'left' : 'right', 'left', .7, .65]);
+      }
+    });
+    edges.forEach(function(edge) {
       if (!nodes[edge[0]] || !nodes[edge[1]]) return;
       var lane = edge[6] || 10;
       var from = port(nodes[edge[0]], edge[2], edge[4], lane, extent);

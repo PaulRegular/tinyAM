@@ -106,6 +106,11 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   if (dat$has_fleet) log_mu_F <- .F_matrix(0, dat)
   log_mu_F[] <- drop(F_modmat %*% log_mu_f) + F_effects$contribution
   log_mu_M[] <- log_mu_supplied_m + drop(M_modmat %*% mu_m) + M_effects$contribution
+  covariates <- .covariate_process(par, dat, simulate)
+  if (length(dat$covariate_terms$F)) log_mu_F[] <- log_mu_F +
+    .covariate_predictor("F", par, dat, covariates$state, length(log_mu_F))
+  if (length(dat$covariate_terms$M)) log_mu_M[] <- log_mu_M +
+    .covariate_predictor("M", par, dat, covariates$state, length(log_mu_M))
   if (simulate) {
     if (dat$has_fleet && F_settings$process != "off") {
       log_f <- .fleet_F_process(log_f, log_mu_F, par, dat, simulate = TRUE)
@@ -192,9 +197,19 @@ nll_fun <- function(par, dat, simulate = FALSE) {
 
   population <- .population_states(par, dat, Z, simulate, F = F, M = M,
     F_by_fleet = if (dat$has_fleet) F_by_fleet else NULL,
-    log_F_by_fleet = if (dat$has_fleet) log_F_grid else NULL)
+    log_F_by_fleet = if (dat$has_fleet) log_F_grid else NULL,
+    covariate_state = covariates$state)
   F <- population$F
   Z <- population$Z
+  if (!is.null(population$biomass_effect)) {
+    log_mu_M <- log_mu_M + population$biomass_effect
+    mu_M <- exp(log_mu_M)
+    M <- population$M
+    log_M <- log(M)
+    if (simulate && M_settings$process != "off") {
+      log_m[] <- log_M[rownames(log_m), M_settings$age_block_start, drop = FALSE]
+    }
+  }
   total_active <- if (dat$has_fleet) base::rowSums(base::matrix(f_active, n_ages)) > 0L else f_active
   structural_zero <- base::matrix(base::rep(!total_active, each = n_years), n_years, n_ages)
   structural_zero <- structural_zero | base::matrix(base::rep(projection_zero, n_ages), n_years, n_ages)
@@ -239,7 +254,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
 
   ## Likelihood ----
 
-  jnll <- 0
+  jnll <- covariates$process_nll
 
 
   ## Recruitment process ----
@@ -347,6 +362,8 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   jnll <- jnll + q_effects$nll + F_effects$nll + M_effects$nll
   jnll <- jnll + sd_catch_effects$nll + sd_index_effects$nll
   q_predictor <- q_predictor + q_effects$contribution
+  if (length(dat$covariate_terms$q)) q_predictor <- q_predictor +
+    .covariate_predictor("q", par, dat, covariates$state, length(q_predictor))
   # Compute log(q) directly to remain stable near the logit boundaries.
   log_q_obs <- if (identical(index_settings$q_link, "logit")) {
     -RTMB::logspace_add(0, -q_predictor)
@@ -377,7 +394,11 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     # Only Tweedie uses dispersion for a zero. Family-specific coordinates
     # are present only for estimated parameters in series with observations.
     has_dispersion <- is_observed & (obs_values > 0 | obs_map$family == "tweedie")
-    return(c(log_pred[is_observed], sd_obs[has_dispersion], par$logit_rho_obs,
+    cov_design <- if (length(dat$covariates)) {
+      measured <- vapply(dat$covariates, function(spec) is.finite(spec$y), logical(length(years)))
+      covariates$state[measured]
+    }
+    return(c(log_pred[is_observed], sd_obs[has_dispersion], cov_design, par$logit_rho_obs,
       par$log_y50_catch, par$log_y50_index,
       par$eta_gengamma_Q_catch, par$eta_gengamma_Q_index,
       par$logit_tweedie_power_catch, par$logit_tweedie_power_index))
@@ -462,11 +483,19 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   } else {
     observation_nll <- .obs_cor_nll(dat, par, observed, log_pred[is_observed], sd_obs[is_observed])
   }
+  observation_nll <- observation_nll + covariates$observation_nll
   if (identical(dat$.likelihood_component, "observation")) return(observation_nll)
   if (identical(dat$.likelihood_component, "process")) return(jnll)
   jnll <- jnll + observation_nll
   if (simulate) {
     log_obs <- .draw_log_observations(dat, par, log_pred, sd_obs, delta)
+  }
+  if (length(dat$covariates)) {
+    covariate_state <- covariates$state
+    covariate_innovation <- covariates$innovation
+    REPORT(covariate_state)
+    REPORT(covariate_innovation)
+    ADREPORT(covariate_state)
   }
 
   ## Derived quantities ----
@@ -738,6 +767,10 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     }
     if (M_settings$process != "off") {
       sims$log_m <- log_m
+    }
+    if (length(dat$covariates)) {
+      sims$covariate_obs <- .draw_covariate_observations(covariates$state, dat)
+      sims <- c(sims, covariates$parameters)
     }
     return(c(
       sims, q_effects$parameters, F_effects$parameters, M_effects$parameters,

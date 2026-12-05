@@ -316,7 +316,9 @@ ricker <- function(ssb, lag = NULL) {
 }
 
 # One chronological population construction for estimation and simulation.
-.population_states <- function(par, dat, Z, simulate = FALSE, initialize = FALSE, F = NULL, M = NULL, F_by_fleet = NULL, log_F_by_fleet = NULL) {
+.population_states <- function(par, dat, Z, simulate = FALSE, initialize = FALSE,
+                               F = NULL, M = NULL, F_by_fleet = NULL, log_F_by_fleet = NULL,
+                               covariate_state = NULL, mortality_final = FALSE) {
   "[<-" <- RTMB::ADoverload("[<-")
   T <- length(dat$years)
   A <- length(dat$ages)
@@ -342,6 +344,10 @@ ricker <- function(ssb, lag = NULL) {
     }
   }
   cohort_mean <- if (!is.null(par[["mu_n"]])) matrix(drop(dat$N_modmat %*% par[["mu_n"]]), T, A) else NULL
+  if (length(dat$covariate_terms$N) && !is.null(covariate_state)) {
+    extra <- matrix(.covariate_predictor("N", par, dat, covariate_state, T * A), T, A)
+    cohort_mean <- if (is.null(cohort_mean)) extra else cohort_mean + extra
+  }
   eta_log_N <- matrix(0, T - 1L, A - 1L)
   if (simulate && dat$N_settings$process != "off" && !dat$process_sd$N$default && dat$N_settings$process != "rw") {
     eta_log_N <- .rprocess_scaled(eta_log_N, .process_sd(par, dat, "N"), dat$N_settings$process,
@@ -359,6 +365,17 @@ ricker <- function(ssb, lag = NULL) {
   log_F_multiplier <- numeric(T)
   ssb_mat <- matrix(0, T, A, dimnames = dimnames(log_N))
   mean <- .rec_mean(par, dat)
+  if (length(dat$covariate_terms$R) && !is.null(covariate_state)) {
+    mean <- mean + .covariate_predictor("R", par, dat, covariate_state, T)
+  }
+  slopes <- if (!mortality_final && !is.null(covariate_state)) .biomass_slopes(par, dat)
+  biomass_effect <- if (!is.null(slopes)) slopes * 0
+  if (!is.null(slopes)) {
+    state_ages <- match(names(dat$M_settings$age_blocks), dat$ages)
+    state_years <- if (dat$M_settings$process == "off") integer() else
+      match(dat$M_settings$years, dat$years)
+    rw_anchor <- numeric(A)
+  }
   log_mu_R <- log_pred_R <- mean
   u <- numeric(T)
   scale <- .rec_scale(par, dat)
@@ -431,7 +448,28 @@ ricker <- function(ssb, lag = NULL) {
       }
       u[y] <- log_recruitment[y] - log_mu_R[y]
     }
-    if (dat$is_proj[y] && !is.null(dat$proj_settings$catch) && !is.null(F)) {
+    if (!is.null(slopes) && y > 1L) {
+      shift <- max(log_N[y, ])
+      log_biomass <- shift + log(sum(exp(log_N[y, ] - shift) * W[y, ]))
+      biomass_effect[y, ] <- slopes[y, ] * log_biomass
+      # Absolute fitted M states already include the effect; their likelihood
+      # is centred on the updated mean. Deterministic and simulated M must
+      # influence this year's catch, spawning and survival into next January.
+      if (!y %in% state_years) {
+        M[y, ] <- M[y, ] * exp(biomass_effect[y, ])
+      } else if (simulate) {
+        adjustment <- biomass_effect[y, ]
+        if (dat$M_settings$process == "rw") {
+          if (y == state_years[1L]) rw_anchor[state_ages] <- adjustment[state_ages]
+          adjustment <- adjustment - rw_anchor
+        }
+        M[y, ] <- M[y, ] * exp(adjustment)
+      } else if (length(state_ages) < A) {
+        M[y, -state_ages] <- M[y, -state_ages] * exp(biomass_effect[y, -state_ages])
+      }
+      Z[y, ] <- F[y, ] + M[y, ]
+    }
+    if (!mortality_final && dat$is_proj[y] && !is.null(dat$proj_settings$catch) && !is.null(F)) {
       terminal <- max(which(!dat$is_proj))
       active <- if (dat$has_fleet) base::rowSums(base::matrix(dat$F_settings$state_index > 0L, A)) > 0L else
         dat$F_settings$state_index > 0L
@@ -470,7 +508,7 @@ ricker <- function(ssb, lag = NULL) {
     eta_R = log_recruitment - log_pred_R, eta_R_state = u,
     W = W, W_catch = W_catch, P = P, ssb_mat = ssb_mat,
     N_plus = if (!is.null(dat$plus_ages)) exp(log_N_plus) else NULL,
-    F = F, Z = Z, F_by_fleet = F_by_fleet, W_catch_by_fleet = W_catch_by_fleet,
+    F = F, M = M, biomass_effect = biomass_effect, Z = Z, F_by_fleet = F_by_fleet, W_catch_by_fleet = W_catch_by_fleet,
     log_F_multiplier = log_F_multiplier
   )
 }
@@ -489,12 +527,15 @@ ricker <- function(ssb, lag = NULL) {
 }
 
 .initialize_rec_curve <- function(par, dat, initialize_states = FALSE) {
+  state <- .covariate_process(par, dat)$state
   mean_M <- matrix(
     dat$log_mu_supplied_m + drop(dat$M_modmat %*% if (is.null(par$mu_m)) dat$mu_m else par$mu_m) +
       .mean_effects(par, dat, "M")$contribution,
     length(dat$years), length(dat$ages),
     dimnames = list(dat$years, dat$ages)
   )
+  if (length(dat$covariate_terms$M)) mean_M[] <- mean_M +
+    .covariate_predictor("M", par, dat, state, length(mean_M))
   M <- exp(mean_M)
   if (!is.null(par[["log_m"]])) {
     M[rownames(par[["log_m"]]), names(dat$M_settings$age_blocks)] <-
@@ -503,12 +544,16 @@ ricker <- function(ssb, lag = NULL) {
   F <- matrix(0, length(dat$years), length(dat$ages))
   if (dat$has_fleet) {
     rates <- .F_matrix(drop(dat$F_modmat %*% par$log_mu_f) + .mean_effects(par, dat, "F")$contribution, dat)
+    if (length(dat$covariate_terms$F)) rates[] <- rates +
+      .covariate_predictor("F", par, dat, state, length(rates))
     index <- dat$F_settings$state_index
     if (dat$F_settings$process != "off") rates[!dat$is_proj, index > 0L] <- par$log_f[, index[index > 0L], drop = FALSE]
     rates <- exp(rates); rates[, index == 0L] <- 0
     F <- .F_total(rates, dat)
   } else if (dat$F_settings$process == "off") {
     mean <- matrix(drop(dat$F_modmat %*% par$log_mu_f) + .mean_effects(par, dat, "F")$contribution, length(dat$years), length(dat$ages))
+    if (length(dat$covariate_terms$F)) mean[] <- mean +
+      .covariate_predictor("F", par, dat, state, length(mean))
     F[!dat$is_proj, ] <- exp(mean[!dat$is_proj, , drop = FALSE])
   } else {
     index <- dat$F_settings$state_index
@@ -522,13 +567,21 @@ ricker <- function(ssb, lag = NULL) {
       1L, if (is.null(dat$proj_settings$F_mult)) rep(1, sum(dat$is_proj)) else dat$proj_settings$F_mult, `*`
     )
   }
-  initial <- .population_states(par, dat, F + M)
+  # Calibration uses terminal F for starting projections. The fitted objective
+  # subsequently enforces any catch target using its current population states.
+  dat$proj_settings$catch <- NULL
+  initial <- .population_states(par, dat, F + M, F = F, M = M, covariate_state = state)
   i <- dat$rec$eligible[1L] - dat$rec$curve$lag
   S <- sum(initial$ssb_mat[i, ])
   par$log_sr_beta <- -log(S)
-  par$log_sr_alpha <- par$log_r0 - .rec_mean(par, dat)[dat$rec$eligible[1L]] - log(S) +
+  baseline <- .rec_mean(par, dat)
+  if (length(dat$covariate_terms$R)) baseline <- baseline +
+    .covariate_predictor("R", par, dat, state, length(baseline))
+  par$log_sr_alpha <- par$log_r0 - baseline[dat$rec$eligible[1L]] - log(S) +
     if (dat$rec$curve$type == "bh") log(2) else 1
-  if (initialize_states && dat$rec$type != "off") par$log_r[] <- .population_states(par, dat, F + M, initialize = TRUE)$log_recruitment[dat$rec$eligible]
+  if (initialize_states && dat$rec$type != "off") par$log_r[] <-
+    .population_states(par, dat, F + M, initialize = TRUE, F = F, M = M,
+      covariate_state = state)$log_recruitment[dat$rec$eligible]
   par
 }
 

@@ -77,6 +77,20 @@
       cli::cli_abort("Starting fit has no stored parameter estimates.")
     }
     start <- source$obj$env$parList(par = source$parameter_values)
+    for (name in intersect(names(source$dat$covariates), names(dat$covariates))) {
+      old <- source$dat$covariates[[name]]
+      new <- dat$covariates[[name]]
+      if (old$process_scale != new$process_scale) {
+        start[c(old$state_par, old$mean_par, old$sd_par, old$phi_par)] <- NULL
+        terms <- unlist(source$dat$covariate_terms, recursive = FALSE, use.names = FALSE)
+        affected <- vapply(terms, function(t) identical(t$name, name), logical(1))
+        omitted <- vapply(terms[affected], `[[`, character(1), "label")
+        start$beta_cov <- start$beta_cov[setdiff(names(start$beta_cov), omitted)]
+      } else if (xor(old$process == "rw", new$process == "rw")) {
+        # An initial RW level and a stationary long-run mean differ.
+        start[[old$mean_par]] <- NULL
+      }
+    }
     for (type in c("catch", "index")) {
       parameter <- paste0("log_y50_", type)
       if (length(start[[parameter]])) {
@@ -328,7 +342,8 @@ fit_tam <- function(
   add_osa_res = FALSE,
   silent = FALSE,
   start_par = NULL,
-  grad_tol = 1e-2
+  grad_tol = 1e-2,
+  covariate_settings = list()
 ) {
   call <- match.call()
 
@@ -343,7 +358,7 @@ fit_tam <- function(
     data = data, years = years, ages = ages,
     N_settings = N_settings, R_settings = R_settings, F_settings = F_settings, M_settings = M_settings,
     catch_settings = catch_settings, index_settings = index_settings,
-    proj_settings = proj_settings
+    proj_settings = proj_settings, covariate_settings = covariate_settings
   )
   if (isTRUE(add_osa_res) && .obs_has_non_lognormal(dat)) {
     cli::cli_abort("One-step-ahead residuals are available only for all-lognormal fits. Use quantile residuals for delta, Tweedie, Gamma or generalized gamma observations.")
@@ -364,7 +379,8 @@ fit_tam <- function(
     start_par <- .start_parameters(start_par, dat)
     refit_args$start_par <- start_par
     par <- .merge_start_par(par, start_par)
-    if (is.null(start_par$log_f) && any(vapply(dat$F_terms,function(x)x$type == "smooth",logical(1)))) {
+    if (is.null(start_par$log_f) && (length(dat$covariate_terms$F) ||
+        any(vapply(dat$F_terms,function(x)x$type == "smooth",logical(1))))) {
       par <- .initialize_F_states(par,dat)
     }
     if (!is.null(dat$rec$curve) && !any(c("log_sr_alpha", "log_sr_beta") %in% names(start_par))) {
@@ -378,6 +394,7 @@ fit_tam <- function(
   }
 
   ran <- c(if (dat$F_settings$process != "off") "log_f", if (dat$rec$type != "off") "log_r", .formula_random_parameters(dat))
+  ran <- c(ran, unname(vapply(dat$covariates, `[[`, character(1), "state_par")))
   if (dat$R_settings$init == "latent") {
     ran <- c(ran, intersect(c("log_r0", "log_r_init"), names(par)))
   }

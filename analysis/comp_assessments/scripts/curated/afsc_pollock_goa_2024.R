@@ -43,14 +43,13 @@ environmental <- source$inputs[
 ]
 environmental_years <- as.integer(environmental$year)
 environmental_values <- as.numeric(environmental$value)
-environmental_effect <- environmental_values[
-  match(obs$index$year, environmental_years)
+obs$pop_covariates$environmental_effect <- environmental_values[
+  match(obs$pop_covariates$year, environmental_years)
 ]
-is_shelikof <- obs$index$survey == "Shelikof winter acoustic"
-if (anyNA(environmental_effect[is_shelikof])) {
-  cli::cli_abort("Shelikof age-composition years are missing the source environmental covariate.")
-}
-obs$index$environmental_effect <- environmental_effect
+# Model 23d fixes the measurement SD on the native environmental scale.
+obs$pop_covariates$environmental_effect_sd <- ifelse(
+  is.na(obs$pop_covariates$environmental_effect), NA_real_, 0.02
+)
 
 # Gate the ADF&G random walk while retaining its full set of model years.
 adfg <- "ADF&G crab/groundfish trawl"
@@ -105,17 +104,17 @@ background <- c(
   "| M | Fixed externally supplied age-specific M, scalar fixed at 1. | Same supplied M vector; M process off. | Mortality values retained. |",
   "| Catch | Total catch biomass plus age compositions using Dirichlet-multinomial likelihood; young and terminal ages accumulated. | Published catch numbers at ages 1-15 summed to modeled 10+, fitted with a common lognormal catch-at-age SD. | Observation decomposition, aggregation and likelihood differ; published zeros are missing in tinyAM. |",
   "| Survey selectivity | Shelikof descending logistic with ages 1-2 excluded; NMFS bottom trawl and summer acoustic double logistic; ADF&G rising logistic. | Two shared logistic age responses on logit-q: descending for Shelikof/summer through reversed age, ascending for the two trawl surveys; a distinct q baseline for each survey. | Curves are shared by survey type, and single logistics approximate the source double-logistic responses. |",
-  "| Survey q over time | Shelikof q linked to a latent environmental AR1 process; ADF&G annual log-q RW; bottom trawl and summer acoustic q constant, with a prior on bottom-trawl q. | Observed Shelikof environmental covariate enters logit-q; a single ADF&G-specific rw(year) enters logit-q; other survey baselines are constant. | No latent environmental measurement model, source year-specific RW SDs, bottom-trawl prior or native log-q link. |",
+  "| Survey q over time | Shelikof q linked to an environmental AR1 with measurement SD 0.02. ADF&G annual log-q RW and a bottom-trawl q prior. | A latent AR1 estimated from the 40 environmental measurements enters Shelikof logit-q. ADF&G has its own RW. | The q link, common ADF&G increment SD and absence of the bottom-trawl prior differ. |",
   "| Index observations | Separate survey biomass indices and age compositions with survey timing, age-reading error and source-specific likelihoods and weights. | Age-specific indices reconstructed from biomass/composition and survey weights, retaining source timing; supplied log-SDs plus one estimated scale per survey. | Independent lognormal age-specific observations replace native biomass/composition likelihoods; aggregate-only and pooled Shelikof age-1-3 rows omitted. |",
   "| Weights, maturity and SSB | Annual spawning weights, survival to year fraction 0.21, and female fraction 0.5. | Stock weights, survey-specific weights for index reconstruction, maturity multiplied by 0.5; beginning-year tinyAM SSB. | Source spawning weights and survival-to-spawning adjustment are not reproduced in this candidate. |",
   "",
-  "The translation retains the 1970-2024 model years and supplied age-specific natural mortality. Its candidate specification uses deterministic older-age survival, IID recruitment (fixed log-SD 1.3), an AR1 fishing-mortality residual around a logistic age pattern, and bounded survey q with type-shared logistic age patterns. Only ADF&G q receives a random walk; for_survey() applies the observed environmental covariate to Shelikof q alone. This is a parsimonious approximation, not a reproduction of the official likelihood.",
+  "The 1970-2024 translation retains supplied age-specific natural mortality, deterministic older-age survival, IID recruitment (fixed log-SD 1.3), and AR1 fishing mortality around a logistic age pattern. The surveys share age curves by type. Only ADF&G q receives a random walk. The environmental slope applies only to Shelikof q.",
   "",
   "Because q_link = 'logit', the age curves and temporal effects enter the logit-q predictor, unlike the official log-q parameterization. The older paired-age q blocks and separate ADF&G annual factor effects are no longer used in the fit. Weak q identification and sensitivity to the link should be checked after refitting.",
   "",
-  "The translation uses thousand fish, average weights in kg, and biomass in tonnes. Original catch totals are used for the yield panel; predicted catch numbers are multiplied by catch weights. The published 1975-2023 catch table is rounded to 0.01 million fish and printed zeros are missing under tinyAM's lognormal likelihood. Predictions are conditional medians without lognormal mean correction; the reference F-at-age series is reconstructed from rounded official numbers-at-age and has no reported uncertainty.",
+  "The translation uses thousand fish, average weights in kg, and biomass in tonnes. The yield panel uses original catch totals and multiplies predicted numbers by catch weights. The published 1975-2023 catch table is rounded to 0.01 million fish. Printed zeros are missing under the lognormal likelihood and predictions are conditional medians. Direct official F-at-age is unavailable. The partial reference series is reconstructed from rounded official numbers-at-age and has no reported uncertainty.",
   "",
-  "SSB remains a definition-sensitive comparison: the official assessment uses spawning-time biomass at fraction 0.21 with spawning weights, whereas this candidate reports beginning-year SSB using stock weights. No updated fit diagnostics or numerical agreement statistics are attributed to this candidate without a separate run."
+  "The official assessment uses spawning-time biomass at fraction 0.21 with spawning weights. This translation reports beginning-year SSB using stock weights. Both the previous observed-predictor fit and the latent environmental model passed numerical checks on the November 16, 2026 SAIO release. Estimating the environmental trajectory changed terminal SSB by less than 0.01%."
 )
 
 ## Background and comparisons ----
@@ -135,6 +134,7 @@ if (do_fit) {
     F_settings = list(process = "ar1", mu_form = ~ logistic(age), mean_ages = 3:10),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption, mean_ages = 3:10),
     catch_settings = list(sd_form = ~ 1),
+    covariate_settings = list(environmental_effect = list(process = "ar1", mean = 0)),
     index_settings = list(
       q_form = ~ 0 + survey + logistic(sel_age, by = survey_type) +
         for_survey("Shelikof winter acoustic", ~ 0 + environmental_effect) +

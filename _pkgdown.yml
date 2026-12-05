@@ -30,12 +30,15 @@ navbar:
         href: articles/multiple-fisheries-surveys.html
       - text: Handling zeros in catch and survey observations
         href: articles/handling-zeros.html
+      - text: Use covariates with measurement error and missing years
+        href: articles/latent-covariates.html
 articles:
 - title: Guides
   contents:
   - '`articles/compare-assessments`'
   - '`articles/multiple-fisheries-surveys`'
   - '`articles/handling-zeros`'
+  - '`articles/latent-covariates`'
 reference:
 - title: Model overview and example data
 - contents:
@@ -60,6 +63,7 @@ reference:
   - for_fleet
   - smooth_formulas
   - q_power
+  - density_dependent
   - formula_effects
 - title: Fit, diagnose and forecast
 - contents:
@@ -77,6 +81,7 @@ reference:
 - contents:
   - vis_tam
   - plot_model
+  - plot_covariate
   - plot_tam
   - plot_age_year
   - plot_matrix
@@ -93,6 +98,7 @@ reference:
   - get_population
   - tidy_par
   - tidy_recruitment
+  - tidy_covariates
   - tidy_sdrep
   - tidy_rep
   - tidy_array

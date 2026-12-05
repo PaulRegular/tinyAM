@@ -22,7 +22,8 @@ fit_tam(
   add_osa_res = FALSE,
   silent = FALSE,
   start_par = NULL,
-  grad_tol = 0.01
+  grad_tol = 0.01,
+  covariate_settings = list()
 )
 
 # Optional projections:
@@ -296,6 +297,22 @@ older saved fits. Catchability coefficients are omitted if \code{q_link} changes
 
 \item{grad_tol}{Numeric tolerance passed to \code{\link[=check_tam]{check_tam()}} when
 evaluating the fitted object's gradients. Defaults to \code{1e-2}.}
+
+\item{covariate_settings}{Named list of annual covariates measured with
+error. Each entry specifies a \code{process} ("iid", "rw", or "ar1") and
+optionally \code{process_scale} ("identity" or "log"), innovation \code{sd},
+stationary \code{mean} (IID/AR1), or AR1 \code{phi}. Omitted parameters are
+estimated. Supply the annual value and its positive observation SD
+(e.g. \code{temp} and \code{temp_sd}) on their original scale in the same input
+table. Copies across ages or fleets must agree. Missing years have a
+process state and contribute no measurement. On the log scale, the
+observed log value has approximate measurement SD \code{temp_sd / temp}
+(the delta method). The exponentiated state is the conditional median
+measurement on its original scale. Reported measurement SDs are fixed.
+Add a bare name or \code{log(name)} (log-scale processes) to N, R, F or M
+mean formulas or survey catchability. Each formula estimates its own
+slope for the same trajectory. Unused series retain their process and
+measurement likelihood. See \code{\link[=density_dependent]{density_dependent()}} for biomass feedback.}
 }
 \value{
 A \code{tam_fit} list with components:

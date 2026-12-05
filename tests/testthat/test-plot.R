@@ -64,6 +64,68 @@ test_that("plot_trend keeps confidence ribbons when frames are used", {
 })
 
 
+## plot_covariate ----
+
+test_that("covariate trajectories separate fitted intervals and optional measurement whiskers", {
+  d <- data.frame(covariate = "temperature", year = 2001:2004,
+    obs = c(-3, NA, 5, NA), obs_lwr = c(-13, NA, -1, NA), obs_upr = c(7, NA, 11, NA),
+    est = c(-2, 1, 3, 2), lwr = c(-3, 0, 2, 1), upr = c(-1, 2, 4, 3),
+    is_proj = c(FALSE, FALSE, FALSE, TRUE))
+  d <- rbind(transform(d, model = "Null"), transform(d, model = "Feedback", est = est + .5))
+  build <- function(whiskers) plotly::plotly_build(plot_covariate(d, "temperature",
+    ylab = "Temperature (degrees C)", add_whiskers = whiskers))$x
+  rv <- plotly_traces(plot_obs_pred(data.frame(year = 2001:2003, obs = 1:3, pred = 2:4)))[[1L]]
+  for (whiskers in c(TRUE, FALSE)) {
+    plot <- build(whiskers)
+    observed <- Filter(function(tr) identical(tr$name, "Observed"), plot$data)
+    expect_length(observed, 1L)
+    points <- observed[[1L]]
+    expect_identical(points$marker$color, rv$marker$color)
+    expect_identical(points$opacity, rv$opacity)
+    expect_equal(as.numeric(points$x), c(2001, 2003))
+    expect_equal(as.numeric(points$y), c(-3, 5))
+    expect_equal(plot$layout$yaxis$title, "Temperature (degrees C)")
+    expect_equal(plot$layout$shapes[[1L]]$x0, 2003)
+    limits <- plot$layout$yaxis$range
+    if (whiskers) {
+      expect_identical(points$error_y$color, as.character(rv$marker$color))
+      expect_identical(points$error_y$width, 0)
+      expect_equal(as.numeric(points$error_y$arrayminus), c(10, 6))
+      expect_equal(as.numeric(points$error_y$array), c(10, 6))
+      expect_lt(limits[1L], -13)
+      expect_gt(limits[2L], 11)
+    } else {
+      expect_null(points$error_y$array)
+      expect_gt(limits[1L], -13)
+      expect_lt(limits[2L], 11)
+      expect_true(limits[1L] <= -3 && limits[2L] >= 5)
+    }
+    axes <- plot$layout$updatemenus[[1L]]$buttons
+    expect_equal(lapply(axes, `[[`, "args"), list(list("yaxis.type", "linear"), list("yaxis.type", "log")))
+    ci <- plot$layout$updatemenus[[2L]]$buttons
+    expect_equal(vapply(ci, `[[`, "", "label"), c("Show CI", "Hide CI"))
+    ribbons <- which(vapply(plot$data, function(tr) identical(tr$fill, "toself"), logical(1)))
+    expect_length(ribbons, 2L)
+    expect_equal(ci[[2L]]$args[[2L]], ribbons - 1L)
+    expect_setequal(vapply(plot$data[-ribbons], `[[`, "", "name"), c("Null", "Feedback", "Observed"))
+  }
+  expect_error(plot_covariate(d, "unknown"), "Select one covariate")
+})
+
+test_that("covariate diagnostics show signed historical measurements and innovations", {
+  d <- data.frame(covariate = "temperature", year = 2001:2004,
+    measurement_residual = c(-2, NA, .4, NA), innovation = c(NA, -.7, .9, 1.5),
+    is_proj = c(FALSE, FALSE, FALSE, TRUE))
+  for (view in c("residuals", "innovations")) {
+    plot <- plotly::plotly_build(plot_covariate(d, "temperature", view))$x
+    trace <- plot$data[[1L]]
+    expect_equal(trace$mode, "markers")
+    expect_equal(as.numeric(trace$x), if (view == "residuals") c(2001, 2003) else c(2002, 2003))
+    expect_equal(as.numeric(trace$y), if (view == "residuals") c(-2, .4) else c(-.7, .9))
+    expect_null(plot$layout$updatemenus)
+  }
+})
+
 ## plot_heatmap ----
 
 test_that("plot_heatmap works for single dataset", {

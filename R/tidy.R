@@ -399,6 +399,7 @@ tidy_rep <- function(fit) {
   keep[grepl("^eta_(q|mu_[FM]|sd_catch|sd_index)_(increments|smooth)$", names(keep))] <- FALSE
   keep[startsWith(names(keep), "rec_")] <- FALSE
   keep[names(keep) == "initial_log_N"] <- FALSE
+  keep[names(keep) %in% c("covariate_state", "covariate_innovation")] <- FALSE
   keep[names(keep) %in% c("log_q_base", "q_power", "gengamma_Q_report",
     "observation_Q", "log_obs_positive_mean", "tweedie_power")] <- FALSE
   rep_items <- rep[keep]
@@ -518,6 +519,7 @@ tidy_sdrep <- function(fit, interval = 0.95) {
   vals <- vals[!grepl("^(q_link_prediction|log_q_base|eta_(q|mu_[FM]|sd_catch|sd_index)_(increments|smooth))$", names(vals))]
   vals <- vals[!startsWith(names(vals), "rec_")]
   vals$initial_log_N <- NULL
+  vals$covariate_state <- NULL
   vals$gengamma_Q_report <- NULL
   vals$tweedie_power_report <- NULL
   ses <- ses[names(vals)]
@@ -1098,7 +1100,9 @@ stack_nested <- function(x, label = "model",
                                                      dat$M_settings$age_block_start, drop = FALSE]), dat$M_settings$process, TRUE)
   }
   if (!is.null(par[["log_n"]])) {
-    population <- .population_states(par, dat, fit$rep$Z, F = fit$rep$F, M = fit$rep$M)
+    population <- .population_states(par, dat, fit$rep$Z, F = fit$rep$F, M = fit$rep$M,
+                                     covariate_state = fit$rep$covariate_state,
+                                     mortality_final = TRUE)
     out$N <- table(log(fit$rep$N[-1L, -1L, drop = FALSE]) -
                      population$pred_log_N[-1L, -1L, drop = FALSE], dat$N_settings$process)
     if (!is.null(out$N) && dat$N_settings$process != "rw") out$N$kind <- "Log deviation from cohort prediction"
@@ -1113,6 +1117,7 @@ stack_nested <- function(x, label = "model",
 #' Builds tidy, stacked tables from one or more fitted TAM models. For each model it collects:
 #'
 #' - observation diagnostics from the model's `$obs_pred` component (falling back to [tidy_obs_pred()] when absent),
+#' - annual measurements and latent trajectories from [tidy_covariates()] when present,
 #' - population summaries from `$pop` (falling back to [tidy_pop()] when absent), and
 #' - parameter summaries from `$fixed_par`/`$random_par` (falling back to [tidy_par()] when absent),
 #'
@@ -1368,6 +1373,12 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
     Filter(function(x) is.data.frame(x) && nrow(x) > 0L, tidy_recruitment(fit, interval))
   })
   out$recruitment <- stack_nested(recruitment, label = id_col, label_type = label_type)
+  covariates <- lapply(model_list, function(fit) {
+    if (inherits(fit, "tam_fit") && length(fit$dat$covariates)) tidy_covariates(fit, interval)
+  })
+  if (any(lengths(covariates))) {
+    out$covariates <- stack_list(Filter(Negate(is.null), covariates), label = id_col, label_type = label_type)
+  }
   deviations <- lapply(model_list, function(fit) {
     if (inherits(fit, "tam_ref")) list() else .tidy_process_deviations(fit)
   })
@@ -1441,6 +1452,56 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
     do.call(rbind, unname(selected))
   }
   list(population = bind(c("Abundance", "Biomass", "SSB")), mortality = bind(c("F", "M", "Z")))
+}
+
+
+#' Tidy measurements and trajectories for annual latent covariates
+#'
+#' Obtain one row per model year and covariate. Annual measurements and their
+#' supplied uncertainty are kept separate from the estimated trajectory. A
+#' declared series appears even when no population or observation formula uses it.
+#'
+#' @param fit A model returned by [fit_tam()].
+#' @param interval Coverage of the normal-approximation intervals.
+#' @return A data frame with native-scale estimates, measurements and intervals,
+#' standardized measurement residuals and process innovations. Projected years
+#' have missing measurements. Measurement residuals condition on the fitted
+#' state and can be affected by shrinkage. An empty data frame indicates that
+#' the model has no declared covariates.
+#' @details Measurement limits use the supplied observation SD and the chosen
+#' interval coverage. On the identity scale they are symmetric about the
+#' observation. On the log scale they use `obs_sd / obs` as the log SD,
+#' then transform both limits back to the original units. Trajectory limits
+#' use the fitted state's standard error when available.
+#' @seealso [tidy_tam()], [plot_covariate()], [density_dependent()]
+#' @export
+tidy_covariates <- function(fit, interval = .95) {
+  fit <- .require_tam_fit(fit, arg = "fit")
+  if (!length(fit$dat$covariates)) return(data.frame())
+  if (length(interval) != 1L || !is.finite(interval) || interval <= 0 || interval >= 1) {
+    cli::cli_abort("Supply an interval between zero and one.")
+  }
+  z <- stats::qnorm((1 + interval) / 2)
+  state <- fit$rep$covariate_state
+  sdr <- fit[["sdrep"]]
+  se <- if (!is.null(sdr) && isTRUE(sdr$pdHess)) {
+    as.list(sdr, "Std. Error", report = TRUE)$covariate_state
+  }
+  if (is.null(se)) se <- matrix(NA_real_, nrow(state), ncol(state))
+  innovations <- fit$rep$covariate_innovation
+  pieces <- lapply(seq_along(fit$dat$covariates), function(j) {
+    s <- fit$dat$covariates[[j]]
+    inverse <- if (s$process_scale == "log") exp else identity
+    x <- state[, j]
+    data.frame(covariate = names(fit$dat$covariates)[j], year = fit$dat$years,
+      source = s$source, process = s$process, scale = s$process_scale,
+      obs = s$obs, obs_sd = s$obs_sd, obs_lwr = inverse(s$y - z * s$se),
+      obs_upr = inverse(s$y + z * s$se), est = inverse(x),
+      lwr = inverse(x - z * se[, j]), upr = inverse(x + z * se[, j]),
+      measurement_residual = (s$y - x) / s$se, innovation = innovations[, j],
+      is_proj = fit$dat$is_proj, row.names = NULL)
+  })
+  do.call(rbind, pieces)
 }
 
 

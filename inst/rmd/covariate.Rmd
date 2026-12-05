@@ -1,0 +1,24 @@
+
+`r series` {data-navmenu="Covariates"}
+========================================================================
+
+Row {.tabset}
+------------------------------------------------------------------------
+
+### Measurements and trajectory
+
+```{r}
+plot_covariate(tabs$covariates, series)
+```
+
+### Measurement residuals
+
+```{r}
+plot_covariate(tabs$covariates, series, "residuals")
+```
+
+### Process innovations
+
+```{r}
+plot_covariate(tabs$covariates, series, "innovations")
+```

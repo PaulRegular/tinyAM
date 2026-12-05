@@ -28,7 +28,12 @@ test_that("all settings lists reject malformed entries and missing required valu
   for (name in tinyAM:::.settings_names) {
     base <- if (name == "proj_settings") NULL else tinyAM:::.settings_defaults(name)
     expect_error(tinyAM:::.merge_settings(base, list(1), name), "unique, nonempty")
-    expect_error(tinyAM:::.merge_settings(base, list(typo = 1), name), "Unknown")
+    if (name == "covariate_settings") {
+      # The keys here are user-supplied series names.
+      expect_error(tinyAM:::.merge_settings(base, list(temperature = 1), name), "named list")
+    } else {
+      expect_error(tinyAM:::.merge_settings(base, list(typo = 1), name), "Unknown")
+    }
     expect_error(tinyAM:::.merge_settings(base, setNames(list(1, 2), c("x", "x")), name), "unique, nonempty")
     expect_error(tinyAM:::.merge_settings(base, setNames(list(1), NA_character_), name), "unique, nonempty")
   }

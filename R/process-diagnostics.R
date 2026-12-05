@@ -1,3 +1,18 @@
+# A random walk starts from a fitted level. IID and AR1 also penalize the
+# first state, using its stationary SD. These same deviations and scales
+# define both the reported innovations and the Gaussian process likelihood.
+.covariate_deviations <- function(state, sd, mean = NULL, phi = 0, first_sd = sd) {
+  steps <- seq_along(state)[-1L]
+  previous <- state[steps - 1L]
+  if (is.null(mean)) {
+    return(list(rows = steps, value = state[steps] - previous, sd = sd))
+  }
+  combine <- RTMB::ADoverload("c")
+  expected <- combine(mean, mean + phi * (previous - mean))
+  scales <- combine(first_sd, rep(sd, length(steps)))
+  list(rows = seq_along(state), value = state - expected, sd = scales)
+}
+
 # Linear recurrences work on numeric and RTMB AD values alike.
 .process_whiten <- function(x, sd, process, phi = c(0, 0), rho = 0) {
   if (process %in% c("rw", "cor_rw")) x <- x[-1L, , drop = FALSE] - x[-nrow(x), , drop = FALSE]

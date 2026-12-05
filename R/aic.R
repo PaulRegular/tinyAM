@@ -1,11 +1,15 @@
 #' Compare fitted models using information criteria
 #'
-#' Compare models fitted to the same catch and survey observations. Smaller
+#' Compare models fitted to the same catch, survey and covariate observations. Smaller
 #' values indicate a better balance between fit and model complexity.
 #' Marginal AIC assesses the model after integrating over its random effects.
 #' Conditional AIC (cAIC) assesses new observations sharing the fitted population
 #' and other random effects. Neither replaces hindcast evaluation of forecasting
 #' skill.
+#' A declared latent covariate contributes its measurements even in a model
+#' without a covariate effect. Compare effects on the same measurement scale
+#' and with the same supplied measurement SDs. Each annual measurement counts
+#' once, irrespective of how many input rows carry it.
 #'
 #' @param object A fitted [fit_tam()] model.
 #' @param ... Additional `tam_fit` models. For `logLik()`, currently unused.
@@ -114,7 +118,8 @@ NULL
       "i" = "Unpenalized process levels or latent initial abundances make marginal normalization arbitrary; cAIC is exploratory. Comparisons across different unpenalized structures are uncertain."
     ))
   }
-  if (conditional && (!is.null(dat$rec$curve) || dat$N_settings$process != "off")) {
+  if (conditional && (!is.null(dat$rec$curve) || dat$N_settings$process != "off" ||
+      any(vapply(dat$covariate_terms$M, function(x) x$kind %in% c("biomass", "ratio"), logical(1))))) {
     cli::cli_warn(c("cAIC is exploratory for this nonlinear latent-state distribution.",
       "i" = "Gaussian process errors do not guarantee the jointly Gaussian random effects assumed by Equation 6."
     ))
@@ -142,6 +147,17 @@ NULL
   d
 }
 
+.aic_covariates <- function(dat) {
+  pieces <- lapply(sort(names(dat$covariates)), function(name) {
+    spec <- dat$covariates[[name]]
+    take <- which(is.finite(spec$obs) & !dat$is_proj)
+    data.frame(name = name, year = dat$years[take], observed = spec$obs[take],
+      measurement_sd = spec$obs_sd[take], scale = spec$process_scale,
+      row.names = NULL)
+  })
+  do.call(rbind, pieces)
+}
+
 .aic_models <- function(object, dots, labels) {
   models <- c(list(object), dots)
   if (any(!vapply(models, inherits, logical(1), "tam_fit"))) {
@@ -149,9 +165,13 @@ NULL
   }
   lapply(models, .aic_validate_fit)
   reference <- .aic_observations(object)
+  covariates <- .aic_covariates(object$dat)
   for (model in models[-1L]) {
     if (!identical(reference, .aic_observations(model))) {
       cli::cli_abort("Models must use the same included catch and survey observations, including their identities, values, sampling times, and units.")
+    }
+    if (!identical(covariates, .aic_covariates(model$dat))) {
+      cli::cli_abort("Models must use the same annual covariate measurements, years, measurement scales and supplied SDs. Retain covariate_settings in the null model.")
     }
   }
   names(models) <- make.unique(labels)
@@ -164,7 +184,9 @@ logLik.tam_fit <- function(object, ...) {
   .aic_validate_fit(object)
   .aic_warnings(object)
   structure(-as.numeric(object$opt$objective), df = length(object$opt$par),
-    nobs = sum(object$dat$is_observed), class = "logLik")
+    nobs = sum(object$dat$is_observed) +
+      sum(vapply(object$dat$covariates, function(s) sum(is.finite(s$obs) & !object$dat$is_proj), integer(1))),
+    class = "logLik")
 }
 
 #' @rdname information_criteria
