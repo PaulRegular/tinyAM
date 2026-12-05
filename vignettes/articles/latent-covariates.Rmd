@@ -1,5 +1,5 @@
 ---
-title: "Fit a latent covariate effect"
+title: "Use covariates with measurement error and missing years"
 output: rmarkdown::html_document
 ---
 
@@ -20,28 +20,49 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", warning = FALSE, message 
   cache.extra = list(sources = unname(sources), versions = versions, inputs = cod_obs))
 ```
 
-A capelin survey gives a biomass index and a standard error. How can a stock
-assessment use that information to estimate the effect of prey availability on
-Northern cod mortality? Body-condition data have linked food shortages to
-higher mortality in this stock. [Regular et al. (2022)](https://doi.org/10.1016/j.fishres.2021.106180)
+An annual temperature estimate from a few stations can vary because the water
+temperature changed or because different stations were sampled. A prey survey
+can miss schools of fish. An estimate of predator biomass from another model
+also comes with uncertainty. Some years may have no estimate at all. If an
+assessment treats every value as exact, a noisy year can look like evidence
+that the environment affected the stock.
 
-In tinyAM, the annual covariate is *latent*. The model estimates its value
-each year, allowing for uncertainty in the measurements.
-This example first fits the capelin trajectory, then uses it in a mortality
-formula. Jointly estimating a covariate and a stock in this way follows
-[Stock and Miller (2021)](https://doi.org/10.1016/j.fishres.2021.105967).
+In tinyAM, the underlying annual value of a covariate can be *latent*, meaning
+that the assessment estimates it. Each measurement comes with a standard error
+that describes its precision. A second part of the model describes how much
+the underlying covariate can change from year to year. Together these let the
+assessment estimate values through gaps and carry their uncertainty into an
+estimated effect on the stock. WHAM takes this approach to environmental
+covariates. [Stock and Miller (2021)](https://doi.org/10.1016/j.fishres.2021.105967)
 
-## Declare the covariate
+## Supply a measurement and its uncertainty
 
-In `cod_obs$pop_covariates`, `capelin` is the spring acoustic biomass index
-and `capelin_sd` is its measurement standard error, both in tonnes. Supply the
-two columns in the same input table. An annual measurement repeated on several
-age rows counts once. The model can estimate a value in a year without a survey.
+Use two columns in an existing input table, such as `temperature` and
+`temperature_sd`. The second column holds the standard error of each annual
+estimate in the same units as the first. Leave both entries as `NA` in a
+missing year. If an annual estimate appears on several age rows, repeat the
+same value and standard error. The assessment counts that measurement once.
 
-In `covariate_settings`, name the column and choose how its underlying value
-changes over time. Here `process = "rw"` lets the log index change from one
-year to the next, and `process_scale = "log"` keeps biomass positive. The
-supplied standard errors determine how closely the estimates follow the survey.
+For Northern cod, body-condition studies suggest that food shortages can
+raise natural mortality. Does the spring capelin survey help explain that
+variation? [Regular et al. (2022)](https://doi.org/10.1016/j.fishres.2021.106180)
+
+The survey provides a biomass index
+(`capelin`) and its standard error (`capelin_sd`), both in tonnes. These
+five years show how the input records a gap between surveys.
+
+```{r measured-years}
+unique(subset(cod_obs$pop_covariates, year %in% 1992:1996,
+  select = c(year, capelin, capelin_sd)))
+```
+
+## Estimate the annual covariate
+
+Register the column name in `covariate_settings`. Here the capelin index
+follows a random walk (`process = "rw"`) on the log scale
+(`process_scale = "log"`). This keeps biomass positive and lets a well-measured
+year inform neighbouring years. The first fit gives capelin its own trajectory
+and leaves the cod mortality formula unchanged.
 
 ```{r null, cache=TRUE, results="hide"}
 null <- fit_tam(
@@ -57,32 +78,38 @@ null <- fit_tam(
 )
 ```
 
-This null model estimates capelin from its 32 annual survey measurements.
+This null model has 32 capelin measurements across 43 assessment years.
 Reference natural mortality (*M*) is fixed at 0.30 per year, with annual
 deviations by age group.
 
+```{r capelin-trajectory}
+plot_covariate(tidy_covariates(null), "capelin",
+  ylab = "Spring capelin biomass index (tonnes)")
+```
+
+Grey dots and whiskers show survey estimates and their 95% measurement
+intervals. The line and shaded band show the estimated annual trajectory and
+its approximate 95% confidence interval. Look at 1993–1995. The line crosses
+those years using information from the surveys on either side. The gap in
+the dots marks the absence of measurements.
+
 ## Use the estimated covariate in a formula
 
-`density_dependent(capelin / B)` links mortality to the spring capelin index
-per tonne of cod. Here `B` is total cod biomass on January 1, including the plus
-group. The formula uses the same year's capelin and cod estimates. Only the
-mortality formula changes, so both assessments use the same data.
+Refer to a registered covariate by name in a formula. For example, with
+`temperature` registered, `M_settings = list(mu_form = ~ temperature)` uses
+estimated annual temperature to explain variation in mortality.
+
+For cod, the predictor is prey per tonne of predator. The formula
+`~ density_dependent(capelin / B)` uses the estimated spring capelin index
+and January 1 cod biomass (`B`, including the plus group) from the same year.
+This fit estimates capelin, cod biomass and their effect on mortality jointly.
+The null fit keeps the same capelin measurements and process, so the two
+models can be compared on the same data.
 
 ```{r ratio, cache=TRUE, dependson="null", results="hide"}
 ratio <- update(null, M_settings = list(mu_form = ~ density_dependent(capelin / B)),
   start_par = null)
 ```
-
-```{r capelin-trajectory}
-capelin <- tidy_covariates(ratio)
-plot_covariate(capelin, "capelin", ylab = "Spring capelin biomass index (tonnes)")
-```
-
-The dots and whiskers show the acoustic measurements and their 95% intervals.
-The line and shaded band show the estimated capelin trajectory and its
-approximate 95% confidence interval, including years without a survey.
-
-## Interpret the effect
 
 ```{r slope, results="hide"}
 slope <- subset(ratio$fixed_par, par == "beta_cov")
@@ -96,6 +123,7 @@ capelin index multiplies fitted mean mortality by $2^\beta$, or
 **`r round(100 * (1 - 2^slope$est))`% lower mortality**.
 
 ```{r ratio-mortality, echo=FALSE}
+capelin <- tidy_covariates(ratio)
 stock <- tidy_pop(ratio)$biomass
 mortality <- get_mbar(ratio)
 points <- merge(data.frame(year = capelin$year, capelin = capelin$est),
@@ -108,10 +136,14 @@ curve$M <- 0.30 * curve$availability ^ slope$est
 
 plotly::plot_ly() |>
   plotly::add_lines(data = curve, x = ~availability, y = ~M,
-    line = list(color = tam_pal(2)[1], width = 3), showlegend = FALSE,
+    line = list(color = "black", width = 3), showlegend = FALSE,
     hovertemplate = "Ratio: %{x:.2f}<br>Mortality from the ratio: %{y:.2f}<extra></extra>") |>
   plotly::add_markers(data = points, x = ~availability, y = ~M, text = ~year,
-    marker = list(color = tam_pal(2)[2], size = 8), showlegend = FALSE,
+    marker = list(color = ~year, size = 8, showscale = TRUE,
+      colorscale = unname(Map(list, seq(0, 1, length.out = length(tam_cols())), tam_cols())),
+      colorbar = list(title = "Year", thickness = 10, len = 0.8,
+        tickvals = c(1984, 1995, 2005, 2015, 2025), tickformat = "d")),
+    showlegend = FALSE,
     hovertemplate = "%{text}<br>Ratio: %{x:.2f}<br>Fitted mortality: %{y:.2f} per year<extra></extra>") |>
   plotly::layout(xaxis = list(type = "log", title = "Spring capelin index per tonne of cod",
       tickvals = c(0.2, 0.5, 1, 2, 5), automargin = TRUE),
@@ -120,9 +152,9 @@ plotly::plot_ly() |>
 ```
 
 Each dot is one year's fitted ratio and abundance-weighted mortality for ages
-5+, including the 14+ group. The line shows the fitted relationship with the
-annual mortality deviations set to zero. Both axes use a log10 scale. The
-relationship starts in 1984, after the model initializes cod abundance in 1983.
+5+, including the 14+ group. Colour shows the year. The black line shows the
+relationship with annual mortality deviations set to zero. Both axes use a
+log10 scale. The first dot is 1984 because 1983 initializes cod abundance.
 
 ## Compare with the null model
 
@@ -164,18 +196,15 @@ knitr::kable(comparison, digits = c(0, 1, 1, 3, 3), row.names = FALSE,
   col.names = c("Model", "AIC", "cAIC", "Log-RMSE", "MASE"))
 ```
 
-The ratio model had lower AIC and improved both pooled forecast scores across
-`r nrow(matched)` RV observations. Log-RMSE improved in six of the eight
-survey years and MASE in four. Both models had MASE above one,
-and cAIC slightly favoured the null. Conditional AIC is approximate for this
-nonlinear biomass effect. The [interactive dashboard](../examples/northern-cod-capelin/index.html)
-shows the diagnostics for both fits.
+Across `r nrow(matched)` RV observations, the ratio model had lower AIC and
+better pooled forecast scores. Log-RMSE improved in six of eight survey years
+and MASE in four. Both MASE values exceeded one. Approximate cAIC slightly
+favoured the null. [Explore both fits in the dashboard](../examples/northern-cod-capelin/index.html).
 
-The negative slope and modest forecast improvement support the hypothesis that
-capelin availability influences Northern cod mortality. The more detailed
-official assessment also associates low capelin availability with higher cod
-mortality. Its capelin-to-cod index uses cod biomass from the previous fall RV
-survey. The agreement is in the direction of the relationship. [Regular et al.
+The fitted effect points in the same direction as the official assessment,
+which also links lower capelin availability to higher cod mortality. That
+assessment uses cod biomass from the previous fall survey in its ratio.
+The one-year forecasts give more mixed evidence. [Regular et al.
 (2025), xteNCAM Part II](https://publications.gc.ca/collections/collection_2025/mpo-dfo/fs70-5/Fs70-5-2025-035-eng.pdf)
 and [DFO (2025), Northern cod stock assessment](https://waves-vagues.dfo-mpo.gc.ca/library-bibliotheque/41302710.pdf).
 
