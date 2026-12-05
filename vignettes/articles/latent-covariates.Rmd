@@ -1,0 +1,262 @@
+---
+title: "Does capelin availability help explain Northern cod mortality?"
+output: rmarkdown::html_document
+---
+
+```{r setup, include=FALSE}
+library(tinyAM)
+guide_root <- Sys.getenv("TINYAM_GUIDE_ROOT")
+source_files <- if (nzchar(guide_root)) {
+  c(file.path("R", list.files(file.path(guide_root, "R"), "[.]R$")), "NAMESPACE")
+} else list.files(system.file("R", package = "tinyAM"), full.names = TRUE)
+sources <- tools::md5sum(if (nzchar(guide_root)) file.path(guide_root, source_files) else source_files)
+versions <- c(tinyAM = as.character(packageVersion("tinyAM")), R = as.character(getRversion()),
+  RTMB = as.character(packageVersion("RTMB")), mgcv = as.character(packageVersion("mgcv")))
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", warning = FALSE, message = FALSE,
+  cache.extra = list(sources = unname(sources), versions = versions, inputs = cod_obs))
+```
+
+Capelin are an important prey of Northern cod. Years with poor food availability have also
+been associated with poor body condition and starvation mortality. Is natural mortality (*M*)
+better explained by the amount of capelin, the biomass of cod competing for food, or the
+amount of food per unit of cod biomass? Four versions of an NCAM-inspired assessment ask
+that question using identical catches, survey observations, and capelin measurements.
+[Regular et al. (2022)](https://doi.org/10.1016/j.fishres.2021.106180) ·
+[xteNCAM Part I](https://publications.gc.ca/collections/collection_2025/mpo-dfo/fs70-5/Fs70-5-2025-034-eng.pdf) ·
+[Part II](https://publications.gc.ca/collections/collection_2025/mpo-dfo/fs70-5/Fs70-5-2025-035-eng.pdf)
+
+## Estimate one capelin trajectory
+
+`cod_obs$pop_covariates` contains the spring acoustic biomass index `capelin` and its
+measurement standard error `capelin_sd`, both in tonnes. There are 32 measured years
+between 1983 and 2025. An annual estimate repeated on many age rows contributes one
+measurement to the likelihood. Missing years have a latent state and no acoustic observation.
+
+`process_scale = "log"` models a positive index. If $C_t$ is the underlying acoustic
+index and $I_t$ its measurement, a random walk uses
+
+$$\log C_t = \log C_{t-1} + \epsilon_t,\qquad
+  \log I_t\mid C_t \sim N(\log C_t,s_t^2).$$
+
+The first log biomass is estimated. The annual increments $\epsilon_t$ are independent
+Normal variables with one estimated standard deviation. Following the source assessment,
+the measurement SD on the log scale
+is approximated by the reported CV, `capelin_sd / capelin`. Joint fitting carries uncertainty
+in capelin through to the stock assessment when capelin enters its mortality equation.
+[Stock and Miller (2021)](https://doi.org/10.1016/j.fishres.2021.105967)
+
+```{r null, cache=TRUE, results="hide"}
+null <- fit_tam(
+  cod_obs, years = 1983:2025, ages = 2:14,
+  N_settings = list(process = "off", init = "exp"),
+  R_settings = list(process = "rw", mu_form = NULL),
+  F_settings = list(process = "ar1", mu_form = ~ 1, mean_ages = 5:14),
+  M_settings = list(process = "ar1", mu_supplied = ~ I(0.3),
+    age_breaks = c(2, 5, 8, 14), mean_ages = 5:14),
+  index_settings = list(q_form = ~ mono(q_block)),
+  covariate_settings = list(capelin = list(process = "rw", process_scale = "log")),
+  silent = TRUE
+)
+```
+
+The null model fits the capelin measurements even though M has no capelin effect.
+The line shows the estimated acoustic index. Its band describes uncertainty in the
+underlying trajectory. The points and vertical bars show observations and measurement
+uncertainty. The wide band in 1983–1984 reflects the absence of acoustic measurements
+before 1985 in this series.
+
+```{r capelin-trajectory}
+plot_covariate(tidy_covariates(null), "capelin")
+```
+
+## Compare four hypotheses about M
+
+Use one slope shared across ages and retain the same AR(1) mortality deviations in each
+model. `B` is the summed **January 1 biomass** of cod at modeled ages 2–14+, in tonnes.
+The spring measurement represents prey availability in the same mortality year.
+`density_dependent(capelin / B)` adds $\beta\log(C_t/B_t)$ to log M.
+A negative slope means that increasing prey lowers M at a given cod biomass.
+The ratio also imposes an equal and opposite effect of increasing cod biomass.
+The official xteNCAM used a previous-autumn cod survey index in the denominator.
+Here the denominator is estimated jointly with abundance and survival. The biomass-only
+and ratio models initialize the exponential age profile with baseline M and begin the
+biomass effect in 1984. This avoids using the initial biomass to construct itself.
+
+```{r capelin, cache=TRUE, dependson="null", results="hide"}
+prey <- update(null, M_settings = list(mu_form = ~ log(capelin)), start_par = null)
+```
+```{r biomass, cache=TRUE, dependson="null", results="hide"}
+stock <- update(null, M_settings = list(mu_form = ~ density_dependent(B)), start_par = null)
+```
+```{r ratio, cache=TRUE, dependson="null", results="hide"}
+ratio <- update(null, M_settings = list(mu_form = ~ density_dependent(capelin / B)),
+  start_par = null)
+```
+```{r model-list, include=FALSE}
+models <- list(Null = null, Capelin = prey, Biomass = stock, Ratio = ratio)
+model_table <- function(fits) {
+  do.call(rbind, lapply(names(fits), function(name) {
+    f <- fits[[name]]
+    beta <- f$fixed_par[f$fixed_par$par == "beta_cov", , drop = FALSE]
+    first <- subset(get_recruitment(f), year == 1983)
+    ssb <- subset(get_ssb(f), year == 2025)
+    data.frame(Model = name, Pass = isTRUE(f$is_converged),
+      AIC = AIC(f), Slope = if (nrow(beta)) beta$est[1] else NA_real_,
+      Lower = if (nrow(beta)) beta$lwr[1] else NA_real_,
+      Upper = if (nrow(beta)) beta$upr[1] else NA_real_,
+      R1983 = first$est, SSB2025 = ssb$est, SSB_lower = ssb$lwr, SSB_upper = ssb$upr)
+  }))
+}
+summary_rw <- model_table(models)
+```
+
+A slope of zero leaves the mean M unchanged. Doubling the predictor multiplies M by
+$2^\beta$ at the same residual deviation. Lower marginal AIC indicates more support within
+this set of models. Compare their measurement and stock likelihoods together.
+
+```{r estimates, echo=FALSE}
+knitr::kable(summary_rw[c("Model", "Pass", "AIC", "Slope", "Lower", "Upper")], digits = 2,
+  caption = "Numerical checks, marginal AIC and slopes with approximate 95% intervals.")
+```
+
+With the M reference fixed at 0.30, the ratio slope is
+`r round(summary_rw$Slope[4], 2)`. Doubling capelin availability per tonne of cod
+multiplies mean M by `r round(2^summary_rw$Slope[4], 2)`. The ratio improves AIC by
+`r round(summary_rw$AIC[1] - summary_rw$AIC[4], 1)` relative to the null, while
+the inferred 2025 spawning biomass changes from `r round(summary_rw$SSB2025[1] / 1000)`
+to `r round(summary_rw$SSB2025[4] / 1000)` thousand tonnes. Biomass alone has a slope
+interval that spans zero.
+
+The capelin-only fit illustrates a danger in ranking assessments by AIC alone. Its
+positive slope gives a lower AIC, yet its 2025 spawning biomass reaches
+`r format(signif(summary_rw$SSB2025[2], 3), scientific = TRUE)` tonnes. Its abundance
+scale is biologically implausible, even though the numerical checks pass. Several
+correlations also approach their bounds in these fits, so the AIC penalties and
+intervals are approximate.
+
+```{r mortality-trends}
+plot_trend(get_mbar(model_list = models), color = ~ model, colors = tam_pal(4),
+  add_intervals = FALSE, ylab = "Natural mortality, ages 5–14+ (per year)")
+```
+
+The [interactive dashboard](../examples/northern-cod-capelin/index.html) compares these
+four fitted models. The Covariates page shows whether the stock data change the inferred
+capelin trajectory. Survey, catch, parameter and population pages provide additional
+checks on changes in abundance or stock scale.
+
+## Check sensitivity to persistence and stock scale
+
+An AR(1) capelin trajectory returns towards an estimated long-run mean. As a separate
+sensitivity, estimate the reference level of M instead of supplying 0.30 per year.
+With the capelin-only or biomass-only effect, a fixed reference of 0.30 specifies
+mean M at **one tonne**, far outside the observed stock range. With the ratio, it
+specifies M when the indexed tonnes of capelin equal the modeled tonnes of cod.
+Estimating the intercept tests how strongly that choice controls the slope and stock
+scale. Annual AR(1) mortality deviations remain in all fits.
+
+```{r ar1, cache=TRUE, dependson=c("null","capelin","biomass","ratio"), results="hide"}
+ar1_models <- lapply(models, function(f) update(f,
+  covariate_settings = list(capelin = list(process = "ar1", process_scale = "log")),
+  start_par = f))
+```
+
+```{r estimate-level, cache=TRUE, dependson=c("null","capelin","biomass","ratio"), results="hide"}
+free_models <- lapply(models, function(f) {
+  mean_formula <- f$refit_args$M_settings$mu_form
+  if (is.null(mean_formula)) mean_formula <- ~ 1
+  update(f, M_settings = list(mu_form = mean_formula, mu_supplied = NULL), start_par = f)
+})
+```
+
+```{r sensitivity-table, echo=FALSE}
+sensitivity <- rbind(transform(summary_rw, Specification = "RW, fixed baseline M"),
+  transform(model_table(ar1_models), Specification = "AR(1), fixed baseline M"),
+  transform(model_table(free_models), Specification = "RW, estimated baseline M"))
+format_stock <- function(x) {
+  ifelse(is.na(x), "unavailable", ifelse(abs(x) >= 1e5, sprintf("%.2g", x), sprintf("%.0f", x)))
+}
+sensitivity$SSB <- with(sensitivity, sprintf("%s (%s–%s)",
+  format_stock(SSB2025 / 1000), format_stock(SSB_lower / 1000), format_stock(SSB_upper / 1000)))
+sensitivity$R1983 <- format_stock(sensitivity$R1983 / 1000)
+knitr::kable(sensitivity[c("Specification", "Model", "Pass", "Slope", "R1983", "SSB")],
+  col.names = c("Specification", "Model", "Pass", "Slope", "1983 recruits", "2025 SSB (95% interval)"),
+  digits = c(0, 0, 0, 2, 0, 0),
+  caption = "Initial age-2 abundance in millions of fish and terminal spawning biomass in thousands of tonnes.")
+```
+
+Changing the capelin process from a random walk to AR(1) gives a similar ratio slope
+(`r round(model_table(ar1_models)$Slope[4], 2)`) and terminal spawning biomass.
+Estimating the M reference has a much larger effect. The ratio slope stays negative,
+but estimated 2025 spawning biomass rises to
+`r round(model_table(free_models)$SSB2025[4] / 1e6)` million tonnes, with a wide
+interval. Even the null then gives a biologically implausible stock size. The direction
+of the ratio effect is more stable here than the absolute scale of mortality and biomass.
+
+## Forecast survey observations one year ahead
+
+Withhold 2025 from both the cod and capelin series, then project with 2024 F held
+constant. Score each successful forecast against the same positive fall survey
+observations. This single year illustrates how forecasting works when the
+future capelin measurement is also unknown.
+
+```{r hindcast, cache=TRUE, dependson=c("null","capelin","biomass","ratio"), results="hide"}
+hind <- fit_hindcast(null, Capelin = prey, Biomass = stock, Ratio = ratio, folds = 1,
+  proj_settings = list(F_mult = 1), progress = FALSE)
+```
+
+```{r forecast-scores, echo=FALSE}
+folds <- subset(hind$fold_diagnostics, !is_reference)
+for (fit_set in hind$fits) {
+  holdout <- fit_set[["2024"]]
+  if (!is.null(holdout)) {
+    stopifnot(all(is.na(holdout$dat$covariates$capelin$obs[holdout$dat$is_proj])))
+  }
+}
+pairs <- hind$forecast_pairs$index
+if (nrow(pairs)) pairs <- subset(pairs, is.finite(obs) & obs > 0 & is.finite(pred) & pred > 0)
+key <- if (nrow(pairs)) with(pairs, interaction(fold, year, survey, age, drop = TRUE)) else character()
+support <- split(pairs$model, key)
+eligible <- folds$model[folds$is_converged]
+common <- names(support)[vapply(support, function(x) {
+  length(x) == length(eligible) && setequal(x, eligible)
+}, logical(1))]
+matched <- pairs[as.character(key) %in% common, , drop = FALSE]
+scores <- do.call(rbind, lapply(unique(folds$model), function(label) {
+  d <- matched[matched$model == label, , drop = FALSE]
+  data.frame(Model = if (label == "null") "Null" else label,
+    Passed = sum(folds$is_converged[folds$model == label]),
+    Cases = nrow(d),
+    Log_RMSE = if (nrow(d)) compute_hindcast_rmse(d) else NA_real_,
+    MASE = if (nrow(d)) compute_hindcast_mase(d) else NA_real_)
+}))
+knitr::kable(scores, digits = 2, caption = "Successful folds, matched forecasts, and positive survey scores.")
+```
+
+Log-RMSE emphasizes large prediction errors on the log scale. MASE below one indicates
+that the model improves on carrying the most recent positive observation forward.
+The capelin-only fold failed numerical checks. The three successful models forecast
+the same 13 age-specific observations. The ratio gives the smallest log-RMSE, but
+the biomass-only model gives the lowest MASE. All three have MASE above one.
+This single forecast year gives little reason to prefer the ratio for prediction.
+
+For Northern cod, spring capelin per tonne of January cod biomass helps explain
+variation in fitted M under the supplied reference of 0.30. The negative slope
+persists across both capelin processes. The sensitivity of stock size to the M
+reference and the mixed forecast results limit what these data can establish about
+the magnitude of natural mortality. Independent evidence on mortality or biomass
+would help distinguish the food-availability hypothesis from changes in stock scale.
+
+```{r dashboard-export, include=FALSE}
+path <- Sys.getenv("TINYAM_CAPELIN_GUIDE_FITS")
+if (nzchar(path)) {
+  dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
+  saveRDS(list(models = models, inputs = cod_obs, truth = NULL, versions = versions,
+    sources = setNames(unname(sources), source_files),
+    background = paste("### Northern cod and capelin",
+      "Four NCAM-inspired fits use the same capelin random walk, catches, and fall survey for 1983 to 2025. They vary the effect on the mean of natural mortality.",
+      sprintf("The ratio slope was %.2f (95%% interval %.2f to %.2f). Doubling prey per tonne of cod multiplied mean M by %.2f. The biomass-only slope interval included zero.",
+        summary_rw$Slope[4], summary_rw$Lower[4], summary_rw$Upper[4], 2^summary_rw$Slope[4]),
+      sprintf("The capelin-only fit gave a positive slope and an implausible stock scale (terminal spawning biomass %.2g tonnes). The guide examines this alongside the estimated-baseline-M fits.", summary_rw$SSB2025[2]),
+      "[Read the guide](../../articles/latent-covariates.html) for the slope and stock-scale comparisons.", sep = "\n\n")), path)
+}
+```

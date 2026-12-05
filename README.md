@@ -193,6 +193,16 @@ Recruitment boundary states are fixed by default; `R_settings$init = "latent"`
 integrates them without an initial density. For abundance-dependent catchability,
 use [`q_power(N, by = q_key)`](https://paulregular.github.io/tinyAM/reference/q_power.html) in `q_form` with the log link.
 
+An annual covariate can carry measurement uncertainty into the assessment.
+Supply its value and a matching `_sd` column in an existing input table, then
+declare an IID, random-walk or AR1 process in `covariate_settings`. Multiple
+formulas can use the same trajectory. The [Northern cod example](https://paulregular.github.io/tinyAM/articles/latent-covariates.html)
+compares natural mortality models with and without a capelin effect while
+fitting the same capelin observations in every model.
+Projections continue the covariate process from the forecast origin. Projected
+F follows the chosen fishing scenario (a terminal selectivity pattern and an F
+multiplier or catch target), including when historical F used a covariate.
+
 With fleet catches, F is estimated separately for each fleet and summed for
 population survival. A single formula can give fleets different selectivity
 curves and surveys different q relationships:
