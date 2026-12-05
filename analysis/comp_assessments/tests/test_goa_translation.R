@@ -56,13 +56,16 @@ stopifnot(
   grepl("logistic(sel_age,by=survey_type)", q_form_text, fixed = TRUE),
   grepl("rw(year,by=adfg_indicator)", q_form_text, fixed = TRUE)
 )
-shelikof_col <- "survey[Shelikof winter acoustic]:environmental_effect"
 shelikof_rows <- dat$obs$index$survey == "Shelikof winter acoustic"
+shelikof_term <- dat$covariate_terms$q[[1L]]
+environment <- dat$covariates$environmental_effect
 adfg_rw <- Filter(function(term) term$type == "rw", dat$q_terms)[[1L]]
 stopifnot(
-  all(dat$q_modmat[!shelikof_rows, shelikof_col] == 0),
-  isTRUE(all.equal(unname(dat$q_modmat[shelikof_rows, shelikof_col]),
-    dat$obs$index$environmental_effect[shelikof_rows])),
+  identical(shelikof_term$name, "environmental_effect"),
+  identical(shelikof_term$rows, which(shelikof_rows)),
+  identical(environment$process, "ar1"), environment$mean == 0,
+  sum(is.finite(environment$obs)) == 40L,
+  all(environment$obs_sd[is.finite(environment$obs)] == .02),
   identical(adfg_rw$groups[[1L]]$levels, 1990:2024)
 )
 par <- tinyAM::make_par(dat)
