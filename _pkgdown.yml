@@ -30,7 +30,7 @@ navbar:
         href: articles/multiple-fisheries-surveys.html
       - text: Handling zeros in catch and survey observations
         href: articles/handling-zeros.html
-      - text: Capelin availability and Northern cod mortality
+      - text: Fit a latent covariate effect
         href: articles/latent-covariates.html
 articles:
 - title: Guides

@@ -1,7 +1,11 @@
 ---
-title: "Does capelin availability help explain Northern cod mortality?"
+title: "Fit a latent covariate effect"
 output: rmarkdown::html_document
 ---
+
+<style>
+.plotly.html-widget { max-width: 100%; }
+</style>
 
 ```{r setup, include=FALSE}
 library(tinyAM)
@@ -16,34 +20,28 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", warning = FALSE, message 
   cache.extra = list(sources = unname(sources), versions = versions, inputs = cod_obs))
 ```
 
-Capelin are an important prey of Northern cod. Does natural mortality (*M*) vary with
-the spring capelin index per tonne of cod? This example compares two NCAM-inspired
-assessments. Both fit the same catches, fall research-vessel (RV) survey indices and
-capelin measurements. They differ only in whether the capelin-to-cod ratio enters
-the mortality equation.
-[Regular et al. (2022)](https://doi.org/10.1016/j.fishres.2021.106180) ·
-[xteNCAM Part I](https://publications.gc.ca/collections/collection_2025/mpo-dfo/fs70-5/Fs70-5-2025-034-eng.pdf) ·
-[Part II](https://publications.gc.ca/collections/collection_2025/mpo-dfo/fs70-5/Fs70-5-2025-035-eng.pdf)
+A capelin survey gives a biomass index and a standard error. How can a stock
+assessment use that information to estimate the effect of prey availability on
+Northern cod mortality? Body-condition data have linked food shortages to
+higher mortality in this stock. [Regular et al. (2022)](https://doi.org/10.1016/j.fishres.2021.106180)
 
-## Estimate one capelin trajectory
+In tinyAM, the annual covariate is *latent*. The model estimates its value
+each year, allowing for uncertainty in the measurements.
+This example first fits the capelin trajectory, then uses it in a mortality
+formula. Jointly estimating a covariate and a stock in this way follows
+[Stock and Miller (2021)](https://doi.org/10.1016/j.fishres.2021.105967).
 
-`cod_obs$pop_covariates` contains the spring acoustic biomass index `capelin` and its
-measurement standard error `capelin_sd`, both in tonnes. There are 32 measured years
-between 1983 and 2025. An annual estimate repeated on many age rows contributes one
-measurement to the likelihood. Missing years have a latent state and no acoustic observation.
+## Declare the covariate
 
-`process_scale = "log"` models a positive index. If $C_t$ is the underlying acoustic
-index and $I_t$ its measurement, a random walk uses
+In `cod_obs$pop_covariates`, `capelin` is the spring acoustic biomass index
+and `capelin_sd` is its measurement standard error, both in tonnes. Supply the
+two columns in the same input table. An annual measurement repeated on several
+age rows counts once. The model can estimate a value in a year without a survey.
 
-$$\log C_t = \log C_{t-1} + \epsilon_t,\qquad
-  \log I_t\mid C_t \sim N(\log C_t,s_t^2).$$
-
-The initial log index is estimated. The annual increments $\epsilon_t$ are independent
-Normal variables with one estimated standard deviation. Following the source assessment,
-the measurement SD on the log scale
-is approximated by the reported CV, `capelin_sd / capelin`. Joint fitting carries uncertainty
-in capelin through to the stock assessment when capelin enters its mortality equation.
-[Stock and Miller (2021)](https://doi.org/10.1016/j.fishres.2021.105967)
+In `covariate_settings`, name the column and choose how its underlying value
+changes over time. Here `process = "rw"` lets the log index change from one
+year to the next, and `process_scale = "log"` keeps biomass positive. The
+supplied standard errors determine how closely the estimates follow the survey.
 
 ```{r null, cache=TRUE, results="hide"}
 null <- fit_tam(
@@ -59,145 +57,127 @@ null <- fit_tam(
 )
 ```
 
-The null model fits the capelin measurements even though M has no capelin effect.
-The line shows the estimated acoustic index. Its band describes uncertainty in the
-underlying trajectory. The points and vertical bars show observations and measurement
-uncertainty. The wide band in 1983–1984 reflects the absence of acoustic measurements
-before 1985 in this series.
+This null model estimates capelin from its 32 annual survey measurements.
+Reference natural mortality (*M*) is fixed at 0.30 per year, with annual
+deviations by age group.
 
-```{r capelin-trajectory}
-plot_covariate(tidy_covariates(null), "capelin")
-```
+## Use the estimated covariate in a formula
 
-## Add the capelin-to-cod ratio
-
-The null model fixes reference M at 0.30 per year and estimates annual AR(1)
-deviations by age block. The second model keeps those settings and adds one slope
-shared across ages. Let $C_t$ be the spring capelin biomass index and $B_t$ the
-January 1 biomass of cod at ages 2–14+, estimated in the assessment. The formula
-adds $\beta\log(C_t/B_t)$ to log mortality. Doubling the index at a given cod
-biomass multiplies M by $2^\beta$. The ratio is an index of food availability.
+`density_dependent(capelin / B)` links mortality to the spring capelin index
+per tonne of cod. Here `B` is total cod biomass on January 1, including the plus
+group. The formula uses the same year's capelin and cod estimates. Only the
+mortality formula changes, so both assessments use the same data.
 
 ```{r ratio, cache=TRUE, dependson="null", results="hide"}
 ratio <- update(null, M_settings = list(mu_form = ~ density_dependent(capelin / B)),
   start_par = null)
 ```
 
-The effect starts in 1984, after the model initializes cod abundance at age in
-1983. Each subsequent year's mortality uses that year's spring capelin index
-and January cod biomass.
+```{r capelin-trajectory}
+capelin <- tidy_covariates(ratio)
+plot_covariate(capelin, "capelin", ylab = "Spring capelin biomass index (tonnes)")
+```
 
-## Compare the fits
+The dots and whiskers show the acoustic measurements and their 95% intervals.
+The line and shaded band show the estimated capelin trajectory and its
+approximate 95% confidence interval, including years without a survey.
+
+## Interpret the effect
+
+```{r slope, results="hide"}
+slope <- subset(ratio$fixed_par, par == "beta_cov")
+```
+
+The estimated slope, $\beta$, is **`r sprintf("%.2f", slope$est)`** (approximate 95%
+confidence interval **`r sprintf("%.2f", slope$lwr)` to `r sprintf("%.2f", slope$upr)`**).
+The interval is entirely below zero. At the same cod biomass, doubling the
+capelin index multiplies fitted mean mortality by $2^\beta$, or
+`r sprintf("%.2f", 2^slope$est)`. That corresponds to
+**`r round(100 * (1 - 2^slope$est))`% lower mortality**.
+
+```{r ratio-mortality, echo=FALSE}
+stock <- tidy_pop(ratio)$biomass
+mortality <- get_mbar(ratio)
+points <- merge(data.frame(year = capelin$year, capelin = capelin$est),
+  data.frame(year = stock$year, biomass = stock$est), by = "year")
+points <- merge(points, data.frame(year = mortality$year, M = mortality$est), by = "year")
+points <- subset(points, year > 1983)
+points$availability <- points$capelin / points$biomass
+curve <- data.frame(availability = sort(unique(points$availability)))
+curve$M <- 0.30 * curve$availability ^ slope$est
+
+plotly::plot_ly() |>
+  plotly::add_lines(data = curve, x = ~availability, y = ~M,
+    line = list(color = tam_pal(2)[1], width = 3), showlegend = FALSE,
+    hovertemplate = "Ratio: %{x:.2f}<br>Mortality from the ratio: %{y:.2f}<extra></extra>") |>
+  plotly::add_markers(data = points, x = ~availability, y = ~M, text = ~year,
+    marker = list(color = tam_pal(2)[2], size = 8), showlegend = FALSE,
+    hovertemplate = "%{text}<br>Ratio: %{x:.2f}<br>Fitted mortality: %{y:.2f} per year<extra></extra>") |>
+  plotly::layout(xaxis = list(type = "log", title = "Spring capelin index per tonne of cod",
+      tickvals = c(0.2, 0.5, 1, 2, 5), automargin = TRUE),
+    yaxis = list(type = "log", title = "Natural mortality, ages 5+ (per year)",
+      tickvals = c(0.06, 0.1, 0.2, 0.5, 1, 2), automargin = TRUE))
+```
+
+Each dot is one year's fitted ratio and abundance-weighted mortality for ages
+5+, including the 14+ group. The line shows the fitted relationship with the
+annual mortality deviations set to zero. Both axes use a log10 scale. The
+relationship starts in 1984, after the model initializes cod abundance in 1983.
+
+## Compare with the null model
 
 ```{r criteria, cache=TRUE, dependson=c("null","ratio"), results="hide"}
 marginal <- AIC(null, ratio)
 conditional <- cAIC(null, ratio)
 ```
-
-Marginal AIC compares how well the models describe the data after averaging over
-possible stock and capelin trajectories. Conditional AIC (cAIC) assesses how well
-they would predict new observations of the same underlying states. Lower values
-are better within each column. Both criteria include catch, RV and capelin data.
-
-```{r estimates, echo=FALSE}
-models <- list(Null = null, Ratio = ratio)
-fit_order <- c("null", "ratio")
-criteria <- data.frame(Model = names(models), AIC = marginal[fit_order, "AIC"],
-  cAIC = conditional[fit_order, "cAIC"])
-slope <- subset(ratio$fixed_par, par == "beta_cov")
-stopifnot(nrow(slope) == 1L)
-knitr::kable(criteria, digits = 1, caption = "Information criteria for the same observations, 1983–2025.")
-```
-
-The ratio lowers marginal AIC by `r round(-diff(criteria$AIC), 1)`, while cAIC
-favours the null by `r round(diff(criteria$cAIC), 1)`. The cAIC calculation is
-approximate for the nonlinear biomass effect. Three increments in the survey
-catchability curve reach their lower bound in both fits. The estimated ratio slope is `r round(slope$est, 2)`
-(95% interval `r round(slope$lwr, 2)` to `r round(slope$upr, 2)`).
-Doubling the capelin index at the same cod biomass corresponds to
-`r round(100 * (1 - 2^slope$est))`% lower fitted mean mortality.
-
-```{r mortality-trends}
-plot_trend(get_mbar(model_list = models), color = ~ model, colors = tam_pal(2),
-  add_intervals = FALSE, ylab = "Natural mortality, ages 5–14+ (per year)")
-```
-
-## Does the ratio improve RV survey forecasts?
-
-Each assessment forecasts the fall RV indices one year ahead, ten times. The
-first fit uses data through 2015 to predict 2016. The last uses data through
-2024 to predict 2025. Each fit withholds all later cod observations and capelin
-measurements and holds fishing mortality at the last fitted year's level.
-
 ```{r hindcast, cache=TRUE, dependson=c("null","ratio"), results="hide"}
-hind <- fit_hindcast(null, ratio, folds = 10,
-  proj_settings = list(F_mult = 1), progress = FALSE)
+hind <- fit_hindcast(null, ratio, folds = 10, proj_settings = list(F_mult = 1),
+  progress = FALSE)
 ```
 
-Log-RMSE gives large forecast errors on the log scale more weight. MASE compares
-absolute log errors with carrying forward the last positive observation at each
-age, giving ages equal weight. Lower scores are better. A MASE below one means
-the model improves on carrying observations forward. The pooled log-RMSE uses
-all matched observations. For pooled MASE, errors are combined across years
-within each age before averaging across ages.
+AIC and conditional AIC (cAIC) compare fit to the same observations. The
+hindcasts test how well each model predicts the fall research-vessel (RV) index
+at age one year ahead, with future cod and capelin observations withheld.
+Log-RMSE gives larger misses more weight. MASE compares absolute log errors
+with carrying forward the last RV observation at each age. Lower is better
+within each column, and MASE below one beats carrying observations forward.
 
-```{r forecast-scores, echo=FALSE}
+```{r comparison, echo=FALSE}
+models <- list(Null = null, Ratio = ratio)
+labels <- c("null", "ratio")
 rv <- subset(hind$forecast_pairs$index, survey == "Fall 2J3KL" & horizon == 1 &
   is.finite(obs) & obs > 0 & is.finite(pred) & pred > 0)
 keys <- c("fold", "year", "age", "unit", "obs", "baseline_year", "baseline")
 forecasts <- split(rv[c(keys, "pred")], tolower(rv$model))
 matched <- merge(forecasts$null, forecasts$ratio, by = keys, suffixes = c("_null", "_ratio"))
 stopifnot(!anyDuplicated(matched[c("fold", "year", "age")]))
-
-score <- function(d, prediction) {
-  if (!nrow(d)) return(c(rmse = NA_real_, mase = NA_real_))
-  d$pred <- prediction
-  by_age <- vapply(split(d, d$age), compute_hindcast_mase, numeric(1))
-  c(rmse = compute_hindcast_rmse(d), mase = mean(by_age, na.rm = TRUE))
+score <- function(pred) {
+  d <- transform(matched, pred = pred)
+  c(RMSE = compute_hindcast_rmse(d),
+    MASE = mean(vapply(split(d, d$age), compute_hindcast_mase, numeric(1)), na.rm = TRUE))
 }
-score_period <- function(years) {
-  d <- matched[matched$year %in% years, ]
-  null_scores <- score(d, d$pred_null)
-  ratio_scores <- score(d, d$pred_ratio)
-  data.frame(cases = nrow(d), rmse_null = null_scores[["rmse"]],
-    rmse_ratio = ratio_scores[["rmse"]], mase_null = null_scores[["mase"]],
-    mase_ratio = ratio_scores[["mase"]])
-}
-years <- 2016:2025
-annual <- do.call(rbind, lapply(years, score_period))
-pooled <- score_period(years)
-persistence_rmse <- compute_hindcast_rmse(transform(matched, pred = baseline))
-table_scores <- rbind(data.frame(year = years, annual), data.frame(year = "Pooled", pooled))
-table_scores[3:6] <- lapply(table_scores[3:6], function(x) {
-  ifelse(is.finite(x), sprintf("%.3f", x), "\u2014")
-})
-knitr::kable(table_scores, align = "lrrrrr", row.names = FALSE,
-  col.names = c("Forecast year", "RV observations", "Null log-RMSE", "Ratio log-RMSE",
-    "Null MASE", "Ratio MASE"),
-  caption = "One-year forecasts for the same positive RV observations at age. Years with no matched observations have no score.")
+scores <- t(vapply(matched[c("pred_null", "pred_ratio")], score, numeric(2)))
+comparison <- data.frame(Model = c("Null", "Capelin-to-cod ratio"),
+  AIC = marginal[labels, "AIC"], cAIC = conditional[labels, "cAIC"],
+  log_RMSE = scores[, 1], MASE = scores[, 2])
+knitr::kable(comparison, digits = c(0, 1, 1, 3, 3), row.names = FALSE,
+  col.names = c("Model", "AIC", "cAIC", "Log-RMSE", "MASE"))
 ```
 
-Both models passed numerical checks in all ten folds. The fall RV series has no
-observations in 2021 or 2022, so the 2023 forecast uses 2020 as its persistence
-benchmark. The other eight years each supplied 13 observations, from age 2 to
-the 14+ group.
+The ratio model had lower AIC and improved both pooled forecast scores across
+`r nrow(matched)` RV observations. Log-RMSE improved in six of the eight
+survey years and MASE in four. Both models had MASE above one,
+and cAIC slightly favoured the null. Conditional AIC is approximate for this
+nonlinear biomass effect. The [interactive dashboard](../examples/northern-cod-capelin/index.html)
+shows the diagnostics for both fits.
 
-The ratio lowered log-RMSE in **six of eight** survey years and MASE in **four
-of eight**. Both scores favoured the null in 2016 and 2019. In 2023 and 2025,
-the ratio lowered log-RMSE but raised MASE. Annual MASE can be large when an
-age index barely changes from its previous value, as happened at age 3 in 2016.
-
-Across all `r pooled$cases` observations, the ratio reduced pooled log-RMSE by
-`r round(100 * (1 - pooled$rmse_ratio / pooled$rmse_null), 1)`% relative to the null.
-Its log-RMSE (`r sprintf("%.3f", pooled$rmse_ratio)`) was close to carrying
-forward the last RV observation at each age (`r sprintf("%.3f", persistence_rmse)`).
-Both models had pooled MASE above one. The ratio improved average RV prediction
-over the null, with little advantage over persistence and substantial variation
-among years.
-
-The [interactive dashboard](../examples/northern-cod-capelin/index.html) shows
-the two assessments side by side, including the RV observations and fitted
-indices, the capelin trajectory, and population estimates.
+The negative slope and modest forecast improvement support the hypothesis that
+capelin availability influences Northern cod mortality. The more detailed
+official assessment also associates low capelin availability with higher cod
+mortality. Its capelin-to-cod index uses cod biomass from the previous fall RV
+survey. The agreement is in the direction of the relationship. [Regular et al.
+(2025), xteNCAM Part II](https://publications.gc.ca/collections/collection_2025/mpo-dfo/fs70-5/Fs70-5-2025-035-eng.pdf)
+and [DFO (2025), Northern cod stock assessment](https://waves-vagues.dfo-mpo.gc.ca/library-bibliotheque/41302710.pdf).
 
 ```{r dashboard-export, include=FALSE}
 path <- Sys.getenv("TINYAM_CAPELIN_GUIDE_FITS")
