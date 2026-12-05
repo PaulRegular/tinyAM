@@ -178,7 +178,7 @@
     var edges = edgesFor(layout, graph.getAttribute('data-feedback') === 'true');
     graph.querySelectorAll('[data-from][data-to]').forEach(function(link) {
       var src = link.getAttribute('data-from'), dst = link.getAttribute('data-to');
-      edges.push([src, dst, 'right', 'left', .7, .65, 20]);
+      edges.push([src, dst, layout === 'stacked' ? 'left' : 'right', 'left', .7, .65]);
     });
     edges.forEach(function(edge) {
       if (!nodes[edge[0]] || !nodes[edge[1]]) return;

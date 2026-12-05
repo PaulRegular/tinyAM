@@ -22,7 +22,8 @@ function widget(width, feedback, options = {}) {
     getAttribute: key => key === 'data-from' ? from : to
   }));
   const origin = options.fractional ? {left: 73.8125, top: 15.46875} : {left: 0, top: 0};
-  const margin = options.fractional ? 28.1372 : 28, gap = options.fractional ? 24.3375 : 24;
+  const margin = options.fractional ? 28.1372 : 28;
+  const gap = options.gap || (options.fractional ? 24.3375 : 24);
   graph.layout = () => {
     const rows = graph.width >= 1000 ?
       [['initial', 'recruitment', 'population', 'survey'], ['fishing', 'natural', 'ssb', 'catch']] :
@@ -129,9 +130,13 @@ const fractional = widget(1100.675, true, {fractional: true,
   inputs: ['recruitment', 'population', 'fishing', 'natural', 'catch', 'survey']});
 fractional.graph.width = 760.287; fractional.observers.resize(); fractional.flush(); fractional.validate();
 fractional.graph.width = 430.391; fractional.observers.resize(); fractional.flush(); fractional.validate();
-const measured = widget(1150, false, {extraNodes: ['cov1'], inputs: ['cov1'],
+const measured = widget(1150, false, {gap: 20, extraNodes: ['cov1'], inputs: ['cov1'],
   links: [['cov1', 'natural'], ['population', 'natural']]});
 for (const edge of ['cov1-natural', 'population-natural']) {
   assert(measured.svg.children.some(group => group.attributes['data-connection'] === edge));
+}
+for (const width of [800, 420]) {
+  measured.graph.width = width;
+  measured.observers.resize(); measured.flush(); measured.validate();
 }
 console.log('Responsive model structure controls passed');
