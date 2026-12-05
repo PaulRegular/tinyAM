@@ -52,6 +52,12 @@ predictions are still calculated throughout the modeled period, including
 projection years. Missing observations are not estimated as extra parameters.
 Observation draws preserve fitted age correlations within each fleet-year
 or survey-year when enabled.
+For declared latent covariates, the returned \code{covariates} table contains one
+state and one possible measurement per year and covariate on its native scale.
+The corresponding source table also carries the simulated measurement and
+its SD, repeated across that year's rows for use in a refit.
+Missing years retain a state. A process redraw uses one trajectory for every
+population or survey formula that refers to that covariate.
 
 For \code{\link[=mono]{mono()}} effects, negative \code{dq} or \code{dmu_f} values from Gaussian parameter draws
 are clipped to zero before generating predictions or observations. This
@@ -65,7 +71,7 @@ The simulation has two orthogonal controls:
 \item \strong{Parameter uncertainty} via \code{par_uncertainty}:
 \itemize{
 \item \code{"none"}  — use point estimates \verb{(û, θ̂)}.
-\item \code{"fixed"} — sample \strong{fixed effects} \code{θ ~ MVN(sdrep$par.fixed, sdrep$cov.fixed)}.
+\item \code{"fixed"} — sample \strong{fixed effects} \verb{θ ~ MVN(sdrep$par.fixed, sdrep$cov.fixed)}.
 \item \code{"joint"} — sample \strong{(random + fixed)} jointly from the Laplace
 Gaussian approximation using the \strong{joint precision} (sparse Cholesky).
 When no random effects are integrated, this is the same as \code{"fixed"}.

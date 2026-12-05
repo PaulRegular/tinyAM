@@ -41,6 +41,9 @@
 #'          sampled quantiles start with standardized residuals. Retained OSAs
 #'          are selectable and partial OSA gaps remain missing.
 #'          Use [add_residuals()] to choose a quantile method or retain OSAs.
+#'          Models with measured annual covariates add a Covariates menu with
+#'          observations, estimated trajectories, measurement residuals and
+#'          process innovations for each declared series.
 #'          The Parameters menu separates Fixed and Random pages. Fixed plots
 #'          group similar quantities, with initial abundance shown separately.
 #'          Stock-recruit models add a relationship page with parent-year pairs,

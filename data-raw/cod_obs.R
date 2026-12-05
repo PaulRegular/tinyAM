@@ -68,6 +68,14 @@ index <- index[order(index$survey, index$year, index$age), ]
 rownames(index) <- NULL
 pop_covariates <- pop_covariates[c("year", "age", "allometric_M_assumption", "M_a_block")]
 
+# Spring acoustic capelin biomass index and its measurement SE, both in tonnes.
+# Keep the original survey years and leave years without a survey missing.
+acoustic <- inputs$covariates
+stopifnot(!anyDuplicated(acoustic$year))
+spring <- match(pop_covariates$year, acoustic$year)
+pop_covariates$capelin <- acoustic$index_cap[spring]
+pop_covariates$capelin_sd <- acoustic$cv_cap[spring] * pop_covariates$capelin
+
 cod_obs <- as_tam_data(
   list(
     catch = catch,

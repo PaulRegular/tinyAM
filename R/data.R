@@ -22,12 +22,14 @@
 #' - **`maturity`**: Annual proportion mature at age (`obs`, from 0 to 1).
 #' - **`pop_covariates`**: A complete year-age table with `M_a_block`
 #'   (candidate natural-mortality age groups), `allometric_M_assumption`
-#'   (a weight-based baseline M, per year).
+#'   (a weight-based baseline M, per year), and `capelin` and `capelin_sd`
+#'   (the annual spring acoustic capelin biomass index and its measurement
+#'   standard error, both in tonnes). The same measurement appears at each age.
 #'
 #' Catch and RV indices have `unit = "thousand fish"`; individual weights have
 #' `unit = "kg"`. Multiplying thousands of fish by kg per fish yields tonnes.
-#' The additional columns are candidate explanatory variables, not fitted
-#' effects unless referenced in the corresponding model formulas.
+#' A covariate declared in `covariate_settings` contributes its measurement
+#' likelihood even when the stock model has no covariate effect.
 #'
 #' @details
 #' **Assessment provenance.** The data originate from inputs to the Northern
@@ -50,6 +52,13 @@
 #' packaged subset can therefore differ from 0.30.
 #' This is a constructed example baseline, not an independently estimated
 #' natural-mortality series.
+#'
+#' **Capelin availability.** The underlying spring acoustic survey measured
+#' biomass in 32 of the 43 years from 1983 to 2025. Other years are missing.
+#' `capelin_sd` is the NCAM survey CV times the observed index. NCAM used
+#' published intervals to approximate some SEs and used the 1988 CV for
+#' 1985-1987. The measurements are independent of age. For a stock-biomass
+#' denominator, tinyAM can calculate January 1 cod biomass within the model.
 #'
 #' **Mortality blocks.** `M_a_block` defines broad age groups that can be used
 #' to allow natural mortality responses to differ among younger and older fish.

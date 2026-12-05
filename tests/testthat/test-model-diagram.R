@@ -130,3 +130,19 @@ test_that("responsive connectors avoid nodes and follow selection and visibility
   expect_null(attr(result, "status"))
   expect_match(paste(result, collapse = "\n"), "Responsive model structure controls passed", fixed = TRUE)
 })
+
+test_that("latent series connect to their recipients and unlinked measurements remain visible", {
+  make_diagram <- function(form) {
+    dat <- prepare_tam(cod_obs, years = 1986:1995, ages = 2:6,
+      M_settings = list(process = "off", mu_supplied = ~I(.3), mu_form = form),
+      covariate_settings = list(capelin = list(process = "rw", process_scale = "log")))
+    fit <- structure(list(dat = dat), class = "tam_fit")
+    htmltools::renderTags(plot_model(fit))$html
+  }
+  null <- make_diagram(NULL)
+  ratio <- make_diagram(~ 0 + density_dependent(capelin / B))
+  expect_match(null, "Measured trajectory with no fish-model effect", fixed = TRUE)
+  expect_match(ratio, 'data-from="cov1" data-to="natural"', fixed = TRUE)
+  expect_match(ratio, 'data-from="population" data-to="natural"', fixed = TRUE)
+  expect_match(ratio, "capelin_sd", fixed = TRUE)
+})

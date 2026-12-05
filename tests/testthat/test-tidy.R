@@ -632,3 +632,22 @@ test_that("tidy_tam accepts a tam_ref without an optimizer", {
     expect_equal(tabs$pop$ssb$se[tabs$pop$ssb$model == "tinyAM"],
       tidy_pop(fit_2024)$ssb$se)
 })
+
+test_that("covariate displays retain native units, unsampled years and forecast states", {
+  dat <- prepare_tam(cod_obs, years = 1986:1995, ages = 2:6,
+    covariate_settings = list(capelin = list(process = "rw", process_scale = "log")),
+    proj_settings = list(n_proj = 1))
+  par <- make_par(dat)
+  obj <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, silent = TRUE)
+  fit <- structure(list(dat = dat, rep = obj$report()), class = "tam_fit")
+  d <- tidy_covariates(fit)
+  expect_equal(d$year, dat$years)
+  expect_equal(d$est, unname(exp(fit$rep$covariate_state[, "capelin"])))
+  expect_equal(d$measurement_residual, (log(d$obs) - log(d$est)) / dat$covariates$capelin$se)
+  expect_true(all(is.na(d$lwr)))
+  expect_true(is.na(tail(d$obs, 1)))
+  expect_false("covariate_state" %in% names(tidy_rep(fit)))
+  expect_error(residuals(fit, type = "osa"), "covariate and fish observations")
+  trace <- plotly::plotly_build(plot_covariate(d, "capelin"))$x$data
+  expect_equal(vapply(trace, `[[`, character(1), "name"), c("Fitted trajectory", "Observed"))
+})

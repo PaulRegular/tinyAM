@@ -1,5 +1,14 @@
 # tinyAM 0.1.1.9001
 
+* Fit independently measured annual covariates with `covariate_settings`.
+  IID, random-walk and AR(1) trajectories can enter several model formulas.
+  Each declared trajectory retains its annual measurements in null models.
+* Use `density_dependent(B)` or `density_dependent(capelin / B)` in the
+  natural-mortality mean. In survey catchability formulas,
+  `density_dependent(N)` and `q_power(N)` specify the same model.
+  Inspect measured and estimated trajectories with `tidy_covariates()`,
+  `plot_covariate()` and the dashboard's Covariates menu.
+
 * **Breaking change:** Use `cor_str` to configure observation correlation in
   `catch_settings` and `index_settings`. Update model calls and refit saved
   models that use the previous setting name.

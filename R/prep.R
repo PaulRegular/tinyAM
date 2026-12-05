@@ -530,6 +530,21 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   on logit-q rather than log-q; covariate effects are no longer constant
 #'   multipliers of q. This is a restriction, not a prior favouring a value
 #'   near one. q can approach a boundary with large coefficients and SEs.
+#' @param covariate_settings Named list of annual covariates measured with
+#'   error. Each entry specifies a `process` ("iid", "rw", or "ar1") and
+#'   optionally `process_scale` ("identity" or "log"), innovation `sd`,
+#'   stationary `mean` (IID/AR1), or AR1 `phi`. Omitted parameters are
+#'   estimated. Supply the annual value and its positive observation SD
+#'   (e.g. `temp` and `temp_sd`) on their original scale in the same input
+#'   table. Copies across ages or fleets must agree. Missing years have a
+#'   process state and contribute no measurement. On the log scale, the
+#'   observed log value has approximate measurement SD `temp_sd / temp`
+#'   (the delta method). The exponentiated state is the conditional median
+#'   measurement on its original scale. Reported measurement SDs are fixed.
+#'   Add a bare name or `log(name)` (log-scale processes) to N, R, F or M
+#'   mean formulas or survey catchability. Each formula estimates its own
+#'   slope for the same trajectory. Unused series retain their process and
+#'   measurement likelihood. See [density_dependent()] for biomass feedback.
 #' @param proj_settings Optional list with elements:
 #' - `n_proj`: number of years to project (default `NULL` disables projections).
 #' - `n_mean`: number of recent historical years (default `3`) used to average each weight type and
@@ -607,7 +622,8 @@ prepare_tam <- function(
     catch_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal()),
     index_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal(),
                           q_form = ~q_block, q_link = "log"),
-    proj_settings = NULL
+    proj_settings = NULL,
+    covariate_settings = list()
 ) {
   settings <- .complete_settings(mget(.settings_names))
   list2env(settings, envir = environment())
@@ -672,7 +688,7 @@ prepare_tam <- function(
   })
   names(families) <- names(series)
   if (max(all_obs_ages) > max(dat$ages)) {
-    .check_f_plus_covariates(dat$obs, max(dat$ages), dat$F_settings, dat$years)
+    .check_f_plus_covariates(dat$obs, max(dat$ages), dat$F_settings, dat$years, names(covariate_settings))
     dat$obs <- .plus_fun(dat$obs, max(dat$ages), families)
   }
   dat$obs <- stats::setNames(lapply(names(dat$obs), function(nm) {
@@ -814,6 +830,8 @@ prepare_tam <- function(
   }
 
   dat <- .prepare_observation_rows(dat, obs_fit, families)
+  dat$covariates <- .prepare_covariates(obs, dat$years, dat$is_proj, covariate_settings)
+  dat <- .prepare_covariate_forms(dat)
   dat$obs_correlation <- .prepare_obs_correlation(dat, series$index)
 
   catch_sd_data <- dat$obs$catch
@@ -879,14 +897,14 @@ prepare_tam <- function(
     .check_mean_terms(dat, "F")
     .check_f_blocks(dat)
     if (nrow(dat$F_modmat) != nrow(dat$F_data) ||
-        any(!is.finite(dat$F_modmat)) || !ncol(dat$F_modmat)) {
+        any(!is.finite(dat$F_modmat)) || (!ncol(dat$F_modmat) && !length(dat$covariate_terms$F))) {
       cli::cli_abort("F_settings$mu_form must produce a finite, non-empty design for every modeled year and age.")
     }
     historical <- dat$F_modmat[!dat$is_proj[match(dat$F_data$year, dat$years)] & .f_state_rows(dat), , drop = FALSE]
-    if (qr(historical)$rank < ncol(historical)) {
+    if (ncol(historical) && qr(historical)$rank < ncol(historical)) {
       cli::cli_abort("F_settings$mu_form has a rank-deficient historical design. Remove redundant terms.")
     }
-    if (dat$F_settings$process %in% c("rw", "cor_rw")) {
+    if (ncol(historical) && dat$F_settings$process %in% c("rw", "cor_rw")) {
       n_historical <- sum(!dat$is_proj)
       increments <- vapply(seq_len(ncol(historical)), function(j) {
         surface <- matrix(historical[, j], n_historical, length(dat$F_settings$age_block_start))
@@ -898,7 +916,7 @@ prepare_tam <- function(
         cli::cli_warn("Dropping time-invariant F mean columns for the RW process: {paste(dropped, collapse = ', ')}. These cancel from all process increments.")
         dat$F_modmat <- dat$F_modmat[, !redundant, drop = FALSE]
         increments <- increments[, !redundant, drop = FALSE]
-        if (!ncol(increments)) dat$F_settings$mu_form <- NULL
+        if (!ncol(increments) && !length(dat$covariate_terms$F)) dat$F_settings$mu_form <- NULL
       }
       if (ncol(increments) && qr(increments)$rank < ncol(increments)) {
         cli::cli_abort("F_settings$mu_form is not identifiable from RW increments. Remove redundant temporal mean terms.")
@@ -915,7 +933,9 @@ prepare_tam <- function(
     dat$M_modmat <- mean_design$matrix
     dat$M_terms <- mean_design$terms
     if ("(Intercept)" %in% colnames(dat$M_modmat) && !is.null(dat$M_settings$mu_supplied)) {
-      dat$M_modmat <- .parse_mean_formula(update(dat$M_settings$mu_form, ~ 0 + .), dat, "M")$matrix
+      # Remove the intercept after expanding '.'. With a pure ~ 1 design,
+      # ~ 0 + . expands to ~ 0 + 1 and silently restores the intercept.
+      dat$M_modmat <- .parse_mean_formula(update(dat$M_settings$mu_form, ~ . - 1), dat, "M")$matrix
       cli::cli_warn("Dropping intercept term in M mu_form since supplied levels are provided. Set mu_supplied to NULL to estimate the intercept.")
     }
     .check_mean_terms(dat, "M")
@@ -976,7 +996,7 @@ prepare_tam <- function(
     }
   }
 
-  .parse_recruitment(dat)
+  .finish_covariate_forms(.parse_recruitment(dat))
 }
 
 # Evaluate positive offsets without silently dropping missing observation rows.

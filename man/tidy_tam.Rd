@@ -82,6 +82,7 @@ tables identify basis indices, which are not biological ages or years.
 Builds tidy, stacked tables from one or more fitted TAM models. For each model it collects:
 \itemize{
 \item observation diagnostics from the model's \verb{$obs_pred} component (falling back to \code{\link[=tidy_obs_pred]{tidy_obs_pred()}} when absent),
+\item annual measurements and latent trajectories from \code{\link[=tidy_covariates]{tidy_covariates()}} when present,
 \item population summaries from \verb{$pop} (falling back to \code{\link[=tidy_pop]{tidy_pop()}} when absent), and
 \item parameter summaries from \verb{$fixed_par}/\verb{$random_par} (falling back to \code{\link[=tidy_par]{tidy_par()}} when absent),
 }

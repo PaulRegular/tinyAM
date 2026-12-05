@@ -2,6 +2,8 @@
 #'
 #' Use `q_power(N)` in `index_settings$q_form` to allow catchability to change
 #' with abundance. Ordinary formula terms specify baseline catchability.
+#' [density_dependent(N)][density_dependent] gives the same index model,
+#' including when a grouping column is supplied via `by`.
 #' `N` inside this marker is the model's abundance at survey time,
 #' \eqn{A=N\exp(-sZ)}, not an observation column or the observed index.
 #'
@@ -52,6 +54,32 @@ q_power <- function(x, by = NULL) {
 
 .contains_q_power <- function(x) {
   .formula_has_call(x, "q_power")
+}
+
+#' Relate catchability or natural mortality to population density
+#'
+#' In `index_settings$q_form`, `density_dependent(N)` is equivalent to
+#' [q_power(N)][q_power]. The index uses abundance at the survey sampling
+#' time and `by` can give groups separate exponents.
+#'
+#' In `M_settings$mu_form`, `density_dependent(B)` adds a slope times
+#' log January 1 stock biomass to log natural mortality.
+#' `density_dependent(capelin / B)` uses the log ratio of a positive annual
+#' covariate to that biomass. Register the numerator in `covariate_settings`
+#' with `process_scale = "log"`. The slope is estimated without a sign
+#' constraint. Current-year numerator and biomass are paired. The initial
+#' year uses the baseline mortality because it initializes the population.
+#'
+#' @param x `N` in survey catchability. `B` or `covariate / B` in natural
+#'   mortality. Biomass uses stock weights at age on the model's biomass scale.
+#' @param by Optional grouping column in the survey catchability formula.
+#' @return A formula marker for [prepare_tam()] and [fit_tam()].
+#' @examples
+#' ~ q_block + density_dependent(N)
+#' ~ 1 + density_dependent(capelin / B)
+#' @export
+density_dependent <- function(x, by = NULL) {
+  cli::cli_abort("Use density_dependent() inside index_settings$q_form or M_settings$mu_form.")
 }
 
 .make_q_power <- function(spec, data) {

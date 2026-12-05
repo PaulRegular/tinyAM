@@ -399,6 +399,7 @@ tidy_rep <- function(fit) {
   keep[grepl("^eta_(q|mu_[FM]|sd_catch|sd_index)_(increments|smooth)$", names(keep))] <- FALSE
   keep[startsWith(names(keep), "rec_")] <- FALSE
   keep[names(keep) == "initial_log_N"] <- FALSE
+  keep[names(keep) %in% c("covariate_state", "covariate_innovation")] <- FALSE
   keep[names(keep) %in% c("log_q_base", "q_power", "gengamma_Q_report",
     "observation_Q", "log_obs_positive_mean", "tweedie_power")] <- FALSE
   rep_items <- rep[keep]
@@ -518,6 +519,7 @@ tidy_sdrep <- function(fit, interval = 0.95) {
   vals <- vals[!grepl("^(q_link_prediction|log_q_base|eta_(q|mu_[FM]|sd_catch|sd_index)_(increments|smooth))$", names(vals))]
   vals <- vals[!startsWith(names(vals), "rec_")]
   vals$initial_log_N <- NULL
+  vals$covariate_state <- NULL
   vals$gengamma_Q_report <- NULL
   vals$tweedie_power_report <- NULL
   ses <- ses[names(vals)]
@@ -1098,7 +1100,9 @@ stack_nested <- function(x, label = "model",
                                                      dat$M_settings$age_block_start, drop = FALSE]), dat$M_settings$process, TRUE)
   }
   if (!is.null(par[["log_n"]])) {
-    population <- .population_states(par, dat, fit$rep$Z, F = fit$rep$F, M = fit$rep$M)
+    population <- .population_states(par, dat, fit$rep$Z, F = fit$rep$F, M = fit$rep$M,
+                                     covariate_state = fit$rep$covariate_state,
+                                     mortality_final = TRUE)
     out$N <- table(log(fit$rep$N[-1L, -1L, drop = FALSE]) -
                      population$pred_log_N[-1L, -1L, drop = FALSE], dat$N_settings$process)
     if (!is.null(out$N) && dat$N_settings$process != "rw") out$N$kind <- "Log deviation from cohort prediction"
@@ -1113,6 +1117,7 @@ stack_nested <- function(x, label = "model",
 #' Builds tidy, stacked tables from one or more fitted TAM models. For each model it collects:
 #'
 #' - observation diagnostics from the model's `$obs_pred` component (falling back to [tidy_obs_pred()] when absent),
+#' - annual measurements and latent trajectories from [tidy_covariates()] when present,
 #' - population summaries from `$pop` (falling back to [tidy_pop()] when absent), and
 #' - parameter summaries from `$fixed_par`/`$random_par` (falling back to [tidy_par()] when absent),
 #'
@@ -1368,6 +1373,12 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
     Filter(function(x) is.data.frame(x) && nrow(x) > 0L, tidy_recruitment(fit, interval))
   })
   out$recruitment <- stack_nested(recruitment, label = id_col, label_type = label_type)
+  covariates <- lapply(model_list, function(fit) {
+    if (inherits(fit, "tam_fit") && length(fit$dat$covariates)) tidy_covariates(fit, interval)
+  })
+  if (any(lengths(covariates))) {
+    out$covariates <- stack_list(Filter(Negate(is.null), covariates), label = id_col, label_type = label_type)
+  }
   deviations <- lapply(model_list, function(fit) {
     if (inherits(fit, "tam_ref")) list() else .tidy_process_deviations(fit)
   })

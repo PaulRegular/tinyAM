@@ -4,12 +4,18 @@ test_that("the cod example retains core observations and mortality covariates", 
   expect_named(cod_obs, c("catch", "index", "weight", "maturity", "pop_covariates"))
   expect_named(cod_obs$index, c("year", "age", "obs", "survey", "samp_time", "q_block", "unit"), ignore.order = TRUE)
   expect_named(cod_obs$pop_covariates,
-    c("year", "age", "M_a_block", "allometric_M_assumption"),
+    c("year", "age", "M_a_block", "allometric_M_assumption", "capelin", "capelin_sd"),
     ignore.order = TRUE)
   expect_identical(unique(cod_obs$catch$unit), "thousand fish")
   expect_identical(unique(cod_obs$index$unit), "thousand fish")
   expect_identical(unique(cod_obs$weight$unit), "kg")
   covariates <- cod_obs$pop_covariates
+  spring <- unique(covariates[c("year", "capelin", "capelin_sd")])
+  spring <- spring[spring$year %in% 1983:2025, ]
+  expect_equal(nrow(spring), 43L)
+  expect_equal(sum(!is.na(spring$capelin)), 32L)
+  expect_identical(is.na(spring$capelin), is.na(spring$capelin_sd))
+  expect_true(all(spring$capelin_sd > 0, na.rm = TRUE))
   key <- function(x) paste(x$year, x$age)
   weight <- cod_obs$weight$obs[match(key(covariates), key(cod_obs$weight))]
   multiplier <- covariates$allometric_M_assumption / weight^(-0.305)
