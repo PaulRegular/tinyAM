@@ -1455,6 +1455,56 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
 }
 
 
+#' Tidy measurements and trajectories for annual latent covariates
+#'
+#' Obtain one row per model year and covariate. Annual measurements and their
+#' supplied uncertainty are kept separate from the estimated trajectory. A
+#' declared series appears even when no population or observation formula uses it.
+#'
+#' @param fit A model returned by [fit_tam()].
+#' @param interval Coverage of the normal-approximation intervals.
+#' @return A data frame with native-scale estimates, measurements and intervals,
+#' standardized measurement residuals and process innovations. Projected years
+#' have missing measurements. Measurement residuals condition on the fitted
+#' state and can be affected by shrinkage. An empty data frame indicates that
+#' the model has no declared covariates.
+#' @details Measurement limits use the supplied observation SD and the chosen
+#' interval coverage. On the identity scale they are symmetric about the
+#' observation. On the log scale they use `obs_sd / obs` as the log SD,
+#' then transform both limits back to the original units. Trajectory limits
+#' use the fitted state's standard error when available.
+#' @seealso [tidy_tam()], [plot_covariate()], [density_dependent()]
+#' @export
+tidy_covariates <- function(fit, interval = .95) {
+  fit <- .require_tam_fit(fit, arg = "fit")
+  if (!length(fit$dat$covariates)) return(data.frame())
+  if (length(interval) != 1L || !is.finite(interval) || interval <= 0 || interval >= 1) {
+    cli::cli_abort("Supply an interval between zero and one.")
+  }
+  z <- stats::qnorm((1 + interval) / 2)
+  state <- fit$rep$covariate_state
+  sdr <- fit[["sdrep"]]
+  se <- if (!is.null(sdr) && isTRUE(sdr$pdHess)) {
+    as.list(sdr, "Std. Error", report = TRUE)$covariate_state
+  }
+  if (is.null(se)) se <- matrix(NA_real_, nrow(state), ncol(state))
+  innovations <- fit$rep$covariate_innovation
+  pieces <- lapply(seq_along(fit$dat$covariates), function(j) {
+    s <- fit$dat$covariates[[j]]
+    inverse <- if (s$process_scale == "log") exp else identity
+    x <- state[, j]
+    data.frame(covariate = names(fit$dat$covariates)[j], year = fit$dat$years,
+      source = s$source, process = s$process, scale = s$process_scale,
+      obs = s$obs, obs_sd = s$obs_sd, obs_lwr = inverse(s$y - z * s$se),
+      obs_upr = inverse(s$y + z * s$se), est = inverse(x),
+      lwr = inverse(x - z * se[, j]), upr = inverse(x + z * se[, j]),
+      measurement_residual = (s$y - x) / s$se, innovation = innovations[, j],
+      is_proj = fit$dat$is_proj, row.names = NULL)
+  })
+  do.call(rbind, pieces)
+}
+
+
 #' Tidy recruitment relationships and residuals
 #'
 #' @description

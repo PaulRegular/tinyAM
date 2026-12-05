@@ -12,7 +12,9 @@ test_that("latent covariate Laplace likelihood, gradients and smoothed states ma
     obj <- RTMB::MakeADFun(function(p) {
       out <- tinyAM:::.covariate_process(p, d)
       state <- out$state
+      innovation <- out$innovation
       RTMB::REPORT(state)
+      RTMB::REPORT(innovation)
       out$process_nll + out$observation_nll
     }, p, random = "x", silent = TRUE)
     # Independent analytic calculation, integrating the unobserved years as
@@ -35,6 +37,12 @@ test_that("latent covariate Laplace likelihood, gradients and smoothed states ma
     V <- K[i, i] + diag(se[i]^2)
     expected <- p$level + drop(K[, i] %*% solve(V, z[i] - p$level))
     expect_equal(as.numeric(obj$report()$state), expected, tolerance = 1e-7)
+    innovations <- switch(process,
+      rw = c(NA, diff(expected)),
+      iid = expected - p$level,
+      ar1 = c((expected[1L] - p$level) * sqrt(1 - spec$phi^2),
+        expected[-1L] - p$level - spec$phi * (expected[-T] - p$level)))
+    expect_equal(as.numeric(obj$report()$innovation), innovations / exp(p$log_sd), tolerance = 1e-7)
     posterior <- K - K[, i] %*% solve(V, K[i, ])
     random_rows <- if (process == "rw") year[-1L] else year
     conditional_cov <- solve(as.matrix(obj$env$spHess(obj$env$last.par, random = TRUE)))

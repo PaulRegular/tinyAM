@@ -22,9 +22,7 @@
       x <- combine(par[[spec$mean_par]], x)
       rows <- seq_along(years)[-1L]
       if (simulate) x[rows] <- x[1L] + cumsum(stats::rnorm(length(rows), 0, sd))
-      residual <- x[rows] - x[rows - 1L]
-      innovations[rows, j] <- residual / sd
-      process_nll <- process_nll - sum(RTMB::dnorm(residual, 0, sd, log = TRUE))
+      deviations <- .covariate_deviations(x, sd)
     } else {
       mu <- if (is.null(spec[["mean"]])) par[[spec$mean_par]] else spec[["mean"]]
       # With phi = tanh(theta), the stationary SD is sd * cosh(theta).
@@ -38,12 +36,10 @@
         x[1L] <- stats::rnorm(1L, mu, first_sd)
         for (t in rows) x[t] <- stats::rnorm(1L, mu + phi * (x[t - 1L] - mu), sd)
       }
-      residual <- x[rows] - (mu + phi * (x[rows - 1L] - mu))
-      innovations[1L, j] <- (x[1L] - mu) / first_sd
-      innovations[rows, j] <- residual / sd
-      process_nll <- process_nll - RTMB::dnorm(x[1L], mu, first_sd, log = TRUE) -
-        sum(RTMB::dnorm(residual, 0, sd, log = TRUE))
+      deviations <- .covariate_deviations(x, sd, mu, phi, first_sd)
     }
+    innovations[deviations$rows, j] <- deviations$value / deviations$sd
+    process_nll <- process_nll - sum(RTMB::dnorm(deviations$value, 0, deviations$sd, log = TRUE))
     states[, j] <- x
     measured <- which(is.finite(spec$y))
     observation_nll <- observation_nll -
