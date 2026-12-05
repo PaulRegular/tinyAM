@@ -1,4 +1,4 @@
-# tinyAM 0.1.1.9001
+# tinyAM 0.1.1.9002
 
 * Fit independently measured annual covariates with `covariate_settings`.
   IID, random-walk and AR(1) trajectories can enter several model formulas.
@@ -8,6 +8,8 @@
   `density_dependent(N)` and `q_power(N)` specify the same model.
   Inspect measured and estimated trajectories with `tidy_covariates()`,
   `plot_covariate()` and the dashboard's Covariates menu.
+
+# tinyAM 0.1.1.9001
 
 * **Breaking change:** Use `cor_str` to configure observation correlation in
   `catch_settings` and `index_settings`. Update model calls and refit saved
