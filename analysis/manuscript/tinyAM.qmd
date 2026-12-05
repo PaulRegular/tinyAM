@@ -365,7 +365,7 @@ where `q_block` groups ages that may share catchability parameters in the models
 
 Models are fitted using `fit_tam()`, which accepts the prepared data and optional `years` and `ages` arguments to define the modelled period and age range. The oldest modelled age becomes the plus group, with catch and survey observations at that age and above aggregated and biological inputs retained to calculate effective plus-group weight and maturity. The remaining settings allow users to explore alternative assumptions about population and observation processes (@fig-specification), and specify future projection scenarios, as described below.
 
-```{r fig-specification, fig.cap="Model specification in tinyAM, with example arguments and formulas for each setting. Solid arrows connect input tables to the settings that use their observations or predictors. Dashed arrows show how stock weight and maturity combine with abundance to give spawning biomass, which can drive recruitment.", out.width="100%", fig.align="center"}
+```{r fig-specification, fig.cap="Model specification in `tinyAM`, with example arguments and formulas for each setting. Solid arrows connect input tables to the settings that use their observations or predictors. Dashed arrows show how stock weight and maturity combine with abundance to give spawning biomass, which can drive recruitment.", out.width="100%", fig.align="center"}
 knitr::include_graphics("tinyam-specification.svg")
 ```
 
@@ -383,6 +383,7 @@ These settings enable the exploration of a range of observation assumptions: Are
 
 #### Projection settings {#sec-projection-settings}
 
+Future population trajectories can be projected using `proj_settings`, which specifies the number of projection years (`n_proj`) and the number of recent historical years used to average weight and maturity inputs (`n_mean`). Fishing mortality can be controlled by applying a multiplier (`F_mult`) to the terminal historical year's fishing mortality at age, or by specifying annual catch biomass targets (`catch`), for which the required fishing mortality multiplier is calculated internally. `F_mult` or `catch` can be specified as a single value or separately for each projected year. Recruitment, cohort survival, and natural mortality follow their specified population processes.
 
 ### Diagnostics and model comparison {#sec-model-diagnostics}
 
