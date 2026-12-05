@@ -20,20 +20,26 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", warning = FALSE, message 
   cache.extra = list(sources = unname(sources), versions = versions, inputs = cod_obs))
 ```
 
-An annual temperature estimate from a few stations can vary because the water
-temperature changed or because different stations were sampled. A prey survey
-can miss schools of fish. An estimate of predator biomass from another model
-also comes with uncertainty. Some years may have no estimate at all. If an
-assessment treats every value as exact, a noisy year can look like evidence
-that the environment affected the stock.
+Stock assessments often use information about the ecosystem to explain changes
+in a fish population. Water temperature might help explain variation in
+recruitment, for example, or prey availability might help explain variation in
+natural mortality. The difficulty is that these covariates are themselves
+estimated. A change in a survey index can reflect both a change in the ecosystem
+and uncertainty in the survey. Estimates from another model also carry
+uncertainty, and either source may have gaps.
 
-In tinyAM, the underlying annual value of a covariate can be *latent*, meaning
-that the assessment estimates it. Each measurement comes with a standard error
-that describes its precision. A second part of the model describes how much
-the underlying covariate can change from year to year. Together these let the
-assessment estimate values through gaps and carry their uncertainty into an
-estimated effect on the stock. WHAM takes this approach to environmental
-covariates. [Stock and Miller (2021)](https://doi.org/10.1016/j.fishres.2021.105967)
+One way to account for this uncertainty is to treat the underlying annual value
+of the covariate as *latent*. In tinyAM, you supply the available estimates and
+their standard errors, then specify how the covariate can change from year to
+year. Precise measurements carry more weight, and a process such as a random
+walk lets neighbouring years inform an estimate when a measurement is missing.
+The assessment estimates the covariate and its effect on the stock together,
+following the approach used in WHAM. [Stock and Miller (2021)](https://doi.org/10.1016/j.fishres.2021.105967)
+
+This guide uses the spring capelin survey as a worked example. It shows how to
+supply an incomplete series of biomass estimates, inspect the estimated
+trajectory, and test whether capelin availability helps explain variation in
+Northern cod mortality.
 
 ## Supply a measurement and its uncertainty
 
