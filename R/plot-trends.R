@@ -295,13 +295,7 @@ plot_obs_pred <- function(
   buttons <- if (add_buttons) .log_linear_buttons else NULL
 
   p |>
-    add_markers(
-      y = ~obs,
-      color = ~ I("grey40"),
-      name = "Observed",
-      showlegend = FALSE,
-      opacity = 0.5
-    ) |>
+    .add_observed_points(y = ~obs, showlegend = FALSE) |>
     add_lines(y = ~pred) |>
     layout(
       title = title,

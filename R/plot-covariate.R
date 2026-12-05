@@ -45,16 +45,15 @@ plot_covariate <- function(data, covariate,
   p <- plot_trend(d, ylab = ylab, color = ~model, colors = colors, add_buttons = FALSE)
   obs <- unique(d[is.finite(d$obs), c("year", "obs", "obs_lwr", "obs_upr")])
   if (nrow(obs)) {
-    color <- "#333333"
     limits <- c(d$est, d$lwr, d$upr, obs$obs)
     whiskers <- NULL
     if (add_whiskers) {
-      whiskers <- list(type = "data", symmetric = FALSE, color = color, width = 0,
+      whiskers <- list(type = "data", symmetric = FALSE, width = 0,
         array = obs$obs_upr - obs$obs, arrayminus = obs$obs - obs$obs_lwr)
       limits <- c(limits, obs$obs_lwr, obs$obs_upr)
     }
-    p <- plotly::add_markers(p, data = obs, inherit = FALSE, x = ~year, y = ~obs,
-      name = "Observed", marker = list(color = color, size = 5), error_y = whiskers)
+    p <- .add_observed_points(p, data = obs, inherit = FALSE, x = ~year, y = ~obs,
+      marker = list(size = 5), error_y = whiskers)
     p <- plotly::layout(p, yaxis = list(range = .trend_range(limits)))
   }
   add_plot_buttons(p)

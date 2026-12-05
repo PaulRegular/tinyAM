@@ -74,18 +74,21 @@ test_that("covariate trajectories separate fitted intervals and optional measure
   d <- rbind(transform(d, model = "Null"), transform(d, model = "Feedback", est = est + .5))
   build <- function(whiskers) plotly::plotly_build(plot_covariate(d, "temperature",
     ylab = "Temperature (degrees C)", add_whiskers = whiskers))$x
+  rv <- plotly_traces(plot_obs_pred(data.frame(year = 2001:2003, obs = 1:3, pred = 2:4)))[[1L]]
   for (whiskers in c(TRUE, FALSE)) {
     plot <- build(whiskers)
     observed <- Filter(function(tr) identical(tr$name, "Observed"), plot$data)
     expect_length(observed, 1L)
     points <- observed[[1L]]
+    expect_identical(points$marker$color, rv$marker$color)
+    expect_identical(points$opacity, rv$opacity)
     expect_equal(as.numeric(points$x), c(2001, 2003))
     expect_equal(as.numeric(points$y), c(-3, 5))
     expect_equal(plot$layout$yaxis$title, "Temperature (degrees C)")
     expect_equal(plot$layout$shapes[[1L]]$x0, 2003)
     limits <- plot$layout$yaxis$range
     if (whiskers) {
-      expect_identical(points$error_y$color, points$marker$color)
+      expect_identical(points$error_y$color, as.character(rv$marker$color))
       expect_identical(points$error_y$width, 0)
       expect_equal(as.numeric(points$error_y$arrayminus), c(10, 6))
       expect_equal(as.numeric(points$error_y$array), c(10, 6))
