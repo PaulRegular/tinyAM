@@ -191,6 +191,8 @@ but estimated 2025 spawning biomass rises to
 `r round(model_table(free_models)$SSB2025[4] / 1e6)` million tonnes, with a wide
 interval. Even the null then gives a biologically implausible stock size. The direction
 of the ratio effect is more stable here than the absolute scale of mortality and biomass.
+With the M reference estimated, the capelin-only and biomass-only fits both fail
+numerical checks. Their point estimates in the table are unsuitable for interpretation.
 
 ## Forecast survey observations one year ahead
 
@@ -212,28 +214,23 @@ for (fit_set in hind$fits) {
     stopifnot(all(is.na(holdout$dat$covariates$capelin$obs[holdout$dat$is_proj])))
   }
 }
-pairs <- hind$forecast_pairs$index
-if (nrow(pairs)) pairs <- subset(pairs, is.finite(obs) & obs > 0 & is.finite(pred) & pred > 0)
-key <- if (nrow(pairs)) with(pairs, interaction(fold, year, survey, age, drop = TRUE)) else character()
-support <- split(pairs$model, key)
+pairs <- subset(hind$forecast_pairs$index, is.finite(obs) & obs > 0 & is.finite(pred) & pred > 0)
 eligible <- folds$model[folds$is_converged]
-common <- names(support)[vapply(support, function(x) {
-  length(x) == length(eligible) && setequal(x, eligible)
-}, logical(1))]
-matched <- pairs[as.character(key) %in% common, , drop = FALSE]
-scores <- do.call(rbind, lapply(unique(folds$model), function(label) {
-  d <- matched[matched$model == label, , drop = FALSE]
-  data.frame(Model = if (label == "null") "Null" else label,
-    Passed = sum(folds$is_converged[folds$model == label]),
-    Cases = nrow(d),
-    Log_RMSE = if (nrow(d)) compute_hindcast_rmse(d) else NA_real_,
-    MASE = if (nrow(d)) compute_hindcast_mase(d) else NA_real_)
-}))
-knitr::kable(scores, digits = 2, caption = "Successful folds, matched forecasts, and positive survey scores.")
+support <- lapply(eligible, function(m) {
+  with(pairs[pairs$model == m, ], sort(paste(year, survey, age, sep = ":")))
+})
+stopifnot(all(vapply(support, identical, logical(1), support[[1]])))
+overall <- subset(hind$scores, type == "index" & level == "overall" & is.na(horizon))
+i <- match(folds$model, overall$model)
+scores <- data.frame(Model = ifelse(folds$model == "null", "Null", folds$model),
+  Passed = as.integer(folds$is_converged), Cases = ifelse(is.na(i), 0L, overall$n[i]),
+  Log_RMSE = overall$RMSE[i], MASE = overall$MASE[i])
+knitr::kable(scores, digits = 3, caption = "Successful folds, matched forecasts, and positive survey scores.")
 ```
 
-Log-RMSE emphasizes large prediction errors on the log scale. MASE below one indicates
-that the model improves on carrying the most recent positive observation forward.
+Log-RMSE emphasizes large prediction errors on the log scale. Overall MASE gives
+each age equal weight. A value below one means the model improves on carrying the
+most recent positive observation forward, on average across ages.
 The capelin-only fold failed numerical checks. The three successful models forecast
 the same 13 age-specific observations. The ratio gives the smallest log-RMSE, but
 the biomass-only model gives the lowest MASE. All three have MASE above one.
