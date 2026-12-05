@@ -363,7 +363,11 @@ where `q_block` groups ages that may share catchability parameters in the models
 
 ### Model specification {#sec-model-specification}
 
-Models are fitted using `fit_tam()`, which accepts the prepared data and optional `years` and `ages` arguments to define the modelled period and age range. The oldest modelled age becomes the plus group, with catch and survey observations at that age and above aggregated and biological inputs retained to calculate effective plus-group weight and maturity. The remaining settings allow users to explore alternative assumptions about population and observation processes, and specify future projection scenarios, as described below.
+Models are fitted using `fit_tam()`, which accepts the prepared data and optional `years` and `ages` arguments to define the modelled period and age range. The oldest modelled age becomes the plus group, with catch and survey observations at that age and above aggregated and biological inputs retained to calculate effective plus-group weight and maturity. The remaining settings allow users to explore alternative assumptions about population and observation processes (@fig-specification), and specify future projection scenarios, as described below.
+
+```{r fig-specification, fig.cap="Model specification in tinyAM, with example arguments and formulas for each setting. Solid arrows connect input tables to the settings that use their observations or predictors. Dashed arrows show how stock weight and maturity combine with abundance to give spawning biomass, which can drive recruitment.", out.width="100%", fig.align="center"}
+knitr::include_graphics("tinyam-specification.svg")
+```
 
 #### Population process settings {#sec-population-process-settings}
 
