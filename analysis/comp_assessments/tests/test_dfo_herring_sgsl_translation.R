@@ -178,7 +178,7 @@ stopifnot(
 )
 
 annual_numbers <- aggregate(est ~ year, reference$pop$N, sum)
-annual_mature <- aggregate(est ~ year, reference$pop$ssb_mat, sum)
+annual_mature <- aggregate(est ~ year, reference$pop$S, sum)
 stopifnot(
   isTRUE(all.equal(
     reference$pop$abundance$est,
@@ -192,7 +192,7 @@ stopifnot(
 
 matched_fit <- list(
   dat = list(years = translated$years, ages = translated$ages),
-  pop = list(ssb_mat = reference$pop$ssb_mat)
+  pop = list(S = reference$pop$S)
 )
 matched_fit$rep <- matched_fit$obs_pred <- matched_fit$random_par <- list()
 matched_fit$fixed_par <- data.frame()
@@ -202,7 +202,7 @@ matched_reference <- database_to_tam_ref(
   comparison_scales = translated$comparison_scales, template = matched_fit
 )
 differences <- .assessment_percent_differences(matched_reference)
-matched <- differences[differences$metric == "ssb_mat", ]
+matched <- differences[differences$metric == "S", ]
 stopifnot(
   nrow(matched) == 460L, all(matched$comparison_status == "matched"),
   all(matched$unit == "tonnes"),
@@ -227,7 +227,7 @@ expected_weight <- sqrt(cell_weight(1978, 4) * cell_weight(1979, 5))
 stopifnot(abs(obs$weight$obs[obs$weight$year == 1979 & obs$weight$age == 5] -
   expected_weight) < 1e-12)
 implicit <- merge(reference$pop$N[c("year", "age", "est")],
-  reference$pop$biomass_at_age[c("year", "age", "est")],
+  reference$pop$B[c("year", "age", "est")],
   by = c("year", "age"), suffixes = c("_N", "_B")
 )
 implicit <- merge(implicit, obs$weight[c("year", "age", "obs")],

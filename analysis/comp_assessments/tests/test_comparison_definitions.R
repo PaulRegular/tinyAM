@@ -9,7 +9,7 @@ stopifnot(
     N = "numbers_at_age", F = "fishing_mortality_at_age",
     M = "natural_mortality_at_age", recruitment = "recruitment",
     abundance = "total_numbers", biomass = "total_biomass", ssb = "SSB",
-    biomass_at_age = "biomass_by_age_group", F_bar = "Fbar"
+    B = "biomass_by_age_group", F_bar = "Fbar"
   )
   rows <- lapply(names(reference$pop), function(metric) {
     x <- reference$pop[[metric]]
@@ -221,25 +221,25 @@ fit_grouped <- list(
   pop = list(
     N = tiny_n,
     abundance = aggregate(est ~ year, tiny_n, sum),
-    biomass_at_age = tiny_bio,
+    B = tiny_bio,
     ssb = data.frame(year = years, est = 100),
     recruitment = data.frame(year = years, age = 1, est = 1e6)
   )
 )
 ref_grouped <- list(pop = list(
-  N = accepted_n, biomass_at_age = accepted_bio, ssb = accepted_ssb,
+  N = accepted_n, B = accepted_bio, ssb = accepted_ssb,
   recruitment = accepted_rec
 ))
 attr(ref_grouped, "source_pop") <- ref_grouped$pop
 ref_grouped$comparison_scales <- c(
   N = 1e-9, abundance = 1e-9, recruitment = 1e-6,
-  biomass_at_age = 1e-6, ssb = 1e-6
+  B = 1e-6, ssb = 1e-6
 )
 grouped <- .compare_fixture(
   fit_grouped, ref_grouped,
   comparison_age_groups = list(
     N = list("10+" = 10:15),
-    biomass_at_age = list("3+" = 3:15)
+    B = list("3+" = 3:15)
   ), comparison_aggregates = "ssb",
   comparison_definitions = list(ssb = list(
     status = "approximate",
@@ -250,7 +250,7 @@ grouped <- .compare_fixture(
 n_group <- grouped[grouped$metric == "N" & grouped$age == "10+", ]
 n_age <- grouped[grouped$metric == "N" & grouped$age == "10", ]
 abundance <- grouped[grouped$metric == "abundance", ]
-bio_group <- grouped[grouped$metric == "biomass_at_age" & grouped$age == "3+", ]
+bio_group <- grouped[grouped$metric == "B" & grouped$age == "3+", ]
 ssb_comparison <- grouped[grouped$metric == "ssb", ]
 stopifnot(
   nrow(n_group) == length(years),
@@ -332,8 +332,8 @@ grouped_ref <- database_to_tam_ref(
   age_plus_group = 15L, template = template
 )
 stopifnot(
-  nrow(grouped_ref$pop$biomass_at_age) == 15L,
-  all(is.na(grouped_ref$pop$biomass_at_age$est)),
-  attr(grouped_ref, "native_pop")$biomass_at_age$age_group == "3+"
+  nrow(grouped_ref$pop$B) == 15L,
+  all(is.na(grouped_ref$pop$B$est)),
+  attr(grouped_ref, "native_pop")$B$age_group == "3+"
 )
 cat("Reported age-group comparison tests passed.\n")

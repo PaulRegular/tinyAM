@@ -139,7 +139,7 @@ comparison_definitions <- list(
   M = list(status = "matched", definition = "Fixed age-specific source M input", reason = "This is an input consistency check, not an estimated-M comparison."),
   ssb = list(status = "approximate", definition = "Female spawning biomass using the translated effective mature-female fraction", reason = "tinyAM uses January-1 weights and the printed timing convention; the source reports distinct spawning weights and does not provide a complete within-year calculation for direct equivalence."),
   biomass = list(status = "matched", definition = "January-1 biomass calculated from the same source N-at-age and source January-1 weights", reason = "The official age-specific N and weight inputs are used; uncertainty is unavailable."),
-  biomass_at_age = list(status = "matched", definition = "January-1 biomass-at-age calculated from the same source N-at-age and weights", reason = "The official age-specific N and weight inputs are used; uncertainty is unavailable."),
+  B = list(status = "matched", definition = "January-1 biomass-at-age calculated from the same source N-at-age and weights", reason = "The official age-specific N and weight inputs are used; uncertainty is unavailable."),
   recruitment = list(status = "matched", definition = "Same-calendar-year January-1 abundance at age 1", reason = "The source and tinyAM recruitment definitions align by age and year; the process formulations differ."),
   F_bar = list(status = "approximate", definition = "Population-weighted mean F over ages 3-8", reason = "The source's reported comparison is an unweighted mean over ages 3-8; tinyAM reports an abundance-weighted mean.")
 )

@@ -66,8 +66,8 @@ rec_cross_simulation <- function(case, stage, seed, sigma = .35, contrast = "nat
   p[shared] <- simulated[shared]
   report <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)$report()
   list(
-    case = case, obs = rec_observations(simulated, d), log_R = log(report$recruitment),
-    S = report$ssb, truth = p
+    case = case, obs = rec_observations(simulated, d), log_R = log(report$R),
+    S = report$S_total, truth = p
   )
 }
 

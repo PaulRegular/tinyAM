@@ -198,7 +198,7 @@ comparison_definitions <- list(
     definition = "Total biomass calculated from source N-at-age and translated weights",
     reason = "Age 7+ weight is reconstructed from the source ages 7-10 and fishery catch numbers."
   ),
-  biomass_at_age = list(
+  B = list(
     status = "approximate",
     definition = "Age-specific biomass calculated from source N-at-age and translated weights",
     reason = "Age 7+ weight is reconstructed from the source ages 7-10 and fishery catch numbers."

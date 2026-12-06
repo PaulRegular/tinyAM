@@ -73,7 +73,7 @@ stopifnot(
   all(is.na(translated$comparison_outputs$age_group[
     translated$comparison_outputs$measure == "SSB"
   ])),
-  translated$comparison_definitions$biomass_at_age$status == "approximate",
+  translated$comparison_definitions$B$status == "approximate",
   translated$comparison_definitions$ssb$status == "matched",
   any(grepl("duplicat", translated$background, ignore.case = TRUE)),
   identical(source_record, source_original)

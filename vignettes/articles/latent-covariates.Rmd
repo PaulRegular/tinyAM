@@ -111,14 +111,15 @@ Refer to a registered covariate by name in a formula. For example, with
 estimated annual temperature to explain variation in mortality.
 
 For cod, the predictor is prey per tonne of predator. The formula
-`~ density_dependent(capelin / B)` uses the estimated spring capelin index
-and January 1 cod biomass (`B`, including the plus group) from the same year.
+`~ density_dependent(capelin / B_total)` uses the estimated spring capelin index
+and January 1 biomass of the whole cod stock, including the plus group, from
+the same year. The descriptive name `biomass` can also be used for `B_total`.
 This fit estimates capelin, cod biomass and their effect on mortality jointly.
 The null fit keeps the same capelin measurements and process, so the two
 models can be compared on the same data.
 
 ```{r ratio, cache=TRUE, dependson="null", results="hide"}
-ratio <- update(null, M_settings = list(mu_form = ~ density_dependent(capelin / B)),
+ratio <- update(null, M_settings = list(mu_form = ~ density_dependent(capelin / B_total)),
   start_par = null)
 ```
 

@@ -229,6 +229,9 @@ fleet_recovery_configs <- function() {
   tryCatch({
   tables <- tinyAM::tidy_pop(fit)
   truth <- tinyAM::tidy_rep(list(dat=example$truth_data,rep=example$truth))
+  aliases <- tinyAM:::.population_summary_names
+  annual <- intersect(names(truth), names(aliases))
+  names(truth)[match(annual, names(truth))] <- unname(aliases[annual])
   metrics <- lapply(intersect(c("F","F_fleet","N","ssb","recruitment"),names(tables)),function(name) {
     keys <- intersect(c("year","age","fleet"),names(tables[[name]]))
     d <- merge(tables[[name]],truth[[name]][c(keys,"est")],by=keys,suffixes=c("","_truth"))
