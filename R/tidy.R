@@ -118,10 +118,12 @@ tidy_array <- function(x, value_name = "x", require_dimnames = TRUE) {
 #'   Combined catchability intervals are `q_lwr`/`q_upr`; `q_se` is on the
 #'   selected link scale named in `q_se_scale`. They include uncertainty across
 #'   the full formula, rather than combining separate coefficient SEs.
-#'   With [q_power()], `q` remains effective catchability. Additional `q_base`,
-#'   `q_power`, and `q_base_lwr`/`q_base_upr`/`q_base_se` columns separate the
-#'   baseline and exponent. Baseline-q SEs are on the log scale. Its unit is
-#'   unspecified for active power groups because it depends on p and abundance units.
+#'   With [density_dependent()] or [q_power()], `q` is effective catchability.
+#'   Columns `q_base` and `q_base_lwr`/`q_base_upr`/`q_base_se` give the
+#'   baseline before density effects. Baseline-q SEs are on the log scale.
+#'   Its unit is unspecified where density effects apply, because it depends on
+#'   the predictor's units and exponent. `q_power` gives the index exponent
+#'   for `q_power(N)` or `density_dependent(N)`.
 #'
 #' @example inst/examples/example_fit_default.R
 #' @examples
@@ -170,11 +172,16 @@ tidy_obs_pred <- function(fit, add_osa_res = FALSE, interval = .95,
   obs_pred$index$q_unit <- vapply(index_units, .q_unit, character(1), numbers = units$numbers)
   obs_pred$index$q_lwr <- obs_pred$index$q_upr <- obs_pred$index$q_se <- rep(NA_real_, n_index)
   obs_pred$index$q_se_scale <- rep(fit$dat$index_settings$q_link, n_index)
-  if (!is.null(fit$dat$q_power)) {
+  has_q_base <- !is.null(fit$rep$log_q_base)
+  if (has_q_base) {
     obs_pred$index$q_base <- exp(fit$rep$log_q_base)
-    obs_pred$index$q_power <- as.numeric(fit$rep$q_power)
+    active_density <- .survey_density_rows(fit$dat)
+    if (!is.null(fit$dat$q_power)) {
+      active_density <- active_density | fit$dat$q_power$index > 0L
+      obs_pred$index$q_power <- as.numeric(fit$rep$q_power)
+    }
     obs_pred$index$q_base_unit <- obs_pred$index$q_unit
-    obs_pred$index$q_base_unit[fit$dat$q_power$index > 0L] <- NA_character_
+    obs_pred$index$q_base_unit[active_density] <- NA_character_
     obs_pred$index$q_base_lwr <- obs_pred$index$q_base_upr <- obs_pred$index$q_base_se <- NA_real_
     obs_pred$index$q_base_se_scale <- "log"
   }
@@ -190,13 +197,15 @@ tidy_obs_pred <- function(fit, add_osa_res = FALSE, interval = .95,
       obs_pred$index$q_upr <- inverse(estimate + z * error)
       obs_pred$index$q_se <- error
     }
-    if (!is.null(fit$dat$q_power)) {
+    if (has_q_base) {
       estimate <- as.list(fit$sdrep, "Estimate", report = TRUE)$log_q_base
       error <- as.list(fit$sdrep, "Std. Error", report = TRUE)$log_q_base
-      z <- stats::qnorm(.5 + interval / 2)
-      obs_pred$index$q_base_lwr <- exp(as.numeric(estimate) - z * as.numeric(error))
-      obs_pred$index$q_base_upr <- exp(as.numeric(estimate) + z * as.numeric(error))
-      obs_pred$index$q_base_se <- as.numeric(error)
+      if (!is.null(estimate)) {
+        z <- stats::qnorm(.5 + interval / 2)
+        obs_pred$index$q_base_lwr <- exp(as.numeric(estimate) - z * as.numeric(error))
+        obs_pred$index$q_base_upr <- exp(as.numeric(estimate) + z * as.numeric(error))
+        obs_pred$index$q_base_se <- as.numeric(error)
+      }
     }
   }
   obs_pred$index$std_res <- if (!n_index) numeric() else
@@ -349,6 +358,9 @@ tidy_obs_pred <- function(fit, add_osa_res = FALSE, interval = .95,
   log_mean + out
 }
 
+.population_summary_names <- c(N_total = "abundance", B_total = "biomass",
+  S_total = "ssb", R = "recruitment")
+
 #' Tidy reported trends
 #'
 #' @description
@@ -357,7 +369,7 @@ tidy_obs_pred <- function(fit, add_osa_res = FALSE, interval = .95,
 #' @param fit A fitted TAM object as returned by [fit_tam()].
 #'
 #' @return
-#' A named list of data frames (e.g., `N`, `abundance`, `ssb`, `F`, `F_bar`),
+#' A named list of data frames (e.g., `N`, `N_total`, `S_total`, `F`, `F_bar`),
 #' where each data frame has one column per dimension (e.g., `year`, `age`),
 #' a value column `est`, and an `is_proj` column.
 #'
@@ -492,7 +504,7 @@ trans_est <- function(data, transform = exp, scale = 1) {
 #' @examples
 #' trends <- tidy_sdrep(fit, interval = 0.9)
 #' names(trends)
-#' head(trends$ssb)
+#' head(trends$S_total)
 #'
 #' @seealso [trans_est()], [tidy_rep()], [tidy_pop()]
 #' @export
@@ -501,14 +513,14 @@ tidy_sdrep <- function(fit, interval = 0.95) {
 
   if (is.null(fit[["sdrep"]])) {
     series <- intersect(
-      c("recruitment", "abundance", "biomass", "ssb", "F_bar", "M_bar"),
+      c(names(.population_summary_names), "F_bar", "M_bar"),
       names(fit$rep)
     )
     return(stats::setNames(lapply(series, function(nm) {
       data.frame(
         year = fit$dat$years, est = unname(fit$rep[[nm]]),
         lwr = NA_real_, upr = NA_real_, se = NA_real_, se_scale = "log",
-        is_proj = fit$dat$is_proj
+        is_proj = fit$dat$is_proj, unit = .population_unit(fit$dat, nm)
       )
     }), series))
   }
@@ -589,7 +601,8 @@ tidy_sdrep <- function(fit, interval = 0.95) {
 #'
 #' @return
 #' A named list containing the elements returned by [tidy_sdrep()] and
-#' [tidy_rep()] (names preserved).
+#' [tidy_rep()]. Annual `N_total`, `B_total`, `S_total`, and `R` are
+#' available as `abundance`, `biomass`, `ssb`, and `recruitment`.
 #'
 #' @example inst/examples/example_fit_default.R
 #' @examples
@@ -605,6 +618,8 @@ tidy_pop <- function(fit, interval = 0.95) {
   rep_trends <- tidy_rep(fit)
   not_in_sdrep <- setdiff(names(rep_trends), names(sdrep_trends))
   out <- c(sdrep_trends, rep_trends[not_in_sdrep])
+  annual <- intersect(names(out), names(.population_summary_names))
+  names(out)[match(annual, names(out))] <- unname(.population_summary_names[annual])
   if (!is.null(out$ssb)) {
     timing <- .ssb_timing_table(fit$dat)
     times <- vapply(split(timing$spawn_time, timing$year), function(x) {
@@ -1413,14 +1428,11 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
 # Matrix views use each age-specific table's units, independently of aggregate
 # comparison scales. Unknown reference units remain unavailable.
 .tidy_patterns <- function(pop, reference = FALSE, ssb_definition = NULL, target_units = NULL) {
-  sources <- c(Abundance = "N", Biomass = "biomass_mat", SSB = "ssb_mat",
+  sources <- c(Abundance = "N", Biomass = "B", SSB = "S",
                F = "F", M = "M", Z = "Z")
   tables <- lapply(names(sources), function(metric) {
     name <- sources[[metric]]
     d <- pop[[name]]
-    if (reference && name == "biomass_mat" && is.data.frame(pop$biomass_at_age)) {
-      d <- pop$biomass_at_age
-    }
     if (!is.data.frame(d) || !all(c("year", "age", "est") %in% names(d))) return(NULL)
     d$age <- suppressWarnings(as.numeric(as.character(d$age)))
     d <- d[is.finite(d$age) & is.finite(d$year), , drop = FALSE]

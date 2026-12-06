@@ -85,18 +85,18 @@ test_that("same-year recruitment uses spawning biomass after focal-age mortality
   p$beta_cov[] <- .08
   r <- RTMB::MakeADFun(function(p) nll_fun(p, dat), p, silent = TRUE)$report()
   years <- dat$rec$eligible
-  S <- r$ssb[years]
-  expected <- exp(p$log_sr_alpha) * S / (1 + exp(p$log_sr_beta) * S)
-  expect_equal(unname(r$recruitment[years]), unname(expected))
+  S_total <- r$S_total[years]
+  expected <- exp(p$log_sr_alpha) * S_total / (1 + exp(p$log_sr_beta) * S_total)
+  expect_equal(unname(r$R[years]), unname(expected))
   expect_error(abundance_mortality_data(data = d, R_settings = rec,
     proj_settings = list(n_proj = 1L, catch = .005)), "zero-lag.*circular")
 })
 
 test_that("age abundance and whole-stock biomass can contribute separately to mortality", {
-  dat <- abundance_mortality_data(form = ~ 0 + density_dependent(N) + density_dependent(B))
+  dat <- abundance_mortality_data(form = ~ 0 + density_dependent(N) + density_dependent(B_total))
   p <- make_par(dat)
   p$beta_cov["M:density_dependent(N)"] <- .08
-  p$beta_cov["M:density_dependent(B)"] <- -.04
+  p$beta_cov["M:density_dependent(B_total)"] <- -.04
   r <- RTMB::MakeADFun(function(p) nll_fun(p, dat), p, silent = TRUE)$report()
   expected <- .3 * r$N ^ .08 * rowSums(r$N * r$W) ^ -.04
   expected[1L, ] <- .3

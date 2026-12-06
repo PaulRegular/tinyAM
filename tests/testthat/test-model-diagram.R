@@ -140,7 +140,7 @@ test_that("latent series connect to their recipients and unlinked measurements r
     htmltools::renderTags(plot_model(fit))$html
   }
   null <- make_diagram(NULL)
-  ratio <- make_diagram(~ 0 + density_dependent(capelin / B))
+  ratio <- make_diagram(~ 0 + density_dependent(capelin / B_total))
   abundance <- make_diagram(~ 0 + density_dependent(N))
   expect_match(null, "Measured trajectory with no fish-model effect", fixed = TRUE)
   expect_match(ratio, 'data-from="cov1" data-to="natural"', fixed = TRUE)

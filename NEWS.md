@@ -3,13 +3,23 @@
 * Fit independently measured annual covariates with `covariate_settings`.
   IID, random-walk and AR(1) trajectories can enter several model formulas.
   Each declared trajectory retains its annual measurements in null models.
-* Model natural mortality as a function of January 1 abundance at the modeled
-  age with `density_dependent(N)`, whole-stock biomass with `density_dependent(B)`,
-  or prey per unit of biomass with `density_dependent(capelin / B)`.
-  In survey catchability formulas, `density_dependent(N)` and `q_power(N)`
-  use abundance at the survey date.
-  Inspect measured and estimated trajectories with `tidy_covariates()`,
+* Inspect measured and estimated covariate trajectories with `tidy_covariates()`,
   `plot_covariate()` and the dashboard's Covariates menu.
+* Model natural mortality or survey catchability as a function of abundance
+  or biomass at age (`N`, `B`) or across the whole stock (`N_total`, `B_total`).
+  Mortality uses January 1 values and catchability uses the survey date.
+  `density_dependent()` also accepts `abundance` and `biomass` for the stock totals.
+  Stock–recruit curves accept `S_total` and `ssb` for annual spawning stock biomass.
+* **Breaking change:** `density_dependent(B)` now uses biomass at the focal
+  age. For whole-stock biomass, use `density_dependent(B_total)` or
+  `density_dependent(biomass)`. Use `density_dependent(capelin / B_total)` for
+  the prey-to-stock-biomass ratio.
+* **Breaking change:** Raw population reports and simulations use `N`, `B`
+  and `S` for year-by-age quantities, `N_total`, `B_total`, `S_total` and `R`
+  for annual quantities, and `selectivity` for relative fishing selectivity. Refit saved
+  objects to use the new report names. Tidy annual summaries retain the
+  descriptive names. Use `get_abundance()`, `get_biomass()` and `get_ssb()`
+  to extract annual totals.
 
 # tinyAM 0.1.1.9001
 

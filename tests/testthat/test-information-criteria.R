@@ -273,7 +273,7 @@ test_that("criterion warnings distinguish intrinsic and anchored walks", {
   f$dat$rec$curve <- list(type = "bh")
   expect_warning(tinyAM:::.aic_warnings(f, conditional = TRUE), "nonlinear")
   f$dat$rec$curve <- NULL
-  f$dat$covariate_terms$M <- list(list(kind = "abundance"))
+  f$dat$covariate_terms$M <- list(list(kind = "N"))
   expect_warning(tinyAM:::.aic_warnings(f, conditional = TRUE), "nonlinear")
   f$dat$covariate_terms$M <- NULL
   f$bounds <- list(lower = f$opt$par, upper = rep(Inf, length(f$opt$par)))

@@ -6,7 +6,7 @@ base <- fit_tam(cod_obs, years = 1983:2024, ages = 2:14,
   F_settings = list(process = "rw", mu_form = NULL),
   M_settings = list(process = "off", mu_supplied = ~ I(.3)), silent = TRUE)
 start <- as.list(base$sdrep, "Estimate")
-start$rec_beta <- c("(Intercept)" = mean(log(base$rep$recruitment)))
+start$rec_beta <- c("(Intercept)" = mean(log(base$rep$R)))
 deterministic <- update(base, R_settings = list(process = "off", mu_form = ~ 1),
                         start_par = base)
 independent <- update(base, N_settings = list(process = "off"), R_settings = list(process = "iid", mu_form = ~ 1),

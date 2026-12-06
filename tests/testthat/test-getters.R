@@ -1,5 +1,6 @@
 test_that("quantity getters select the maintained annual and age-specific tables", {
-  getters <- list(ssb = get_ssb, recruitment = get_recruitment,
+  getters <- list(abundance = get_abundance, biomass = get_biomass, ssb = get_ssb,
+    recruitment = get_recruitment,
     F_bar = get_fbar, M_bar = get_mbar, F = get_f, M = get_m)
   original <- default_fit
   expected <- .population_tables(list(base = default_fit), .95)[[1L]]
@@ -13,6 +14,9 @@ test_that("quantity getters select the maintained annual and age-specific tables
   }
   expect_true("age" %in% names(get_f(default_fit)))
   expect_false("age" %in% names(get_fbar(default_fit)))
+  expect_false("age" %in% names(get_abundance(default_fit)))
+  expect_false("age" %in% names(get_biomass(default_fit)))
+  expect_true(all(c("spawn_time", "timing") %in% names(get_ssb(default_fit))))
   expect_identical(default_fit, original)
 })
 
@@ -72,7 +76,11 @@ test_that("quantity getters preserve configured means and missing uncertainty", 
   value <- get_ssb(fit)
   expect_true(all(is.na(value$lwr)))
   expect_true(all(is.na(value$upr)))
-  expect_equal(value$est, unname(fit$rep$ssb))
+  expect_equal(value$est, unname(fit$rep$S_total))
+  expect_equal(get_abundance(fit)$est, unname(fit$rep$N_total))
+  expect_equal(get_biomass(fit)$est, unname(fit$rep$B_total))
+  expect_identical(get_abundance(fit)$unit, N_dev$pop$abundance$unit)
+  expect_identical(get_biomass(fit)$unit, N_dev$pop$biomass$unit)
   expect_error(get_ssb(fit, interval = 1), "strictly between")
   expect_error(get_ssb(fit, model_list = list(Base = fit)), "either")
   expect_error(get_ssb(model_list = list(fit)), "named")

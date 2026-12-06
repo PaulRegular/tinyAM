@@ -165,10 +165,11 @@ dropped (warning) so supplied levels act as fixed offsets.
 \code{\link[=iid]{iid()}}, \code{\link[=rw]{rw()}} and \code{\link[=ar1]{ar1()}} support random mean effects with IID residuals
 or the residual process off. Use \code{~ 0 + rw(year)} to vary supplied M through
 time. All mean components must be constant within fitted M age blocks.
-\code{\link[=density_dependent]{density_dependent()}} can link mean M to January 1 abundance at the
-modeled age (\code{~ density_dependent(N)}), stock biomass (\code{B}), or a
-positive annual covariate per unit of biomass (\code{covariate / B}).
-For the abundance-at-age term, use single-age blocks if M is stochastic.
+\code{\link[=density_dependent]{density_dependent()}} can link mean M to January 1 abundance or biomass
+at age (\code{N}, \code{B}) or across the stock (\code{N_total}, \code{B_total}).
+It can also use a positive annual covariate per unit of stock biomass
+(\code{covariate / biomass}). Use single-age blocks for age-specific density
+effects if M is stochastic.
 With AR1 residuals, one age-defined IID random slope is also supported,
 e.g. \code{~ 0 + capelin + iid(M_age_group, by = capelin)}. The grouping column
 must be constant across years at each age and the \code{by} column numeric.
@@ -237,6 +238,8 @@ selectivity curves. \code{~ q_key + q_power(N, by = q_power_group)} allows
 abundance-dependent catchability using internally calculated abundance at
 survey time. Missing power-group labels mean p = 1, not missing observations.
 Powers require the log q link. See \code{\link[=q_power]{q_power()}} and \link{formula_effects}.
+With the log q link, \code{\link[=density_dependent]{density_dependent()}} also accepts biomass at age,
+total abundance, and total biomass evaluated at the survey date.
 \code{\link[=normal]{normal()}} and \code{\link[=double_logistic]{double_logistic()}} give dome-shaped selectivity that
 multiplies baseline q after its inverse link.
 Penalized \code{s()} and \code{t2(age, year)} terms instead modify the selected q-link

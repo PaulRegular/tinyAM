@@ -72,7 +72,7 @@
   "[<-" <- RTMB::ADoverload("[<-")
   out <- numeric(size)
   for (term in dat$covariate_terms[[component]]) {
-    if (term$kind %in% c("abundance", "biomass")) next
+    if (term$kind %in% .density_quantities) next
     spec <- dat$covariates[[term$name]]
     rows <- term$rows
     x <- state[term$year, term$name]
@@ -83,7 +83,17 @@
 }
 
 .mortality_density_terms <- function(dat) {
-  Filter(function(term) term$kind %in% c("abundance", "biomass", "ratio"), dat$covariate_terms$M)
+  Filter(function(term) term$kind %in% c(.density_quantities, "ratio"), dat$covariate_terms$M)
+}
+
+.survey_density_terms <- function(dat) {
+  Filter(function(term) term$kind %in% .density_quantities, dat$covariate_terms$q)
+}
+
+.survey_density_rows <- function(dat) {
+  rows <- rep(FALSE, nrow(dat$obs$index))
+  for (term in .survey_density_terms(dat)) rows[term$rows] <- TRUE
+  rows
 }
 
 # These slopes multiply January stock quantities in the annual population
@@ -91,14 +101,39 @@
 .mortality_density_slopes <- function(par, dat) {
   slopes <- list()
   for (term in .mortality_density_terms(dat)) {
+    kind <- if (term$kind == "ratio") "B_total" else term$kind
     beta <- par$beta_cov[term$coef]
-    if (term$kind == "abundance") {
-      slopes$abundance <- beta
-    } else {
-      if (is.null(slopes$biomass)) slopes$biomass <- 0
-      if (term$kind == "ratio") beta <- -beta
-      slopes$biomass <- slopes$biomass + beta
-    }
+    if (term$kind == "ratio") beta <- -beta
+    if (is.null(slopes[[kind]])) slopes[[kind]] <- 0
+    slopes[[kind]] <- slopes[[kind]] + beta
   }
   slopes
+}
+
+# Each row represents the whole stock at one date. The shift keeps the
+# calculation stable on the log scale for both abundance and weighted sums.
+.log_stock_totals <- function(log_numbers, weights = NULL) {
+  shift <- apply(log_numbers, 1L, max)
+  scaled <- exp(log_numbers - shift)
+  if (!is.null(weights)) scaled <- scaled * weights
+  shift + log(rowSums(scaled))
+}
+
+.survey_density_effect <- function(par, terms, log_N, Z, W, time, index) {
+  "[<-" <- RTMB::ADoverload("[<-")
+  effect <- numeric(length(time))
+  for (term in terms) {
+    rows <- term$rows
+    year <- term$year
+    density <- if (term$kind == "B") {
+      focal <- index[rows, , drop = FALSE]
+      log_N[focal] - Z[focal] * time[rows] + log(W[focal])
+    } else {
+      log_numbers <- log_N[year, , drop = FALSE] - Z[year, , drop = FALSE] * time[rows]
+      weights <- if (term$kind == "B_total") W[year, , drop = FALSE]
+      .log_stock_totals(log_numbers, weights)
+    }
+    effect[rows] <- par$beta_cov[term$coef] * density
+  }
+  effect
 }

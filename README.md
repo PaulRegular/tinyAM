@@ -192,9 +192,12 @@ Other possibilities include:
 Recruitment boundary states are fixed by default; `R_settings$init = "latent"`
 integrates them without an initial density. For abundance-dependent catchability,
 use [`q_power(N, by = q_key)`](https://paulregular.github.io/tinyAM/reference/q_power.html) in `q_form` with the log link.
-In the natural mortality mean, `~ density_dependent(N)` uses January 1
-abundance at each modeled age, and `~ density_dependent(B)` uses the biomass
-of the whole stock. [Density-dependent effects](https://paulregular.github.io/tinyAM/reference/density_dependent.html)
+In natural mortality and survey catchability formulas, use `density_dependent(N)`
+or `density_dependent(B)` for abundance or biomass at the focal age.
+`density_dependent(N_total)` and `density_dependent(B_total)` use whole-stock
+totals. The descriptive names `abundance` and `biomass` also work inside
+`density_dependent()`. Mortality uses January 1 values and catchability uses
+the survey date. [Density-dependent effects](https://paulregular.github.io/tinyAM/reference/density_dependent.html)
 
 An annual covariate can carry measurement uncertainty into the assessment.
 Supply its value and a matching `_sd` column in an existing input table, then
@@ -304,8 +307,9 @@ before interpreting rankings.
   OSAs for dashboards, use `base <- add_osa_residuals(base, method = "oneStepGeneric")`.
   Calculation can be expensive and does not refit the model.
 - [Population shortcuts](https://paulregular.github.io/tinyAM/reference/get_population.html):
-  `get_ssb(base)`, `get_recruitment(base)`, `get_fbar(base)` and `get_mbar(base)`
-  select annual summaries; `get_f(base)` and `get_m(base)` select age-specific tables.
+  `get_ssb(base)`, `get_biomass(base)`, `get_abundance(base)`, `get_recruitment(base)`,
+  `get_fbar(base)` and `get_mbar(base)` select annual summaries. `get_f(base)` and
+  `get_m(base)` select age-specific tables.
 - [Simulation](https://paulregular.github.io/tinyAM/reference/sim_tam.html) and
   [projections](https://paulregular.github.io/tinyAM/reference/prepare_tam.html)
   explore model behavior and future scenarios.

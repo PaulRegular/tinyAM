@@ -11,7 +11,7 @@ bh(ssb, lag = NULL)
 ricker(ssb, lag = NULL)
 }
 \arguments{
-\item{ssb}{The literal \code{ssb}, referring to modeled spawning stock biomass.}
+\item{ssb}{Use \code{ssb} or \code{S_total} for the model's annual spawning stock biomass.}
 
 \item{lag}{Non-negative integer parent-year lag. \code{NULL} uses the youngest
 modeled age. SSB uses the supplied \code{data$maturity$spawn_time}, default zero.}

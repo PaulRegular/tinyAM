@@ -74,7 +74,7 @@ test_that("catch projections use chronological abundance and retained plus biolo
   rz <- op$report()
   expect_equal(as.numeric(rz$F[zero$is_proj, ]), rep(0, length(zero$ages)))
   expect_equal(unname(tail(rz$total_yield_pred, 1)), 0)
-  expect_equal(as.numeric(rz$S[zero$is_proj, ]), as.numeric(rz$S[sum(!zero$is_proj), ]))
+  expect_equal(as.numeric(rz$selectivity[zero$is_proj, ]), as.numeric(rz$selectivity[sum(!zero$is_proj), ]))
   expect_true(all(is.finite(op$gr())))
 })
 

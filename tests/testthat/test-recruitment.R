@@ -69,9 +69,9 @@ test_that("Gaussian recruitment simulation keeps the anchor and residual convent
       sd <- if (type == "ar1" && i == 1L) .2 / sqrt(1 - .5^2) else .2
       expected[i + 1L] <- mean + sd * noise[i]
     }
-    expect_equal(unname(actual$log_recruitment), expected, tolerance = 1e-12)
+    expect_equal(unname(actual$log_R), expected, tolerance = 1e-12)
     expect_equal(unname(actual$log_N[, 1L]), expected, tolerance = 1e-12)
-    expect_equal(actual$log_recruitment[1L], c(`2000` = p$log_r0))
+    expect_equal(actual$log_R[1L], c(`2000` = p$log_r0))
   }
 })
 
@@ -136,22 +136,22 @@ test_that("simulated recruitment uses parent SSB from the same population", {
         report <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)$report()
         states <- tinyAM:::.population_states(p, d, report$Z)
         i <- d$rec$eligible
-        S <- report$ssb[i - 2L]
+        S <- report$S_total[i - 2L]
         alpha <- exp(p$log_sr_alpha)
         beta <- exp(p$log_sr_beta)
         expected <- log(if (type == "bh") alpha * S / (1 + beta * S) else alpha * S * exp(-beta * S))
         expect_equal(unname(states$log_mu_R[i]), unname(expected))
         expect_equal(unname(report$rec_log_parent), unname(log(S)))
-        u <- log(report$recruitment[i]) - expected
+        u <- log(report$R[i]) - expected
         density <- if (process == "iid") {
           -sum(dnorm(u, 0, .2, log = TRUE))
         } else {
           -dnorm(u[1L], 0, .2 / sqrt(1 - .4^2), log = TRUE) -
             sum(dnorm(tail(u, -1L), .4 * head(u, -1L), .2, log = TRUE))
         }
-        expect_equal(unname(tinyAM:::.rec_nll(log(report$recruitment), states$log_mu_R, p, d)), unname(density))
+        expect_equal(unname(tinyAM:::.rec_nll(log(report$R), states$log_mu_R, p, d)), unname(density))
         expect_equal(states$log_N, log(report$N))
-        expect_equal(states$W * states$P * report$N, report$ssb_mat)
+        expect_equal(states$W * states$P * report$N, report$S)
         expect_equal(simulated$log_r_init, p$log_r_init)
       }
     }
@@ -326,7 +326,7 @@ test_that("recruitment age and N0 choices preserve boundary semantics", {
   expect_equal(d$rec$boundary, 1L)
   p <- make_par(d)
   report <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)$report()
-  expect_equal(unname(report$rec_log_parent), unname(log(report$ssb[-1L])))
+  expect_equal(unname(report$rec_log_parent), unname(log(report$S_total[-1L])))
   for (init in c("exp", "free", "latent", "mono", "capped")) {
     d <- make_test_dat(
       years = 1983:1995, ages = 2:14,

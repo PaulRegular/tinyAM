@@ -58,8 +58,8 @@ test_that("annual covariate data and supported formula uses are checked", {
   expect_error(prep(M_settings = list(mu_form = ~ log(temperature))), "process_scale")
   expect_error(prep(R_settings = list(mu_form = ~ I(temperature^2))), "additive")
   expect_error(prep(index_settings = list(sd_form = ~ temperature)), "unavailable")
-  expect_error(prep(M_settings = list(mu_form = ~density_dependent(temperature / B))), "process_scale")
-  expect_error(prep(F_settings = list(mu_form = ~density_dependent(B))), "M_settings")
+  expect_error(prep(M_settings = list(mu_form = ~density_dependent(temperature / B_total))), "process_scale")
+  expect_error(prep(F_settings = list(mu_form = ~density_dependent(B_total))), "M_settings")
   const <- prep()
   par <- make_par(const)
   expect_length(par$cov_state_temperature, 5L)
@@ -71,16 +71,16 @@ test_that("January biomass terms skip initialization and survey density reproduc
   args <- list(data = d, years = 2000:2005, ages = 2:6)
   settings <- list(temperature = list(process = "rw", process_scale = "log"))
   ratios <- do.call(prepare_tam, c(args, list(covariate_settings = settings,
-    M_settings = list(mu_form = ~ 0 + density_dependent(temperature / B)))))
+    M_settings = list(mu_form = ~ 0 + density_dependent(temperature / B_total)))))
   term <- ratios$covariate_terms$M[[1]]
   expect_identical(term$kind, "ratio")
   expect_identical(term$rows, which(ratios$pop_data$year > 2000))
-  density <- do.call(prepare_tam, c(args, list(M_settings = list(mu_form = ~ 0 + density_dependent(B)))))
-  expect_identical(density$covariate_terms$M[[1]]$kind, "biomass")
+  density <- do.call(prepare_tam, c(args, list(M_settings = list(mu_form = ~ 0 + density_dependent(B_total)))))
+  expect_identical(density$covariate_terms$M[[1]]$label, "M:density_dependent(B_total)")
   anchored <- suppressWarnings(do.call(prepare_tam, c(args, list(
-    M_settings = list(mu_form = ~ density_dependent(B), mu_supplied = ~ I(.3))))))
+    M_settings = list(mu_form = ~ density_dependent(B_total), mu_supplied = ~ I(.3))))))
   free <- do.call(prepare_tam, c(args, list(
-    M_settings = list(mu_form = ~ density_dependent(B), mu_supplied = NULL))))
+    M_settings = list(mu_form = ~ density_dependent(B_total), mu_supplied = NULL))))
   expect_equal(ncol(anchored$M_modmat), 0L)
   expect_equal(ncol(free$M_modmat), 1L)
   alias <- function(form) do.call(prepare_tam, c(args, list(index_settings = list(q_form = form))))

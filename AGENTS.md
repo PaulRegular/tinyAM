@@ -78,6 +78,15 @@ transparent, and consistent with existing package structure.
 - Preserve the latent-state convention:
   `log_r`, `log_n`, `log_f`, and `log_m` are absolute latent log states.
 - Process deviations should be calculated explicitly as `eta_*`.
+- Use `N`, `B`, and `S` for year-by-age abundance, biomass, and spawning
+  biomass contributions. Years are rows and ages are columns. Their annual
+  sums are `N_total`, `B_total`, and `S_total`, and annual recruitment is
+  `R`. The manuscript puts year before age in subscripts. Use `selectivity`
+  for relative fishing selectivity.
+- At the tidy population boundary, use `abundance`, `biomass`, `ssb`, and
+  `recruitment` for the annual summaries. Resolve supported formula aliases
+  to model names before building model terms. External assessment measure
+  names belong to the source schema and map to this convention at import.
 - Expected/mean log surfaces should use `log_mu_*`.
 - Estimation and simulation must use the same mathematical model.
 - A new process option must update:

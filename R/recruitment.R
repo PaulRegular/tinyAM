@@ -53,7 +53,9 @@
       args <- tryCatch(as.list(match.call(bh, x))[-1L], error = function(e) {
         cli::cli_abort("Invalid {type}() arguments.")
       })
-      if (!identical(args$ssb, quote(ssb))) cli::cli_abort("{type}() must use the model's ssb.")
+      if (!identical(.stock_quantity_name(args$ssb), "S_total")) {
+        cli::cli_abort("{type}() must use S_total or ssb, the modeled annual spawning stock biomass.")
+      }
       lag <- if (is.null(args$lag) || identical(args$lag, quote(NULL))) {
         min(dat$ages)
       } else {
@@ -103,7 +105,7 @@
   biology <- dat$obs$maturity[dat$obs$maturity$age == min(dat$ages), , drop = FALSE]
   rownames(data) <- rownames(biology)[match(dat$years, biology$year)]
   variables <- all.vars(fixed_form)
-  if ("ssb" %in% variables) cli::cli_abort("Use modeled ssb only inside bh() or ricker(); supply other annual covariates explicitly.")
+  if (any(variables %in% c("ssb", "S_total"))) cli::cli_abort("Use modeled spawning stock biomass inside bh() or ricker(); supply other annual covariates explicitly.")
   if (any(!variables %in% names(data))) cli::cli_abort("Recruitment covariates must be columns of data$pop_covariates at the youngest modeled age.")
   first <- if (is.null(curve)) 2L else max(2L, curve$lag + 1)
   if (first > sum(!dat$is_proj)) cli::cli_abort("No historical recruitment years with available parents remain; shorten lag or extend modeled years.")
@@ -249,7 +251,7 @@
 #' Limited SSB variation, correlated covariates, and other population processes
 #' can obscure the relationship. Inspect [check_tam()] and recovery simulations.
 #'
-#' @param ssb The literal `ssb`, referring to modeled spawning stock biomass.
+#' @param ssb Use `ssb` or `S_total` for the model's annual spawning stock biomass.
 #' @param lag Non-negative integer parent-year lag. `NULL` uses the youngest
 #'   modeled age. SSB uses the supplied `data$maturity$spawn_time`, default zero.
 #' @return Formula markers; direct calls raise an error.
@@ -276,9 +278,9 @@ ricker <- function(ssb, lag = NULL) {
   cli::cli_abort("ricker() is a recruitment formula marker; use it in R_settings$mu_form.")
 }
 
-.rec_log_curve <- function(log_ssb, par, type) {
-  density <- par$log_sr_beta + log_ssb
-  par$log_sr_alpha + log_ssb - if (type == "bh") RTMB::logspace_add(0, density) else exp(density)
+.rec_log_curve <- function(log_S_total, par, type) {
+  density <- par$log_sr_beta + log_S_total
+  par$log_sr_alpha + log_S_total - if (type == "bh") RTMB::logspace_add(0, density) else exp(density)
 }
 
 .rec_mean <- function(par, dat) {
@@ -324,11 +326,11 @@ ricker <- function(ssb, lag = NULL) {
   A <- length(dat$ages)
   older <- 2:A
   log_N <- pred_log_N <- matrix(0, T, A, dimnames = list(year = dat$years, age = dat$ages))
-  log_recruitment <- numeric(T)
-  log_recruitment[1L] <- par$log_r0
-  if (length(dat$rec$boundary) > 1L) log_recruitment[dat$rec$boundary[-1L]] <- par$log_r_init
-  if (dat$rec$type != "off") log_recruitment[dat$rec$eligible] <- par$log_r
-  log_N[, 1L] <- log_recruitment
+  log_R <- numeric(T)
+  log_R[1L] <- par$log_r0
+  if (length(dat$rec$boundary) > 1L) log_R[dat$rec$boundary[-1L]] <- par$log_r_init
+  if (dat$rec$type != "off") log_R[dat$rec$eligible] <- par$log_r
+  log_N[, 1L] <- log_R
   if (dat$N_settings$process != "off") log_N[-1L, -1L] <- par$log_n
   initial <- switch(dat$N_settings$init,
     free = par$log_n0, latent = par$log_n0,
@@ -361,9 +363,9 @@ ricker <- function(ssb, lag = NULL) {
   W_catch <- if (is.null(dat$W_catch)) W else dat$W_catch
   W_catch_by_fleet <- dat$W_catch_fleet
   P <- dat$P
-  log_ssb <- numeric(T)
+  log_S_total <- numeric(T)
   log_F_multiplier <- numeric(T)
-  ssb_mat <- matrix(0, T, A, dimnames = dimnames(log_N))
+  S <- matrix(0, T, A, dimnames = dimnames(log_N))
   mean <- .rec_mean(par, dat)
   if (length(dat$covariate_terms$R) && !is.null(covariate_state)) {
     mean <- mean + .covariate_predictor("R", par, dat, covariate_state, T)
@@ -387,6 +389,12 @@ ricker <- function(ssb, lag = NULL) {
         }
       }
       M[y, ] * exp(effect)
+    }
+    density_at_age <- function(y) {
+      effect <- numeric(A)
+      if (!is.null(slopes[["N"]])) effect <- effect + slopes[["N"]] * log_N[y, ]
+      if (!is.null(slopes[["B"]])) effect <- effect + slopes[["B"]] * (log_N[y, ] + log(W[y, ]))
+      effect
     }
   }
   log_mu_R <- log_pred_R <- mean
@@ -441,41 +449,44 @@ ricker <- function(ssb, lag = NULL) {
           # Mature ages' January numbers are available before this year's
           # recruitment, which cannot itself contribute to zero-lag parent SSB.
           parent_Z <- Z[y, ]
-          if (y > 1L && !is.null(slopes$abundance)) {
-            parent_Z <- F[y, ] + adjusted_M(y, slopes$abundance * log_N[y, ])
+          if (y > 1L && (!is.null(slopes[["N"]]) || !is.null(slopes[["B"]]))) {
+            parent_Z <- F[y, ] + adjusted_M(y, density_at_age(y))
           }
           log(sum(.ssb_contributions(exp(log_N[y, ]), W[y, ], P[y, ], parent_Z, dat,
             if (!is.null(dat$plus_ages)) exp(log_N_plus[y, ]) else NULL,
             year = y
           )))
         } else {
-          log_ssb[parent]
+          log_S_total[parent]
         }
         log_mu_R[y] <- mean[y] + .rec_log_curve(parent_ssb, par, dat$rec$curve$type)
       }
       log_pred_R[y] <- switch(dat$rec$type,
         off = log_mu_R[y],
-        rw = log_recruitment[y - 1L] + mean[y] - mean[y - 1L],
+        rw = log_R[y - 1L] + mean[y] - mean[y - 1L],
         iid = log_mu_R[y],
         ar1 = log_mu_R[y] + if (y == dat$rec$eligible[1L]) 0 else scale$phi * u[y - 1L]
       )
       if (dat$rec$type == "off" || simulate || initialize) {
         sd <- if (dat$rec$type == "ar1" && y == dat$rec$eligible[1L]) scale$sd / sqrt(1 - scale$phi^2) else scale$sd
-        log_recruitment[y] <- if (simulate && dat$rec$type != "off") stats::rnorm(1L, log_pred_R[y], sd) else log_pred_R[y]
-        log_N[y, 1L] <- log_recruitment[y]
+        log_R[y] <- if (simulate && dat$rec$type != "off") stats::rnorm(1L, log_pred_R[y], sd) else log_pred_R[y]
+        log_N[y, 1L] <- log_R[y]
       }
-      u[y] <- log_recruitment[y] - log_mu_R[y]
+      u[y] <- log_R[y] - log_mu_R[y]
     }
     if (length(slopes) && y > 1L) {
-      if (!is.null(slopes$abundance)) density_effect[y, ] <- slopes$abundance * log_N[y, ]
-      if (!is.null(slopes$biomass)) {
-        shift <- max(log_N[y, ])
-        log_biomass <- shift + log(sum(exp(log_N[y, ] - shift) * W[y, ]))
-        density_effect[y, ] <- density_effect[y, ] + slopes$biomass * log_biomass
+      effect <- density_at_age(y)
+      if (!is.null(slopes$N_total)) {
+        effect <- effect + slopes$N_total * .log_stock_totals(log_N[y, , drop = FALSE])
       }
-      M[y, ] <- adjusted_M(y, density_effect[y, ])
+      if (!is.null(slopes$B_total)) {
+        effect <- effect + slopes$B_total * .log_stock_totals(
+          log_N[y, , drop = FALSE], W[y, , drop = FALSE])
+      }
+      density_effect[y, ] <- effect
+      M[y, ] <- adjusted_M(y, effect)
       if (simulate && dat$M_settings$process == "rw" && y == state_years[1L]) {
-        rw_anchor[state_ages] <- density_effect[y, state_ages]
+        rw_anchor[state_ages] <- effect[state_ages]
       }
       Z[y, ] <- F[y, ] + M[y, ]
     }
@@ -505,18 +516,18 @@ ricker <- function(ssb, lag = NULL) {
       if (!is.null(F_by_fleet)) F_by_fleet[y, ] <- k * F_by_fleet[terminal, ]
       Z[y, ] <- F[y, ] + M[y, ]
     }
-    ssb_mat[y, ] <- .ssb_contributions(exp(log_N[y, ]), W[y, ], P[y, ], Z[y, ], dat,
+    S[y, ] <- .ssb_contributions(exp(log_N[y, ]), W[y, ], P[y, ], Z[y, ], dat,
       if (!is.null(dat$plus_ages)) exp(log_N_plus[y, ]) else NULL,
       year = y
     )
-    log_ssb[y] <- log(sum(ssb_mat[y, ]))
+    log_S_total[y] <- log(sum(S[y, ]))
   }
-  names(log_recruitment) <- dat$years
+  names(log_R) <- dat$years
   list(
-    log_N = log_N, pred_log_N = pred_log_N, log_recruitment = log_recruitment,
+    log_N = log_N, pred_log_N = pred_log_N, log_R = log_R,
     log_mu_R = log_mu_R, log_pred_R = log_pred_R,
-    eta_R = log_recruitment - log_pred_R, eta_R_state = u,
-    W = W, W_catch = W_catch, P = P, ssb_mat = ssb_mat,
+    eta_R = log_R - log_pred_R, eta_R_state = u,
+    W = W, W_catch = W_catch, P = P, S = S,
     N_plus = if (!is.null(dat$plus_ages)) exp(log_N_plus) else NULL,
     F = F, M = M, density_effect = density_effect, Z = Z, F_by_fleet = F_by_fleet, W_catch_by_fleet = W_catch_by_fleet,
     log_F_multiplier = log_F_multiplier
@@ -582,16 +593,16 @@ ricker <- function(ssb, lag = NULL) {
   dat$proj_settings$catch <- NULL
   initial <- .population_states(par, dat, F + M, F = F, M = M, covariate_state = state)
   i <- dat$rec$eligible[1L] - dat$rec$curve$lag
-  S <- sum(initial$ssb_mat[i, ])
-  par$log_sr_beta <- -log(S)
+  S_total <- sum(initial$S[i, ])
+  par$log_sr_beta <- -log(S_total)
   baseline <- .rec_mean(par, dat)
   if (length(dat$covariate_terms$R)) baseline <- baseline +
     .covariate_predictor("R", par, dat, state, length(baseline))
-  par$log_sr_alpha <- par$log_r0 - baseline[dat$rec$eligible[1L]] - log(S) +
+  par$log_sr_alpha <- par$log_r0 - baseline[dat$rec$eligible[1L]] - log(S_total) +
     if (dat$rec$curve$type == "bh") log(2) else 1
   if (initialize_states && dat$rec$type != "off") par$log_r[] <-
     .population_states(par, dat, F + M, initialize = TRUE, F = F, M = M,
-      covariate_state = state)$log_recruitment[dat$rec$eligible]
+      covariate_state = state)$log_R[dat$rec$eligible]
   par
 }
 

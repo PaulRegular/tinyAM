@@ -105,9 +105,9 @@
         start[[power]] <- .tweedie_starts(start[[power]], source$dat, dat, type)
       }
     }
-    if (identical(source$dat$rec$type, "off") && !is.null(source$rep$recruitment)) {
+    if (identical(source$dat$rec$type, "off") && !is.null(source$rep$R)) {
       years <- source$dat$rec$eligible
-      start$log_r <- setNames(log(source$rep$recruitment[years]), source$dat$years[years])
+      start$log_r <- setNames(log(source$rep$R[years]), source$dat$years[years])
     }
     if (!identical(source$dat$index_settings$q_link, dat$index_settings$q_link)) {
       start <- start[!grepl("^(log_q|logit_q$|dq$|eta_q_|log_sd_q_|logit_phi_q_|q_a50_|q_peak_)", names(start))]

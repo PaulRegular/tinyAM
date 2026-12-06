@@ -22,7 +22,7 @@ test_that("annual fixed recruitment carries its terminal effect into projections
     expect_equal(objective$fn(objective$par), past_objective$fn(past_objective$par), tolerance = 1e-10)
     expect_equal(objective$gr(objective$par), past_objective$gr(past_objective$par), tolerance = 1e-10)
     expect_equal(objective$he(objective$par), past_objective$he(past_objective$par), tolerance = 1e-10)
-    recruitment <- objective$report()$recruitment
+    recruitment <- objective$report()$R
     expect_equal(unname(tail(recruitment, 2)), rep(unname(recruitment[8]), 2))
     expect_true(all(is.finite(objective$gr(objective$par))))
     simulated <- nll_fun(p, projected, simulate = TRUE)

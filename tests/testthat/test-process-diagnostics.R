@@ -95,7 +95,7 @@ test_that("shared predictions handle recruitment, plus groups, M start and maps"
     pop <- .population_states(p, fit$dat, fit$rep$Z, F = fit$rep$F, M = fit$rep$M)
     i <- fit$dat$rec$eligible
     s <- .rec_scale(p, fit$dat)
-    u <- pop$log_recruitment - pop$log_mu_R
+    u <- pop$log_R - pop$log_mu_R
     expected <- if (rec == "rw") (u[i] - u[i - 1L]) / s$sd else if (rec == "iid") u[i] / s$sd else
       c(u[i[1]] * sqrt(1 - s$phi^2), u[i[-1]] - s$phi * u[i[-length(i)]]) / s$sd
     expect_equal(x$recruitment$fitted, unname(expected[!fit$dat$is_proj[i]]))

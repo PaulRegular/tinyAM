@@ -38,7 +38,7 @@
   rec <- dat$rec
   if (rec$type != "off" && length(rec$eligible)) {
     i <- rec$eligible
-    u <- population$log_recruitment - population$log_mu_R
+    u <- population$log_R - population$log_mu_R
     scale <- .rec_scale(par, dat)
     z <- if (rec$type == "rw") u[i] - u[i - 1L] else u[i]
     if (rec$type == "ar1") z <- c(u[i[1L]] * sqrt(1 - scale$phi^2),

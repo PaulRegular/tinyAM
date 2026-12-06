@@ -451,10 +451,11 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   [iid()], [rw()] and [ar1()] support random mean effects with IID residuals
 #'   or the residual process off. Use `~ 0 + rw(year)` to vary supplied M through
 #'   time. All mean components must be constant within fitted M age blocks.
-#'   [density_dependent()] can link mean M to January 1 abundance at the
-#'   modeled age (`~ density_dependent(N)`), stock biomass (`B`), or a
-#'   positive annual covariate per unit of biomass (`covariate / B`).
-#'   For the abundance-at-age term, use single-age blocks if M is stochastic.
+#'   [density_dependent()] can link mean M to January 1 abundance or biomass
+#'   at age (`N`, `B`) or across the stock (`N_total`, `B_total`).
+#'   It can also use a positive annual covariate per unit of stock biomass
+#'   (`covariate / biomass`). Use single-age blocks for age-specific density
+#'   effects if M is stochastic.
 #'   With AR1 residuals, one age-defined IID random slope is also supported,
 #'   e.g. `~ 0 + capelin + iid(M_age_group, by = capelin)`. The grouping column
 #'   must be constant across years at each age and the `by` column numeric.
@@ -517,6 +518,8 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   abundance-dependent catchability using internally calculated abundance at
 #'   survey time. Missing power-group labels mean p = 1, not missing observations.
 #'   Powers require the log q link. See [q_power()] and [formula_effects].
+#'   With the log q link, [density_dependent()] also accepts biomass at age,
+#'   total abundance, and total biomass evaluated at the survey date.
 #'   [normal()] and [double_logistic()] give dome-shaped selectivity that
 #'   multiplies baseline q after its inverse link.
 #'   Penalized `s()` and `t2(age, year)` terms instead modify the selected q-link

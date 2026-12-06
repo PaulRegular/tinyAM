@@ -258,7 +258,7 @@ test_that("uncertainty failures preserve estimates without inventing SEs", {
   expect_true(all(is.na(tab$fixed$lwr)))
   expect_equal(tinyAM:::.tam_parameter_summary(fit, "Estimate"), estimates)
   pop <- tidy_pop(fit)
-  expect_equal(pop$ssb$est, unname(fit$rep$ssb))
+  expect_equal(pop$ssb$est, unname(fit$rep$S_total))
   expect_true(all(is.na(pop$ssb$se)))
   expect_error(tinyAM:::.draw_fixed(fit), "successful uncertainty")
   expect_equal(tinyAM:::.draw_none(fit), estimates)

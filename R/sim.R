@@ -225,8 +225,9 @@
 #' @param seed Seed passed to [furrr::furrr_options()] for reproducibility.
 #'
 #' @return
-#' A **named list of data frames** (e.g., `catch`, `index`, `N`, `F`, `M`, `Z`, `ssb`, …),
-#' each stacked across `n` simulations with a `sim` column.
+#' A **named list of data frames**, each stacked across `n` simulations with a
+#' `sim` column. Population tables use model report names, including `N`,
+#' `B` and `S` at age and `N_total`, `B_total` and `S_total` by year.
 #'
 #' @example inst/examples/example_fit_default.R
 #' @examples
@@ -237,11 +238,11 @@
 #'
 #'   # Draw fixed-effects uncertainty and redraw random process fields
 #'   sims1 <- sim_tam(fit, n = 10, par_uncertainty = "fixed", redraw_random = TRUE)
-#'   plot_trend(sims1$ssb, split = ~sim, line = list(width = 0.5))
+#'   plot_trend(sims1$S_total, split = ~sim, line = list(width = 0.5))
 #'
 #'   # Joint draw of random and fixed effects, keep random effects, simulate obs only
 #'   sims2 <- sim_tam(fit, n = 10, par_uncertainty = "joint", redraw_random = FALSE)
-#'   plot_trend(sims2$ssb, split = ~sim, line = list(width = 0.5))
+#'   plot_trend(sims2$S_total, split = ~sim, line = list(width = 0.5))
 #'
 #'   # Conditional/fast: point estimates, obs only
 #'   sims3 <- sim_tam(fit, n = 10, par_uncertainty = "none", redraw_random = FALSE)

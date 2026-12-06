@@ -75,7 +75,7 @@ test_that("density feedback uses the same January biomass in fitting and simulat
       N_settings = list(process = "off"),
       F_settings = list(process = "off", mu_form = ~ 1),
       M_settings = list(process = type, mu_supplied = ~ I(.3),
-        mu_form = ~ 0 + density_dependent(prey / B), age_breaks = c(2, 14)),
+        mu_form = ~ 0 + density_dependent(prey / B_total), age_breaks = c(2, 14)),
       covariate_settings = list(prey = list(process = "rw", process_scale = "log")),
       proj_settings = if (type == "off") list(n_proj = 1L, catch = .005) else
         list(n_proj = 1L, F_mult = .8))
@@ -102,7 +102,7 @@ test_that("density feedback uses the same January biomass in fitting and simulat
       as.numeric(sim[[dat$covariates$prey$state_par]]))
     expect_true(is.na(tail(sim$covariate_obs[, 1L], 1L)))
     expect_equal(as.numeric(log(replay$mu_M[-1L, 1L] / .3)), as.numeric(p$beta_cov[1L] *
-      (replay$covariate_state[-1L, 1L] - log(replay$biomass[-1L]))), tolerance = 1e-7)
+      (replay$covariate_state[-1L, 1L] - log(replay$B_total[-1L]))), tolerance = 1e-7)
     if (type == "rw") {
       start <- make_par(dat)$log_m[1L, ]
       expect_equal(sim$log_m[1L, ], start, tolerance = 1e-7)

@@ -1,35 +1,40 @@
 #' Relate catchability or natural mortality to population density
 #'
-#' In `index_settings$q_form`, `density_dependent(N)` is equivalent to
-#' [q_power(N)][q_power]. Here `N` is the abundance of the observed age
-#' at the survey's sampling time. Use `by` to give groups separate exponents.
+#' Use `N` or `B` for abundance or biomass at the focal age. Use `N_total`
+#' (or `abundance`) or `B_total` (or `biomass`) for totals across modeled
+#' ages. Biomass uses stock weights. For a terminal plus group, age-specific
+#' quantities include all fish in the group and totals include the group once.
 #'
-#' In `M_settings$mu_form`, use `density_dependent(N)` to ask whether a
-#' larger cohort experiences higher or lower mortality at that age.
-#' Here `N` is January 1 abundance at the modeled age. At the terminal age
-#' it is the abundance of the whole plus group. Use `density_dependent(B)`
-#' when the predictor is January 1 biomass of the whole stock, or
-#' `density_dependent(capelin / B)` for a positive annual covariate per unit
-#' of that biomass. Register the numerator in `covariate_settings` with
-#' `process_scale = "log"`.
+#' In `M_settings$mu_form`, use any of these quantities on January 1. A
+#' positive annual covariate per unit of stock biomass can also be used,
+#' as in `density_dependent(capelin / biomass)`. Register the numerator in
+#' `covariate_settings` with `process_scale = "log"`.
+#' Each term adds a slope times the log of the predictor to log mean mortality.
+#' The slope is shared across ages and can take either sign. Doubling the
+#' predictor multiplies mean mortality by \eqn{2^\beta}, holding other terms
+#' fixed. Keep units consistent when supplying baseline mortality.
+#' Feedback starts in the second model year. When an M process is active,
+#' `N` and `B` require separate mortality states for the ages in that process.
 #'
-#' Each mortality term adds an estimated slope times the log of its predictor
-#' to log mortality. The slope is shared across ages and can take either sign.
-#' Doubling the predictor multiplies mean mortality by \eqn{2^\beta} with
-#' other terms held fixed. Keep units consistent when supplying a baseline
-#' mortality. Feedback starts in the second model year, after initialization.
-#' With an active M process, `density_dependent(N)` requires a separate
-#' state for each age in the process because abundance differs by age.
-#' With `process = "off"`, the effect enters the mortality mean directly.
+#' In `index_settings$q_form`, all four predictors use stock quantities at
+#' the observation's sampling date. For a total, all ages are advanced to that
+#' date before summing. `density_dependent(N)` is equivalent to
+#' [q_power(N)][q_power], which estimates a positive index exponent.
+#' The other predictors add a signed slope times their log to log catchability.
+#' The index prediction still uses abundance at the observed age and its
+#' effective catchability. These terms require the log q link.
+#' Use one density term per survey observation.
 #'
-#' @param x `N` in survey catchability. `N`, `B` or `covariate / B` in natural
-#'   mortality. Biomass uses stock weights at age on the model's biomass scale.
+#' @param x Model quantity described above, or a positive covariate divided by
+#'   `B_total` or `biomass` in the natural mortality formula.
 #' @param by Optional grouping column in the survey catchability formula.
+#'   Missing labels leave the corresponding rows without a density effect.
 #' @return A formula marker for [prepare_tam()] and [fit_tam()].
 #' @examples
 #' ~ q_block + density_dependent(N)
+#' ~ q_block + density_dependent(abundance)
 #' ~ 0 + density_dependent(N)  # mortality with a supplied baseline
-#' ~ 1 + density_dependent(capelin / B)
+#' ~ 1 + density_dependent(capelin / biomass)
 #' @export
 density_dependent <- function(x, by = NULL) {
   cli::cli_abort("Use density_dependent() inside index_settings$q_form or M_settings$mu_form.")
@@ -93,21 +98,21 @@ q_power <- function(x, by = NULL) {
   .formula_has_call(x, "q_power")
 }
 
-.make_q_power <- function(spec, data) {
+.make_q_power <- function(spec, data, marker = "q_power()") {
   group <- if (is.null(spec$by)) rep("all", nrow(data)) else data[[spec$by]]
   if (!is.atomic(group) || !is.null(dim(group)) ||
       (is.numeric(group) && any(!is.finite(group[!is.na(group)])))) {
-    cli::cli_abort("q_power() by must contain categorical labels or missing values.")
+    cli::cli_abort("{marker} by must contain categorical labels or missing values.")
   }
   group <- as.character(group)
-  if (any(!is.na(group) & !nzchar(trimws(group)))) cli::cli_abort("q_power() group labels must be nonempty or NA.")
+  if (any(!is.na(group) & !nzchar(trimws(group)))) cli::cli_abort("{marker} group labels must be nonempty or NA.")
   levels <- unique(group[!is.na(group)])
   index <- match(group, levels, nomatch = 0L)
   active <- .q_observation_support(data)
   if ("is_proj" %in% names(data)) active <- active & !data$is_proj
   absent <- setdiff(levels, group[active])
   if (length(absent)) {
-    cli::cli_abort("q_power() groups need fitted positive observations or sampled zeros from a delta or Tweedie family: {paste(absent, collapse = ', ')}.")
+    cli::cli_abort("{marker} groups need fitted positive observations or sampled zeros from a delta or Tweedie family: {paste(absent, collapse = ', ')}.")
   }
   list(by = spec$by, levels = levels, index = index)
 }
