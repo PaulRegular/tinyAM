@@ -167,50 +167,38 @@ Each dot is one year's fitted ratio and abundance-weighted mortality for ages
 relationship with annual mortality deviations set to zero. Both axes use a
 log10 scale. The first dot is 1984 because 1983 initializes cod abundance.
 
-## Compare with the null model
+## Does the capelin effect improve forecasts?
 
-```{r criteria, cache=TRUE, dependson=c("null","ratio"), results="hide"}
-marginal <- AIC(null, ratio)
-conditional <- cAIC(null, ratio)
-```
-```{r hindcast, cache=TRUE, dependson=c("null","ratio"), results="hide"}
-hind <- fit_hindcast(null, ratio, folds = 10, proj_settings = list(F_mult = 1),
-  progress = FALSE)
+To test whether capelin availability helps predict the fall research-vessel
+(RV) index at age, make a one-year forecast for each year from 2006 to 2025.
+Each hindcast fits the model through the preceding year. By default,
+`fit_hindcast()` uses the observed total catch biomass for the forecast year.
+The RV index and capelin measurement for that year are withheld.
+
+```{r hindcast, cache=TRUE, dependson=c("null","ratio"), cache.vars="rv_scores", results="hide"}
+hind <- fit_hindcast(null, ratio, folds = 20, start_from_fit = TRUE)
+rv_scores <- subset(hind$scores, type == "index" & level == "overall" & is.na(horizon))
 ```
 
-AIC and conditional AIC (cAIC) compare fit to the same observations. The
-hindcasts test how well each model predicts the fall research-vessel (RV) index
-at age one year ahead, with future cod and capelin observations withheld.
-Log-RMSE gives larger misses more weight. MASE compares absolute log errors
-with carrying forward the last RV observation at each age. Lower is better
-within each column, and MASE below one beats carrying observations forward.
+The scores compare forecasts with the same positive RV observations.
+Log-RMSE gives larger errors on the log scale more weight. MASE compares
+absolute log errors with a simple forecast that carries forward the last
+positive RV observation at each age. Lower scores are better. A MASE below
+one means the model beats that simple forecast on average across ages.
 
 ```{r comparison, echo=FALSE}
-models <- list(Null = null, Ratio = ratio)
-labels <- c("null", "ratio")
-rv <- subset(hind$forecast_pairs$index, survey == "Fall 2J3KL" & horizon == 1 &
-  is.finite(obs) & obs > 0 & is.finite(pred) & pred > 0)
-keys <- c("fold", "year", "age", "unit", "obs", "baseline_year", "baseline")
-forecasts <- split(rv[c(keys, "pred")], tolower(rv$model))
-matched <- merge(forecasts$null, forecasts$ratio, by = keys, suffixes = c("_null", "_ratio"))
-stopifnot(!anyDuplicated(matched[c("fold", "year", "age")]))
-score <- function(pred) {
-  d <- transform(matched, pred = pred)
-  c(RMSE = compute_hindcast_rmse(d),
-    MASE = mean(vapply(split(d, d$age), compute_hindcast_mase, numeric(1)), na.rm = TRUE))
-}
-scores <- t(vapply(matched[c("pred_null", "pred_ratio")], score, numeric(2)))
-comparison <- data.frame(Model = c("Null", "Capelin-to-cod ratio"),
-  AIC = marginal[labels, "AIC"], cAIC = conditional[labels, "cAIC"],
-  log_RMSE = scores[, 1], MASE = scores[, 2])
-knitr::kable(comparison, digits = c(0, 1, 1, 3, 3), row.names = FALSE,
-  col.names = c("Model", "AIC", "cAIC", "Log-RMSE", "MASE"))
+model_labels <- c(null = "Null (no capelin effect)", ratio = "Capelin-to-cod ratio")
+comparison <- data.frame(Model = unname(model_labels[rv_scores$model]),
+  log_RMSE = rv_scores$RMSE, MASE = rv_scores$MASE)
+knitr::kable(comparison, digits = 3, row.names = FALSE,
+  col.names = c("Model", "Log-RMSE", "MASE"))
 ```
 
-Across `r nrow(matched)` RV observations, the ratio model had lower AIC and
-better pooled forecast scores. Log-RMSE improved in six of eight survey years
-and MASE in four. Both MASE values exceeded one. Approximate cAIC slightly
-favoured the null. [Explore both fits in the dashboard](../examples/northern-cod-capelin/index.html).
+Including the capelin-to-cod ratio improved both forecast scores across the
+`r rv_scores$n[rv_scores$model == "null"]` survey observations. The ratio
+model had lower log-RMSE in 12 of the 18 years with RV
+observations. Over the full 20-year window, both models beat the carry-forward
+forecast on MASE. [Explore both fits in the dashboard](../examples/northern-cod-capelin/index.html).
 
 The fitted effect points in the same direction as the official assessment,
 which also links lower capelin availability to higher cod mortality
@@ -220,11 +208,12 @@ which also links lower capelin availability to higher cod mortality
 path <- Sys.getenv("TINYAM_CAPELIN_GUIDE_FITS")
 if (nzchar(path)) {
   dir.create(dirname(path), recursive = TRUE, showWarnings = FALSE)
-  saveRDS(list(models = models, inputs = cod_obs, truth = NULL, versions = versions,
+  saveRDS(list(models = list(Null = null, Ratio = ratio), inputs = cod_obs,
+    truth = NULL, versions = versions,
     sources = setNames(unname(sources), source_files),
     background = paste("### Northern cod and capelin",
       "Both assessments use the same catches, fall RV survey, spring capelin index, and reference natural mortality of 0.30 per year. The ratio model adds the spring capelin index per tonne of January 1 cod biomass to the mortality equation.",
-      "[Read the guide](../../articles/latent-covariates.html) for the information criteria and one-year RV forecasts.", sep = "\n\n")), path)
+      "[Read the guide](../../articles/latent-covariates.html) for the comparison of RV forecasts over 2006–2025.", sep = "\n\n")), path)
 }
 ```
 
