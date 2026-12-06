@@ -158,15 +158,13 @@ As with fishing mortality, ages may be grouped into blocks sharing the same mort
 
 ### Measured annual covariates {#sec-latent-covariates}
 
-An environmental survey can provide an annual estimate and its measurement error. Following @stock2021, an annual covariate can be estimated jointly with the stock. Let $x_y$ denote the underlying state, $z_y$ its measurement and $s_y$ the measurement standard deviation, all on the modelling scale. For a positive covariate modelled on the log scale, $z_y$ is the log of the measured value and $s_y$ is approximated by its coefficient of variation. A stationary AR(1) process has
+An annual covariate, such as temperature or prey abundance, can be estimated jointly with the stock when measurements are uncertain or missing [@stock2021]. For each year with a measurement $z_y$ and reported standard error $s_y$, the observation model is
 
 $$
-z_y \mid x_y \sim \mathcal{N}(x_y,s_y^2), \qquad
-x_y = \mu + \phi(x_{y-1}-\mu)+\epsilon_y, \qquad
-\epsilon_y\sim\mathcal{N}(0,\sigma_x^2).
+z_y \mid x_y \sim \mathcal{N}(x_y,s_y^2),
 $$ {#eq-covariate}
 
-The first AR(1) state has variance $\sigma_x^2/(1-\phi^2)$. Independent states use $\phi=0$. A random walk has annual normally distributed increments and an estimated starting level. Missing measurements leave the corresponding states in the process. Each declared series contributes its measurements once per year, including in models that omit its effect on fish.
+where $x_y$ is the underlying annual value and all quantities are on the modelling scale. For a positive covariate modelled on the log scale, $z_y$ is the logarithm of the measurement and $s_y$ is approximated by the original standard error divided by the measurement. The annual states follow one of the year-only processes in @sec-process-variation and include years without measurements. Each measurement enters the likelihood once, whether the covariate affects several model components or its effect on the stock is omitted.
 
 ### Process variation {#sec-process-variation}
 
@@ -191,6 +189,8 @@ $$
 $$ {#eq-process-ar1}
 
 where $\phi_a$ and $\phi_y$ control correlation across ages and years, respectively ($0\leq\phi_a,\phi_y<1$). Ages may be grouped into blocks, in which case correlation is determined by the distance between ordered blocks rather than individual ages. The AR1 process reduces to a one-dimensional process when there is only one age or age block (e.g., recruitment).
+
+For measured annual covariates, IID and AR1 states vary around a series-specific mean. A covariate AR1 starts in its stationary distribution and allows either sign of annual correlation ($-1<\phi_y<1$). A covariate RW starts at an estimated level.
 
 While the RW process assumes independent increments across ages or age blocks, a correlated RW is also available for fishing mortality, whereby annual increments are jointly Gaussian with zero mean and covariance
 
@@ -343,20 +343,17 @@ where $\mathbf{b}_{j,i}$ is a vector of basis function values and $\mathbf{u}_j$
 
 ### Density dependence {#sec-density-dependence}
 
-Natural mortality can respond to the stock's own biomass or to an annual covariate measured per unit of stock biomass. In @eq-natural-mortality, the corresponding contribution to log mortality is
+Population size can influence both survival and how readily a survey encounters fish. For example, a large cohort may experience stronger competition among fish of the same age, or a survey may continue to encounter schools as a cohort declines. In each case a power relationship adds a term to the log of the rate or catchability,
 
 $$
-h^{\mathrm{density}}_{M,y} = \beta_D \log D_y, \qquad
-D_y =
-\begin{cases}
-B_y, & \text{stock biomass},\\[4pt]
-U_y/B_y, & \text{covariate per unit of stock biomass}.
-\end{cases}
-$$ {#eq-density-mortality}
+h^{\mathrm{density}}_i = \beta_D \log D_i,
+$$ {#eq-density-effect}
 
-In the natural mortality mean formula, `density_dependent(B)` uses stock biomass on 1 January, including the plus group (@eq-biomass). `density_dependent(u / B)` uses the same year's biomass and a positive annual covariate $U_y$ estimated on the log scale (@sec-latent-covariates). The slope $\beta_D$ can take either sign and is shared across ages. The contribution is zero in the initialization year and applies from the second year onward.
+where $D_i$ is the positive quantity specified for model row $i$. Holding other terms fixed, doubling $D_i$ multiplies the rate or catchability by $2^{\beta_D}$.
 
-For survey catchability, `density_dependent(N)` and `q_power(N)` specify the final term in @eq-catchability under the log link. Here density is abundance at the survey's sampling time. The index is proportional to this abundance raised to the power $p_{a,y,j}$. Catchability rises as abundance declines for exponents below one and rises with abundance for exponents above one. One exponent is shared by default. Groups with separate exponents can be identified using `by`.
+For natural mortality (@eq-natural-mortality), `density_dependent(N)` uses January 1 abundance of the focal age, $N_{a,y}$, including all fish in the plus group for the terminal age. `density_dependent(B)` uses January 1 biomass across all ages, $B_y$ (@eq-biomass). To test whether prey availability per unit of stock biomass affects mortality, `density_dependent(u / B)` uses $U_y/B_y$, where $U_y$ is a positive annual covariate estimated on the log scale (@sec-latent-covariates). Each term has one slope shared across ages, which may take either sign. The effect starts in the second year, after initial abundance has been established. With abundance at age as the predictor, each active mortality state represents a single modelled age.
+
+For survey catchability, `density_dependent(N)` and `q_power(N)` use focal-age abundance at the survey date, $D_i=N_{a,y}\exp(-\tau_{a,y,j}Z_{a,y})$. Under the log link, the slope in @eq-density-effect is $p_{a,y,j}-1$ (@eq-catchability), so the predicted index is proportional to $D_i^{p_{a,y,j}}$. An exponent of one gives constant catchability with respect to abundance. An exponent between zero and one means catchability rises as the cohort declines. One exponent is shared by default, and `by` can assign separate exponents to groups.
 
 ## Model fitting {#sec-model-fitting}
 
@@ -404,7 +401,7 @@ An annual covariate measured with uncertainty can be registered in `covariate_se
 
 Four lists control cohort survival (`N_settings`), recruitment (`R_settings`), fishing mortality (`F_settings`), and natural mortality (`M_settings`). Each allows users to specify assumptions about expected patterns and unexplained variation. Formulas (`mu_form`) describe systematic relationships with age, year, or supplied covariates, while `process` controls whether stochastic deviations are absent (`"off"`), independent (`"iid"`), follow a random walk (`"rw"`), or exhibit autoregressive correlation (`"ar1"`). Fishing mortality also supports a correlated random walk (`"cor_rw"`). Additional arguments control initial states (`init`), process variability (`sd` or `sd_form`), and supplied natural mortality rates (`mu_supplied`).
 
-These settings enable the exploration of a range of biological questions: Does spawning stock biomass explain variation in recruitment? Should fishing mortality follow fleet-specific selectivity patterns, or be allowed to vary more freely across ages and years? Is natural mortality relatively constant, or does it vary among ages and years? Can environmental conditions help explain variation in cohort survival, recruitment, or natural mortality? By modifying process assumptions and covariate relationships, users can examine how these hypotheses affect model diagnostics and estimates.
+These settings enable the exploration of a range of biological questions: Does spawning stock biomass explain variation in recruitment? Should fishing mortality follow fleet-specific selectivity patterns, or be allowed to vary more freely across ages and years? Does natural mortality vary with the abundance of fish of the same age or with total stock biomass? Can environmental conditions help explain variation in cohort survival, recruitment, or natural mortality? By modifying process assumptions and covariate relationships, users can examine how these hypotheses affect model diagnostics and estimates.
 
 #### Observation process settings {#sec-observation-process-settings}
 
