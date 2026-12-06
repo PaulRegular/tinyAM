@@ -7,7 +7,7 @@
 density_dependent(x, by = NULL)
 }
 \arguments{
-\item{x}{\code{N} in survey catchability. \code{B} or \code{covariate / B} in natural
+\item{x}{\code{N} in survey catchability. \code{N}, \code{B} or \code{covariate / B} in natural
 mortality. Biomass uses stock weights at age on the model's biomass scale.}
 
 \item{by}{Optional grouping column in the survey catchability formula.}
@@ -17,19 +17,30 @@ A formula marker for \code{\link[=prepare_tam]{prepare_tam()}} and \code{\link[=
 }
 \description{
 In \code{index_settings$q_form}, \code{density_dependent(N)} is equivalent to
-\link[=q_power]{q_power(N)}. The index uses abundance at the survey sampling
-time and \code{by} can give groups separate exponents.
+\link[=q_power]{q_power(N)}. Here \code{N} is the abundance of the observed age
+at the survey's sampling time. Use \code{by} to give groups separate exponents.
 }
 \details{
-In \code{M_settings$mu_form}, \code{density_dependent(B)} adds a slope times
-log January 1 stock biomass to log natural mortality.
-\code{density_dependent(capelin / B)} uses the log ratio of a positive annual
-covariate to that biomass. Register the numerator in \code{covariate_settings}
-with \code{process_scale = "log"}. The slope is estimated without a sign
-constraint. Current-year numerator and biomass are paired. The initial
-year uses the baseline mortality because it initializes the population.
+In \code{M_settings$mu_form}, use \code{density_dependent(N)} to ask whether a
+larger cohort experiences higher or lower mortality at that age.
+Here \code{N} is January 1 abundance at the modeled age. At the terminal age
+it is the abundance of the whole plus group. Use \code{density_dependent(B)}
+when the predictor is January 1 biomass of the whole stock, or
+\code{density_dependent(capelin / B)} for a positive annual covariate per unit
+of that biomass. Register the numerator in \code{covariate_settings} with
+\code{process_scale = "log"}.
+
+Each mortality term adds an estimated slope times the log of its predictor
+to log mortality. The slope is shared across ages and can take either sign.
+Doubling the predictor multiplies mean mortality by \eqn{2^\beta} with
+other terms held fixed. Keep units consistent when supplying a baseline
+mortality. Feedback starts in the second model year, after initialization.
+With an active M process, \code{density_dependent(N)} requires a separate
+state for each age in the process because abundance differs by age.
+With \code{process = "off"}, the effect enters the mortality mean directly.
 }
 \examples{
 ~ q_block + density_dependent(N)
+~ 0 + density_dependent(N)  # mortality with a supplied baseline
 ~ 1 + density_dependent(capelin / B)
 }

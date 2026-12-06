@@ -141,8 +141,11 @@ test_that("latent series connect to their recipients and unlinked measurements r
   }
   null <- make_diagram(NULL)
   ratio <- make_diagram(~ 0 + density_dependent(capelin / B))
+  abundance <- make_diagram(~ 0 + density_dependent(N))
   expect_match(null, "Measured trajectory with no fish-model effect", fixed = TRUE)
   expect_match(ratio, 'data-from="cov1" data-to="natural"', fixed = TRUE)
   expect_match(ratio, 'data-from="population" data-to="natural"', fixed = TRUE)
+  expect_match(abundance, 'data-from="population" data-to="natural"', fixed = TRUE)
+  expect_false(grepl('data-from="cov1" data-to="natural"', abundance, fixed = TRUE))
   expect_match(ratio, "capelin_sd", fixed = TRUE)
 })

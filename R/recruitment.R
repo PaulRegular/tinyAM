@@ -368,13 +368,26 @@ ricker <- function(ssb, lag = NULL) {
   if (length(dat$covariate_terms$R) && !is.null(covariate_state)) {
     mean <- mean + .covariate_predictor("R", par, dat, covariate_state, T)
   }
-  slopes <- if (!mortality_final && !is.null(covariate_state)) .biomass_slopes(par, dat)
-  biomass_effect <- if (!is.null(slopes)) slopes * 0
-  if (!is.null(slopes)) {
+  slopes <- if (!mortality_final && !is.null(covariate_state)) .mortality_density_slopes(par, dat)
+  density_effect <- NULL
+  if (length(slopes)) {
+    density_effect <- matrix(0, T, A, dimnames = dimnames(log_N))
     state_ages <- match(names(dat$M_settings$age_blocks), dat$ages)
     state_years <- if (dat$M_settings$process == "off") integer() else
       match(dat$M_settings$years, dat$years)
     rw_anchor <- numeric(A)
+    # Fitted absolute M states already contain their density effect. Simulated
+    # RW states retain their supplied first level and accrue changes thereafter.
+    adjusted_M <- function(y, effect) {
+      if (y %in% state_years) {
+        if (!simulate) {
+          effect[state_ages] <- 0
+        } else if (dat$M_settings$process == "rw") {
+          if (y == state_years[1L]) effect[state_ages] <- 0 else effect <- effect - rw_anchor
+        }
+      }
+      M[y, ] * exp(effect)
+    }
   }
   log_mu_R <- log_pred_R <- mean
   u <- numeric(T)
@@ -425,8 +438,13 @@ ricker <- function(ssb, lag = NULL) {
       if (!is.null(dat$rec$curve)) {
         parent <- y - dat$rec$curve$lag
         parent_ssb <- if (parent == y) {
-          # Zero-lag validation guarantees no mature biomass in recruitment age.
-          log(sum(.ssb_contributions(exp(log_N[y, ]), W[y, ], P[y, ], Z[y, ], dat,
+          # Mature ages' January numbers are available before this year's
+          # recruitment, which cannot itself contribute to zero-lag parent SSB.
+          parent_Z <- Z[y, ]
+          if (y > 1L && !is.null(slopes$abundance)) {
+            parent_Z <- F[y, ] + adjusted_M(y, slopes$abundance * log_N[y, ])
+          }
+          log(sum(.ssb_contributions(exp(log_N[y, ]), W[y, ], P[y, ], parent_Z, dat,
             if (!is.null(dat$plus_ages)) exp(log_N_plus[y, ]) else NULL,
             year = y
           )))
@@ -448,24 +466,16 @@ ricker <- function(ssb, lag = NULL) {
       }
       u[y] <- log_recruitment[y] - log_mu_R[y]
     }
-    if (!is.null(slopes) && y > 1L) {
-      shift <- max(log_N[y, ])
-      log_biomass <- shift + log(sum(exp(log_N[y, ] - shift) * W[y, ]))
-      biomass_effect[y, ] <- slopes[y, ] * log_biomass
-      # Absolute fitted M states already include the effect; their likelihood
-      # is centred on the updated mean. Deterministic and simulated M must
-      # influence this year's catch, spawning and survival into next January.
-      if (!y %in% state_years) {
-        M[y, ] <- M[y, ] * exp(biomass_effect[y, ])
-      } else if (simulate) {
-        adjustment <- biomass_effect[y, ]
-        if (dat$M_settings$process == "rw") {
-          if (y == state_years[1L]) rw_anchor[state_ages] <- adjustment[state_ages]
-          adjustment <- adjustment - rw_anchor
-        }
-        M[y, ] <- M[y, ] * exp(adjustment)
-      } else if (length(state_ages) < A) {
-        M[y, -state_ages] <- M[y, -state_ages] * exp(biomass_effect[y, -state_ages])
+    if (length(slopes) && y > 1L) {
+      if (!is.null(slopes$abundance)) density_effect[y, ] <- slopes$abundance * log_N[y, ]
+      if (!is.null(slopes$biomass)) {
+        shift <- max(log_N[y, ])
+        log_biomass <- shift + log(sum(exp(log_N[y, ] - shift) * W[y, ]))
+        density_effect[y, ] <- density_effect[y, ] + slopes$biomass * log_biomass
+      }
+      M[y, ] <- adjusted_M(y, density_effect[y, ])
+      if (simulate && dat$M_settings$process == "rw" && y == state_years[1L]) {
+        rw_anchor[state_ages] <- density_effect[y, state_ages]
       }
       Z[y, ] <- F[y, ] + M[y, ]
     }
@@ -508,7 +518,7 @@ ricker <- function(ssb, lag = NULL) {
     eta_R = log_recruitment - log_pred_R, eta_R_state = u,
     W = W, W_catch = W_catch, P = P, ssb_mat = ssb_mat,
     N_plus = if (!is.null(dat$plus_ages)) exp(log_N_plus) else NULL,
-    F = F, M = M, biomass_effect = biomass_effect, Z = Z, F_by_fleet = F_by_fleet, W_catch_by_fleet = W_catch_by_fleet,
+    F = F, M = M, density_effect = density_effect, Z = Z, F_by_fleet = F_by_fleet, W_catch_by_fleet = W_catch_by_fleet,
     log_F_multiplier = log_F_multiplier
   )
 }

@@ -3,9 +3,11 @@
 * Fit independently measured annual covariates with `covariate_settings`.
   IID, random-walk and AR(1) trajectories can enter several model formulas.
   Each declared trajectory retains its annual measurements in null models.
-* Use `density_dependent(B)` or `density_dependent(capelin / B)` in the
-  natural-mortality mean. In survey catchability formulas,
-  `density_dependent(N)` and `q_power(N)` specify the same model.
+* Model natural mortality as a function of January 1 abundance at the modeled
+  age with `density_dependent(N)`, whole-stock biomass with `density_dependent(B)`,
+  or prey per unit of biomass with `density_dependent(capelin / B)`.
+  In survey catchability formulas, `density_dependent(N)` and `q_power(N)`
+  use abundance at the survey date.
   Inspect measured and estimated trajectories with `tidy_covariates()`,
   `plot_covariate()` and the dashboard's Covariates menu.
 

@@ -93,7 +93,7 @@ likelihood normalization is arbitrary, and comparisons between different
 unpenalized structures are particularly uncertain. Recruitment and formula
 random walks anchored at a fixed starting value are not intrinsically
 improper. Equation 6 assumes jointly Gaussian random effects; nonlinear
-stock-recruit and active cohort-survival constructions can violate this
+stock-recruit, density-dependent mortality and active cohort-survival constructions can violate this
 assumption despite Gaussian innovations. Their cAIC is an exploratory local
 approximation. Parameter boundaries and poor numerical convergence also
 limit the usual approximations. A singular or indefinite joint random

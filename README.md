@@ -192,6 +192,9 @@ Other possibilities include:
 Recruitment boundary states are fixed by default; `R_settings$init = "latent"`
 integrates them without an initial density. For abundance-dependent catchability,
 use [`q_power(N, by = q_key)`](https://paulregular.github.io/tinyAM/reference/q_power.html) in `q_form` with the log link.
+In the natural mortality mean, `~ density_dependent(N)` uses January 1
+abundance at each modeled age, and `~ density_dependent(B)` uses the biomass
+of the whole stock. [Density-dependent effects](https://paulregular.github.io/tinyAM/reference/density_dependent.html)
 
 An annual covariate can carry measurement uncertainty into the assessment.
 Supply its value and a matching `_sd` column in an existing input table, then

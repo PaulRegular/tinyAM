@@ -66,7 +66,7 @@
 #' unpenalized structures are particularly uncertain. Recruitment and formula
 #' random walks anchored at a fixed starting value are not intrinsically
 #' improper. Equation 6 assumes jointly Gaussian random effects; nonlinear
-#' stock-recruit and active cohort-survival constructions can violate this
+#' stock-recruit, density-dependent mortality and active cohort-survival constructions can violate this
 #' assumption despite Gaussian innovations. Their cAIC is an exploratory local
 #' approximation. Parameter boundaries and poor numerical convergence also
 #' limit the usual approximations. A singular or indefinite joint random
@@ -119,7 +119,7 @@ NULL
     ))
   }
   if (conditional && (!is.null(dat$rec$curve) || dat$N_settings$process != "off" ||
-      any(vapply(dat$covariate_terms$M, function(x) x$kind %in% c("biomass", "ratio"), logical(1))))) {
+      length(.mortality_density_terms(dat)) > 0L)) {
     cli::cli_warn(c("cAIC is exploratory for this nonlinear latent-state distribution.",
       "i" = "Gaussian process errors do not guarantee the jointly Gaussian random effects assumed by Equation 6."
     ))

@@ -72,7 +72,7 @@
   "[<-" <- RTMB::ADoverload("[<-")
   out <- numeric(size)
   for (term in dat$covariate_terms[[component]]) {
-    if (term$kind == "biomass") next
+    if (term$kind %in% c("abundance", "biomass")) next
     spec <- dat$covariates[[term$name]]
     rows <- term$rows
     x <- state[term$year, term$name]
@@ -82,18 +82,23 @@
   out
 }
 
-# The biomass part is evaluated only after January abundance and terminal
-# weight are known. An unlinked covariate never enters this calculation.
-.biomass_slopes <- function(par, dat) {
-  "[<-" <- RTMB::ADoverload("[<-")
-  terms <- Filter(function(term) term$kind %in% c("biomass", "ratio"), dat$covariate_terms$M)
-  if (!length(terms)) return(NULL)
-  slope <- matrix(0, length(dat$years), length(dat$ages),
-    dimnames = list(year = dat$years, age = dat$ages))
-  for (term in terms) {
-    rows <- term$rows
-    sign <- if (term$kind == "ratio") -1 else 1
-    slope[rows] <- slope[rows] + sign * par$beta_cov[term$coef]
+.mortality_density_terms <- function(dat) {
+  Filter(function(term) term$kind %in% c("abundance", "biomass", "ratio"), dat$covariate_terms$M)
+}
+
+# These slopes multiply January stock quantities in the annual population
+# calculation. The covariate part of a ratio has already entered its predictor.
+.mortality_density_slopes <- function(par, dat) {
+  slopes <- list()
+  for (term in .mortality_density_terms(dat)) {
+    beta <- par$beta_cov[term$coef]
+    if (term$kind == "abundance") {
+      slopes$abundance <- beta
+    } else {
+      if (is.null(slopes$biomass)) slopes$biomass <- 0
+      if (term$kind == "ratio") beta <- -beta
+      slopes$biomass <- slopes$biomass + beta
+    }
   }
-  slope
+  slopes
 }

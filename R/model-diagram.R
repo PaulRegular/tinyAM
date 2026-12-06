@@ -22,7 +22,7 @@
 #' the catch, index or population table supplying active predictors.
 #' Declared annual covariates have their own nodes, including series fitted
 #' without an effect on fish. Arrows connect each shared trajectory to the
-#' components that use it. A biomass-dependent mortality mean adds a feedback
+#' components that use it. An abundance- or biomass-dependent mortality mean adds a feedback
 #' arrow from population abundance to natural mortality.
 #'
 #' This is a model overview, not a diagnostic of identifiability or numerical
@@ -276,7 +276,7 @@ plot_model <- function(..., model_list = NULL) {
         htmltools::tags$p(if (length(targets)) paste("Used by", paste(titles[targets], collapse = ", "))
           else "Measured trajectory with no fish-model effect")))
   }
-  if (any(vapply(dat$covariate_terms$M, function(term) term$kind %in% c("biomass", "ratio"), logical(1)))) {
+  if (length(.mortality_density_terms(dat))) {
     links[[length(links) + 1L]] <- c("population", "natural")
   }
   graph <- htmltools::tags$div(class = "tam-model-graph", role = "group",

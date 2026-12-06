@@ -201,8 +201,8 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     covariate_state = covariates$state)
   F <- population$F
   Z <- population$Z
-  if (!is.null(population$biomass_effect)) {
-    log_mu_M <- log_mu_M + population$biomass_effect
+  if (!is.null(population$density_effect)) {
+    log_mu_M <- log_mu_M + population$density_effect
     mu_M <- exp(log_mu_M)
     M <- population$M
     log_M <- log(M)

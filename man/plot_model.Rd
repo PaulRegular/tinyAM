@@ -36,7 +36,7 @@ Short formula labels appear in the diagram; dashed input arrows identify
 the catch, index or population table supplying active predictors.
 Declared annual covariates have their own nodes, including series fitted
 without an effect on fish. Arrows connect each shared trajectory to the
-components that use it. A biomass-dependent mortality mean adds a feedback
+components that use it. An abundance- or biomass-dependent mortality mean adds a feedback
 arrow from population abundance to natural mortality.
 
 This is a model overview, not a diagnostic of identifiability or numerical

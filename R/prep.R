@@ -451,6 +451,10 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   [iid()], [rw()] and [ar1()] support random mean effects with IID residuals
 #'   or the residual process off. Use `~ 0 + rw(year)` to vary supplied M through
 #'   time. All mean components must be constant within fitted M age blocks.
+#'   [density_dependent()] can link mean M to January 1 abundance at the
+#'   modeled age (`~ density_dependent(N)`), stock biomass (`B`), or a
+#'   positive annual covariate per unit of biomass (`covariate / B`).
+#'   For the abundance-at-age term, use single-age blocks if M is stochastic.
 #'   With AR1 residuals, one age-defined IID random slope is also supported,
 #'   e.g. `~ 0 + capelin + iid(M_age_group, by = capelin)`. The grouping column
 #'   must be constant across years at each age and the `by` column numeric.
@@ -544,7 +548,8 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   Add a bare name or `log(name)` (log-scale processes) to N, R, F or M
 #'   mean formulas or survey catchability. Each formula estimates its own
 #'   slope for the same trajectory. Unused series retain their process and
-#'   measurement likelihood. See [density_dependent()] for biomass feedback.
+#'   measurement likelihood. See [density_dependent()] for mortality feedback
+#'   from the fitted population.
 #' @param proj_settings Optional list with elements:
 #' - `n_proj`: number of years to project (default `NULL` disables projections).
 #' - `n_mean`: number of recent historical years (default `3`) used to average each weight type and

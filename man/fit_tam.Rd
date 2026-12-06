@@ -175,6 +175,10 @@ dropped (warning) so supplied levels act as fixed offsets.
 \code{\link[=iid]{iid()}}, \code{\link[=rw]{rw()}} and \code{\link[=ar1]{ar1()}} support random mean effects with IID residuals
 or the residual process off. Use \code{~ 0 + rw(year)} to vary supplied M through
 time. All mean components must be constant within fitted M age blocks.
+\code{\link[=density_dependent]{density_dependent()}} can link mean M to January 1 abundance at the
+modeled age (\code{~ density_dependent(N)}), stock biomass (\code{B}), or a
+positive annual covariate per unit of biomass (\code{covariate / B}).
+For the abundance-at-age term, use single-age blocks if M is stochastic.
 With AR1 residuals, one age-defined IID random slope is also supported,
 e.g. \code{~ 0 + capelin + iid(M_age_group, by = capelin)}. The grouping column
 must be constant across years at each age and the \code{by} column numeric.
@@ -312,7 +316,8 @@ measurement on its original scale. Reported measurement SDs are fixed.
 Add a bare name or \code{log(name)} (log-scale processes) to N, R, F or M
 mean formulas or survey catchability. Each formula estimates its own
 slope for the same trajectory. Unused series retain their process and
-measurement likelihood. See \code{\link[=density_dependent]{density_dependent()}} for biomass feedback.}
+measurement likelihood. See \code{\link[=density_dependent]{density_dependent()}} for mortality feedback
+from the fitted population.}
 }
 \value{
 A \code{tam_fit} list with components:

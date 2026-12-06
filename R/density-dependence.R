@@ -1,23 +1,34 @@
 #' Relate catchability or natural mortality to population density
 #'
 #' In `index_settings$q_form`, `density_dependent(N)` is equivalent to
-#' [q_power(N)][q_power]. The index uses abundance at the survey sampling
-#' time and `by` can give groups separate exponents.
+#' [q_power(N)][q_power]. Here `N` is the abundance of the observed age
+#' at the survey's sampling time. Use `by` to give groups separate exponents.
 #'
-#' In `M_settings$mu_form`, `density_dependent(B)` adds a slope times
-#' log January 1 stock biomass to log natural mortality.
-#' `density_dependent(capelin / B)` uses the log ratio of a positive annual
-#' covariate to that biomass. Register the numerator in `covariate_settings`
-#' with `process_scale = "log"`. The slope is estimated without a sign
-#' constraint. Current-year numerator and biomass are paired. The initial
-#' year uses the baseline mortality because it initializes the population.
+#' In `M_settings$mu_form`, use `density_dependent(N)` to ask whether a
+#' larger cohort experiences higher or lower mortality at that age.
+#' Here `N` is January 1 abundance at the modeled age. At the terminal age
+#' it is the abundance of the whole plus group. Use `density_dependent(B)`
+#' when the predictor is January 1 biomass of the whole stock, or
+#' `density_dependent(capelin / B)` for a positive annual covariate per unit
+#' of that biomass. Register the numerator in `covariate_settings` with
+#' `process_scale = "log"`.
 #'
-#' @param x `N` in survey catchability. `B` or `covariate / B` in natural
+#' Each mortality term adds an estimated slope times the log of its predictor
+#' to log mortality. The slope is shared across ages and can take either sign.
+#' Doubling the predictor multiplies mean mortality by \eqn{2^\beta} with
+#' other terms held fixed. Keep units consistent when supplying a baseline
+#' mortality. Feedback starts in the second model year, after initialization.
+#' With an active M process, `density_dependent(N)` requires a separate
+#' state for each age in the process because abundance differs by age.
+#' With `process = "off"`, the effect enters the mortality mean directly.
+#'
+#' @param x `N` in survey catchability. `N`, `B` or `covariate / B` in natural
 #'   mortality. Biomass uses stock weights at age on the model's biomass scale.
 #' @param by Optional grouping column in the survey catchability formula.
 #' @return A formula marker for [prepare_tam()] and [fit_tam()].
 #' @examples
 #' ~ q_block + density_dependent(N)
+#' ~ 0 + density_dependent(N)  # mortality with a supplied baseline
 #' ~ 1 + density_dependent(capelin / B)
 #' @export
 density_dependent <- function(x, by = NULL) {

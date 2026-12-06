@@ -134,7 +134,7 @@
       if (!is.null(scope)) rows <- rows & as.character(data[[scope$type]]) == scope$name
       if (component == "N") rows <- rows & data$year > dat$years[1L] & data$age > dat$ages[1L]
       # Recruitment RW increments include the change from the first year's mean.
-      if (kind %in% c("ratio", "biomass")) rows <- rows & data$year > dat$years[1L]
+      if (kind %in% c("abundance", "biomass", "ratio")) rows <- rows & data$year > dat$years[1L]
       rows <- which(rows)
       supported <- if (component == "q") dat$is_observed[dat$obs_map$type == "index"] else rep(TRUE, nrow(data))
       if (!any(supported[rows] & data$year[rows] %in% dat$years[!dat$is_proj])) {
@@ -187,7 +187,8 @@
           x[[1L]] <- quote(q_power)
           return(x)
         }
-        if (component != "M" || !is.null(args$by)) cli::cli_abort("Use density_dependent(N) in q_form or density_dependent(B) or density_dependent(covariate / B) in M_settings$mu_form.")
+        if (component != "M" || !is.null(args$by)) cli::cli_abort("Use density_dependent(N) in index_settings$q_form, or an ungrouped density_dependent(N), density_dependent(B) or density_dependent(covariate / B) in M_settings$mu_form.")
+        if (identical(value, quote(N))) return(record("abundance", NULL, x, scope))
         if (identical(value, quote(B))) return(record("biomass", NULL, x, scope))
         if (is.call(value) && identical(value[[1L]], quote(`/`)) && is.symbol(value[[2L]]) && identical(value[[3L]], quote(B))) {
           name <- as.character(value[[2L]])
@@ -196,7 +197,7 @@
           }
           return(record("ratio", name, x, scope))
         }
-        cli::cli_abort("Use density_dependent(B) or density_dependent(covariate / B) for M.")
+        cli::cli_abort("Use density_dependent(N), density_dependent(B) or density_dependent(covariate / B) for M.")
       }
       if (any(all.vars(x) %in% registered) || .formula_has_call(x, "density_dependent")) {
         cli::cli_abort("Unsupported latent covariate expression {.code {deparse1(x)}}. Use an additive name, log(name), or density_dependent() term.")
@@ -229,8 +230,15 @@
     dat[[setting]][[key]] <- dat$covariate_formulas[[setting]]
   }
   dat$covariate_formulas <- NULL
-  density <- any(vapply(dat$covariate_terms$M, function(t) t$kind %in% c("biomass", "ratio"), logical(1)))
-  if (density) {
+  kinds <- vapply(.mortality_density_terms(dat), `[[`, character(1), "kind")
+  if ("abundance" %in% kinds && dat$M_settings$process != "off" &&
+      anyDuplicated(dat$M_settings$age_blocks)) {
+    cli::cli_abort(c(
+      "density_dependent(N) requires a separate M state for each active age.",
+      "i" = "Shared M age blocks impose the same mortality on ages with different abundances. Use single-age M_settings$age_breaks or process = 'off'."
+    ))
+  }
+  if (any(kinds %in% c("biomass", "ratio"))) {
     w <- dat$W
     if (!is.null(dat$plus_ages)) w <- cbind(w[, -ncol(w), drop = FALSE], dat$W_plus_input)
     if (any(rowSums(w > 0)[-1L] == 0L)) cli::cli_abort("Density-dependent M requires positive stock biomass weights in each year after initialization.")
