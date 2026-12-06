@@ -387,6 +387,9 @@ Future population trajectories can be projected using `proj_settings`, which spe
 
 ### Diagnostics and model comparison {#sec-model-diagnostics}
 
+A critical first step in evaluating any model is to determine whether the data can support the specified model [citation?]. A first clue in this regard is whether the model is capable of finding parameters that provide a minimal explanation of the data. In other words, determine whether the model is capable of converging. To aid this process, when a model has been constructed using `fit_tam()`,  a series of checks are run determine whether a model has converged (`check_tam()`). One of the key things `check_tam()` evaluates is numerical convergence, checking the message from `nlminb()` and the gradient reported by `RTMB`. A model may still converge, but have weakly estimated parameters or unsuitable assumptions, which is why a critical second step is to check the parameter estimates and detailed diagnostics.
+
+
 
 <!-- ## Package structure and use -->
 
