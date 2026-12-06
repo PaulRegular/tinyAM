@@ -167,6 +167,10 @@ Each dot is one year's fitted ratio and abundance-weighted mortality for ages
 relationship with annual mortality deviations set to zero. Both axes use a
 log10 scale. The first dot is 1984 because 1983 initializes cod abundance.
 
+The fitted effect points in the same direction as the official assessment,
+which also links lower capelin availability to higher cod mortality
+([DFO 2026](https://www.publications.gc.ca/site/eng/9.963381/publication.html)).
+
 ## Does the capelin effect improve forecasts?
 
 To test whether capelin availability helps predict the fall research-vessel
@@ -199,10 +203,6 @@ Including the capelin-to-cod ratio improved both forecast scores across the
 model had lower log-RMSE in 12 of the 18 years with RV
 observations. Over the full 20-year window, both models beat the carry-forward
 forecast on MASE. [Explore both fits in the dashboard](../examples/northern-cod-capelin/index.html).
-
-The fitted effect points in the same direction as the official assessment,
-which also links lower capelin availability to higher cod mortality
-([DFO 2026](https://www.publications.gc.ca/site/eng/9.963381/publication.html)).
 
 ```{r dashboard-export, include=FALSE}
 path <- Sys.getenv("TINYAM_CAPELIN_GUIDE_FITS")
