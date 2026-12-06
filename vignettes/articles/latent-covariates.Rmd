@@ -20,12 +20,14 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", warning = FALSE, message 
   cache.extra = list(sources = unname(sources), versions = versions, inputs = cod_obs))
 ```
 
-Growing interest in bringing ecosystem information into stock assessments raises
-practical questions for single-species models. Can water temperature help
-explain variation in recruitment? Can prey availability help explain variation
-in survival? The difficulty is that these covariates are themselves estimated.
-As with a survey index of stock abundance, a change in a measured covariate can
-reflect both a real change in the ecosystem and sampling variability.
+Fish populations respond to changes in their environment. For example, water
+temperature can influence how many young fish recruit to a stock, and prey
+availability can influence how many fish survive. Single-species stock
+assessments can use ecosystem observations to explore these relationships. The
+difficulty is that covariates such as mean water temperature or prey
+availability are themselves estimated. As with a survey index of stock
+abundance, year-to-year changes in a measured covariate can reflect both
+ecological change and sampling variability.
 
 One way to account for this uncertainty is to treat the underlying annual value
 of the covariate as *latent*. In tinyAM, you supply the available estimates and
@@ -54,7 +56,7 @@ same value and standard error. The assessment counts that measurement once.
 
 For Northern cod, body-condition studies suggest that food shortages can
 raise natural mortality ([Regular et al. 2022](https://doi.org/10.1016/j.fishres.2021.106180)).
-Does the spring capelin survey help explain that variation?
+Does the spring capelin survey index help explain that variation?
 
 The survey provides a biomass index
 (`capelin`) and its standard error (`capelin_sd`), both in tonnes. These
@@ -212,10 +214,7 @@ favoured the null. [Explore both fits in the dashboard](../examples/northern-cod
 
 The fitted effect points in the same direction as the official assessment,
 which also links lower capelin availability to higher cod mortality
-([DFO 2025](https://waves-vagues.dfo-mpo.gc.ca/library-bibliotheque/41302710.pdf)).
-That assessment uses cod biomass from the previous fall survey in its ratio
-([Regular et al. 2025](https://publications.gc.ca/site/eng/9.951106/publication.html)).
-The one-year forecasts give more mixed evidence.
+([DFO 2026](https://www.publications.gc.ca/site/eng/9.963381/publication.html)).
 
 ```{r dashboard-export, include=FALSE}
 path <- Sys.getenv("TINYAM_CAPELIN_GUIDE_FITS")
@@ -230,10 +229,6 @@ if (nzchar(path)) {
 ```
 
 ## References
-
-DFO (Fisheries and Oceans Canada). 2025. [NAFO Divisions 2J3KL Northern Cod
-(*Gadus morhua*) stock assessment to 2025](https://waves-vagues.dfo-mpo.gc.ca/library-bibliotheque/41302710.pdf).
-Canadian Science Advisory Secretariat, Science Advisory Report 2025/043.
 
 DFO (Fisheries and Oceans Canada). 2026. [NAFO Divisions 2J3KL Northern Cod
 (*Gadus morhua*) stock assessment to 2026](https://www.publications.gc.ca/site/eng/9.963381/publication.html).
