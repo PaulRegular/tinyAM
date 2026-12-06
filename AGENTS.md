@@ -42,6 +42,12 @@ transparent, and consistent with existing package structure.
 - Define statistical jargon when it cannot reasonably be avoided.
 - Write examples to emphasize specifying, fitting, and interpreting assessment
   models rather than package internals.
+- Cite scientific papers and assessment reports in vignettes using linked
+  author–year text, e.g. `([Stock and Miller 2021](https://doi.org/10.1016/j.fishres.2021.105967))`.
+  Link to the DOI or the issuing agency's publication page. End each vignette
+  that cites studies with an alphabetical `## References` section. Give each
+  cited work's authors, year, title, journal or report series, and DOI or stable
+  link. Keep navigation links to dashboards and package help in the text.
   
 ## Errors and messages
 

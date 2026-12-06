@@ -57,7 +57,8 @@ before fitting, and [the data help](../reference/cod_obs.html) for provenance.
 
 ## Specify three structures
 
-First fit a statistical catch-at-age model. Annual recruitment is estimated as
+First fit a statistical catch-at-age model
+([Fournier and Archibald 1982](https://doi.org/10.1139/f82-157)). Annual recruitment is estimated as
 fixed effects, cohort survival follows the mortality calculation exactly, and F
 is separable into annual and age effects. Natural mortality is supplied as 0.3
 per year.
@@ -82,8 +83,9 @@ mortality. The catchability formula allows non-decreasing steps among `q_block`
 groups under the default log link.
 
 Now allow cohort-survival deviations, random-walk recruitment and correlated
-annual F increments. This SAM-like model explains additional variation through
-population processes while retaining the same observations and fixed M.
+annual F increments ([Nielsen and Berg 2014](https://doi.org/10.1016/j.fishres.2014.01.014)).
+This SAM-like model explains additional variation through population processes
+while retaining the same observations and fixed M.
 
 ```{r sam, cache=TRUE, dependson="scaa", results='hide'}
 sam <- update(scaa,
@@ -94,7 +96,9 @@ sam <- update(scaa,
 ```
 
 The NCAM-like alternative keeps exact cohort survival but allows temporally
-correlated F and M. Ages within each M block share actual M.
+correlated F and M, following the Northern cod assessment model
+([Cadigan 2016](https://doi.org/10.1139/cjfas-2015-0047)). Ages within each
+M block share actual M.
 
 ```{r ncam, cache=TRUE, dependson="scaa", results='hide'}
 ncam <- update(scaa,
@@ -196,7 +200,8 @@ vis_tam(hind, model = "scaa", open_file = FALSE)
 
 The printed summary includes Mohn's rho, survey log-RMSE, MASE and scored/failed
 attempt counts. Rho describes retrospective change; values near zero indicate
-greater historical stability. Lower log-RMSE indicates smaller log-scale forecast
+greater historical stability ([Mohn 1999](https://doi.org/10.1006/jmsc.1999.0481)).
+Lower log-RMSE indicates smaller log-scale forecast
 errors. MASE below one beats keeping the last observed index value unchanged.
 
 Quotas can constrain total catch biomass. The ages caught still depend on
@@ -220,3 +225,22 @@ for detailed scores and caller-controlled parallel execution.
 For further comparisons, [AIC and cAIC](../reference/information_criteria.html)
 have additional assumptions, especially for intrinsic random walks and
 unpenalized initial states. They complement diagnostic and predictive checks.
+
+## References
+
+Cadigan, N. G. 2016. A state-space stock assessment model for northern cod,
+including under-reported catches and variable natural mortality rates.
+*Canadian Journal of Fisheries and Aquatic Sciences*, 73(2), 296–308.
+[doi:10.1139/cjfas-2015-0047](https://doi.org/10.1139/cjfas-2015-0047).
+
+Fournier, D., and Archibald, C. P. 1982. A general theory for analyzing catch
+at age data. *Canadian Journal of Fisheries and Aquatic Sciences*, 39(8),
+1195–1207. [doi:10.1139/f82-157](https://doi.org/10.1139/f82-157).
+
+Mohn, R. 1999. The retrospective problem in sequential population analysis:
+An investigation using cod fishery and simulated data. *ICES Journal of Marine
+Science*, 56(4), 473–488. [doi:10.1006/jmsc.1999.0481](https://doi.org/10.1006/jmsc.1999.0481).
+
+Nielsen, A., and Berg, C. W. 2014. Estimation of time-varying selectivity in
+stock assessments using state-space models. *Fisheries Research*, 158, 96–101.
+[doi:10.1016/j.fishres.2014.01.014](https://doi.org/10.1016/j.fishres.2014.01.014).
