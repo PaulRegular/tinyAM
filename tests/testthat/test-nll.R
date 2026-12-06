@@ -124,7 +124,7 @@ test_that("nll_fun returns finite JNLL and simulates when requested", {
   expect_true(is.finite(opt$objective))
 
   rep <- obj$report()
-  expect_true(all(c("N", "F", "M", "mu_F", "mu_M", "Z", "ssb", "log_pred", "log_q_obs") %in% names(rep)))
+  expect_true(all(c("N", "F", "M", "mu_F", "mu_M", "Z", "S_total", "log_pred", "log_q_obs") %in% names(rep)))
 
   # Mean-structure checks
   expect_true(all(rep$mu_F == 1))
@@ -169,7 +169,7 @@ test_that("nll_fun handles AR1 settings and produces finite JNLL", {
   opt <- nlminb(obj$par, obj$fn, obj$gr, control = list(iter.max = 20, eval.max = 20))
   expect_true(is.finite(opt$objective))
   rep <- obj$report()
-  expect_true(all(c("N", "F", "M", "Z", "ssb") %in% names(rep)))
+  expect_true(all(c("N", "F", "M", "Z", "S_total") %in% names(rep)))
 })
 
 test_that("nll_fun yields finite log_pred for non-missing obs", {

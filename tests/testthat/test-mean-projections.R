@@ -51,7 +51,7 @@ test_that("recruitment starts do not transfer between different fitted polynomia
   off<-prepare_tam(cod_obs,years=1983:1995,ages=2:6,R_settings=list(process="off",mu_form=~poly(year,2)))
   p<-make_par(off)
   fake<-structure(list(dat=off,parameter_values=unlist(p),obj=list(env=list(parList=function(par)p)),
-    rep=list(recruitment=rep(100,length(off$years)))),class="tam_fit")
+    rep=list(R=rep(100,length(off$years)))),class="tam_fit")
   iid<-prepare_tam(cod_obs,years=1983:1995,ages=2:6,R_settings=list(process="iid",mu_form=~poly(year,2)))
   expect_message(start<-.start_parameters(fake,iid),"Recruitment mean starts.*basis changed")
   expect_null(start$rec_beta)
