@@ -49,13 +49,15 @@ anchor. \code{"exp"} uses deterministic survivorship; \code{"free"} estimates fi
 older-age \code{log_n0} states; \code{"latent"} integrates them without an initial
 density. \code{"mono"} constrains abundance to decline from r0; \code{"capped"}
 bounds each older age by r0 without imposing age ordering. See \strong{Details}.
-\item \code{mu_form}: ordinary fixed formula for proportional cohort gains/losses,
+\item \code{mu_form}: formula for proportional cohort gains/losses,
 default \code{NULL}. Covariates come from \code{pop_covariates} at the destination
 year and older age, after survivors are combined (including the plus group).
 Recruitment and initialization are unaffected. These effects do not
 identify immigration separately from mortality or observation changes.
 RW residuals require independent temporal mean contrasts; constant
 directions cancel and are rejected. See \link{tinyAM-model}.
+Univariate \code{s()} terms can describe observed numeric predictors from
+\code{pop_covariates} with off/IID/AR1 residuals; see \link{smooth_formulas}.
 \item \code{sd_form}: ordinary formula for log SD of older-age survival residuals,
 default \code{~ 1}. Use \code{~ factor(age)} or a supplied age-sharing column in
 \code{data$pop_covariates}. Its design must be constant across years. Recruitment
@@ -77,7 +79,8 @@ on these states; joint uncertainty draws can vary them. See \link{recruitment_fo
 allowed for RW; off/IID/AR1 require an explicit formula, such as \code{~ 1} for a
 constant mean. Use \code{\link[=bh]{bh()}} or \code{\link[=ricker]{ricker()}} for a median stock-recruit curve
 with no residuals or IID/AR1 residuals. Ordinary covariates come from \code{data$pop_covariates}
-at the youngest modeled age. See \link{recruitment_formulas}.
+at the youngest modeled age. Use an observed-covariate \link[=smooth_formulas]{smooth}
+with off, IID or AR1. See \link{recruitment_formulas}.
 \item \code{sd}: positive fixed recruitment SD, or \code{NULL} to estimate it. This is
 an innovation SD for RW/AR1 and a marginal SD for IID. Must be \code{NULL}
 when process is off.
@@ -165,6 +168,9 @@ dropped (warning) so supplied levels act as fixed offsets.
 \code{\link[=iid]{iid()}}, \code{\link[=rw]{rw()}} and \code{\link[=ar1]{ar1()}} support random mean effects with IID residuals
 or the residual process off. Use \code{~ 0 + rw(year)} to vary supplied M through
 time. All mean components must be constant within fitted M age blocks.
+Univariate \code{s()} terms can describe observed numeric population covariates
+with off/IID/AR1 residuals, subject to these same age-block requirements;
+see \link{smooth_formulas}.
 \code{\link[=density_dependent]{density_dependent()}} can link mean M to January 1 abundance or biomass
 at age (\code{N}, \code{B}) or across the stock (\code{N_total}, \code{B_total}).
 It can also use a positive annual covariate per unit of stock biomass

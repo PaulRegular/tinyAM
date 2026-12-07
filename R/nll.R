@@ -103,6 +103,8 @@ nll_fun <- function(par, dat, simulate = FALSE) {
 
   F_effects <- .mean_effects(par, dat, "F", simulate)
   M_effects <- .mean_effects(par, dat, "M", simulate)
+  N_effects <- if (length(dat$N_terms)) .mean_effects(par, dat, "N", simulate)
+  R_effects <- if (length(dat$R_terms)) .mean_effects(par, dat, "R", simulate)
   if (dat$has_fleet) log_mu_F <- .F_matrix(0, dat)
   log_mu_F[] <- drop(F_modmat %*% log_mu_f) + F_effects$contribution
   log_mu_M[] <- log_mu_supplied_m + drop(M_modmat %*% mu_m) + M_effects$contribution
@@ -198,7 +200,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   population <- .population_states(par, dat, Z, simulate, F = F, M = M,
     F_by_fleet = if (dat$has_fleet) F_by_fleet else NULL,
     log_F_by_fleet = if (dat$has_fleet) log_F_grid else NULL,
-    covariate_state = covariates$state)
+    covariate_state = covariates$state, N_effects = N_effects, R_effects = R_effects)
   F <- population$F
   Z <- population$Z
   if (!is.null(population$density_effect)) {
@@ -360,6 +362,8 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   }
   q_effects <- .q_effects(par, dat, simulate = simulate)
   jnll <- jnll + q_effects$nll + F_effects$nll + M_effects$nll
+  if (length(N_effects)) jnll <- jnll + N_effects$nll
+  if (length(R_effects)) jnll <- jnll + R_effects$nll
   jnll <- jnll + sd_catch_effects$nll + sd_index_effects$nll
   q_predictor <- q_predictor + q_effects$contribution
   if (length(dat$covariate_terms$q)) q_predictor <- q_predictor +
@@ -728,6 +732,21 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   eta_mu_F_smooth <- .smooth_function_values(par,dat,"F",F_effects)
   if (length(eta_q_smooth)) { REPORT(eta_q_smooth); ADREPORT(eta_q_smooth) }
   if (length(eta_mu_F_smooth)) { REPORT(eta_mu_F_smooth); ADREPORT(eta_mu_F_smooth) }
+  if (length(N_effects)) {
+    eta_mu_N_smooth <- .smooth_function_values(par, dat, "N", N_effects)
+    REPORT(eta_mu_N_smooth)
+    ADREPORT(eta_mu_N_smooth)
+  }
+  if (any(vapply(dat$M_terms, function(term) term$type == "smooth", logical(1)))) {
+    eta_mu_M_smooth <- .smooth_function_values(par, dat, "M", M_effects)
+    REPORT(eta_mu_M_smooth)
+    ADREPORT(eta_mu_M_smooth)
+  }
+  if (length(R_effects)) {
+    eta_mu_R_smooth <- .smooth_function_values(par, dat, "R", R_effects)
+    REPORT(eta_mu_R_smooth)
+    ADREPORT(eta_mu_R_smooth)
+  }
   eta_sd_catch_smooth <- .smooth_function_values(par, dat, "sd_catch", sd_catch_effects)
   eta_sd_index_smooth <- .smooth_function_values(par, dat, "sd_index", sd_index_effects)
   if (length(eta_sd_catch_smooth)) {
@@ -779,7 +798,8 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     }
     return(c(
       sims, q_effects$parameters, F_effects$parameters, M_effects$parameters,
-      sd_catch_effects$parameters, sd_index_effects$parameters
+      sd_catch_effects$parameters, sd_index_effects$parameters,
+      N_effects$parameters, R_effects$parameters
     ))
   }
 

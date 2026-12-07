@@ -343,13 +343,15 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   older-age `log_n0` states; `"latent"` integrates them without an initial
 #'   density. `"mono"` constrains abundance to decline from r0; `"capped"`
 #'   bounds each older age by r0 without imposing age ordering. See **Details**.
-#' - `mu_form`: ordinary fixed formula for proportional cohort gains/losses,
+#' - `mu_form`: formula for proportional cohort gains/losses,
 #'   default `NULL`. Covariates come from `pop_covariates` at the destination
 #'   year and older age, after survivors are combined (including the plus group).
 #'   Recruitment and initialization are unaffected. These effects do not
 #'   identify immigration separately from mortality or observation changes.
 #'   RW residuals require independent temporal mean contrasts; constant
 #'   directions cancel and are rejected. See [tinyAM-model].
+#'   Univariate `s()` terms can describe observed numeric predictors from
+#'   `pop_covariates` with off/IID/AR1 residuals; see [smooth_formulas].
 #' - `sd_form`: ordinary formula for log SD of older-age survival residuals,
 #'   default `~ 1`. Use `~ factor(age)` or a supplied age-sharing column in
 #'   `data$pop_covariates`. Its design must be constant across years. Recruitment
@@ -368,7 +370,8 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   allowed for RW; off/IID/AR1 require an explicit formula, such as `~ 1` for a
 #'   constant mean. Use [bh()] or [ricker()] for a median stock-recruit curve
 #'   with no residuals or IID/AR1 residuals. Ordinary covariates come from `data$pop_covariates`
-#'   at the youngest modeled age. See [recruitment_formulas].
+#'   at the youngest modeled age. Use an observed-covariate [smooth][smooth_formulas]
+#'   with off, IID or AR1. See [recruitment_formulas].
 #' - `sd`: positive fixed recruitment SD, or `NULL` to estimate it. This is
 #'   an innovation SD for RW/AR1 and a marginal SD for IID. Must be `NULL`
 #'   when process is off.
@@ -451,6 +454,9 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   [iid()], [rw()] and [ar1()] support random mean effects with IID residuals
 #'   or the residual process off. Use `~ 0 + rw(year)` to vary supplied M through
 #'   time. All mean components must be constant within fitted M age blocks.
+#'   Univariate `s()` terms can describe observed numeric population covariates
+#'   with off/IID/AR1 residuals, subject to these same age-block requirements;
+#'   see [smooth_formulas].
 #'   [density_dependent()] can link mean M to January 1 abundance or biomass
 #'   at age (`N`, `B`) or across the stock (`N_total`, `B_total`).
 #'   It can also use a positive annual covariate per unit of stock biomass
@@ -893,7 +899,10 @@ prepare_tam <- function(
     cli::cli_abort("q_power() requires index_settings$q_link = 'log'.")
   }
   .check_q_terms(dat)
-  dat$N_modmat <- .parse_mean_formula(dat$N_settings$mu_form, dat, "N")$matrix
+  mean_design <- .parse_mean_formula(dat$N_settings$mu_form, dat, "N")
+  dat$N_modmat <- mean_design$matrix
+  dat$N_terms <- mean_design$terms
+  .check_mean_terms(dat, "N")
   dat$F_terms <- dat$M_terms <- list()
   if (!is.null(dat$F_settings$mu_form)) {
     mean_design <- .parse_mean_formula(dat$F_settings$mu_form, dat, "F")
@@ -943,7 +952,11 @@ prepare_tam <- function(
     if ("(Intercept)" %in% colnames(dat$M_modmat) && !is.null(dat$M_settings$mu_supplied)) {
       # Remove the intercept after expanding '.'. With a pure ~ 1 design,
       # ~ 0 + . expands to ~ 0 + 1 and silently restores the intercept.
-      dat$M_modmat <- .parse_mean_formula(update(dat$M_settings$mu_form, ~ . - 1), dat, "M")$matrix
+      if (any(vapply(dat$M_terms, function(term) term$type == "smooth", logical(1)))) {
+        dat$M_modmat <- dat$M_modmat[, colnames(dat$M_modmat) != "(Intercept)", drop = FALSE]
+      } else {
+        dat$M_modmat <- .parse_mean_formula(update(dat$M_settings$mu_form, ~ . - 1), dat, "M")$matrix
+      }
       cli::cli_warn("Dropping intercept term in M mu_form since supplied levels are provided. Set mu_supplied to NULL to estimate the intercept.")
     }
     .check_mean_terms(dat, "M")

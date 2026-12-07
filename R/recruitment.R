@@ -102,18 +102,22 @@
   data <- .population_data(dat, fixed_form, "R_settings$mu_form")
   data <- data[data$age == min(dat$ages), , drop = FALSE]
   data <- data[match(dat$years, data$year), , drop = FALSE]
+  data$is_proj <- dat$is_proj
   biology <- dat$obs$maturity[dat$obs$maturity$age == min(dat$ages), , drop = FALSE]
   rownames(data) <- rownames(biology)[match(dat$years, biology$year)]
-  variables <- all.vars(fixed_form)
+  variables <- .formula_input_variables(fixed_form)
   if (any(variables %in% c("ssb", "S_total"))) cli::cli_abort("Use modeled spawning stock biomass inside bh() or ricker(); supply other annual covariates explicitly.")
   if (any(!variables %in% names(data))) cli::cli_abort("Recruitment covariates must be columns of data$pop_covariates at the youngest modeled age.")
   first <- if (is.null(curve)) 2L else max(2L, curve$lag + 1)
   if (first > sum(!dat$is_proj)) cli::cli_abort("No historical recruitment years with available parents remain; shorten lag or extend modeled years.")
   eligible <- seq.int(first, length(dat$years))
   historical <- eligible[!dat$is_proj[eligible]]
-  if (type == "off") {
-    active <- seq_along(dat$years) %in% eligible
-    past <- seq_along(dat$years) %in% historical
+  active <- seq_along(dat$years) %in% eligible
+  past <- active & !dat$is_proj
+  smooth <- .population_smooth_design(fixed_form, data, past, active, "R", type)
+  dat$R_terms <- if (is.null(smooth)) list() else smooth$terms
+  if (!is.null(smooth)) fixed_form <- smooth$formula
+  if (type == "off" || !is.null(smooth)) {
     fixed_design <- .fixed_mean_design(fixed_form, data, past, active,
       carry_year_factors = TRUE, label = "R_settings$mu_form")
     matrix <- matrix(0, length(dat$years), ncol(fixed_design$matrix),
@@ -135,6 +139,7 @@
     cli::cli_abort("R_settings$mu_form needs finite covariate values in every modeled recruitment year.")
   }
   if (!is.null(curve)) matrix <- matrix[, colnames(matrix) != "(Intercept)", drop = FALSE]
+  if (!is.null(smooth)) matrix <- cbind(matrix, smooth$fixed)
   if (rec$type == "rw") {
     constant <- vapply(seq_len(ncol(matrix)), function(j) all(diff(matrix[, j]) == 0), logical(1))
     removed <- colnames(matrix)[constant & colnames(matrix) != "(Intercept)"]
@@ -196,6 +201,12 @@
 #' recruitment year. Construct lagged or standardized columns explicitly.
 #' Covariate coefficients are estimated; `offset()` terms are not supported.
 #' Projections hold their terminal values and announce that assumption.
+#' Add a centered [smooth][smooth_formulas] such as `s(temperature, k = 5)`
+#' to model a nonlinear effect of an observed annual covariate on log median
+#' recruitment. It can accompany a stock-recruit curve under deterministic
+#' recruitment or with IID or AR1 residuals.
+#' The smooth uses the eligible historical recruitment years and holds its
+#' terminal contribution during projections.
 #'
 #' `bh(ssb)` rises toward a plateau; `ricker(ssb)` can decline at high spawning
 #' biomass. Either curve supports deterministic recruitment or IID/AR1 residuals. These curves describe
@@ -283,11 +294,10 @@ ricker <- function(ssb, lag = NULL) {
   par$log_sr_alpha + log_S_total - if (type == "bh") RTMB::logspace_add(0, density) else exp(density)
 }
 
-.rec_mean <- function(par, dat) {
-  if (!ncol(dat$rec$matrix)) {
-    return(rep(0, length(dat$years)))
-  }
-  drop(dat$rec$matrix %*% par$rec_beta)
+.rec_mean <- function(par, dat, R_effects = .mean_effects(par, dat, "R")) {
+  mean <- if (ncol(dat$rec$matrix)) drop(dat$rec$matrix %*% par$rec_beta) else numeric(length(dat$years))
+  if (length(dat$R_terms)) mean <- mean + R_effects$contribution
+  mean
 }
 
 .rec_scale <- function(par, dat) {
@@ -320,7 +330,9 @@ ricker <- function(ssb, lag = NULL) {
 # One chronological population construction for estimation and simulation.
 .population_states <- function(par, dat, Z, simulate = FALSE, initialize = FALSE,
                                F = NULL, M = NULL, F_by_fleet = NULL, log_F_by_fleet = NULL,
-                               covariate_state = NULL, mortality_final = FALSE) {
+                               covariate_state = NULL, mortality_final = FALSE,
+                               N_effects = .mean_effects(par, dat, "N", simulate),
+                               R_effects = .mean_effects(par, dat, "R", simulate)) {
   "[<-" <- RTMB::ADoverload("[<-")
   T <- length(dat$years)
   A <- length(dat$ages)
@@ -346,6 +358,10 @@ ricker <- function(ssb, lag = NULL) {
     }
   }
   cohort_mean <- if (!is.null(par[["mu_n"]])) matrix(drop(dat$N_modmat %*% par[["mu_n"]]), T, A) else NULL
+  if (length(dat$N_terms)) {
+    smooth <- matrix(N_effects$contribution, T, A)
+    cohort_mean <- if (is.null(cohort_mean)) smooth else cohort_mean + smooth
+  }
   if (length(dat$covariate_terms$N) && !is.null(covariate_state)) {
     extra <- matrix(.covariate_predictor("N", par, dat, covariate_state, T * A), T, A)
     cohort_mean <- if (is.null(cohort_mean)) extra else cohort_mean + extra
@@ -366,7 +382,7 @@ ricker <- function(ssb, lag = NULL) {
   log_S_total <- numeric(T)
   log_F_multiplier <- numeric(T)
   S <- matrix(0, T, A, dimnames = dimnames(log_N))
-  mean <- .rec_mean(par, dat)
+  mean <- .rec_mean(par, dat, R_effects)
   if (length(dat$covariate_terms$R) && !is.null(covariate_state)) {
     mean <- mean + .covariate_predictor("R", par, dat, covariate_state, T)
   }

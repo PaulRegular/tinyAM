@@ -133,6 +133,20 @@
     key <- if (component == "q") "q_form" else "mu_form"
     f <- dat[[setting]][[key]]
     if (is.null(f) || !inherits(f, "formula")) next
+    if (component %in% c("N", "M", "R") && length(registered)) {
+      check_smooth <- function(x) {
+        if (!is.call(x)) return(invisible(NULL))
+        if (.formula_call_name(x) %in% c("s", "t2", "te", "ti") &&
+            any(all.vars(x) %in% registered)) {
+          cli::cli_abort(c(
+            "{setting}${key} smooths require observed predictors, not registered latent covariates.",
+            "i" = "Use the observed input column without registering it in covariate_settings, or use an additive latent-covariate term."
+          ))
+        }
+        invisible(lapply(as.list(x)[-1L], check_smooth))
+      }
+      check_smooth(f[[2L]])
+    }
     if (!.formula_has_call(f, "density_dependent") &&
         (!length(registered) || !any(.formula_input_variables(f) %in% registered))) next
     data <- switch(component, F = dat$F_data, q = dat$obs$index,

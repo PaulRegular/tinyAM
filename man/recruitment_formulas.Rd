@@ -34,6 +34,12 @@ modeled age; their values at older ages may be \code{NA}. Covariates refer to th
 recruitment year. Construct lagged or standardized columns explicitly.
 Covariate coefficients are estimated; \code{offset()} terms are not supported.
 Projections hold their terminal values and announce that assumption.
+Add a centered \link[=smooth_formulas]{smooth} such as \code{s(temperature, k = 5)}
+to model a nonlinear effect of an observed annual covariate on log median
+recruitment. It can accompany a stock-recruit curve under deterministic
+recruitment or with IID or AR1 residuals.
+The smooth uses the eligible historical recruitment years and holds its
+terminal contribution during projections.
 
 \code{bh(ssb)} rises toward a plateau; \code{ricker(ssb)} can decline at high spawning
 biomass. Either curve supports deterministic recruitment or IID/AR1 residuals. These curves describe

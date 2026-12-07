@@ -160,7 +160,8 @@
         .smooth_coefficient(dat, component))
       if (is.null(start[[name]])) next
       old <- if (component == "rec") source$dat$rec$matrix else source$dat[[paste0(component, "_modmat")]]
-      if (component %in% names(smooth_start$designs)) old <- smooth_start$designs[[component]]
+      smooth_component <- if (component == "rec") "R" else component
+      if (smooth_component %in% names(smooth_start$designs)) old <- smooth_start$designs[[smooth_component]]
       new <- if (component == "rec") dat$rec$matrix else dat[[paste0(component, "_modmat")]]
       if (!is.matrix(new)) next
       if (component %in% c("F","q")) {
