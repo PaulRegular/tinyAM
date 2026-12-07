@@ -1,985 +1,219 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
-<svg
-   width="180mm"
-   height="149.46mm"
-   viewBox="0 0 1120 930"
-   role="img"
-   aria-labelledby="title description"
-   font-family="Arial, Helvetica, sans-serif"
-   fill="#18323d"
-   version="1.1"
-   id="svg106"
-   sodipodi:docname="tinyam-specification.svg"
-   inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)"
-   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
-   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
-   xmlns="http://www.w3.org/2000/svg"
-   xmlns:svg="http://www.w3.org/2000/svg">
-  <sodipodi:namedview
-     id="namedview106"
-     pagecolor="#ffffff"
-     bordercolor="#000000"
-     borderopacity="0.25"
-     inkscape:showpageshadow="2"
-     inkscape:pageopacity="0.0"
-     inkscape:pagecheckerboard="0"
-     inkscape:deskcolor="#d1d1d1"
-     inkscape:document-units="mm"
-     inkscape:zoom="1.4988855"
-     inkscape:cx="339.91924"
-     inkscape:cy="257.85826"
-     inkscape:window-width="1920"
-     inkscape:window-height="991"
-     inkscape:window-x="-9"
-     inkscape:window-y="-9"
-     inkscape:window-maximized="1"
-     inkscape:current-layer="recruitment" />
-  <title
-     id="title">fit_tam() specification</title>
-  <desc
-     id="description">Selected tinyAM settings and example values. Catch provides predictors for fishing mortality and observations for catch settings. Survey index data supply survey predictors and observations. Population covariates can enter cohort survival, recruitment and natural mortality. Stock weight and maturity combine with abundance to give spawning biomass for stock–recruit curves. The two observation settings share dispersion, family and correlation choices. Catchability is specific to survey indices. Either the population covariate table or the index table can supply an annual measurement and its standard deviation to the optional covariate process.</desc>
-  <defs
-     id="defs2">
-    <style
-       id="style1">
+<svg xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg" width="180mm" height="149.46mm" viewBox="0 0 1120 930" role="img" aria-labelledby="title description" font-family="Arial, Helvetica, sans-serif" fill="#003e56" version="1.1" id="svg106" sodipodi:docname="tinyam-specification.svg" inkscape:version="1.4.4 (dcaf3e7, 2026-05-05)">
+  <sodipodi:namedview id="namedview106" pagecolor="#ffffff" bordercolor="#000000" borderopacity="0.25" inkscape:showpageshadow="2" inkscape:pageopacity="0.0" inkscape:pagecheckerboard="0" inkscape:deskcolor="#d1d1d1" inkscape:document-units="mm" inkscape:zoom="1.4988855" inkscape:cx="339.91924" inkscape:cy="257.85826" inkscape:window-width="1920" inkscape:window-height="991" inkscape:window-x="-9" inkscape:window-y="-9" inkscape:window-maximized="1" inkscape:current-layer="recruitment"/>
+  <title id="title">fit_tam() specification</title>
+  <desc id="description">Selected tinyAM settings and example values. Catch provides predictors for fishing mortality and observations for catch settings. Survey index data supply survey predictors and observations. Population covariates can enter cohort survival, recruitment and natural mortality. Natural mortality can also depend on total biomass. Stock weight and maturity combine with abundance to give spawning biomass for stock–recruit curves. The two observation settings share dispersion, family and correlation choices. Catchability is specific to survey indices. Either the population covariate table or the index table can supply an annual measurement and its standard deviation to the optional covariate process.</desc>
+  <defs id="defs2">
+    <style id="style1">
     .body, .setting-label {font-size:16px;fill:#435c66} .heading {font-size:21px;font-weight:700} .section {font-size:18px;font-weight:700} .note {font-size:16px;fill:#435c66}
-    .code, .fields, .arg, .table-name, .setting, .main-title {font-family:Consolas,&quot;Liberation Mono&quot;,monospace} .code, .arg {font-size:17px} .fields {font-size:16px;fill:#435c66} .arg {font-weight:700;fill:#18323d} .setting, .table-name {font-size:18px;font-weight:700} .setting {fill:#155754} .setting.obs {fill:#803813} .setting.cov {font-size:17px;fill:#403c78} .fn {fill:#006e69;font-weight:700} .main-title {font-size:31px;font-weight:700}
-    .direct, .bio, .halo, .rule {fill:none;stroke-linecap:round;stroke-linejoin:round} .direct {stroke:#476e79;stroke-width:1.9} .bio {stroke:#9e411b;stroke-width:2;stroke-dasharray:5 4} .halo {stroke:white;stroke-width:6} .rule {stroke:#d1dcdf;stroke-width:1}
+    .code, .fields, .arg, .table-name, .setting, .main-title {font-family:Consolas,"Liberation Mono",monospace} .code, .arg {font-size:17px} .fields {font-size:16px;fill:#435c66} .arg {font-weight:700;fill:#003e56} .setting, .table-name {font-size:18px;font-weight:700} .setting {fill:#01626E} .setting.obs {fill:#844E3D} .setting.cov {font-size:16.5px;fill:#2E6758} .fn {fill:#016F77;font-weight:700} .main-title {font-size:31px;font-weight:700}
+    .direct, .bio, .halo, .rule {fill:none;stroke-linecap:round;stroke-linejoin:round} .direct {stroke:#336578;stroke-width:1.9} .bio {stroke:#f05c28;stroke-width:2;stroke-dasharray:5 4} .halo {stroke:white;stroke-width:6} .rule {stroke:#d1dcdf;stroke-width:1}
     </style>
-    <marker
-       id="arrow-direct"
-       viewBox="0 0 8 8"
-       refX="7.5"
-       refY="4"
-       markerWidth="6"
-       markerHeight="6"
-       orient="auto">
-      <path
-         d="M1 1 7 4 1 7"
-         fill="none"
-         stroke="#476e79"
-         stroke-width="1.3"
-         stroke-linecap="round"
-         stroke-linejoin="round"
-         id="path1" />
+    <marker id="arrow-direct" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1 1 7 4 1 7" fill="none" stroke="#336578" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" id="path1"/>
     </marker>
-    <marker
-       id="arrow-bio"
-       viewBox="0 0 8 8"
-       refX="7.5"
-       refY="4"
-       markerWidth="6"
-       markerHeight="6"
-       orient="auto">
-      <path
-         d="M1 1 7 4 1 7"
-         fill="none"
-         stroke="#9e411b"
-         stroke-width="1.3"
-         stroke-linecap="round"
-         stroke-linejoin="round"
-         id="path2" />
+    <marker id="arrow-bio" viewBox="0 0 8 8" refX="7.5" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1 1 7 4 1 7" fill="none" stroke="#f05c28" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" id="path2"/>
     </marker>
   </defs>
-  <rect
-     x="0"
-     y="0"
-     width="1120"
-     height="930"
-     rx="0"
-     fill="#ffffff"
-     id="rect2" />
-  <g
-     id="figure-heading">
-    <rect
-       x="24"
-       y="17"
-       width="183"
-       height="53"
-       rx="8"
-       fill="#f1f2f3"
-       id="rect3" />
-    <text
-       x="36"
-       y="53"
-       class="main-title"
-       id="text3"><tspan
-   class="fn"
-   id="tspan3">fit_tam</tspan>()</text>
-    <text
-       x="218"
-       y="53"
-       font-size="31"
-       font-weight="700"
-       id="text4">specification</text>
-    <g
-       id="key-table">
-      <path
-         class="direct"
-         d="M636 44H665"
-         marker-end="url(#arrow-direct)"
-         id="path4" />
+  <rect x="0" y="0" width="1120" height="930" rx="0" fill="#ffffff" id="rect2"/>
+  <g id="figure-heading">
+    <rect x="24" y="17" width="183" height="53" rx="8" fill="#f1f2f3" id="rect3"/>
+    <text x="36" y="53" class="main-title" id="text3"><tspan class="fn" id="tspan3">fit_tam</tspan>()</text>
+    <text x="218" y="53" font-size="31" font-weight="700" id="text4">specification</text>
+    <g id="key-table">
+      <path class="direct" d="M606 44H636" marker-end="url(#arrow-direct)" id="path4"/>
     </g>
-    <text
-       x="677"
-       y="50"
-       class="body"
-       id="text5">Table input</text>
-    <g
-       id="key-biology">
-      <path
-         class="bio"
-         d="M796 44H825"
-         marker-end="url(#arrow-bio)"
-         id="path5" />
+    <text x="648" y="50" class="body" id="text5">Input or argument</text>
+    <g id="key-biology">
+      <path class="bio" d="M816 44H846" marker-end="url(#arrow-bio)" id="path5"/>
     </g>
-    <text
-       x="837"
-       y="50"
-       class="body"
-       id="text6">Supporting biology</text>
+    <text x="858" y="50" class="body" id="text6">Supporting biology</text>
   </g>
-  <g
-     id="column-labels">
-    <text
-       x="24"
-       y="106"
-       class="heading"
-       id="text7">Input tables</text>
-    <text
-       x="285"
-       y="106"
-       class="heading"
-       id="text8">Settings</text>
-    <text
-       x="494"
-       y="106"
-       class="heading"
-       id="text9">Argument</text>
-    <text
-       x="649"
-       y="106"
-       class="heading"
-       id="text10">Example values</text>
-    <path
-       class="rule"
-       d="M24 119H1096"
-       id="path10" />
+  <g id="column-labels">
+    <text x="24" y="106" class="heading" id="text7">Input tables</text>
+    <text x="285" y="106" class="heading" id="text8">Settings</text>
+    <text x="494" y="106" class="heading" id="text9">Argument</text>
+    <text x="649" y="106" class="heading" id="text10">Example values</text>
+    <path class="rule" d="M24 119H1096" id="path10"/>
   </g>
-  <g
-     id="population-processes">
-    <rect
-       x="285"
-       y="133"
-       width="811"
-       height="41"
-       rx="6"
-       fill="#eaf2f2"
-       id="rect10" />
-    <text
-       x="298"
-       y="159"
-       class="section"
-       id="text11">Population</text>
-    <text
-       x="494"
-       y="159"
-       class="arg"
-       id="text12">process</text>
-    <text
-       x="649"
-       y="159"
-       class="code"
-       id="text13">&quot;off&quot;</text>
-    <text
-       x="730"
-       y="159"
-       class="code"
-       id="text14">&quot;iid&quot;</text>
-    <text
-       x="815"
-       y="159"
-       class="code"
-       id="text15">&quot;rw&quot;</text>
-    <text
-       x="886"
-       y="159"
-       class="code"
-       id="text16">&quot;ar1&quot;</text>
-    <text
-       x="967"
-       y="159"
-       class="code"
-       id="text17">&quot;cor_rw&quot;<tspan
-   font-family="Arial, Helvetica, sans-serif"
-   id="tspan16">¹</tspan></text>
-    <rect
-       x="631"
-       y="181"
-       width="465"
-       height="66"
-       rx="6"
-       fill="#f1f2f3"
-       id="rect17" />
-    <rect
-       x="631"
-       y="255"
-       width="465"
-       height="64"
-       rx="6"
-       fill="#f1f2f3"
-       id="rect18" />
-    <rect
-       x="631"
-       y="327"
-       width="465"
-       height="65"
-       rx="6"
-       fill="#f1f2f3"
-       id="rect19" />
-    <rect
-       x="631"
-       y="400"
-       width="465"
-       height="66"
-       rx="6"
-       fill="#f1f2f3"
-       id="rect20" />
-    <path
-       class="rule"
-       d="M286 251H1096"
-       id="path20" />
-    <path
-       class="rule"
-       d="M286 323H1096"
-       id="path21" />
-    <path
-       class="rule"
-       d="M286 396H1096"
-       id="path22" />
-    <g
-       id="cohort-survival">
-      <g
-         id="setting-N">
-        <rect
-           x="285"
-           y="185"
-           width="172"
-           height="58"
-           rx="7"
-           fill="#edf5f4"
-           stroke="#54857f"
-           stroke-width="1.5"
-           id="rect22" />
-        <text
-           x="297"
-           y="212"
-           class="setting"
-           id="text22">N_settings</text>
-        <text
-           x="297"
-           y="233"
-           class="setting-label"
-           id="text23">Cohort survival</text>
+  <g id="population-processes">
+    <rect x="285" y="133" width="811" height="41" rx="6" fill="#DFF1F1" id="rect10"/>
+    <text x="298" y="159" class="section" id="text11">Population</text>
+    <text x="494" y="159" class="arg" id="text12">process</text>
+    <text x="649" y="159" class="code" id="text13">"off"</text>
+    <text x="730" y="159" class="code" id="text14">"iid"</text>
+    <text x="815" y="159" class="code" id="text15">"rw"</text>
+    <text x="886" y="159" class="code" id="text16">"ar1"</text>
+    <text x="967" y="159" class="code" id="text17">"cor_rw"<tspan font-family="Arial, Helvetica, sans-serif" id="tspan16">¹</tspan></text>
+    <rect x="631" y="181" width="465" height="66" rx="6" fill="#f1f2f3" id="rect17"/>
+    <rect x="631" y="255" width="465" height="64" rx="6" fill="#f1f2f3" id="rect18"/>
+    <rect x="631" y="327" width="465" height="65" rx="6" fill="#f1f2f3" id="rect19"/>
+    <rect x="631" y="400" width="465" height="66" rx="6" fill="#f1f2f3" id="rect20"/>
+    <path class="rule" d="M286 251H1096" id="path20"/>
+    <path class="rule" d="M286 323H1096" id="path21"/>
+    <path class="rule" d="M286 396H1096" id="path22"/>
+    <g id="cohort-survival">
+      <g id="setting-N">
+        <rect x="285" y="185" width="172" height="58" rx="7" fill="#EDF7F7" stroke="#027C80" stroke-width="1.5" id="rect22"/>
+        <text x="297" y="212" class="setting" id="text22">N_settings</text>
+        <text x="297" y="233" class="setting-label" id="text23">Cohort survival</text>
       </g>
-      <text
-         x="494"
-         y="206"
-         class="arg"
-         id="text24">mu_form</text>
-      <text
-         x="649"
-         y="206"
-         class="code"
-         id="text25">~ temperature</text>
-      <text
-         x="494"
-         y="233"
-         class="arg"
-         id="text26">sd_form</text>
-      <text
-         x="649"
-         y="233"
-         class="code"
-         id="text27">~ <tspan
-   class="fn"
-   id="tspan26">factor</tspan>(age)</text>
+      <text x="494" y="206" class="arg" id="text24">mu_form</text>
+      <text x="649" y="206" class="code" id="text25">~ temperature</text>
+      <text x="494" y="233" class="arg" id="text26">sd_form</text>
+      <text x="649" y="233" class="code" id="text27">~ <tspan class="fn" id="tspan26">factor</tspan>(age)</text>
     </g>
-    <g
-       id="recruitment">
-      <g
-         id="setting-R">
-        <rect
-           x="285"
-           y="258"
-           width="172"
-           height="58"
-           rx="7"
-           fill="#edf5f4"
-           stroke="#54857f"
-           stroke-width="1.5"
-           id="rect27" />
-        <text
-           x="297"
-           y="285"
-           class="setting"
-           id="text28">R_settings</text>
-        <text
-           x="297"
-           y="306"
-           class="setting-label"
-           id="text29">Recruitment</text>
+    <g id="recruitment">
+      <g id="setting-R">
+        <rect x="285" y="258" width="172" height="58" rx="7" fill="#EDF7F7" stroke="#027C80" stroke-width="1.5" id="rect27"/>
+        <text x="297" y="285" class="setting" id="text28">R_settings</text>
+        <text x="297" y="306" class="setting-label" id="text29">Recruitment</text>
       </g>
-      <text
-         x="494"
-         y="279"
-         class="arg"
-         id="text30">mu_form</text>
-      <text
-         x="649"
-         y="279"
-         class="code"
-         id="text31">~ <tspan
-   class="fn"
-   id="tspan30">bh</tspan>(ssb)</text>
-      <text
-         x="783"
-         y="279"
-         class="code"
-         id="text32">~ <tspan
-   class="fn"
-   id="tspan31">ricker</tspan>(ssb)</text>
-      <text
-         x="950"
-         y="279"
-         class="code"
-         id="text33">~ temperature</text>
-      <text
-         x="494"
-         y="305"
-         class="arg"
-         id="text34">init</text>
-      <text
-         x="649"
-         y="305"
-         class="code"
-         id="text35">&quot;free&quot;</text>
-      <text
-         x="745"
-         y="305"
-         class="code"
-         id="text36">&quot;latent&quot;</text>
+      <text x="494" y="279" class="arg" id="text30">mu_form</text>
+      <text x="649" y="279" class="code" id="text31">~ <tspan class="fn" id="tspan30">bh</tspan>(ssb)</text>
+      <text x="783" y="279" class="code" id="text32">~ <tspan class="fn" id="tspan31">ricker</tspan>(ssb)</text>
+      <text x="950" y="279" class="code" id="text33">~ temperature</text>
+      <text x="494" y="305" class="arg" id="text34">init</text>
+      <text x="649" y="305" class="code" id="text35">"free"</text>
+      <text x="745" y="305" class="code" id="text36">"latent"</text>
     </g>
-    <g
-       id="natural-mortality">
-      <g
-         id="setting-M">
-        <rect
-           x="285"
-           y="331"
-           width="172"
-           height="58"
-           rx="7"
-           fill="#edf5f4"
-           stroke="#54857f"
-           stroke-width="1.5"
-           id="rect36" />
-        <text
-           x="297"
-           y="358"
-           class="setting"
-           id="text37">M_settings</text>
-        <text
-           x="297"
-           y="379"
-           class="setting-label"
-           id="text38">Natural mortality</text>
+    <g id="natural-mortality">
+      <g id="setting-M">
+        <rect x="285" y="331" width="172" height="58" rx="7" fill="#EDF7F7" stroke="#027C80" stroke-width="1.5" id="rect36"/>
+        <text x="297" y="358" class="setting" id="text37">M_settings</text>
+        <text x="297" y="379" class="setting-label" id="text38">Natural mortality</text>
       </g>
-      <text
-         x="494"
-         y="351"
-         class="arg"
-         id="text39">mu_form</text>
-      <text
-         x="649"
-         y="351"
-         class="code"
-         id="text40">~ temperature</text>
-      <text
-         x="816"
-         y="351"
-         class="code"
-         id="text41">~ 0 + <tspan
-   class="fn"
-   id="tspan40">rw</tspan>(year)</text>
-      <text
-         x="494"
-         y="378"
-         class="arg"
-         id="text42">mu_supplied</text>
-      <text
-         x="649"
-         y="378"
-         class="code"
-         id="text43">~ <tspan
-   class="fn"
-   id="tspan42">I</tspan>(0.2)</text>
+      <text x="494" y="351" class="arg" id="text39">mu_form</text>
+      <text x="649" y="351" class="code" id="text40">~ <tspan class="fn">density_dependent</tspan>(B_total)</text>
+      <text x="950" y="351" class="code" id="text41">~ 0 + <tspan class="fn" id="tspan40">rw</tspan>(year)</text>
+      <text x="494" y="378" class="arg" id="text42">mu_supplied</text>
+      <text x="649" y="378" class="code" id="text43">~ <tspan class="fn" id="tspan42">I</tspan>(0.2)</text>
     </g>
-    <g
-       id="fishing-mortality">
-      <g
-         id="setting-F">
-        <rect
-           x="285"
-           y="404"
-           width="172"
-           height="58"
-           rx="7"
-           fill="#edf5f4"
-           stroke="#54857f"
-           stroke-width="1.5"
-           id="rect43" />
-        <text
-           x="297"
-           y="431"
-           class="setting"
-           id="text44">F_settings</text>
-        <text
-           x="297"
-           y="452"
-           class="setting-label"
-           id="text45">Fishing mortality</text>
+    <g id="fishing-mortality">
+      <g id="setting-F">
+        <rect x="285" y="404" width="172" height="58" rx="7" fill="#EDF7F7" stroke="#027C80" stroke-width="1.5" id="rect43"/>
+        <text x="297" y="431" class="setting" id="text44">F_settings</text>
+        <text x="297" y="452" class="setting-label" id="text45">Fishing mortality</text>
       </g>
-      <text
-         x="494"
-         y="423"
-         class="arg"
-         id="text46">mu_form</text>
-      <text
-         x="649"
-         y="423"
-         class="code"
-         id="text47">~ <tspan
-   class="fn"
-   id="tspan46">factor</tspan>(year) + <tspan
-   class="fn"
-   id="tspan47">logistic</tspan>(age)</text>
-      <text
-         x="649"
-         y="450"
-         class="code"
-         id="text48">~ <tspan
-   class="fn"
-   id="tspan48">normal</tspan>(age)</text>
-      <text
-         x="816"
-         y="450"
-         class="code"
-         id="text49">~ <tspan
-   class="fn"
-   id="tspan49">double_logistic</tspan>(age)</text>
+      <text x="494" y="423" class="arg" id="text46">mu_form</text>
+      <text x="649" y="423" class="code" id="text47">~ <tspan class="fn" id="tspan46">factor</tspan>(year) + <tspan class="fn" id="tspan47">logistic</tspan>(age)</text>
+      <text x="649" y="450" class="code" id="text48">~ <tspan class="fn" id="tspan48">normal</tspan>(age)</text>
+      <text x="816" y="450" class="code" id="text49">~ <tspan class="fn" id="tspan49">double_logistic</tspan>(age)</text>
     </g>
   </g>
-  <g
-     id="observation-processes"
-     transform="translate(0,-30)">
-    <rect
-       x="285"
-       y="513"
-       width="811"
-       height="40"
-       rx="6"
-       fill="#f8ede6"
-       id="rect49" />
-    <text
-       x="298"
-       y="539"
-       class="section"
-       id="text50">Observations</text>
-    <g
-       id="setting-catch">
-      <rect
-         x="285"
-         y="568"
-         width="172"
-         height="58"
-         rx="7"
-         fill="#fbf3ee"
-         stroke="#a86445"
-         stroke-width="1.5"
-         id="rect50" />
-      <text
-         x="297"
-         y="595"
-         class="setting obs"
-         id="text51">catch_settings</text>
-      <text
-         x="297"
-         y="616"
-         class="setting-label"
-         id="text52">Catch observations</text>
+  <g id="observation-processes" transform="translate(0,-30)">
+    <rect x="285" y="513" width="811" height="40" rx="6" fill="#FDEAE3" id="rect49"/>
+    <text x="298" y="539" class="section" id="text50">Observations</text>
+    <g id="setting-catch">
+      <rect x="285" y="568" width="172" height="58" rx="7" fill="#FEF3EF" stroke="#B65533" stroke-width="1.5" id="rect50"/>
+      <text x="297" y="595" class="setting obs" id="text51">catch_settings</text>
+      <text x="297" y="616" class="setting-label" id="text52">Catch observations</text>
     </g>
-    <g
-       id="setting-index"
-       transform="translate(0,-25)">
-      <rect
-         x="285"
-         y="733"
-         width="172"
-         height="58"
-         rx="7"
-         fill="#fbf3ee"
-         stroke="#a86445"
-         stroke-width="1.5"
-         id="rect52" />
-      <text
-         x="297"
-         y="760"
-         class="setting obs"
-         id="text53">index_settings</text>
-      <text
-         x="297"
-         y="781"
-         class="setting-label"
-         id="text54">Survey observations</text>
+    <g id="setting-index" transform="translate(0,-25)">
+      <rect x="285" y="733" width="172" height="58" rx="7" fill="#FEF3EF" stroke="#B65533" stroke-width="1.5" id="rect52"/>
+      <text x="297" y="760" class="setting obs" id="text53">index_settings</text>
+      <text x="297" y="781" class="setting-label" id="text54">Survey observations</text>
     </g>
-    <g
-       id="shared-observation-arguments">
-      <rect
-         x="483"
-         y="564"
-         width="613"
-         height="131"
-         rx="6"
-         fill="white"
-         stroke="#ccd8db"
-         stroke-width="1.5"
-         id="rect54" />
-      <rect
-         x="631"
-         y="568"
-         width="461"
-         height="123"
-         rx="5"
-         fill="#f1f2f3"
-         id="rect55" />
-      <text
-         x="494"
-         y="590"
-         class="arg"
-         id="text55">sd_form</text>
-      <text
-         x="649"
-         y="590"
-         class="code"
-         id="text56">~ 1</text>
-      <text
-         x="714"
-         y="590"
-         class="code"
-         id="text57">~ <tspan
-   class="fn"
-   id="tspan56">iid</tspan>(age)</text>
-      <text
-         x="857"
-         y="590"
-         class="code"
-         id="text58">~ <tspan
-   class="fn"
-   id="tspan57">s</tspan>(age, k = 5)</text>
-      <path
-         class="rule"
-         d="M494 601H1082"
-         id="path58" />
-      <text
-         x="494"
-         y="623"
-         class="arg"
-         id="text59">family</text>
-      <text
-         x="649"
-         y="623"
-         class="code"
-         id="text60"><tspan
-   class="fn"
-   id="tspan59">lognormal</tspan>()</text>
-      <text
-         x="778"
-         y="623"
-         class="code"
-         id="text61"><tspan
-   class="fn"
-   id="tspan60">Gamma</tspan>(link = &quot;log&quot;)</text>
-      <text
-         x="649"
-         y="648"
-         class="code"
-         id="text62"><tspan
-   class="fn"
-   id="tspan61">gengamma</tspan>()</text>
-      <text
-         x="778"
-         y="648"
-         class="code"
-         id="text63"><tspan
-   class="fn"
-   id="tspan62">tweedie</tspan>()</text>
-      <path
-         class="rule"
-         d="M494 658H1082"
-         id="path63" />
-      <text
-         x="494"
-         y="680"
-         class="arg"
-         id="text64">cor_str</text>
-      <text
-         x="649"
-         y="680"
-         class="code"
-         id="text65">&quot;independent&quot;</text>
-      <text
-         x="803"
-         y="680"
-         class="code"
-         id="text66">&quot;ar1&quot;<tspan
-   font-family="Arial, Helvetica, sans-serif"
-   id="tspan65">²</tspan></text>
+    <g id="shared-observation-arguments">
+      <rect x="483" y="564" width="613" height="131" rx="6" fill="white" stroke="#ccd8db" stroke-width="1.5" id="rect54"/>
+      <rect x="631" y="568" width="461" height="123" rx="5" fill="#f1f2f3" id="rect55"/>
+      <text x="494" y="590" class="arg" id="text55">sd_form</text>
+      <text x="649" y="590" class="code" id="text56">~ 1</text>
+      <text x="714" y="590" class="code" id="text57">~ <tspan class="fn" id="tspan56">iid</tspan>(age)</text>
+      <text x="857" y="590" class="code" id="text58">~ <tspan class="fn" id="tspan57">s</tspan>(age, k = 5)</text>
+      <path class="rule" d="M494 601H1082" id="path58"/>
+      <text x="494" y="623" class="arg" id="text59">family</text>
+      <text x="649" y="623" class="code" id="text60"><tspan class="fn" id="tspan59">lognormal</tspan>()</text>
+      <text x="778" y="623" class="code" id="text61"><tspan class="fn" id="tspan60">Gamma</tspan>(link = "log")</text>
+      <text x="649" y="648" class="code" id="text62"><tspan class="fn" id="tspan61">gengamma</tspan>()</text>
+      <text x="778" y="648" class="code" id="text63"><tspan class="fn" id="tspan62">tweedie</tspan>()</text>
+      <path class="rule" d="M494 658H1082" id="path63"/>
+      <text x="494" y="680" class="arg" id="text64">cor_str</text>
+      <text x="649" y="680" class="code" id="text65">"independent"</text>
+      <text x="803" y="680" class="code" id="text66">"ar1"<tspan font-family="Arial, Helvetica, sans-serif" id="tspan65">²</tspan></text>
     </g>
-    <g
-       id="survey-catchability"
-       transform="translate(0,-25)">
-      <rect
-         x="483"
-         y="734"
-         width="613"
-         height="64"
-         rx="6"
-         fill="white"
-         stroke="#ccd8db"
-         stroke-width="1.5"
-         id="rect66" />
-      <rect
-         x="631"
-         y="738"
-         width="461"
-         height="56"
-         rx="5"
-         fill="#f1f2f3"
-         id="rect67" />
-      <text
-         x="494"
-         y="758"
-         class="arg"
-         id="text67">q_form</text>
-      <text
-         x="649"
-         y="758"
-         class="code"
-         id="text68">~ <tspan
-   class="fn"
-   id="tspan67">mono</tspan>(age)</text>
-      <text
-         x="784"
-         y="758"
-         class="code"
-         id="text69">~ <tspan
-   class="fn"
-   id="tspan68">logistic</tspan>(age)</text>
-      <text
-         x="958"
-         y="758"
-         class="code"
-         id="text70">~ <tspan
-   class="fn"
-   id="tspan69">normal</tspan>(age)</text>
-      <text
-         x="649"
-         y="784"
-         class="code"
-         id="text71">~ <tspan
-   class="fn"
-   id="tspan70">iid</tspan>(year)</text>
-      <text
-         x="784"
-         y="784"
-         class="code"
-         id="text72">~ <tspan
-   class="fn"
-   id="tspan71">rw</tspan>(year)</text>
-      <text
-         x="958"
-         y="784"
-         class="code"
-         id="text73">~ <tspan
-   class="fn"
-   id="tspan72">ar1</tspan>(year)</text>
+    <g id="survey-catchability" transform="translate(0,-25)">
+      <rect x="483" y="734" width="613" height="64" rx="6" fill="white" stroke="#ccd8db" stroke-width="1.5" id="rect66"/>
+      <rect x="631" y="738" width="461" height="56" rx="5" fill="#f1f2f3" id="rect67"/>
+      <text x="494" y="758" class="arg" id="text67">q_form</text>
+      <text x="649" y="758" class="code" id="text68">~ <tspan class="fn" id="tspan67">mono</tspan>(age)</text>
+      <text x="784" y="758" class="code" id="text69">~ <tspan class="fn" id="tspan68">logistic</tspan>(age)</text>
+      <text x="958" y="758" class="code" id="text70">~ <tspan class="fn" id="tspan69">normal</tspan>(age)</text>
+      <text x="649" y="784" class="code" id="text71">~ <tspan class="fn" id="tspan70">iid</tspan>(year)</text>
+      <text x="784" y="784" class="code" id="text72">~ <tspan class="fn" id="tspan71">rw</tspan>(year)</text>
+      <text x="958" y="784" class="code" id="text73">~ <tspan class="fn" id="tspan72">ar1</tspan>(year)</text>
     </g>
-    <g
-       id="settings-to-observation-arguments">
-      <path
-         class="direct"
-         d="M457 594H460Q469 594 469 604V713Q469 722 460 722H457"
-         id="path73" />
-      <g
-         id="shared-observation-choices">
-        <path
-           class="direct"
-           d="M469 630H482"
-           marker-end="url(#arrow-direct)"
-           id="path74" />
+    <g id="settings-to-observation-arguments">
+      <path class="direct" d="M457 594H460Q469 594 469 604V713Q469 722 460 722H457" id="path73"/>
+      <g id="shared-observation-choices">
+        <path class="direct" d="M469 630H482" marker-end="url(#arrow-direct)" id="path74"/>
       </g>
-      <g
-         id="index-only-catchability">
-        <path
-           class="direct"
-           d="M457 748H482"
-           marker-end="url(#arrow-direct)"
-           id="path75" />
+      <g id="index-only-catchability">
+        <path class="direct" d="M457 748H482" marker-end="url(#arrow-direct)" id="path75"/>
       </g>
     </g>
   </g>
-  <g
-     id="input-tables">
-    <g
-       id="input-biology">
-      <rect
-         x="24"
-         y="175"
-         width="194"
-         height="91"
-         rx="8"
-         fill="#ffffff"
-         stroke="#91a7ae"
-         stroke-width="1.5"
-         id="rect75" />
-      <rect
-         x="28"
-         y="179"
-         width="186"
-         height="29"
-         rx="5"
-         fill="#f1f2f3"
-         id="rect76" />
-      <text
-         x="37"
-         y="199"
-         class="table-name"
-         id="text76">weight, maturity</text>
-      <text
-         x="37"
-         y="230"
-         class="body"
-         id="text77">Stock weight and</text>
-      <text
-         x="37"
-         y="250"
-         class="body"
-         id="text78">proportion mature</text>
+  <g id="input-tables">
+    <g id="input-biology">
+      <rect x="24" y="175" width="194" height="91" rx="8" fill="#ffffff" stroke="#91a7ae" stroke-width="1.5" id="rect75"/>
+      <rect x="28" y="179" width="186" height="29" rx="5" fill="#f1f2f3" id="rect76"/>
+      <text x="37" y="199" class="table-name" id="text76">weight, maturity</text>
+      <text x="37" y="230" class="body" id="text77">Stock weight and</text>
+      <text x="37" y="250" class="body" id="text78">proportion mature</text>
     </g>
-    <g
-       id="input-covariates">
-      <rect
-         x="24"
-         y="300"
-         width="194"
-         height="91"
-         rx="8"
-         fill="#ffffff"
-         stroke="#91a7ae"
-         stroke-width="1.5"
-         id="rect78" />
-      <rect
-         x="28"
-         y="304"
-         width="186"
-         height="29"
-         rx="5"
-         fill="#f1f2f3"
-         id="rect79" />
-      <text
-         x="37"
-         y="324"
-         class="table-name"
-         id="text79">pop_covariates</text>
-      <text
-         x="37"
-         y="355"
-         class="body"
-         id="text80">Optional predictors</text>
-      <text
-         x="37"
-         y="375"
-         class="body"
-         id="text81">(e.g., <tspan class="fields">temperature</tspan>)</text>
+    <g id="input-covariates">
+      <rect x="24" y="300" width="194" height="91" rx="8" fill="#ffffff" stroke="#91a7ae" stroke-width="1.5" id="rect78"/>
+      <rect x="28" y="304" width="186" height="29" rx="5" fill="#f1f2f3" id="rect79"/>
+      <text x="37" y="324" class="table-name" id="text79">pop_covariates</text>
+      <text x="37" y="355" class="body" id="text80">Optional predictors</text>
+      <text x="37" y="375" class="body" id="text81">(e.g., <tspan class="fields">temperature</tspan>)</text>
     </g>
-    <g
-       id="input-catch"
-       transform="translate(0,-20)">
-      <rect
-         x="24"
-         y="461"
-         width="194"
-         height="107"
-         rx="8"
-         fill="#ffffff"
-         stroke="#91a7ae"
-         stroke-width="1.5"
-         id="rect82" />
-      <rect
-         x="28"
-         y="465"
-         width="186"
-         height="29"
-         rx="5"
-         fill="#f1f2f3"
-         id="rect83" />
-      <text
-         x="37"
-         y="485"
-         class="table-name"
-         id="text83">catch</text>
-      <text
-         x="37"
-         y="516"
-         class="body"
-         id="text84">Catch numbers at age</text>
-      <text
-         x="37"
-         y="536"
-         class="fields"
-         id="text85">year, age, obs</text>
-      <text
-         x="37"
-         y="554"
-         class="fields"
-         id="text86">fleet</text>
-      <text
-         x="89"
-         y="554"
-         class="body"
-         id="text87">(optional)</text>
+    <g id="input-catch" transform="translate(0,-20)">
+      <rect x="24" y="461" width="194" height="107" rx="8" fill="#ffffff" stroke="#91a7ae" stroke-width="1.5" id="rect82"/>
+      <rect x="28" y="465" width="186" height="29" rx="5" fill="#f1f2f3" id="rect83"/>
+      <text x="37" y="485" class="table-name" id="text83">catch</text>
+      <text x="37" y="516" class="body" id="text84">Catch numbers at age</text>
+      <text x="37" y="536" class="fields" id="text85">year, age, obs</text>
+      <text x="37" y="554" class="fields" id="text86">fleet</text>
+      <text x="89" y="554" class="body" id="text87">(optional)</text>
     </g>
-    <g
-       id="input-index"
-       transform="translate(0,-55)">
-      <rect
-         x="24"
-         y="707"
-         width="194"
-         height="107"
-         rx="8"
-         fill="#ffffff"
-         stroke="#91a7ae"
-         stroke-width="1.5"
-         id="rect87" />
-      <rect
-         x="28"
-         y="711"
-         width="186"
-         height="29"
-         rx="5"
-         fill="#f1f2f3"
-         id="rect88" />
-      <text
-         x="37"
-         y="731"
-         class="table-name"
-         id="text88">index</text>
-      <text
-         x="37"
-         y="762"
-         class="body"
-         id="text89">Survey indices at age</text>
-      <text
-         x="37"
-         y="782"
-         class="fields"
-         id="text90">year, age, obs</text>
-      <text
-         x="37"
-         y="800"
-         class="fields"
-         id="text91">survey, samp_time</text>
+    <g id="input-index" transform="translate(0,-55)">
+      <rect x="24" y="707" width="194" height="107" rx="8" fill="#ffffff" stroke="#91a7ae" stroke-width="1.5" id="rect87"/>
+      <rect x="28" y="711" width="186" height="29" rx="5" fill="#f1f2f3" id="rect88"/>
+      <text x="37" y="731" class="table-name" id="text88">index</text>
+      <text x="37" y="762" class="body" id="text89">Survey indices at age</text>
+      <text x="37" y="782" class="fields" id="text90">year, age, obs</text>
+      <text x="37" y="800" class="fields" id="text91">survey, samp_time</text>
     </g>
   </g>
-  <g
-     id="input-connections">
-    <path
-       class="direct"
-       d="M218 348H244Q251 348 251 341V232Q251 225 258 225"
-       id="path91" />
-    <g
-       id="covariates-to-survival">
-      <path
-         class="direct"
-         d="M258 225H282"
-         marker-end="url(#arrow-direct)"
-         id="path92" />
+  <g id="input-connections">
+    <path class="direct" d="M218 348H244Q251 348 251 341V232Q251 225 258 225" id="path91"/>
+    <g id="covariates-to-survival">
+      <path class="direct" d="M258 225H282" marker-end="url(#arrow-direct)" id="path92"/>
     </g>
-    <g
-       id="covariates-to-recruitment">
-      <path
-         class="direct"
-         d="M251 300Q251 296 258 296H282"
-         marker-end="url(#arrow-direct)"
-         id="path93" />
+    <g id="covariates-to-recruitment">
+      <path class="direct" d="M251 300Q251 296 258 296H282" marker-end="url(#arrow-direct)" id="path93"/>
     </g>
-    <g
-       id="covariates-to-natural-mortality">
-      <path
-         class="direct"
-         d="M244 348Q251 348 251 355V356Q251 363 258 363H282"
-         marker-end="url(#arrow-direct)"
-         id="path94" />
+    <g id="covariates-to-natural-mortality">
+      <path class="direct" d="M244 348Q251 348 251 355V356Q251 363 258 363H282" marker-end="url(#arrow-direct)" id="path94"/>
     </g>
-    <g
-       id="biology-to-abundance">
-      <path
-         class="bio"
-         d="M218 212H230Q237 212 237 205Q237 198 244 198H282"
-         marker-end="url(#arrow-bio)"
-         id="path95" />
+    <g id="biology-to-abundance">
+      <path class="bio" d="M218 212H230Q237 212 237 205Q237 198 244 198H282" marker-end="url(#arrow-bio)" id="path95"/>
     </g>
-    <g
-       id="biology-to-recruitment">
-      <path
-         class="halo"
-         d="M218 233H229Q236 233 236 240V267Q236 274 243 274H282"
-         id="path96" />
-      <path
-         class="bio"
-         d="M218 233H229Q236 233 236 240V267Q236 274 243 274H282"
-         marker-end="url(#arrow-bio)"
-         id="path97" />
+    <g id="biology-to-recruitment">
+      <path class="halo" d="M218 233H229Q236 233 236 240V267Q236 274 243 274H282" id="path96"/>
+      <path class="bio" d="M218 233H229Q236 233 236 240V267Q236 274 243 274H282" marker-end="url(#arrow-bio)" id="path97"/>
     </g>
-    <path
-       class="direct"
-       d="M218 488H236"
-       id="path98" />
-    <g
-       id="catch-to-fishing-mortality">
-      <path
-         class="direct"
-         d="M236 488Q243 488 243 481V440Q243 433 250 433H282"
-         marker-end="url(#arrow-direct)"
-         id="path99" />
+    <path class="direct" d="M218 488H236" id="path98"/>
+    <g id="catch-to-fishing-mortality">
+      <path class="direct" d="M236 488Q243 488 243 481V440Q243 433 250 433H282" marker-end="url(#arrow-direct)" id="path99"/>
     </g>
-    <g
-       id="catch-to-catch-observations">
-      <path
-         class="direct"
-         d="M236 488Q243 488 243 495V560Q243 567 250 567H282"
-         marker-end="url(#arrow-direct)"
-         id="path100" />
+    <g id="catch-to-catch-observations">
+      <path class="direct" d="M236 488Q243 488 243 495V560Q243 567 250 567H282" marker-end="url(#arrow-direct)" id="path100"/>
     </g>
-    <g
-       id="index-to-index-observations">
-      <path
-         class="direct"
-         d="M218 707H282"
-         marker-end="url(#arrow-direct)"
-         id="path101" />
+    <g id="index-to-index-observations">
+      <path class="direct" d="M218 707H282" marker-end="url(#arrow-direct)" id="path101"/>
     </g>
   </g>
   <g id="covariate-process">
@@ -990,35 +224,32 @@
       <path class="direct" d="M179 759V789Q179 797 187 797H282" marker-end="url(#arrow-direct)"/>
     </g>
     <g id="setting-covariate">
-      <rect x="285" y="779" width="199" height="58" rx="7" fill="#f2f0f9" stroke="#7972a1" stroke-width="1.5"/>
-      <text x="297" y="805" class="setting cov">covariate_settings<tspan font-family="Arial, Helvetica, sans-serif">³</tspan></text>
+      <rect x="285" y="779" width="199" height="58" rx="7" fill="#F2F7EB" stroke="#5A8F5A" stroke-width="1.5"/>
+      <text x="295" y="805" class="setting cov">covariate_settings<tspan font-family="Arial, Helvetica, sans-serif">³</tspan></text>
       <text x="297" y="827" class="setting-label">e.g., <tspan class="fields" style="font-size:15px">temperature = ...</tspan></text>
     </g>
-    <text x="494" y="814" class="arg">process</text>
-    <rect x="631" y="785" width="465" height="46" rx="6" fill="#f1f2f3"/>
+    <rect xmlns="http://www.w3.org/2000/svg" id="covariate-argument-panel" x="504" y="779" width="592" height="58" rx="6" fill="white" stroke="#ccd8db" stroke-width="1.5"/>
+    <path xmlns="http://www.w3.org/2000/svg" id="covariate-argument-arrow" class="direct" d="M484 808H502.5" marker-end="url(#arrow-direct)"/>
+    <text x="515" y="814" class="arg">process</text>
+    <rect x="631" y="785" width="461" height="46" rx="6" fill="#f1f2f3"/>
     <text x="649" y="814" class="code">"iid"</text>
     <text x="730" y="814" class="code">"rw"</text>
     <text x="811" y="814" class="code">"ar1"</text>
   </g>
-  <g
-     id="reading-notes"
-     transform="translate(0,20)">
-    <path
-       class="rule"
-       d="M24 831H1096"
-       id="path102" />
+  <g id="reading-notes" transform="translate(0,20)">
+    <path class="rule" d="M24 831H1096" id="path102"/>
     <g id="footnote-fishing-mortality">
-      <rect x="35" y="841" width="83" height="23" rx="4" fill="#f1f2f3" />
-      <rect x="260" y="841" width="102" height="23" rx="4" fill="#f1f2f3" />
-      <text id="text103" x="24" y="858" class="note" xml:space="preserve">¹ <tspan id="tspan102" x="39" class="code">&quot;cor_rw&quot;</tspan> <tspan x="124">is available only in</tspan> <tspan id="tspan103" x="264" class="code">F_settings</tspan><tspan x="364">.</tspan></text>
+      <rect x="35" y="841" width="83" height="23" rx="4" fill="#f1f2f3"/>
+      <rect x="260" y="841" width="102" height="23" rx="4" fill="#f1f2f3"/>
+      <text id="text103" x="24" y="858" class="note" xml:space="preserve">¹ <tspan id="tspan102" x="39" class="code">"cor_rw"</tspan> <tspan x="124">is available only in</tspan> <tspan id="tspan103" x="264" class="code">F_settings</tspan><tspan x="364">.</tspan></text>
     </g>
     <g id="footnote-observation-correlation">
-      <rect x="446" y="841" width="149" height="23" rx="4" fill="#f1f2f3" />
-      <rect x="832" y="841" width="112" height="23" rx="4" fill="#f1f2f3" />
-      <text id="text106" x="435" y="858" class="note" xml:space="preserve">² <tspan x="450" class="code">cor_str = &quot;ar1&quot;</tspan> <tspan x="601">is only available when using the</tspan> <tspan x="836" class="code"><tspan class="fn">lognormal</tspan>()</tspan> <tspan x="950">family.</tspan></text>
+      <rect x="446" y="841" width="149" height="23" rx="4" fill="#f1f2f3"/>
+      <rect x="832" y="841" width="112" height="23" rx="4" fill="#f1f2f3"/>
+      <text id="text106" x="435" y="858" class="note" xml:space="preserve">² <tspan x="450" class="code">cor_str = "ar1"</tspan> <tspan x="601">is only available when using the</tspan> <tspan x="836" class="code"><tspan class="fn">lognormal</tspan>()</tspan> <tspan x="950">family.</tspan></text>
     </g>
     <g id="footnote-covariate-process">
-      <text x="24" y="887" class="note">³ To fit an optional latent process for a noisy annual covariate, supply its measurement standard deviations in the matching <tspan class="fields">_sd</tspan> column.</text>
+      <text x="24" y="887" class="note">³ To fit a latent process for an annual covariate, supply measurement SDs in a matching column with an <tspan class="fields">_sd</tspan> suffix.</text>
     </g>
   </g>
 </svg>
