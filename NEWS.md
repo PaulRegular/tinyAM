@@ -9,12 +9,9 @@
   or biomass at age (`N`, `B`) or across the whole stock (`N_total`, `B_total`).
   Mortality uses January 1 values and catchability uses the survey date.
   `density_dependent()` also accepts `abundance` and `biomass` for the stock totals.
+  Use `density_dependent(capelin / B_total)` for prey per unit of stock biomass.
   Stock–recruit curves accept `S_total` and `ssb` for annual spawning stock biomass.
-* **Breaking change:** `density_dependent(B)` now uses biomass at the focal
-  age. For whole-stock biomass, use `density_dependent(B_total)` or
-  `density_dependent(biomass)`. Use `density_dependent(capelin / B_total)` for
-  the prey-to-stock-biomass ratio.
-* **Breaking change:** Raw population reports and simulations use `N`, `B`
+* Raw population reports and simulations use `N`, `B`
   and `S` for year-by-age quantities, `N_total`, `B_total`, `S_total` and `R`
   for annual quantities, and `selectivity` for relative fishing selectivity.
   Refit saved objects to use the new report names. Tidy annual summaries
@@ -23,11 +20,11 @@
 
 # tinyAM 0.1.1.9001
 
-* **Breaking change:** Use `cor_str` to configure observation correlation in
+* Use `cor_str` in place of `cor_struct` to configure observation correlation in
   `catch_settings` and `index_settings`. Update model calls and refit saved
   models that use the previous setting name.
 
-* **Breaking change:** Use `R_settings` in place of `rec_settings` to configure
+* Use `R_settings` in place of `rec_settings` to configure
   recruitment, matching the model's notation. Update model calls and refit
   models saved with the old setting name.
 

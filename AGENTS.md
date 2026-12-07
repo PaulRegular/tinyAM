@@ -184,7 +184,10 @@ objects are especially likely to depend on parameter structure.
 - Use patch releases for fixes without intentional API or model changes;
   use minor releases for new capabilities or substantial pre-1.0 API changes.
 - Use a development suffix (e.g. `0.1.1.9000`) for unreleased work.
-- Maintain concise `NEWS.md` entries and identify breaking changes.
+- Maintain concise `NEWS.md` entries. Reserve **Breaking change** for changes
+  that require users upgrading from the last published release to take action.
+  For shared development builds, give brief upgrade instructions when users
+  need to update a model call or refit saved models.
 - The evaluation and fleet expansion targets a future `0.2.0`; do not tag,
   release, or merge a branch without the user's request.
 
