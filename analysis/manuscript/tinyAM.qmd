@@ -72,8 +72,8 @@ Beginning-of-year abundance, $N_y$, sums the number of fish across modeled ages.
 
 $$
 \begin{aligned}
-N_y &= \sum_{a=a_R}^{A}N_{a,y},\\
-B_{a,y} &= N_{a,y}W_{a,y}, \qquad
+N_y &= \sum_{a=a_R}^{A}N_{a,y}, \qquad
+B_{a,y} = N_{a,y}W_{a,y}, \qquad
 B_y = \sum_{a=a_R}^{A}B_{a,y}.
 \end{aligned}
 $$ {#eq-biomass}
@@ -163,13 +163,14 @@ As with fishing mortality, ages may be grouped into blocks sharing the same mort
 
 ### Measured annual covariates {#sec-latent-covariates}
 
-An annual covariate, such as temperature or the abundance of prey or predators, can be estimated jointly with the stock when measurements are uncertain or missing [@stock2021]. For each year with a measurement $z_y$ and reported standard error $s_y$, the observation model is
+An annual covariate, such as temperature or the abundance of prey or predators, can be estimated jointly with the stock when measurements are uncertain or missing [@stock2021]. For each year with a measurement $z_y$ and reported standard error $\sigma_{z,y}$, the observation model is
 
 $$
-z_y \mid x_y \sim \mathcal{N}(x_y,s_y^2),
+z_y \mid x_y \sim \mathcal{N}(x_y,\sigma_{z,y}^2),
 $$ {#eq-covariate}
 
-where $x_y$ is the underlying annual value and all quantities are on the modelling scale. For a positive covariate modelled on the log scale, $z_y$ is the logarithm of the measurement and $s_y$ is approximated by the original standard error divided by the measurement (the coefficient of variation). The annual states follow one of the year-only processes in @sec-process-variation and include years without measurements. Each measurement enters the likelihood once, whether the covariate affects several model components or its effect on the stock is omitted.
+where $x_y$ is the underlying annual covariate value, governed by process deviations $\eta_{x,y}$ as described in @sec-process-variation. All quantities are on the modelling scale. For a positive covariate modelled on the log scale, $z_y$ is the logarithm of the measurement and $\sigma_{z,y}$ is approximated by the original standard error divided by the measurement (the coefficient of variation). The annual states include years without measurements. Each measurement enters the likelihood once, whether the covariate affects several model components or its effect on the stock is omitted.
+
 
 ### Process variation {#sec-process-variation}
 
@@ -184,18 +185,7 @@ $$
 \end{aligned}
 $$ {#eq-process-iid-rw}
 
-where $\sigma_{\eta,a}$ is the process standard deviation. The first deviation in each RW trajectory is unpenalized. Under a separable AR1 process, deviations are jointly Gaussian with zero mean and covariance
-
-$$
-\mathrm{Cov}(\eta_{a,y},\eta_{a',y'}) =
-\frac{\sigma_{\eta,a}\sigma_{\eta,a'}}
-{(1-\phi_a^2)(1-\phi_y^2)}
-\phi_a^{|a-a'|}\phi_y^{|y-y'|},
-$$ {#eq-process-ar1}
-
-where $\phi_a$ and $\phi_y$ control correlation across ages and years, respectively ($0\leq\phi_a,\phi_y<1$). Ages may be grouped into blocks, in which case correlation is determined by the distance between ordered blocks rather than individual ages. The AR1 process reduces to a one-dimensional process when there is only one age or age block (e.g., recruitment).
-
-For measured annual covariates, IID and AR1 states vary around a series-specific mean. A covariate AR1 starts in its stationary distribution and allows either sign of annual correlation ($-1<\phi_y<1$). A covariate RW starts at an estimated level. For age-structured processes, the RW in @eq-process-iid-rw assumes independent increments across ages or age blocks. A correlated RW for fishing mortality has jointly Gaussian annual increments with zero mean and covariance
+where $\sigma_{\eta,a}$ is the standard deviation of deviations under IID or innovations under RW and AR1 processes. The first deviation in each RW trajectory is unpenalized. The RW in @eq-process-iid-rw assumes independent increments across ages or age blocks. A correlated RW for fishing mortality has jointly Gaussian annual increments with zero mean and covariance
 
 $$
 \mathrm{Cov}(\Delta\eta_{a,y},\Delta\eta_{a',y}) =
@@ -204,14 +194,27 @@ $$ {#eq-process-cor-rw}
 
 where $\rho$ controls correlation among increments across ages or age blocks ($-1<\rho<1$). Increments remain independent across years.
 
-By default, process standard deviations are constant across ages, but age-dependent variation can be modelled using linear effects,
+Under a separable AR1 process, deviations are jointly Gaussian with zero mean and covariance
+
+$$
+\mathrm{Cov}(\eta_{a,y},\eta_{a',y'}) =
+\frac{\sigma_{\eta,a}\sigma_{\eta,a'}}
+{(1-\phi_a^2)(1-\phi_y^2)}
+\phi_a^{|a-a'|}\phi_y^{|y-y'|},
+$$ {#eq-process-ar1}
+
+where $\phi_a$ and $\phi_y$ control correlation across ages and years, respectively ($0\leq\phi_a,\phi_y<1$). In both covariance equations, $|a-a'|$ denotes the distance between ordered age states: the difference in ages when states are age-specific, or the number of steps between blocks when ages are grouped. 
+
+Each process reduces to one dimension when there is only one age block, as well as for recruitment and measured annual covariates. For measured covariates, IID and AR1 states vary around a series-specific mean, whereas a RW starts at an estimated level. Covariate AR1 processes begin in their stationary distribution and also permit negative annual correlation ($-1<\phi_y<1$).
+
+For age-structured population processes, standard deviations are constant across ages by default, but age-dependent variation can be modelled using linear effects,
 
 $$
 \log(\sigma_{\eta,a}) =
 \mathbf{X}_{\sigma_\eta,a}^\top\boldsymbol{\beta}_{\sigma_\eta}.
 $$ {#eq-process-sd}
 
-Process distributions and their parameters are specified separately for each population process, with fishing mortality deviations independent among fleets. When process variation is disabled, $\eta=0$.
+Process distributions and their parameters are specified separately for each population process, with fishing mortality deviations independent among fleets. When a population process is disabled, $\eta=0$.
 
 ## Observation model {#sec-observation-model}
 
@@ -228,6 +231,7 @@ $$ {#eq-catch}
 
 where total mortality, $Z_{a,y}$, accounts for natural mortality and fishing mortality from all fleets. When catches are aggregated across fleets, the fleet subscript is omitted and total fishing mortality is used. By default, positive catch observations are assumed to follow a lognormal distribution with $\widetilde{C}_{a,y,f}$ as the conditional median (see @sec-observation-error for alternative observation families and dispersion structures).
 
+
 ### Survey observations (index) {#sec-survey-observations}
 
 Age-specific abundance indices for survey $j$ are predicted using population abundance adjusted for survey timing and catchability,
@@ -237,16 +241,15 @@ $$
 q_{a,y,j}N_{a,y}e^{-\tau_{a,y,j}Z_{a,y}},
 $$ {#eq-index}
 
-where $\tau_{a,y,j}$ is the fraction of the year elapsed at sampling and $q_{a,y,j}$ is survey catchability. Catchability can be modelled using linear, structured, and abundance-dependent effects,
+where $\tau_{a,y,j}$ is the fraction of the year elapsed at sampling and $q_{a,y,j}$ is survey catchability. Catchability can be modelled using linear and structured effects,
 
 $$
 \log(q_{a,y,j}) =
 \mathbf{X}_{q,a,y,j}^\top\boldsymbol{\beta}_q +
-h_{q,a,y,j} +
-(p_{a,y,j}-1)\left(\log(N_{a,y})-\tau_{a,y,j}Z_{a,y}\right),
+h_{q,a,y,j},
 $$ {#eq-catchability}
 
-where $\mathbf{X}_{q,a,y,j}$ and $\boldsymbol{\beta}_q$ define linear effects, $h_{q,a,y,j}$ represents other structured effects (@sec-structured-effects), and $p_{a,y,j}$ is a positive exponent governing the focal-age abundance effect (@sec-density-dependence). The default $p_{a,y,j}=1$ sets this effect to zero. Alternatively, a logit link constrains catchability between zero and one. This link applies parametric selectivity curves multiplicatively on the natural scale and supports formulas without density-dependent effects. By default, positive index observations follow a lognormal distribution with $\widetilde{I}_{a,y,j}$ as the conditional median (see @sec-observation-error).
+where $\mathbf{X}_{q,a,y,j}$ and $\boldsymbol{\beta}_q$ define linear effects and $h_{q,a,y,j}$ represents structured effects, including density dependence (@sec-structured-effects). Alternatively, a logit link constrains catchability between zero and one. This link applies parametric selectivity curves multiplicatively on the natural scale and does not support density-dependent effects. By default, positive index observations follow a lognormal distribution with $\widetilde{I}_{a,y,j}$ as the conditional median (see @sec-observation-error).
 
 ### Observation error {#sec-observation-error}
 
@@ -344,6 +347,7 @@ $$ {#eq-penalized-smooths}
 
 where $\mathbf{b}_{j,i}$ is a vector of basis function values and $\mathbf{u}_j$ is a vector of penalized coefficients. Unpenalized basis components are included in the linear predictor. Both univariate and tensor-product smooths are supported, with smoothness estimated during model fitting.
 
+
 ### Density dependence {#sec-density-dependence}
 
 Population size can influence both survival and how readily a survey encounters fish. A power relationship adds a term to log mortality or log catchability,
@@ -352,17 +356,9 @@ $$
 h^{\mathrm{density}}_i = \beta_D \log D_i,
 $$ {#eq-density-effect}
 
-where $D_i$ is the positive quantity specified for model row $i$. Holding other terms fixed, doubling $D_i$ multiplies the rate or catchability by $2^{\beta_D}$.
+where $D_i$ is a positive quantity, such as abundance ($N_{a,y}$), biomass ($B_{a,y}$), or their totals ($N_y$ or $B_y$), specified for model row $i$. Holding other terms fixed, doubling $D_i$ multiplies the rate or catchability by $2^{\beta_D}$.
 
-For natural mortality (@eq-natural-mortality), $D_i$ can be abundance $N_{a,y}$ or biomass $B_{a,y}$ at the focal age, or the corresponding stock total $N_y$ or $B_y$, all evaluated at the start of the year (@eq-biomass). A predictor such as prey availability per unit of stock biomass is $D_i=U_y/B_y$, where $U_y$ is a positive annual covariate estimated on the log scale (@sec-latent-covariates). The effect starts in the second year. Each slope can take either sign and is shared across ages. An age-specific predictor requires separate mortality states for the ages with stochastic mortality.
-
-For survey catchability, evaluate abundance and biomass at sampling time $t=\tau_{a,y,j}$. At any modelled age $b$, these quantities are
-
-$$
-N_{b,y}(t)=N_{b,y}e^{-t Z_{b,y}}, \qquad B_{b,y}(t)=W_{b,y}N_{b,y}(t).
-$$
-
-Summing across $b$ gives the stock totals at that date. The index in @eq-index still uses abundance at the observed age $a$. For the focal-age predictor $D_i=N_{a,y}(t)$, the slope in @eq-density-effect is $p_{a,y,j}-1$, so the predicted index is proportional to $D_i^{p_{a,y,j}}$. When $0<p_{a,y,j}<1$, catchability rises as the cohort declines. The other survey density predictors use a signed slope through $h_{q,a,y,j}$ in @eq-catchability.
+For natural mortality (@eq-natural-mortality), these quantities are evaluated at the beginning of the year. A predictor such as prey availability relative to stock biomass, $D_i=U_y/B_y$, can also be used, where $U_y$ is a positive annual covariate. Density-dependent mortality effects begin in the second year, with slopes that may take either sign and are shared across ages. For survey catchability (@eq-catchability), abundance and biomass are evaluated at sampling time ($t=\tau_{a,y,j}$). For an age-specific abundance effect, the slope is constrained to $\beta_D>-1$, which permits both hyperstability ($-1<\beta_D<0$) and hyperdepletion ($\beta_D>0$) while preventing the predicted survey index from decreasing as abundance increases.
 
 ## Model fitting {#sec-model-fitting}
 
