@@ -87,8 +87,6 @@ $$ {#eq-ssb}
 
 where $P_{a,y}$ is the proportion mature and $\tau_{a,y}$ is the fraction of the year elapsed at spawning. By default, $\tau_{a,y}=0$ and spawning stock biomass corresponds to mature biomass at the beginning of the year.
 
-The model reports `N`, `B` and `S` for the age-specific quantities and `N_total`, `B_total` and `S_total` for their annual sums. The reported matrices store years in rows and ages in columns. Tidy summaries call the annual series `abundance`, `biomass` and `ssb`.
-
 When biological inputs extend beyond the modelled plus group, $A$, the abundance within that group is partitioned across the retained biological ages using cohort survival. Effective weight and maturity for the plus group are then calculated as
 
 $$
@@ -128,7 +126,7 @@ g(S_{y'}) =
 \end{cases}
 $$ {#eq-stock-recruitment-functions}
 
-with positive parameters $\alpha$ and $\beta$. For example, `bh(ssb)` and `bh(S_total)` specify the same Beverton–Holt curve. When a stock–recruitment function is specified, the regression intercept is omitted because $\alpha$ governs baseline productivity.
+with positive parameters $\alpha$ and $\beta$. When a stock–recruitment function is specified, the regression intercept is omitted because $\alpha$ governs baseline productivity.
 
 Initial recruitment states (the first year and any subsequent years requiring spawning stock biomass from before the modelled period) are estimated without a recruitment process penalty, either as fixed parameters or as integrated latent states.
 
@@ -165,13 +163,13 @@ As with fishing mortality, ages may be grouped into blocks sharing the same mort
 
 ### Measured annual covariates {#sec-latent-covariates}
 
-An annual covariate, such as temperature or prey abundance, can be estimated jointly with the stock when measurements are uncertain or missing [@stock2021]. For each year with a measurement $z_y$ and reported standard error $s_y$, the observation model is
+An annual covariate, such as temperature or the abundance of prey or predators, can be estimated jointly with the stock when measurements are uncertain or missing [@stock2021]. For each year with a measurement $z_y$ and reported standard error $s_y$, the observation model is
 
 $$
 z_y \mid x_y \sim \mathcal{N}(x_y,s_y^2),
 $$ {#eq-covariate}
 
-where $x_y$ is the underlying annual value and all quantities are on the modelling scale. For a positive covariate modelled on the log scale, $z_y$ is the logarithm of the measurement and $s_y$ is approximated by the original standard error divided by the measurement. The annual states follow one of the year-only processes in @sec-process-variation and include years without measurements. Each measurement enters the likelihood once, whether the covariate affects several model components or its effect on the stock is omitted.
+where $x_y$ is the underlying annual value and all quantities are on the modelling scale. For a positive covariate modelled on the log scale, $z_y$ is the logarithm of the measurement and $s_y$ is approximated by the original standard error divided by the measurement (the coefficient of variation). The annual states follow one of the year-only processes in @sec-process-variation and include years without measurements. Each measurement enters the likelihood once, whether the covariate affects several model components or its effect on the stock is omitted.
 
 ### Process variation {#sec-process-variation}
 
@@ -197,9 +195,7 @@ $$ {#eq-process-ar1}
 
 where $\phi_a$ and $\phi_y$ control correlation across ages and years, respectively ($0\leq\phi_a,\phi_y<1$). Ages may be grouped into blocks, in which case correlation is determined by the distance between ordered blocks rather than individual ages. The AR1 process reduces to a one-dimensional process when there is only one age or age block (e.g., recruitment).
 
-For measured annual covariates, IID and AR1 states vary around a series-specific mean. A covariate AR1 starts in its stationary distribution and allows either sign of annual correlation ($-1<\phi_y<1$). A covariate RW starts at an estimated level.
-
-While the RW process assumes independent increments across ages or age blocks, a correlated RW is also available for fishing mortality, whereby annual increments are jointly Gaussian with zero mean and covariance
+For measured annual covariates, IID and AR1 states vary around a series-specific mean. A covariate AR1 starts in its stationary distribution and allows either sign of annual correlation ($-1<\phi_y<1$). A covariate RW starts at an estimated level. For age-structured processes, the RW in @eq-process-iid-rw assumes independent increments across ages or age blocks. A correlated RW for fishing mortality has jointly Gaussian annual increments with zero mean and covariance
 
 $$
 \mathrm{Cov}(\Delta\eta_{a,y},\Delta\eta_{a',y}) =
@@ -350,7 +346,7 @@ where $\mathbf{b}_{j,i}$ is a vector of basis function values and $\mathbf{u}_j$
 
 ### Density dependence {#sec-density-dependence}
 
-Population size can influence both survival and how readily a survey encounters fish. For example, a large cohort may experience stronger competition among fish of the same age, or a survey may continue to encounter schools as a cohort declines. In each case a power relationship adds a term to the log of the rate or catchability,
+Population size can influence both survival and how readily a survey encounters fish. A power relationship adds a term to log mortality or log catchability,
 
 $$
 h^{\mathrm{density}}_i = \beta_D \log D_i,
@@ -358,11 +354,15 @@ $$ {#eq-density-effect}
 
 where $D_i$ is the positive quantity specified for model row $i$. Holding other terms fixed, doubling $D_i$ multiplies the rate or catchability by $2^{\beta_D}$.
 
-For natural mortality (@eq-natural-mortality), use `N` or `B` for January 1 abundance or biomass at the focal age, and `N_total` or `B_total` for the sums across ages (@eq-biomass). To test whether prey availability per unit of stock biomass affects mortality, `density_dependent(u / B_total)` uses $U_y/B_y$, where $U_y$ is a positive annual covariate estimated on the log scale (@sec-latent-covariates). The effect starts in the second year. Each term has a signed slope shared across ages. An age-specific predictor requires one modelled age per active mortality state.
+For natural mortality (@eq-natural-mortality), $D_i$ can be abundance $N_{a,y}$ or biomass $B_{a,y}$ at the focal age, or the corresponding stock total $N_y$ or $B_y$, all evaluated at the start of the year (@eq-biomass). A predictor such as prey availability per unit of stock biomass is $D_i=U_y/B_y$, where $U_y$ is a positive annual covariate estimated on the log scale (@sec-latent-covariates). The effect starts in the second year. Each slope can take either sign and is shared across ages. An age-specific predictor requires separate mortality states for the ages with stochastic mortality.
 
-For survey catchability with a log link, the four predictors use abundance or biomass at the survey date. A stock total sums contributions across all ages, each advanced to that date. The index still uses the abundance of the observed age in @eq-index. For `density_dependent(N)` and `q_power(N)`, the slope in @eq-density-effect is $p_{a,y,j}-1$ (@eq-catchability), so the predicted index is proportional to $D_i^{p_{a,y,j}}$. An exponent of one gives constant catchability with respect to abundance. An exponent between zero and one means catchability rises as the cohort declines. The other density predictors use a signed slope on log catchability.
+For survey catchability, evaluate abundance and biomass at the observation's sampling time $t=\tau_{a,y,j}$. At any modelled age $b$, these quantities are
 
-The names `abundance` and `biomass` can also be used for `N_total` and `B_total` inside `density_dependent()`.
+$$
+N_{b,y}(t)=N_{b,y}e^{-t Z_{b,y}}, \qquad B_{b,y}(t)=W_{b,y}N_{b,y}(t).
+$$
+
+Summing across $b$ gives the stock totals at that date. The index in @eq-index still uses abundance at the observed age $a$. For the focal-age predictor $D_i=N_{a,y}(t)$, the slope in @eq-density-effect is $p_{a,y,j}-1$, so the predicted index is proportional to $D_i^{p_{a,y,j}}$. When $0<p_{a,y,j}<1$, catchability rises as the cohort declines. The other survey density predictors use a signed slope through $h_{q,a,y,j}$ in @eq-catchability.
 
 ## Model fitting {#sec-model-fitting}
 
