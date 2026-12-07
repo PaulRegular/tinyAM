@@ -72,7 +72,9 @@ test_that("Fisheries renders full fleet diagnostics and an unlabeled aggregate",
   vis_tam(Fleet_reference=ref,Unlabeled=default_fit,output_file=path,
     open_file=FALSE,render_args=list(quiet=TRUE))
   expect_true(file.exists(path))
-  html <- paste(readLines(path,warn=FALSE),collapse="\n")
+  # Bundled Plotly contains a literal DOS EOF byte before the dashboard body.
+  html <- rawToChar(readBin(path, "raw", n = file.size(path)))
+  Encoding(html) <- "UTF-8"
   expect_match(html,'id="fishery-fleet-1"[^>]*data-navmenu="Fisheries"')
   expect_match(html,'id="fishery-fleet-2"[^>]*data-navmenu="Fisheries"')
   expect_match(html,'id="fishery-aggregate"[^>]*data-navmenu="Fisheries"')

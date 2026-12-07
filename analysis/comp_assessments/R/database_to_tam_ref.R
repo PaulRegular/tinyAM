@@ -283,6 +283,16 @@
   obs_pred
 }
 
+.fill_tam_reference_report <- function(rep, pop, years, ages) {
+  aliases <- tinyAM:::.population_summary_names
+  tables <- intersect(unname(aliases), names(pop))
+  names(pop)[match(tables, names(pop))] <- names(aliases)[match(tables, aliases)]
+  for (name in intersect(names(rep), names(pop))) {
+    rep[[name]] <- .fill_tam_report_array(rep[[name]], pop[[name]], years, ages)
+  }
+  rep
+}
+
 database_to_tam_ref <- function(assessment_id, outputs, obs = NULL, years = NULL,
                                 ages = NULL, terminal_year = NULL,
                                 age_plus_group = NULL,
@@ -402,9 +412,9 @@ database_to_tam_ref <- function(assessment_id, outputs, obs = NULL, years = NULL
     recruitment = "recruitment",
     total_biomass = "biomass",
     total_numbers = "abundance",
-    biomass_at_age = "biomass_at_age",
-    biomass_by_age_group = "biomass_at_age",
-    mature_biomass_at_age = "ssb_mat",
+    biomass_at_age = "B",
+    biomass_by_age_group = "B",
+    mature_biomass_at_age = "S",
     total_mortality_at_age = "Z",
     Fbar = "F_bar",
     Mbar = "M_bar",
@@ -506,7 +516,7 @@ database_to_tam_ref <- function(assessment_id, outputs, obs = NULL, years = NULL
 
   if (!is.null(age_plus_group)) {
     source_n <- pop$N
-    for (metric in intersect(c("N", "F", "F_fleet", "M", "Z", "biomass_at_age", "ssb_mat"), names(pop))) {
+    for (metric in intersect(c("N", "F", "F_fleet", "M", "Z", "B", "S"), names(pop))) {
       x <- pop[[metric]]
       age_number <- suppressWarnings(as.integer(as.character(x$age)))
       in_plus <- !is.na(age_number) & age_number >= age_plus_group
@@ -592,7 +602,7 @@ database_to_tam_ref <- function(assessment_id, outputs, obs = NULL, years = NULL
 
   # Preserve source groups for comparison construction, then fill model grids.
   source_pop <- lapply(pop, function(x) x[x$year %in% years, , drop = FALSE])
-  age_metrics <- c("N", "F", "F_fleet", "M", "Z", "biomass_at_age", "ssb_mat")
+  age_metrics <- c("N", "F", "F_fleet", "M", "Z", "B", "S")
   for (name in names(pop)) {
     x <- source_pop[[name]]
     if (is.null(x)) next
@@ -691,13 +701,6 @@ database_to_tam_ref <- function(assessment_id, outputs, obs = NULL, years = NULL
         out$pop[[name]] <- source_table
       }
     }
-    for (name in intersect(names(out$rep), names(out$pop))) {
-      out$rep[[name]] <- .fill_tam_report_array(
-        out$rep[[name]], out$pop[[name]],
-        years = template$dat$years,
-        ages = template$dat$ages
-      )
-    }
   }
 
   out$comparison_scales <- comparison_scales
@@ -730,9 +733,6 @@ database_to_tam_ref <- function(assessment_id, outputs, obs = NULL, years = NULL
       tab$source_type <- "common_definition_comparison"
       out$pop[[metric]] <- tab
     }
-    for (name in intersect(names(out$rep), names(out$pop))) {
-      out$rep[[name]] <- .fill_tam_report_array(out$rep[[name]], out$pop[[name]], years, ages)
-    }
   }
   if (!is.null(template)) {
     # Keep native outputs in attributes; all displayed comparisons use the
@@ -741,20 +741,18 @@ database_to_tam_ref <- function(assessment_id, outputs, obs = NULL, years = NULL
     for (name in names(out$pop)) {
       kind <- if (name %in% c("N", "N_plus", "recruitment", "abundance", "total_catch", "total_catch_pred")) {
         "numbers"
-      } else if (name %in% c("biomass", "biomass_mat", "biomass_at_age", "ssb", "ssb_mat", "total_yield", "total_yield_pred")) {
+      } else if (name %in% c("biomass", "B", "ssb", "S", "total_yield", "total_yield_pred")) {
         "mass"
       } else next
       target <- if (kind == "numbers") "thousand fish" else "tonnes"
       out$pop[[name]] <- tinyAM:::.convert_report_units(out$pop[[name]], target, kind)
       current <- template$pop[[name]]
-      if (is.null(current) && name == "biomass_at_age") current <- template$pop$biomass_mat
       unit <- unique(current$unit[!is.na(current$unit)])
       if (length(unit) == 1L) out$comparison_scales[name] <-
         tinyAM:::.unit_scale(unit, kind) / tinyAM:::.unit_scale(target, kind)
     }
-    for (name in intersect(names(out$rep), names(out$pop))) {
-      out$rep[[name]] <- .fill_tam_report_array(out$rep[[name]], out$pop[[name]], years, ages)
-    }
+    out$rep <- .fill_tam_reference_report(out$rep, out$pop,
+      template$dat$years, template$dat$ages)
   }
   class(out) <- c("tam_ref", "list")
   out

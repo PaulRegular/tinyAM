@@ -164,7 +164,7 @@ comparison_outputs$age_group[comparison_outputs$measure == "SSB"] <- NA_characte
 comparison_aggregates <- "ssb"
 
 comparison_definitions <- list(
-  biomass_at_age = list(
+  B = list(
     status = "approximate",
     definition = "Official August 1 biomass at age compared with tinyAM annual biomass at age",
     reason = "The official output is August 1 biomass; tinyAM biomass-at-age is a start-of-year quantity."

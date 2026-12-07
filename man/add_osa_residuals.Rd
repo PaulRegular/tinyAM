@@ -34,6 +34,8 @@ No model is refitted, and the supplied fit is not modified.
 The algorithms use different predictive approximations and can
 differ numerically. \code{oneStepGeneric} uses numerical integration and can be
 expensive. The existing off-mode Gaussian calculation remains the default.
+Models with measured latent covariates use quantile residuals for fish
+observations. A joint one-step ordering across both data sources is unavailable.
 Log observations have a continuous Gaussian likelihood, so \code{discrete = FALSE}
 is supplied unless explicitly overridden. Method-dependent upstream defaults,
 including \code{reverse}, are retained. When SAM is also loaded, parallel OSA

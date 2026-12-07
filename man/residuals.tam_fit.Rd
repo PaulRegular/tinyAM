@@ -77,7 +77,8 @@ The automatic choice uses \code{"mle-mvn"} when there are fitted random effects 
 the conditional draw is usable. Otherwise it uses \code{"mle-eb"}. If a draw
 fails, the returned metadata records the reason. An explicit request for
 \code{"mle-mvn"} in that case gives an error.
-OSA is available for all-lognormal fits. The supplied fit is not modified.
+OSA is available for all-lognormal fits without measured latent covariates.
+The supplied fit is not modified.
 To retain results for later extraction and dashboard use, assign
 \code{fit_osa <- add_osa_residuals(fit, method = "oneStepGeneric", trace = FALSE)}.
 }

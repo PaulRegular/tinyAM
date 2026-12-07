@@ -117,7 +117,7 @@ The hindcast default conditions each forecast on actual aggregate catch, while h
 
 ## Results and translation guidance
 
-See the [November 2026 curated snapshot](snapshots/saio-2026-11-16-curation/README.md) for the comparison figures, outcomes, and run provenance.
+The [December 2026 comparison figures](snapshots/2026-12-06-latent-covariates/README.md) include the Gulf of Alaska pollock refit with a latent environmental covariate. The [November 2026 curated snapshot](snapshots/saio-2026-11-16-curation/README.md) documents the full batch, outcomes, and source assessments.
 
 Generated results remain local and ignored under `results/curated/` and `results/preliminary/`. Fits, checkpoints and dashboards are separated by `cache/<SAIO data key>/<assessment_id>/`. Batch checkpoints share that revision folder. Cached fits record the SAIO release tag and a key from its manifest, or the selected historical SAIO commit, along with the tinyAM revision. Existing historical results keep their original provenance.
 

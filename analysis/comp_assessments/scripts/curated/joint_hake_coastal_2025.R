@@ -56,7 +56,7 @@ comparison_definitions <- list(
     status = "approximate", definition = "Sum of marginal biomass medians over modeled ages",
     reason = "A sum of age-specific posterior medians need not be the posterior median of aggregate biomass."
   ),
-  biomass_at_age = list(
+  B = list(
     status = "approximate", definition = "Marginal median biomass at age, pooling source ages 15-20+",
     reason = "The 15+ sum of marginal medians is not necessarily the median of pooled biomass."
   ),

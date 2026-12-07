@@ -20,14 +20,14 @@ test_that("catch projections align stock-recruit parents and spawning-time biolo
   expect_equal(unname(r$total_yield_pred[d$is_proj]), c(100, 80, 60), tolerance = 1e-7)
   parents <- d$rec$eligible - 2
   expect_true(any(d$is_proj[parents]))
-  expect_equal(unname(exp(r$rec_log_parent)), unname(r$ssb[parents]), tolerance = 1e-8)
-  expected_mean <- exp(p$log_sr_alpha) * r$ssb[parents] / (1 + exp(p$log_sr_beta) * r$ssb[parents])
+  expect_equal(unname(exp(r$rec_log_parent)), unname(r$S_total[parents]), tolerance = 1e-8)
+  expected_mean <- exp(p$log_sr_alpha) * r$S_total[parents] / (1 + exp(p$log_sr_beta) * r$S_total[parents])
   expect_equal(unname(exp(r$rec_log_mean)), unname(expected_mean), tolerance = 1e-8)
   for (y in which(d$is_proj)) {
     last <- length(d$ages)
     plus_ssb <- sum(r$N_plus[y, ] * d$W_plus_input[y, ] * d$P_plus_input[y, ] *
       exp(-d$spawn_time_plus[y, ] * r$Z[y, last]))
-    expect_equal(unname(r$ssb_mat[y, last]), unname(plus_ssb), tolerance = 1e-8)
+    expect_equal(unname(r$S[y, last]), unname(plus_ssb), tolerance = 1e-8)
   }
   i <- d$obs_map$type == "index" & d$obs_map$is_proj
   cells <- cbind(as.character(d$obs_map$year[i]), as.character(d$obs_map$age[i]))

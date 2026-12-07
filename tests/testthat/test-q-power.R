@@ -60,6 +60,26 @@ test_that("p equal to one preserves the original likelihood and other derivative
   expect_equal(a$report()$log_pred, b$report()$log_pred, tolerance = 1e-10)
 })
 
+test_that("survey density reports baseline and effective q only where appropriate", {
+  data <- power_data()
+  data$index$survey <- ifelse(data$index$age <= 3L, "Young", "Older")
+  data$index$unit <- data$catch$unit <- "thousand fish"
+  d <- make_test_dat(data = data, years = 2000:2005, ages = 2:6,
+    index_settings = list(q_form = ~ 1 + for_survey("Young", ~ 0 + density_dependent(B_total))))
+  p <- make_par(d)
+  p$beta_cov[] <- 0.1
+  r <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)$report()
+  index <- .tidy_obs_predictions(list(dat = d, rep = r))$index
+  active <- index$survey == "Young"
+
+  expect_equal(index$q, unname(exp(r$log_q_obs)))
+  expect_equal(index$q_base, unname(exp(r$log_q_base)))
+  expect_equal(index$q[!active], index$q_base[!active])
+  expect_true(any(index$q[active] != index$q_base[active]))
+  expect_identical(is.na(index$q_base_unit), active)
+  expect_false("q_power" %in% names(index))
+})
+
 test_that("unsupported q_power specifications fail explicitly", {
   expect_error(q_power(N), "formula marker")
   for (form in list(~q_power(obs), ~q_power(log(N)), ~q_power(N):age,

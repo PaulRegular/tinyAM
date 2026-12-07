@@ -95,7 +95,7 @@ test_that("tiny selectivities retain finite likelihoods and residuals without fl
   r <- o$report()
   expect_true(any(r$F == 0)) # numerical underflow is not a structural zero
   expect_true(all(is.finite(r$log_pred[d$is_observed])))
-  expect_true(all(is.finite(r$S)))
+  expect_true(all(is.finite(r$selectivity)))
   fit <- structure(list(dat=d,rep=r,obj=o),class="tam_fit")
   tab <- tidy_obs_pred(fit)
   expect_true(all(is.finite(tab$catch$std_res[which(d$obs$catch$obs > 0)])))

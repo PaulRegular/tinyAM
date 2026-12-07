@@ -71,7 +71,7 @@ plot_age_year(F, plot = plot_mortality,
 ### Selectivity
 
 ```{r}
-plot_age_year(pop$S, x = ~age, xlab = "Age", ylab = "Selectivity", frame = ~year,
+plot_age_year(pop$selectivity, x = ~age, xlab = "Age", ylab = "Selectivity", frame = ~year,
            color = ~model, legendgroup = ~model, colors = cols)
 ```
 

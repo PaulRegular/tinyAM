@@ -48,7 +48,8 @@
 #' the conditional draw is usable. Otherwise it uses `"mle-eb"`. If a draw
 #' fails, the returned metadata records the reason. An explicit request for
 #' `"mle-mvn"` in that case gives an error.
-#' OSA is available for all-lognormal fits. The supplied fit is not modified.
+#' OSA is available for all-lognormal fits without measured latent covariates.
+#' The supplied fit is not modified.
 #' To retain results for later extraction and dashboard use, assign
 #' `fit_osa <- add_osa_residuals(fit, method = "oneStepGeneric", trace = FALSE)`.
 #' @return A data frame with year, age, type (catch/index), survey, observations,
@@ -152,7 +153,8 @@ residuals.tam_fit <- function(object, type = c("standardized", "log", "response"
 #'
 #' Store observation diagnostics in a returned copy of a fitted model for use
 #' with [residuals()] and [vis_tam()]. One-step-ahead residuals are available
-#' for all-lognormal fits. Standardized residuals are already in the fit.
+#' for all-lognormal fits without measured latent covariates. Standardized
+#' residuals are already in the fit.
 #'
 #' @param fit A fitted `tam_fit`.
 #' @param type `"quantile"` (default) or `"osa"`.

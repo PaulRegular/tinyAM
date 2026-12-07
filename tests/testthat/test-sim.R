@@ -14,13 +14,13 @@ test_that("sim_tam: structure and labeling for redraw_random = FALSE (obs-only)"
   # Expected top-level tables exist
   expect_true(all(c("catch", "index") %in% names(sims)))
   # A couple of core pop tables should exist too (from tidy_rep)
-  expect_true(all(c("N", "F", "M", "Z", "ssb") %in% names(sims)))
+  expect_true(all(c("N", "B", "S", "N_total", "B_total", "S_total", "F", "M", "Z") %in% names(sims)))
 
   # Label column present and correct
   expect_true("sim" %in% names(sims$catch))
   expect_true("sim" %in% names(sims$index))
   expect_equal(sort(unique(sims$catch$sim)), 1:3)
-  expect_equal(sort(unique(sims$ssb$sim)), 1:3)
+  expect_equal(sort(unique(sims$S_total$sim)), 1:3)
 
   # Simulated obs are finite where not missing
   expect_true(all(is.finite(sims$catch$obs[!is.na(sims$catch$obs)])))
@@ -42,14 +42,14 @@ test_that("sim_tam: schema is same for redraw_random = TRUE, and values look sen
   )
 
   # Same key tables exist
-  expect_true(all(c("catch", "index", "N", "F", "M", "Z", "ssb") %in% names(sims)))
+  expect_true(all(c("catch", "index", "N", "F", "M", "Z", "S_total") %in% names(sims)))
 
   # Label column present and correct
-  expect_true("sim" %in% names(sims$ssb))
-  expect_equal(sort(unique(sims$ssb$sim)), 1:2)
+  expect_true("sim" %in% names(sims$S_total))
+  expect_equal(sort(unique(sims$S_total$sim)), 1:2)
 
   # Population estimates are finite (not all NA)
-  expect_true(any(is.finite(sims$ssb$est)))
+  expect_true(any(is.finite(sims$S_total$est)))
   expect_true(any(is.finite(sims$F$est)))
 })
 
@@ -62,7 +62,7 @@ test_that("sim_tam: n controls the number of stacked simulations", {
     progress = FALSE, seed = 1
   )
   expect_equal(sort(unique(sims5$catch$sim)), 1:5)
-  expect_equal(sort(unique(sims5$ssb$sim)), 1:5)
+  expect_equal(sort(unique(sims5$S_total$sim)), 1:5)
 })
 
 test_that("sim_tam works when projecting (is_proj propagated)", {
@@ -107,7 +107,7 @@ test_that("sim_tam: seed makes results deterministic for a given mode", {
   # identical structure and values
   expect_identical(sims_a1$catch$obs, sims_a2$catch$obs)
   expect_identical(sims_a1$index$obs, sims_a2$index$obs)
-  expect_identical(sims_a1$ssb$est, sims_a2$ssb$est)
+  expect_identical(sims_a1$S_total$est, sims_a2$S_total$est)
 
   # projections with parameter uncertainty + new REs, same seed => same results
   sims_b1 <- sim_tam(
@@ -127,7 +127,7 @@ test_that("sim_tam: seed makes results deterministic for a given mode", {
 
   expect_identical(sims_b1$catch$obs, sims_b2$catch$obs)
   expect_identical(sims_b1$index$obs, sims_b2$index$obs)
-  expect_identical(sims_b1$ssb$est, sims_b2$ssb$est)
+  expect_identical(sims_b1$S_total$est, sims_b2$S_total$est)
 })
 
 test_that("sim_tam: joint + keep behaves (posterior predictive)", {
@@ -138,9 +138,9 @@ test_that("sim_tam: joint + keep behaves (posterior predictive)", {
     redraw_random = FALSE, # keep sampled (u,θ), simulate obs only
     progress = FALSE, seed = 7
   )
-  expect_true(all(c("catch", "index", "ssb") %in% names(sims)))
-  expect_true("sim" %in% names(sims$ssb))
-  expect_equal(sort(unique(sims$ssb$sim)), 1:2)
+  expect_true(all(c("catch", "index", "S_total") %in% names(sims)))
+  expect_true("sim" %in% names(sims$S_total))
+  expect_equal(sort(unique(sims$S_total$sim)), 1:2)
   # sanity: obs should be finite
   expect_true(all(is.finite(sims$catch$obs[!is.na(sims$catch$obs)])))
   expect_true(all(is.finite(sims$index$obs[!is.na(sims$index$obs)])))

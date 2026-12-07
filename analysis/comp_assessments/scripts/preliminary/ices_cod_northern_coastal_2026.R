@@ -70,7 +70,7 @@ comparison_definitions <- list(
     definition = "Biomass across the common modeled ages 3-10, using source stock weights.",
     reason = "Age 2 is excluded to align tinyAM recruitment with the official age-3 recruitment; age 10 is a terminal plus group."
   ),
-  biomass_at_age = list(
+  B = list(
     status = "matched",
     definition = "Annual biomass at age from official numbers-at-age and stock weight; age 10 is the 10+ group.",
     reason = "Derived point estimate; age-specific N uncertainty is unavailable."

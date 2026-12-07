@@ -13,7 +13,8 @@ tidy_pop(fit, interval = 0.95)
 }
 \value{
 A named list containing the elements returned by \code{\link[=tidy_sdrep]{tidy_sdrep()}} and
-\code{\link[=tidy_rep]{tidy_rep()}} (names preserved).
+\code{\link[=tidy_rep]{tidy_rep()}}. Annual \code{N_total}, \code{B_total}, \code{S_total}, and \code{R} are
+available as \code{abundance}, \code{biomass}, \code{ssb}, and \code{recruitment}.
 }
 \description{
 Combines population time series with uncertainty from \code{\link[=tidy_sdrep]{tidy_sdrep()}} and

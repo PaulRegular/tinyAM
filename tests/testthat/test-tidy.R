@@ -147,9 +147,8 @@ test_that("tidy_rep tidies matrices and vectors, and adds is_proj", {
   expect_type(tr, "list")
   expect_true(length(tr) > 0)
 
-  # Should include known report matrices and at least one vector (e.g., ssb)
-  expect_true(all(c("N", "M", "mu_M", "F", "mu_F", "Z", "ssb_mat") %in% names(tr)))
-  expect_true("ssb" %in% names(tr))
+  expect_true(all(c("N", "B", "S", "M", "mu_M", "F", "mu_F", "Z",
+    "selectivity", "N_total", "B_total", "S_total", "R") %in% names(tr)))
 
   # Matrices → data frames with (year, age, est, is_proj)
   expect_s3_class(tr$N, "data.frame")
@@ -157,13 +156,13 @@ test_that("tidy_rep tidies matrices and vectors, and adds is_proj", {
   expect_equal(nrow(tr$N), length(fit$rep$N)) # row count equals matrix length
 
   # Vectors (length = #years) → data frames with (year, est, is_proj)
-  expect_s3_class(tr$ssb, "data.frame")
-  expect_true(all(c("year", "est", "is_proj") %in% names(tr$ssb)))
-  expect_false("age" %in% names(tr$ssb))
-  expect_equal(nrow(tr$ssb), length(fit$dat$years))
+  expect_s3_class(tr$S_total, "data.frame")
+  expect_true(all(c("year", "est", "is_proj") %in% names(tr$S_total)))
+  expect_false("age" %in% names(tr$S_total))
+  expect_equal(nrow(tr$S_total), length(fit$dat$years))
 
   # is_proj should match the year-level is_proj from the fit
-  expect_identical(tr$ssb$is_proj, fit$dat$is_proj)
+  expect_identical(tr$S_total$is_proj, fit$dat$is_proj)
   expect_true(all(tr$N$is_proj == (tr$N$year %in% fit$dat$years[fit$dat$is_proj])))
 })
 
@@ -174,16 +173,16 @@ test_that("tidy_rep accepts list inputs with dat/rep members", {
       is_proj = fit$dat$is_proj
     ),
     rep = list(
-      ssb = fit$rep$ssb,
+      S_total = fit$rep$S_total,
       N = fit$rep$N
     )
   )
 
   tr <- tidy_rep(minimal)
 
-  expect_s3_class(tr$ssb, "data.frame")
-  expect_equal(tr$ssb$est, unname(fit$rep$ssb))
-  expect_identical(tr$ssb$is_proj, fit$dat$is_proj)
+  expect_s3_class(tr$S_total, "data.frame")
+  expect_equal(tr$S_total$est, unname(fit$rep$S_total))
+  expect_identical(tr$S_total$is_proj, fit$dat$is_proj)
 
   expect_s3_class(tr$N, "data.frame")
   expect_true(all(c("year", "age", "est", "is_proj") %in% names(tr$N)))
@@ -208,7 +207,7 @@ test_that("tidy_rep validates list structure and metadata", {
         years = fit$dat$years,
         is_proj = fit$dat$is_proj[-1]
       ),
-      rep = list(ssb = fit$rep$ssb)
+      rep = list(S_total = fit$rep$S_total)
     )),
     "must align",
     class = "rlang_error"
@@ -220,7 +219,7 @@ test_that("tidy_rep validates list structure and metadata", {
 
 test_that("tidy_sdrep extracts, transforms, and renames series", {
   trends <- tidy_sdrep(fit, interval = 0.95)
-  expect_true(all(c("ssb", "recruitment", "abundance") %in% names(trends)))
+  expect_true(all(c("S_total", "R", "N_total", "B_total") %in% names(trends)))
   population <- vals[setdiff(names(vals), c("q_link_prediction", "eta_q_increments"))]
   population <- population[!startsWith(names(population), "rec_")]
   expect_false(any(startsWith(names(trends), "rec_")))
@@ -232,14 +231,14 @@ test_that("tidy_sdrep extracts, transforms, and renames series", {
   # Check one series numerically
   z <- qnorm(0.975)
   d <- data.frame(
-    est = exp(vals$log_ssb),
-    lwr = exp(vals$log_ssb - z * sds$log_ssb),
-    upr = exp(vals$log_ssb + z * sds$log_ssb)
+    est = exp(vals$log_S_total),
+    lwr = exp(vals$log_S_total - z * sds$log_S_total),
+    upr = exp(vals$log_S_total + z * sds$log_S_total)
   )
-  expect_equal(trends$ssb$year, fit$dat$years)
-  expect_equal(trends$ssb$est, d$est)
-  expect_equal(trends$ssb$lwr, d$lwr)
-  expect_equal(trends$ssb$upr, d$upr)
+  expect_equal(trends$S_total$year, fit$dat$years)
+  expect_equal(trends$S_total$est, d$est)
+  expect_equal(trends$S_total$lwr, d$lwr)
+  expect_equal(trends$S_total$upr, d$upr)
 })
 
 
@@ -249,7 +248,9 @@ test_that("tidy_pop concatenates tidy_sdrep and tidy_rep without duplicates", {
   out <- tidy_pop(fit)
 
   # Should include key names from rep and sdrep outputs
-  expect_true(all(c("ssb", "N", "M", "mu_M", "F", "mu_F", "Z", "ssb_mat") %in% names(out)))
+  expect_true(all(c("abundance", "biomass", "ssb", "recruitment",
+    "N", "B", "S", "M", "mu_M", "F", "mu_F", "Z") %in% names(out)))
+  expect_false(any(c("N_total", "B_total", "S_total", "R") %in% names(out)))
   expect_s3_class(out$N, "data.frame")
   expect_true(all(c("year", "age", "est") %in% names(out$N)))
 
@@ -631,4 +632,37 @@ test_that("tidy_tam accepts a tam_ref without an optimizer", {
   )
     expect_equal(tabs$pop$ssb$se[tabs$pop$ssb$model == "tinyAM"],
       tidy_pop(fit_2024)$ssb$se)
+})
+
+test_that("covariate displays retain native units, unsampled years and forecast states", {
+  data <- cod_obs
+  data$pop_covariates$temp <- data$pop_covariates$year - 1990
+  data$pop_covariates$temp_sd <- 2
+  dat <- prepare_tam(data, years = 1986:1995, ages = 2:6,
+    covariate_settings = list(capelin = list(process = "rw", process_scale = "log"),
+      temp = list(process = "iid")),
+    proj_settings = list(n_proj = 1))
+  par <- make_par(dat)
+  obj <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, silent = TRUE)
+  fit <- structure(list(dat = dat, rep = obj$report()), class = "tam_fit")
+  tabs <- tidy_covariates(fit)
+  d <- subset(tabs, covariate == "capelin")
+  identity <- subset(tabs, covariate == "temp")
+  z <- stats::qnorm(.975)
+  expect_equal(identity$obs_lwr, identity$obs - z * identity$obs_sd)
+  expect_equal(identity$obs_upr, identity$obs + z * identity$obs_sd)
+  expect_equal(d$obs_lwr, d$obs * exp(-z * d$obs_sd / d$obs))
+  expect_equal(d$obs_upr, d$obs * exp(z * d$obs_sd / d$obs))
+  expect_equal(d$year, dat$years)
+  expect_equal(d$est, unname(exp(fit$rep$covariate_state[, "capelin"])))
+  expect_equal(d$measurement_residual, (log(d$obs) - log(d$est)) / dat$covariates$capelin$se)
+  expect_true(all(is.na(d$lwr)))
+  expect_true(is.na(tail(d$obs, 1)))
+  expect_false("covariate_state" %in% names(tidy_rep(fit)))
+  expect_error(residuals(fit, type = "osa"), "covariate and fish observations")
+  trace <- plotly::plotly_build(plot_covariate(d, "capelin"))$x$data
+  expect_equal(vapply(trace, `[[`, character(1), "name"), c("Fitted trajectory", "Observed"))
+  obs <- d[is.finite(d$obs), ]
+  expect_equal(as.numeric(trace[[2L]]$error_y$array), obs$obs_upr - obs$obs)
+  expect_equal(as.numeric(trace[[2L]]$error_y$arrayminus), obs$obs - obs$obs_lwr)
 })

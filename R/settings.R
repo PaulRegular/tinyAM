@@ -1,7 +1,7 @@
 # Settings are merged by entry name; formulas and vectors remain whole values.
 .settings_names <- c(
   "N_settings", "R_settings", "F_settings", "M_settings",
-  "catch_settings", "index_settings", "proj_settings"
+  "catch_settings", "index_settings", "proj_settings", "covariate_settings"
 )
 
 .settings_defaults <- function(name) {
@@ -12,6 +12,27 @@
 }
 
 .merge_settings <- function(base, changes, name) {
+  if (name == "covariate_settings") {
+    if (is.null(changes)) return(list())
+    if (!is.list(changes) || (length(changes) && (is.null(names(changes)) ||
+        anyNA(names(changes)) || any(!nzchar(names(changes))) || anyDuplicated(names(changes))))) {
+      cli::cli_abort("Entries in covariate_settings must have unique, nonempty names.")
+    }
+    for (key in names(changes)) {
+      value <- changes[[key]]
+      if (!is.null(value) && (!is.list(value) || is.null(names(value)) || anyNA(names(value)) ||
+          any(!nzchar(names(value))) || anyDuplicated(names(value)))) {
+        cli::cli_abort("Covariate {.val {key}} settings must be a named list.")
+      }
+      if (is.null(value)) base[[key]] <- NULL else {
+        entry <- base[[key]]
+        if (is.null(entry)) entry <- list()
+        entry[names(value)] <- value
+        base[[key]] <- entry
+      }
+    }
+    return(base)
+  }
   if (name == "proj_settings" && is.null(changes)) {
     return(NULL)
   }

@@ -24,8 +24,8 @@ annual <- function(value, unit) data.frame(year = years, est = value, unit = uni
 report <- summary(s$sdrep, "report")
 pop <- list(N = at_age(N, "thousand fish", t(s$plsd$logN)),
   F = at_age(F, "per year", Fse), M = at_age(M, "per year"), Z = at_age(Z, "per year"),
-  biomass_mat = at_age(N * W, "tonnes"),
-  ssb_mat = at_age(N * W * s$data$propMat * exp(-as.vector(s$data$propF) * Z), "tonnes"),
+  B = at_age(N * W, "tonnes"),
+  S = at_age(N * W * s$data$propMat * exp(-as.vector(s$data$propF) * Z), "tonnes"),
   abundance = annual(rowSums(N), "thousand fish"))
 for (metric in c("ssb", "biomass", "recruitment", "total_yield_pred")) {
   name <- c(ssb = "logssb", biomass = "logtsb", recruitment = "logR", total_yield_pred = "logCatch")[[metric]]

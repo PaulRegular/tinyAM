@@ -821,8 +821,8 @@ template_fit <- list(
     ages = template_ages, is_proj = rep(FALSE, 3)
   ),
   obj = list(fn = function(x) x), opt = list(par = 1), rep = list(
-    ssb = setNames(rep(NA_real_, 3), template_years),
-    recruitment = setNames(rep(NA_real_, 3), template_years),
+    S_total = setNames(rep(NA_real_, 3), template_years),
+    R = setNames(rep(NA_real_, 3), template_years),
     N = matrix(NA_real_, 3, 2,
       dimnames = list(year = template_years, age = template_ages)
     ),
@@ -902,7 +902,7 @@ expect_equal(all(is.na(template_reference$pop$N$est[
   !(template_reference$pop$N$year == 2000 & template_reference$pop$N$age == 1)
 ])), TRUE)
 expect_equal(template_reference$pop$M$est, rep(0.2, 6))
-expect_equal(all(is.na(template_reference$rep$ssb)), TRUE)
+expect_equal(all(is.na(template_reference$rep$S_total)), TRUE)
 expect_equal(attr(template_reference, "native_pop")$ssb$est, 900)
 expect_equal(template_reference$rep$N["2000", "1"], .1)
 expect_equal(template_reference$rep$N["2001", "1"], NA_real_)

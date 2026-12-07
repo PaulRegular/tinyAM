@@ -28,12 +28,12 @@ sims$index |>
   plotly::toWebGL() |>
   layout(yaxis = list(type = "log"))
 
-sims$abundance |>
+sims$N_total |>
   group_by(sim) |>
   plot_ly(x = ~year, y = ~est) |>
   add_lines(line = list(width = 0.5), alpha = 0.1)
 
-sims$ssb |>
+sims$S_total |>
   group_by(sim) |>
   plot_ly(x = ~year, y = ~est) |>
   add_lines(line = list(width = 0.5), alpha = 0.5)

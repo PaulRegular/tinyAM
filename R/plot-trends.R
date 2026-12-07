@@ -210,19 +210,22 @@ plot_trend <- function(
     }
   }
 
-  limits <- range(c(0, limits))
-  padding <- max(diff(limits), abs(limits), 1e-8) * .05
-  limits <- c(if (limits[1] < 0) limits[1] - padding else 0, limits[2] + padding)
   p <- if (single_x) plotly::add_markers(p, data = data, y = y) else plotly::add_lines(p, data = data, y = y)
   p <- p |> plotly::layout(
       title = title,
       xaxis = list(title = xlab),
-      yaxis = list(title = ylab, range = limits),
+      yaxis = list(title = ylab, range = .trend_range(limits)),
       shapes = shapes
     )
 
   if (add_buttons) p <- add_plot_buttons(p)
   p
+}
+
+.trend_range <- function(values) {
+  limits <- range(c(0, values[is.finite(values)]))
+  padding <- max(diff(limits), abs(limits), 1e-8) * .05
+  c(if (limits[1] < 0) limits[1] - padding else 0, limits[2] + padding)
 }
 
 #' @name plot_tam
@@ -292,13 +295,7 @@ plot_obs_pred <- function(
   buttons <- if (add_buttons) .log_linear_buttons else NULL
 
   p |>
-    add_markers(
-      y = ~obs,
-      color = ~ I("grey40"),
-      name = "Observed",
-      showlegend = FALSE,
-      opacity = 0.5
-    ) |>
+    .add_observed_points(y = ~obs, showlegend = FALSE) |>
     add_lines(y = ~pred) |>
     layout(
       title = title,

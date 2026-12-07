@@ -3,6 +3,8 @@
 \name{get_population}
 \alias{get_population}
 \alias{get_ssb}
+\alias{get_abundance}
+\alias{get_biomass}
 \alias{get_recruitment}
 \alias{get_fbar}
 \alias{get_mbar}
@@ -11,6 +13,10 @@
 \title{Extract common population estimates}
 \usage{
 get_ssb(..., model_list = NULL, interval = 0.95)
+
+get_abundance(..., model_list = NULL, interval = 0.95)
+
+get_biomass(..., model_list = NULL, interval = 0.95)
 
 get_recruitment(..., model_list = NULL, interval = 0.95)
 
@@ -39,12 +45,16 @@ A data frame retaining available keys, \code{est}, confidence limits,
 timing, is retained. Annual summaries have \code{year}; surfaces also have \code{age}.
 }
 \description{
-Return a ready-to-plot table of spawning biomass, recruitment or mortality,
+Return a ready-to-plot table of abundance, biomass, recruitment or mortality,
 without navigating the nested tidy output. These functions select the same
 estimates, uncertainty and units used in \code{\link[=tidy_tam]{tidy_tam()}} and the dashboard.
 }
 \details{
-\code{get_ssb()} and \code{get_recruitment()} return annual estimates. \code{get_fbar()}
+\code{get_abundance()} returns annual total numbers of fish across the modeled
+ages. \code{get_biomass()} returns annual total stock biomass at the start of
+each year. \code{get_ssb()} returns annual spawning stock biomass at the
+specified spawning time. \code{get_recruitment()} returns annual recruitment.
+\code{get_fbar()}
 and \code{get_mbar()} return the model's abundance-weighted means over the ages
 chosen by \code{F_settings$mean_ages} and \code{M_settings$mean_ages}, respectively.
 \code{get_f()} and \code{get_m()} return year-by-age surfaces; F is total fishing
@@ -63,6 +73,8 @@ objects are not modified.
 \examples{
 \dontrun{
 get_ssb(fit)
+get_abundance(fit)
+get_biomass(fit)
 get_recruitment(fit, interval = 0.8)
 get_fbar(Base = fit, Alternative = other_fit)
 get_f(model_list = list(Base = fit, Alternative = other_fit))

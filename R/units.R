@@ -86,9 +86,9 @@
   if (metric %in% c("yield_by_fleet", "yield_pred_by_fleet")) return(units$mass)
   if (metric %in% c("W", "W_catch")) return(units$weight)
   if (metric == "P") return("proportion")
-  if (metric == "S") return("dimensionless")
-  if (metric %in% c("N", "N_plus", "abundance", "recruitment", "total_catch", "total_catch_pred", "n0")) return(units$numbers)
-  if (metric %in% c("biomass", "biomass_mat", "ssb", "ssb_mat", "total_yield", "total_yield_pred")) return(units$mass)
+  if (metric == "selectivity") return("dimensionless")
+  if (metric %in% c("N", "N_plus", "N_total", "R", "total_catch", "total_catch_pred", "n0")) return(units$numbers)
+  if (metric %in% c("B", "B_total", "S", "S_total", "total_yield", "total_yield_pred")) return(units$mass)
   if (metric %in% c("F", "M", "Z", "mu_F", "mu_M", "F_bar", "M_bar", "F_full")) return("per year")
   NA_character_
 }

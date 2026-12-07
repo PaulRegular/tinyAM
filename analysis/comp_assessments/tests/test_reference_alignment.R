@@ -27,7 +27,7 @@ fit <- list(
   pop = list(N = model_grid, recruitment = annual),
   rep = list(
     N = matrix(NA_real_, 3, 2, dimnames = list(year = years, age = ages)),
-    recruitment = setNames(rep(NA_real_, 3), years)
+    R = setNames(rep(NA_real_, 3), years)
   ),
   obs_pred = list(), fixed_par = data.frame(par = "fixture", est = 1), random_par = list()
 )
@@ -41,7 +41,7 @@ stopifnot(
   all(ref$pop$recruitment$est == expected),
   all(ref$pop$recruitment$unit == "thousand fish"),
   all(ref$pop$recruitment$se == 2),
-  all(ref$rep$recruitment == expected),
+  all(ref$rep$R == expected),
   all(attr(ref, "native_pop")$recruitment$est == 999),
   all(attr(ref, "native_pop")$recruitment$age == 0),
   all(grepl("same calendar year", ref$pop$recruitment$notes)),

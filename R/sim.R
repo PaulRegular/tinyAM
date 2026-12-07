@@ -96,6 +96,9 @@
         "log_obs_positive_mean", "observation_Q", "tweedie_power")]
     }
     sims <- list(log_obs = .draw_log_observations(dat, par, rep$log_pred, rep$sd_obs, predictions))
+    if (length(dat$covariates)) {
+      sims$covariate_obs <- .draw_covariate_observations(rep$covariate_state, dat)
+    }
   }
 
   # Rebuild report with simulated obs (+ maybe simulated RE)
@@ -123,6 +126,27 @@
   obs$index$obs <- if (is.null(split_obs$index)) rep(NA_real_, nrow(obs$index)) else split_obs$index
 
   # Return a flat list of data.frames
+  if (length(dat$covariates)) {
+    annual <- lapply(names(dat$covariates), function(name) {
+      spec <- dat$covariates[[name]]
+      x <- rep$covariate_state[, name]
+      measurement <- sims$covariate_obs[, name]
+      data.frame(year = dat$years, covariate = name, obs = as.numeric(measurement),
+        obs_sd = if (spec$process_scale == "log") as.numeric(measurement * spec$se) else spec$obs_sd,
+        state = if (spec$process_scale == "log") exp(as.numeric(x)) else as.numeric(x),
+        is_proj = dat$is_proj)
+    })
+    pop$covariates <- do.call(rbind, annual)
+    for (name in names(dat$covariates)) {
+      source <- dat$covariates[[name]]$source
+      if (!source %in% names(obs)) obs[[source]] <- dat$obs[[source]]
+      years <- obs[[source]]$year
+      rows <- pop$covariates$covariate == name
+      annual <- pop$covariates[rows, ]
+      obs[[source]][[name]] <- annual$obs[match(years, annual$year)]
+      obs[[source]][[paste0(name, "_sd")]] <- annual$obs_sd[match(years, annual$year)]
+    }
+  }
   c(obs, pop)
 }
 
@@ -143,6 +167,12 @@
 #' projection years. Missing observations are not estimated as extra parameters.
 #' Observation draws preserve fitted age correlations within each fleet-year
 #' or survey-year when enabled.
+#' For declared latent covariates, the returned `covariates` table contains one
+#' state and one possible measurement per year and covariate on its native scale.
+#' The corresponding source table also carries the simulated measurement and
+#' its SD, repeated across that year's rows for use in a refit.
+#' Missing years retain a state. A process redraw uses one trajectory for every
+#' population or survey formula that refers to that covariate.
 #'
 #' For [mono()] effects, negative `dq` or `dmu_f` values from Gaussian parameter draws
 #' are clipped to zero before generating predictions or observations. This
@@ -195,8 +225,9 @@
 #' @param seed Seed passed to [furrr::furrr_options()] for reproducibility.
 #'
 #' @return
-#' A **named list of data frames** (e.g., `catch`, `index`, `N`, `F`, `M`, `Z`, `ssb`, …),
-#' each stacked across `n` simulations with a `sim` column.
+#' A **named list of data frames**, each stacked across `n` simulations with a
+#' `sim` column. Population tables use model report names, including `N`,
+#' `B` and `S` at age and `N_total`, `B_total` and `S_total` by year.
 #'
 #' @example inst/examples/example_fit_default.R
 #' @examples
@@ -207,11 +238,11 @@
 #'
 #'   # Draw fixed-effects uncertainty and redraw random process fields
 #'   sims1 <- sim_tam(fit, n = 10, par_uncertainty = "fixed", redraw_random = TRUE)
-#'   plot_trend(sims1$ssb, split = ~sim, line = list(width = 0.5))
+#'   plot_trend(sims1$S_total, split = ~sim, line = list(width = 0.5))
 #'
 #'   # Joint draw of random and fixed effects, keep random effects, simulate obs only
 #'   sims2 <- sim_tam(fit, n = 10, par_uncertainty = "joint", redraw_random = FALSE)
-#'   plot_trend(sims2$ssb, split = ~sim, line = list(width = 0.5))
+#'   plot_trend(sims2$S_total, split = ~sim, line = list(width = 0.5))
 #'
 #'   # Conditional/fast: point estimates, obs only
 #'   sims3 <- sim_tam(fit, n = 10, par_uncertainty = "none", redraw_random = FALSE)

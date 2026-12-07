@@ -17,14 +17,20 @@ function widget(width, feedback, options = {}) {
   const svg = element(), graph = element(); graph.width = width;
   graph.attributes['data-feedback'] = String(feedback);
   const inputNames = options.inputs || ['survey', 'fishing'];
+  const extraNodes = options.extraNodes || [];
+  const links = (options.links || []).map(([from, to]) => ({
+    getAttribute: key => key === 'data-from' ? from : to
+  }));
   const origin = options.fractional ? {left: 73.8125, top: 15.46875} : {left: 0, top: 0};
-  const margin = options.fractional ? 28.1372 : 28, gap = options.fractional ? 24.3375 : 24;
+  const margin = options.fractional ? 28.1372 : 28;
+  const gap = options.gap || (options.fractional ? 24.3375 : 24);
   graph.layout = () => {
     const rows = graph.width >= 1000 ?
       [['initial', 'recruitment', 'population', 'survey'], ['fishing', 'natural', 'ssb', 'catch']] :
       graph.width >= 560 ? [['initial', 'recruitment'], ['fishing', 'natural'], ['population', 'ssb'], ['survey', 'catch']] :
       order.map(name => [name]);
     const result = {}, columns = rows[0].length;
+    for (let i = 0; i < extraNodes.length; i += columns) rows.push(extraNodes.slice(i, i + columns));
     const cellWidth = (graph.width - 2 * margin - (columns - 1) * gap) / columns;
     let top = margin;
     rows.forEach(row => {
@@ -44,13 +50,15 @@ function widget(width, feedback, options = {}) {
     return {left: p[0] + origin.left, right: p[0] + p[2] + origin.left,
       top: top + origin.top, bottom: top + height + origin.top, width: p[2], height};
   }
-  const nodes = order.map(name => ({getAttribute: () => name, getBoundingClientRect: () => bounds(name, false)}));
+  const nodes = order.concat(extraNodes).map(name => ({getAttribute: () => name, getBoundingClientRect: () => bounds(name, false)}));
   const inputs = inputNames.map(name => ({getAttribute: () => name, getBoundingClientRect: () => bounds(name, true)}));
   graph.getBoundingClientRect = () => ({...origin,
     width: root.visible && pane.style.display !== 'none' ? graph.width : 0,
     height: Math.max(...Object.values(graph.layout()).map(p => p[1] + p[3])) + margin});
   graph.querySelector = () => svg;
-  graph.querySelectorAll = query => query === '[data-component]' ? nodes : inputs;
+  graph.querySelectorAll = query => ({
+    '[data-component]': nodes, '[data-input-component]': inputs, '[data-from][data-to]': links
+  })[query] || [];
   root.querySelector = () => selector;
   root.querySelectorAll = query => query === '.tam-model-graph' ? [graph] : [pane, reference];
   const observers = {};
@@ -63,7 +71,7 @@ function widget(width, feedback, options = {}) {
   vm.runInNewContext(source, {window, document});
   function flush() { while (queue.length) queue.shift()(); }
   function validate() {
-    assert.equal(svg.children.length, 8 + inputNames.length + Number(feedback));
+    assert.equal(svg.children.length, 8 + inputNames.length + Number(feedback) + links.length);
     const obstacles = nodes.concat(inputs).map(node => {
       const r = node.getBoundingClientRect();
       return {left: r.left - origin.left, right: r.right - origin.left,
@@ -122,4 +130,13 @@ const fractional = widget(1100.675, true, {fractional: true,
   inputs: ['recruitment', 'population', 'fishing', 'natural', 'catch', 'survey']});
 fractional.graph.width = 760.287; fractional.observers.resize(); fractional.flush(); fractional.validate();
 fractional.graph.width = 430.391; fractional.observers.resize(); fractional.flush(); fractional.validate();
+const measured = widget(1150, false, {gap: 20, extraNodes: ['cov1'], inputs: ['cov1'],
+  links: [['cov1', 'natural'], ['population', 'natural']]});
+for (const edge of ['cov1-natural', 'population-natural']) {
+  assert(measured.svg.children.some(group => group.attributes['data-connection'] === edge));
+}
+for (const width of [800, 420]) {
+  measured.graph.width = width;
+  measured.observers.resize(); measured.flush(); measured.validate();
+}
 console.log('Responsive model structure controls passed');

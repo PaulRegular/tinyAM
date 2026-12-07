@@ -1,10 +1,30 @@
+# tinyAM 0.1.1.9002
+
+* Fit independently measured annual covariates with `covariate_settings`.
+  IID, random-walk and AR(1) trajectories can enter several model formulas.
+  Each declared trajectory retains its annual measurements in null models.
+* Inspect measured and estimated covariate trajectories with `tidy_covariates()`,
+  `plot_covariate()` and the dashboard's Covariates menu.
+* Model natural mortality or survey catchability as a function of abundance
+  or biomass at age (`N`, `B`) or across the whole stock (`N_total`, `B_total`).
+  Mortality uses January 1 values and catchability uses the survey date.
+  `density_dependent()` also accepts `abundance` and `biomass` for the stock totals.
+  Use `density_dependent(capelin / B_total)` for prey per unit of stock biomass.
+  Stock–recruit curves accept `S_total` and `ssb` for annual spawning stock biomass.
+* Raw population reports and simulations use `N`, `B`
+  and `S` for year-by-age quantities, `N_total`, `B_total`, `S_total` and `R`
+  for annual quantities, and `selectivity` for relative fishing selectivity.
+  Refit saved objects to use the new report names. Tidy annual summaries
+  retain the descriptive names. Use `get_abundance()`, `get_biomass()`,
+  `get_ssb()`, and `get_recruitment()` to extract annual estimates.
+
 # tinyAM 0.1.1.9001
 
-* **Breaking change:** Use `cor_str` to configure observation correlation in
+* Use `cor_str` in place of `cor_struct` to configure observation correlation in
   `catch_settings` and `index_settings`. Update model calls and refit saved
   models that use the previous setting name.
 
-* **Breaking change:** Use `R_settings` in place of `rec_settings` to configure
+* Use `R_settings` in place of `rec_settings` to configure
   recruitment, matching the model's notation. Update model calls and refit
   models saved with the old setting name.
 

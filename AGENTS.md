@@ -42,6 +42,12 @@ transparent, and consistent with existing package structure.
 - Define statistical jargon when it cannot reasonably be avoided.
 - Write examples to emphasize specifying, fitting, and interpreting assessment
   models rather than package internals.
+- Cite scientific papers and assessment reports in vignettes using linked
+  author–year text, e.g. `([Stock and Miller 2021](https://doi.org/10.1016/j.fishres.2021.105967))`.
+  Link to the DOI or the issuing agency's publication page. End each vignette
+  that cites studies with an alphabetical `## References` section. Give each
+  cited work's authors, year, title, journal or report series, and DOI or stable
+  link. Keep navigation links to dashboards and package help in the text.
   
 ## Errors and messages
 
@@ -72,6 +78,15 @@ transparent, and consistent with existing package structure.
 - Preserve the latent-state convention:
   `log_r`, `log_n`, `log_f`, and `log_m` are absolute latent log states.
 - Process deviations should be calculated explicitly as `eta_*`.
+- Use `N`, `B`, and `S` for year-by-age abundance, biomass, and spawning
+  biomass contributions. Years are rows and ages are columns. Their annual
+  sums are `N_total`, `B_total`, and `S_total`, and annual recruitment is
+  `R`. The manuscript puts year before age in subscripts. Use `selectivity`
+  for relative fishing selectivity.
+- At the tidy population boundary, use `abundance`, `biomass`, `ssb`, and
+  `recruitment` for the annual summaries. Resolve supported formula aliases
+  to model names before building model terms. External assessment measure
+  names belong to the source schema and map to this convention at import.
 - Expected/mean log surfaces should use `log_mu_*`.
 - Estimation and simulation must use the same mathematical model.
 - A new process option must update:
@@ -169,7 +184,10 @@ objects are especially likely to depend on parameter structure.
 - Use patch releases for fixes without intentional API or model changes;
   use minor releases for new capabilities or substantial pre-1.0 API changes.
 - Use a development suffix (e.g. `0.1.1.9000`) for unreleased work.
-- Maintain concise `NEWS.md` entries and identify breaking changes.
+- Maintain concise `NEWS.md` entries. Reserve **Breaking change** for changes
+  that require users upgrading from the last published release to take action.
+  For shared development builds, give brief upgrade instructions when users
+  need to update a model call or refit saved models.
 - The evaluation and fleet expansion targets a future `0.2.0`; do not tag,
   release, or merge a branch without the user's request.
 

@@ -180,8 +180,7 @@ plot_resid <- function(
   models <- split(counts, counts$model, drop = TRUE)
   observed <- unique(counts[is.finite(counts$obs), c("year", "obs", "n")])
   p <- plotly::plot_ly(height = height) |>
-    plotly::add_markers(x = observed$year, y = observed$obs, text = observed$n,
-      name = "Observed", color = I("grey40"), opacity = 0.5,
+    .add_observed_points(x = observed$year, y = observed$obs, text = observed$n,
       hovertemplate = paste0("Year: %{x}<br>Observed zeros: %{y}<br>Sampled cells: %{text}",
         "<extra>%{fullData.name}</extra>"))
   for (model in names(models)) {

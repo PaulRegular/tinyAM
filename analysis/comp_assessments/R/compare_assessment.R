@@ -233,7 +233,7 @@
                                          recruitment = 1e-3, N = 1e-3,
                                          F = 1, M = 1,
                                          abundance = 1e-3, biomass = 1e-3,
-                                         biomass_at_age = 1e-3,
+                                         B = 1e-3,
                                          F_bar = 1, M_bar = 1
                                        ),
                                        assumptions = NULL,
@@ -250,7 +250,7 @@
   for (name in names(fit$pop)) {
     if (name %in% c("N", "recruitment", "abundance")) {
       fit$pop[[name]] <- tinyAM:::.convert_report_units(fit$pop[[name]], "fish", "numbers")
-    } else if (name %in% c("biomass", "biomass_at_age", "biomass_mat", "ssb", "ssb_mat")) {
+    } else if (name %in% c("biomass", "B", "ssb", "S")) {
       fit$pop[[name]] <- tinyAM:::.convert_report_units(fit$pop[[name]], "kg", "mass")
     }
   }
@@ -259,7 +259,7 @@
     if (is.null(x$unit)) next
     convert <- if (name %in% c("N", "recruitment", "abundance")) {
       function(value, unit) value * .translation_number_multiplier(unit)
-    } else if (name %in% c("biomass", "biomass_at_age", "ssb", "ssb_mat")) {
+    } else if (name %in% c("biomass", "B", "ssb", "S")) {
       .translation_biomass_to_kg
     } else {
       NULL
@@ -273,13 +273,12 @@
   rows <- lapply(names(scales), function(metric) {
     source <- native[[metric]]
     tiny <- fit$pop[[metric]]
-    if (metric == "biomass_at_age" && is.null(tiny)) tiny <- fit$pop$biomass_mat
     unit <- .assessment_comparison_unit(metric, scales[[metric]])
     definition <- "Matching annual age-specific states"
     reason <- "No numerical output is available on the matching definition."
     status <- "unavailable"
     comparison_definition <- comparison_definitions[[metric]]
-    if (metric %in% c("N", "F", "M", "biomass_at_age", "ssb_mat") &&
+    if (metric %in% c("N", "F", "M", "B", "S") &&
       !is.null(source) && !is.null(tiny)) {
       group_aggregation <- if (metric %in% c("F", "M")) {
         "n_weighted_mean"
@@ -367,11 +366,12 @@
           }
         }
       } else {
-        age_metric <- if (metric == "biomass") "biomass_at_age" else "ssb_mat"
+        age_metric <- if (metric == "biomass") "B" else "S"
         source <- .assessment_age_summary(native[[age_metric]], ages,
           model_ages = fit$dat$ages
         )
-        definition <- paste("Sum of reported", age_metric, "over ages", paste(range(ages), collapse = "-"))
+        age_quantity <- if (metric == "biomass") "biomass at age" else "spawning biomass at age"
+        definition <- paste("Sum of reported", age_quantity, "over ages", paste(range(ages), collapse = "-"))
         start_of_year <- all(c(fit$dat$spawn_time, fit$dat$spawn_time_plus) == 0)
         if (is.null(source) && metric %in% c("biomass", "ssb") &&
           !is.null(native$N) && !is.null(fit$dat$W)) {
@@ -446,7 +446,7 @@
         reason <- "Native mortality mean lacks a recoverable matching age range and population weighting."
       }
     }
-    keys <- if (metric %in% c("N", "F", "M", "biomass_at_age", "ssb_mat")) c("year", "age") else "year"
+    keys <- if (metric %in% c("N", "F", "M", "B", "S")) c("year", "age") else "year"
     if (!is.null(source) && !is.null(tiny) &&
       all(c(keys, "est") %in% names(source)) && all(c(keys, "est") %in% names(tiny))) {
       source <- source[c(keys, "est")]

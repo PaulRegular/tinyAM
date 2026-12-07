@@ -24,18 +24,19 @@ abundance within its survey footprint.
 
 \code{sim_cod_truth} keeps generating quantities separate from the fitting data.
 \itemize{
-\item \code{population} gives abundance \code{N} (thousand fish), biomass \code{B} and \code{SSB}
+\item \code{population} gives abundance \code{N} (thousand fish), biomass \code{B} and spawning biomass \code{S}
 (tonnes), individual weight (kg), maturity, total mortality \code{Z}, total
 fishing mortality \code{F}, and realized and reference natural mortality
 (\code{M} and \code{M_reference}, per year), by year and age.
-\item \code{annual} gives total abundance, recruitment, biomass, SSB and yield in
-the same units.
+\item \code{annual} gives total abundance \code{N_total}, recruitment \code{R}, total biomass
+\code{B_total}, spawning stock biomass \code{S_total} and yield in the same units.
 \item \code{fleet} gives reference and realized catches (thousand fish) and F (per
 year), realized catch weights (kg) and yield (tonnes) by fleet, year and age.
 Empty catch cells use stock weight.
 \code{catch_biology} gives monitored catch weights and their support status.
-\item \code{surveys} gives selectivity, the regional availability fraction, and
-regional abundance, total abundance and expected index in thousand fish.
+\item \code{surveys} gives selectivity and the regional availability fraction, with
+regional abundance \code{N_region}, whole-area abundance \code{N} and expected index
+at age in thousand fish.
 \item \code{footprint} gives cell coordinates (km), depth (m), area (square km),
 strata and access for each fishery and survey. \code{selectivity} gives the
 generating curves by component and age.

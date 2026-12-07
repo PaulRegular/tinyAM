@@ -74,10 +74,10 @@ test_that("matrix plots handle constants, gaps, single cells and validation", {
                    c("Official", "tinyAM"))
 })
 
-test_that("pattern tables align source aliases and independent matrix units", {
+test_that("pattern tables use canonical age-specific names and independent matrix units", {
   tab <- data.frame(year = 2000:2001, age = 1, est = c(2, 3), unit = "thousand fish", se = .2)
-  pop <- list(N = tab, biomass_at_age = transform(tab, unit = "tonnes"),
-              ssb_mat = transform(tab, unit = "kt"), F = transform(tab, unit = "per year"))
+  pop <- list(N = tab, B = transform(tab, unit = "tonnes"),
+              S = transform(tab, unit = "kt"), F = transform(tab, unit = "per year"))
   source <- pop
   d <- tinyAM:::.tidy_patterns(pop, reference = TRUE)
   expect_identical(pop, source)
@@ -86,10 +86,10 @@ test_that("pattern tables align source aliases and independent matrix units", {
   expect_equal(d$mortality$est, c(2, 3))
   expect_false("se" %in% names(d$population))
   expect_null(tinyAM:::.tidy_patterns(list(N = tab), reference = TRUE)$mortality)
-  pop$ssb_mat$unit <- "unknown"
+  pop$S$unit <- "unknown"
   d <- tinyAM:::.tidy_patterns(pop, reference = TRUE)
   expect_true(all(is.na(d$population$est[d$population$metric == "SSB"])))
-  pop <- list(N = tab, biomass_mat = transform(tab, unit = "kg"), ssb_mat = transform(tab, unit = "kg"))
+  pop <- list(N = tab, B = transform(tab, unit = "kg"), S = transform(tab, unit = "kg"))
   d <- tinyAM:::.tidy_patterns(pop, ssb_definition = "Age/year-specific spawning times")
   expect_equal(d$population$est, rep(c(2, 3), 3))
   expect_equal(d$population$definition[d$population$metric == "SSB"],
@@ -103,11 +103,10 @@ test_that("tidy patterns retain model labels separately from aggregate scales", 
   reference$comparison_scales <- c(ssb = 1, N = 1000)
   reference$pop$N$unit <- "fish"
   reference$pop$N$est <- reference$pop$N$est * 1000
-  reference$pop$biomass_at_age <- reference$pop$biomass_mat
-  reference$pop$biomass_at_age$unit <- "kg"
-  reference$pop$biomass_at_age$est <- reference$pop$biomass_at_age$est * 1000
-  reference$pop$ssb_mat$unit <- "kg"
-  reference$pop$ssb_mat$est <- reference$pop$ssb_mat$est * 1000
+  reference$pop$B$unit <- "kg"
+  reference$pop$B$est <- reference$pop$B$est * 1000
+  reference$pop$S$unit <- "kg"
+  reference$pop$S$est <- reference$pop$S$est * 1000
   original <- list(Official = reference, tinyAM = fit)
   tabs <- tidy_tam(model_list = original, label_type = "factor")
   expect_setequal(as.character(tabs$patterns$population$model), names(original))

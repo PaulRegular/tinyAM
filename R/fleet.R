@@ -1,5 +1,5 @@
 # Catch rows are the explanatory grid for F, including unobserved catches.
-.check_f_plus_covariates <- function(obs, plus_age, settings, years = unique(obs$catch$year)) {
+.check_f_plus_covariates <- function(obs, plus_age, settings, years = unique(obs$catch$year), latent = character()) {
   mean <- settings$mu_form
   parts <- list()
   if (!is.null(mean) && .contains_scope(mean)) {
@@ -11,7 +11,7 @@
     if (inherits(settings$cor_form, "formula")) list(settings$cor_form) else settings$cor_form)
   parts <- c(parts,lapply(forms,function(x) list(formula=x,fleet=NULL)))
   for (part in parts) {
-    variables <- setdiff(.formula_input_variables(part$formula),c("year","age","fleet"))
+    variables <- setdiff(.formula_input_variables(part$formula),c("year","age","fleet", latent))
     if ("obs" %in% variables) cli::cli_abort("F formulas cannot use the catch response obs as a predictor.")
     variables <- intersect(variables,names(obs$catch))
     d <- obs$catch[obs$catch$age >= plus_age & obs$catch$year %in% years,,drop=FALSE]
