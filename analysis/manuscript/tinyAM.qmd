@@ -31,35 +31,35 @@ Here we introduce a tiny assessment model, `tinyAM`, an R package designed aroun
 
 ### Cohort survival ($N$) {#sec-cohort-survival}
 
-The standard cohort-survival equation lies at the core of `tinyAM`. Population abundance, $N$, is tracked by age, $a$, at the beginning of each year, $y$, and the instantaneous rate of total mortality, $Z_{y,a}$, determines the number of fish surviving to the following year. Survivors advance to the next age or accumulate in the terminal age group, $A$, commonly referred to as the plus group. Specifically,
+The standard cohort-survival equation lies at the core of `tinyAM`. Population abundance, $N$, is tracked by age, $a$, at the beginning of each year, $y$, and the instantaneous rate of total mortality, $Z_{a,y}$, determines the number of fish surviving to the following year. Survivors advance to the next age or accumulate in the terminal age group, $A$, commonly referred to as the plus group. Specifically,
 
 $$
-\widetilde{N}_{y+1,a} =
+\widetilde{N}_{a,y+1} =
 \begin{cases}
-N_{y,a-1}e^{-Z_{y,a-1}}, & a_R<a<A,\\[6pt]
-N_{y,A-1}e^{-Z_{y,A-1}}+N_{y,A}e^{-Z_{y,A}}, & a=A
+N_{a-1,y}e^{-Z_{a-1,y}}, & a_R<a<A,\\[6pt]
+N_{A-1,y}e^{-Z_{A-1,y}}+N_{A,y}e^{-Z_{A,y}}, & a=A
 \end{cases}
 $$ {#eq-cohort}
 
-for $y = y_0,\ldots,Y-1$, where $y_0$ and $Y$ are the first and final years in the model, respectively, $a_R$ is the age at recruitment (the youngest age in the model), and $\widetilde{N}_{y+1,a}$ is the predicted abundance. This equation describes transitions within the year-by-age matrix, with abundance along two margins specified separately: recruitment in each year ($R_y = N_{y,a_R}$ for $y = y_0,\ldots,Y$; @sec-recruitment) and initial abundance at older ages ($N_{y_0,a}$ for $a = a_R+1,\ldots,A$; @sec-initial-abundance). Total mortality is the sum of fishing mortality (@sec-fishing-mortality) and natural mortality (@sec-natural-mortality): $Z_{y,a}=F_{y,a}+M_{y,a}$.
+for $y = y_0,\ldots,Y-1$, where $y_0$ and $Y$ are the first and final years in the model, respectively, $a_R$ is the age at recruitment (the youngest age in the model), and $\widetilde{N}_{a,y+1}$ is the predicted abundance. This equation describes transitions across ages and years, with abundance along two margins specified separately: recruitment in each year ($R_y = N_{a_R,y}$ for $y = y_0,\ldots,Y$; @sec-recruitment) and initial abundance at older ages ($N_{a,y_0}$ for $a = a_R+1,\ldots,A$; @sec-initial-abundance). Total mortality is the sum of fishing mortality (@sec-fishing-mortality) and natural mortality (@sec-natural-mortality): $Z_{a,y}=F_{a,y}+M_{a,y}$.
 
 To account for apparent gains or losses in cohort abundance not explained by fishing or natural mortality, the cohort prediction can be extended to include covariate effects and stochastic deviations,
 
 $$
-\log(N_{y,a}) =
-\log(\widetilde{N}_{y,a}) +
-\mathbf{X}_{N,y,a}^\top\boldsymbol{\beta}_N +
-\eta_{N,y,a},
+\log(N_{a,y}) =
+\log(\widetilde{N}_{a,y}) +
+\mathbf{X}_{N,a,y}^\top\boldsymbol{\beta}_N +
+\eta_{N,a,y},
 $$ {#eq-cohort-covariates}
 
-for $a = a_R+1,\ldots,A$ and $y = y_0+1,\ldots,Y$, where $\widetilde{N}_{y,a}$ is the abundance predicted by @eq-cohort. Throughout the model equations, $\mathbf{X}$ denotes a vector of predictor values, $\boldsymbol{\beta}$ a vector of estimated regression coefficients, and $\eta$ a process deviation on the log scale (@sec-process-variation), with subscripts identifying the associated model component and applicable dimensions. Covariate effects and process deviations are optional where supported.
+for $a = a_R+1,\ldots,A$ and $y = y_0+1,\ldots,Y$, where $\widetilde{N}_{a,y}$ is the abundance predicted by @eq-cohort. Throughout the model equations, $\mathbf{X}$ denotes a vector of predictor values, $\boldsymbol{\beta}$ a vector of estimated regression coefficients, and $\eta$ a process deviation on the log scale (@sec-process-variation), with subscripts identifying the associated model component and applicable dimensions. Covariate effects and process deviations are optional where supported.
 
 ### Initial abundance {#sec-initial-abundance}
 
 Initial abundance at older ages can be specified assuming exponential decay from recruitment in the first year,
 
 $$
-N_{y_0,a} = N_{y_0,a-1}e^{-Z_{y_0,a-1}},
+N_{a,y_0} = N_{a-1,y_0}e^{-Z_{a-1,y_0}},
 \qquad a = a_R+1,\ldots,A.
 $$ {#eq-initial-exp}
 
@@ -68,45 +68,45 @@ Alternatively, initial abundances can be estimated as unconstrained parameters, 
 
 ### Abundance, biomass and spawning stock biomass {#sec-biomass}
 
-Beginning-of-year abundance, $N_y$, sums the number of fish across modeled ages. Biomass at age, $B_{y,a}$, is the number of fish multiplied by their stock weight, $W_{y,a}$. Total biomass, $B_y$, sums these contributions,
+Beginning-of-year abundance, $N_y$, sums the number of fish across modeled ages. Biomass at age, $B_{a,y}$, is the number of fish multiplied by their stock weight, $W_{a,y}$. Total biomass, $B_y$, sums these contributions,
 
 $$
 \begin{aligned}
-N_y &= \sum_{a=a_R}^{A}N_{y,a},\\
-B_{y,a} &= N_{y,a}W_{y,a}, \qquad
-B_y = \sum_{a=a_R}^{A}B_{y,a}.
+N_y &= \sum_{a=a_R}^{A}N_{a,y},\\
+B_{a,y} &= N_{a,y}W_{a,y}, \qquad
+B_y = \sum_{a=a_R}^{A}B_{a,y}.
 \end{aligned}
 $$ {#eq-biomass}
 
 Spawning stock biomass, $S_y$, sums each age's contribution at spawning time,
 
 $$
-S_{y,a} = B_{y,a}P_{y,a}e^{-\tau_{y,a}Z_{y,a}}, \qquad
-S_y = \sum_{a=a_R}^{A}S_{y,a},
+S_{a,y} = B_{a,y}P_{a,y}e^{-\tau_{a,y}Z_{a,y}}, \qquad
+S_y = \sum_{a=a_R}^{A}S_{a,y},
 $$ {#eq-ssb}
 
-where $P_{y,a}$ is the proportion mature and $\tau_{y,a}$ is the fraction of the year elapsed at spawning. By default, $\tau_{y,a}=0$ and spawning stock biomass corresponds to mature biomass at the beginning of the year.
+where $P_{a,y}$ is the proportion mature and $\tau_{a,y}$ is the fraction of the year elapsed at spawning. By default, $\tau_{a,y}=0$ and spawning stock biomass corresponds to mature biomass at the beginning of the year.
 
-The model reports `N`, `B` and `S` for the age-specific quantities and `N_total`, `B_total` and `S_total` for their annual sums. Tidy summaries call the annual series `abundance`, `biomass` and `ssb`.
+The model reports `N`, `B` and `S` for the age-specific quantities and `N_total`, `B_total` and `S_total` for their annual sums. The reported matrices store years in rows and ages in columns. Tidy summaries call the annual series `abundance`, `biomass` and `ssb`.
 
 When biological inputs extend beyond the modelled plus group, $A$, the abundance within that group is partitioned across the retained biological ages using cohort survival. Effective weight and maturity for the plus group are then calculated as
 
 $$
 \begin{aligned}
-W_{y,A} &=
-\frac{\sum_{a=A}^{A_{\max}} N_{y,a}^{+}W_{y,a}^{+}}
-{N_{y,A}},\\[8pt]
-P_{y,A} &=
-\frac{\sum_{a=A}^{A_{\max}} N_{y,a}^{+}W_{y,a}^{+}P_{y,a}^{+}}
-{\sum_{a=A}^{A_{\max}} N_{y,a}^{+}W_{y,a}^{+}},
+W_{A,y} &=
+\frac{\sum_{a=A}^{A_{\max}} N_{a,y}^{+}W_{a,y}^{+}}
+{N_{A,y}},\\[8pt]
+P_{A,y} &=
+\frac{\sum_{a=A}^{A_{\max}} N_{a,y}^{+}W_{a,y}^{+}P_{a,y}^{+}}
+{\sum_{a=A}^{A_{\max}} N_{a,y}^{+}W_{a,y}^{+}},
 \end{aligned}
 $$ {#eq-plus-group-biology}
 
-where $N_{y,a}^{+}$ is the internally reconstructed abundance at biological age $a$, $W_{y,a}^{+}$ and $P_{y,a}^{+}$ are the supplied weight and proportion mature at that age, $A_{\max}$ is the oldest supplied biological age, and $N_{y,A}=\sum_{a=A}^{A_{\max}}N_{y,a}^{+}$. Thus, weight is abundance-weighted and maturity is biomass-weighted, preserving total biomass and mature biomass within the plus group. If spawning time differs among its biological ages, the plus group sums their individual spawning contributions.
+where $N_{a,y}^{+}$ is the internally reconstructed abundance at biological age $a$, $W_{a,y}^{+}$ and $P_{a,y}^{+}$ are the supplied weight and proportion mature at that age, $A_{\max}$ is the oldest supplied biological age, and $N_{A,y}=\sum_{a=A}^{A_{\max}}N_{a,y}^{+}$. Thus, weight is abundance-weighted and maturity is biomass-weighted, preserving total biomass and mature biomass within the plus group. If spawning time differs among its biological ages, the plus group sums their individual spawning contributions.
 
 ### Recruitment ($R$) {#sec-recruitment}
 
-Recruitment, $R_y = N_{y,a_R}$, is modelled on the log scale,
+Recruitment, $R_y = N_{a_R,y}$, is modelled on the log scale,
 
 $$
 \log(R_y) =
@@ -134,32 +134,32 @@ Initial recruitment states (the first year and any subsequent years requiring sp
 
 ### Fishing mortality ($F$) {#sec-fishing-mortality}
 
-For ages subject to fishing, fleet-specific instantaneous fishing mortality rates, $F_{y,a,f}$, are modelled as
+For ages subject to fishing, fleet-specific instantaneous fishing mortality rates, $F_{a,y,f}$, are modelled as
 
 $$
-\log(F_{y,a,f}) =
-\mathbf{X}_{F,y,a,f}^\top\boldsymbol{\beta}_F +
-h_{F,y,a,f} +
-\eta_{F,y,a,f},
+\log(F_{a,y,f}) =
+\mathbf{X}_{F,a,y,f}^\top\boldsymbol{\beta}_F +
+h_{F,a,y,f} +
+\eta_{F,a,y,f},
 $$ {#eq-fishing-mortality}
 
-where $\mathbf{X}_{F,y,a,f}$ and $\boldsymbol{\beta}_F$ define regression effects and $\eta_{F,y,a,f}$ is a process deviation (@sec-process-variation). Throughout the model equations, $h$ denotes optional structured predictor effects, including Gaussian random effects, parametric selectivity curves, monotonic effects, penalized smooths, and density dependence (@sec-structured-effects).
+where $\mathbf{X}_{F,a,y,f}$ and $\boldsymbol{\beta}_F$ define regression effects and $\eta_{F,a,y,f}$ is a process deviation (@sec-process-variation). Throughout the model equations, $h$ denotes optional structured predictor effects, including Gaussian random effects, parametric selectivity curves, monotonic effects, penalized smooths, and density dependence (@sec-structured-effects).
 
-For a single fleet or when catches are aggregated across fleets, the fleet subscript is omitted; otherwise, total fishing mortality is $F_{y,a} = \sum_f F_{y,a,f}$. Fishing mortality can also be shared across blocks of ages, requiring predictor components and process deviations to be constant within each block, or fixed at zero for unfished ages.
+For a single fleet or when catches are aggregated across fleets, the fleet subscript is omitted; otherwise, total fishing mortality is $F_{a,y} = \sum_f F_{a,y,f}$. Fishing mortality can also be shared across blocks of ages, requiring predictor components and process deviations to be constant within each block, or fixed at zero for unfished ages.
 
 ### Natural mortality ($M$) {#sec-natural-mortality}
 
 Instantaneous rates of natural mortality can be modelled as
 
 $$
-\log(M_{y,a}) =
-\log(M^{\mathrm{sup}}_{y,a}) +
-\mathbf{X}_{M,y,a}^\top\boldsymbol{\beta}_M +
-h_{M,y,a} +
-\eta_{M,y,a},
+\log(M_{a,y}) =
+\log(M^{\mathrm{sup}}_{a,y}) +
+\mathbf{X}_{M,a,y}^\top\boldsymbol{\beta}_M +
+h_{M,a,y} +
+\eta_{M,a,y},
 $$ {#eq-natural-mortality}
 
-where $M^{\mathrm{sup}}_{y,a}$ is an optionally supplied rate of natural mortality, $\mathbf{X}_{M,y,a}$ and $\boldsymbol{\beta}_M$ define regression effects, $h_{M,y,a}$ can include Gaussian random effects and density dependence (@sec-structured-effects), and $\eta_{M,y,a}$ is a process deviation (@sec-process-variation). When mortality rates are supplied, the regression intercept is omitted.
+where $M^{\mathrm{sup}}_{a,y}$ is an optionally supplied rate of natural mortality, $\mathbf{X}_{M,a,y}$ and $\boldsymbol{\beta}_M$ define regression effects, $h_{M,a,y}$ can include Gaussian random effects and density dependence (@sec-structured-effects), and $\eta_{M,a,y}$ is a process deviation (@sec-process-variation). When mortality rates are supplied, the regression intercept is omitted.
 
 As with fishing mortality, ages may be grouped into blocks sharing the same mortality state when process deviations are enabled, requiring supplied rates and predictor components to be constant within each block. Natural mortality deviations can also be restricted to selected ages and years, beginning by default in the second year to reduce potential confounding with initial abundance. Outside these ranges, process deviations are set to zero.
 
@@ -175,13 +175,13 @@ where $x_y$ is the underlying annual value and all quantities are on the modelli
 
 ### Process variation {#sec-process-variation}
 
-Process deviations, $\eta$, can be structured to follow independent and identically distributed (IID), random walk (RW), or autoregressive (AR1) processes. Let $\Delta\eta_{y,a}=\eta_{y,a}-\eta_{y-1,a}$. Under IID and RW processes,
+Process deviations, $\eta$, can be structured to follow independent and identically distributed (IID), random walk (RW), or autoregressive (AR1) processes. Let $\Delta\eta_{a,y}=\eta_{a,y}-\eta_{a,y-1}$. Under IID and RW processes,
 
 $$
 \begin{aligned}
-\eta_{y,a} & ~{\sim}~
+\eta_{a,y} & ~{\sim}~
 \mathcal{N}(0,\sigma_{\eta,a}^2), && \text{IID},\\[6pt]
-\Delta\eta_{y,a} & ~{\sim}~
+\Delta\eta_{a,y} & ~{\sim}~
 \mathcal{N}(0,\sigma_{\eta,a}^2), && \text{RW},
 \end{aligned}
 $$ {#eq-process-iid-rw}
@@ -189,7 +189,7 @@ $$ {#eq-process-iid-rw}
 where $\sigma_{\eta,a}$ is the process standard deviation. The first deviation in each RW trajectory is unpenalized. Under a separable AR1 process, deviations are jointly Gaussian with zero mean and covariance
 
 $$
-\mathrm{Cov}(\eta_{y,a},\eta_{y',a'}) =
+\mathrm{Cov}(\eta_{a,y},\eta_{a',y'}) =
 \frac{\sigma_{\eta,a}\sigma_{\eta,a'}}
 {(1-\phi_a^2)(1-\phi_y^2)}
 \phi_a^{|a-a'|}\phi_y^{|y-y'|},
@@ -202,7 +202,7 @@ For measured annual covariates, IID and AR1 states vary around a series-specific
 While the RW process assumes independent increments across ages or age blocks, a correlated RW is also available for fishing mortality, whereby annual increments are jointly Gaussian with zero mean and covariance
 
 $$
-\mathrm{Cov}(\Delta\eta_{y,a},\Delta\eta_{y,a'}) =
+\mathrm{Cov}(\Delta\eta_{a,y},\Delta\eta_{a',y}) =
 \sigma_{\eta,a}\sigma_{\eta,a'}\rho^{|a-a'|},
 $$ {#eq-process-cor-rw}
 
@@ -224,33 +224,33 @@ Process distributions and their parameters are specified separately for each pop
 Catch in numbers by age, year, and fleet is predicted using the Baranov catch equation,
 
 $$
-\widetilde{C}_{y,a,f} =
-N_{y,a}
-\frac{F_{y,a,f}}{Z_{y,a}}
-\left(1-e^{-Z_{y,a}}\right),
+\widetilde{C}_{a,y,f} =
+N_{a,y}
+\frac{F_{a,y,f}}{Z_{a,y}}
+\left(1-e^{-Z_{a,y}}\right),
 $$ {#eq-catch}
 
-where total mortality, $Z_{y,a}$, accounts for natural mortality and fishing mortality from all fleets. When catches are aggregated across fleets, the fleet subscript is omitted and total fishing mortality is used. By default, positive catch observations are assumed to follow a lognormal distribution with $\widetilde{C}_{y,a,f}$ as the conditional median (see @sec-observation-error for alternative observation families and dispersion structures).
+where total mortality, $Z_{a,y}$, accounts for natural mortality and fishing mortality from all fleets. When catches are aggregated across fleets, the fleet subscript is omitted and total fishing mortality is used. By default, positive catch observations are assumed to follow a lognormal distribution with $\widetilde{C}_{a,y,f}$ as the conditional median (see @sec-observation-error for alternative observation families and dispersion structures).
 
 ### Survey observations (index) {#sec-survey-observations}
 
 Age-specific abundance indices for survey $j$ are predicted using population abundance adjusted for survey timing and catchability,
 
 $$
-\widetilde{I}_{y,a,j} =
-q_{y,a,j}N_{y,a}e^{-\tau_{y,a,j}Z_{y,a}},
+\widetilde{I}_{a,y,j} =
+q_{a,y,j}N_{a,y}e^{-\tau_{a,y,j}Z_{a,y}},
 $$ {#eq-index}
 
-where $\tau_{y,a,j}$ is the fraction of the year elapsed at sampling and $q_{y,a,j}$ is survey catchability. Catchability can be modelled using linear, structured, and abundance-dependent effects,
+where $\tau_{a,y,j}$ is the fraction of the year elapsed at sampling and $q_{a,y,j}$ is survey catchability. Catchability can be modelled using linear, structured, and abundance-dependent effects,
 
 $$
-\log(q_{y,a,j}) =
-\mathbf{X}_{q,y,a,j}^\top\boldsymbol{\beta}_q +
-h_{q,y,a,j} +
-(p_{y,a,j}-1)\left(\log(N_{y,a})-\tau_{y,a,j}Z_{y,a}\right),
+\log(q_{a,y,j}) =
+\mathbf{X}_{q,a,y,j}^\top\boldsymbol{\beta}_q +
+h_{q,a,y,j} +
+(p_{a,y,j}-1)\left(\log(N_{a,y})-\tau_{a,y,j}Z_{a,y}\right),
 $$ {#eq-catchability}
 
-where $\mathbf{X}_{q,y,a,j}$ and $\boldsymbol{\beta}_q$ define linear effects, $h_{q,y,a,j}$ represents other structured effects (@sec-structured-effects), and $p_{y,a,j}$ is a positive exponent governing the focal-age abundance effect (@sec-density-dependence). The default $p_{y,a,j}=1$ sets this effect to zero. Alternatively, a logit link constrains catchability between zero and one. This link applies parametric selectivity curves multiplicatively on the natural scale and supports formulas without density-dependent effects. By default, positive index observations follow a lognormal distribution with $\widetilde{I}_{y,a,j}$ as the conditional median (see @sec-observation-error).
+where $\mathbf{X}_{q,a,y,j}$ and $\boldsymbol{\beta}_q$ define linear effects, $h_{q,a,y,j}$ represents other structured effects (@sec-structured-effects), and $p_{a,y,j}$ is a positive exponent governing the focal-age abundance effect (@sec-density-dependence). The default $p_{a,y,j}=1$ sets this effect to zero. Alternatively, a logit link constrains catchability between zero and one. This link applies parametric selectivity curves multiplicatively on the natural scale and supports formulas without density-dependent effects. By default, positive index observations follow a lognormal distribution with $\widetilde{I}_{a,y,j}$ as the conditional median (see @sec-observation-error).
 
 ### Observation error {#sec-observation-error}
 
@@ -360,7 +360,7 @@ where $D_i$ is the positive quantity specified for model row $i$. Holding other 
 
 For natural mortality (@eq-natural-mortality), use `N` or `B` for January 1 abundance or biomass at the focal age, and `N_total` or `B_total` for the sums across ages (@eq-biomass). To test whether prey availability per unit of stock biomass affects mortality, `density_dependent(u / B_total)` uses $U_y/B_y$, where $U_y$ is a positive annual covariate estimated on the log scale (@sec-latent-covariates). The effect starts in the second year. Each term has a signed slope shared across ages. An age-specific predictor requires one modelled age per active mortality state.
 
-For survey catchability with a log link, the four predictors use abundance or biomass at the survey date. A stock total sums contributions across all ages, each advanced to that date. The index still uses the abundance of the observed age in @eq-index. For `density_dependent(N)` and `q_power(N)`, the slope in @eq-density-effect is $p_{y,a,j}-1$ (@eq-catchability), so the predicted index is proportional to $D_i^{p_{y,a,j}}$. An exponent of one gives constant catchability with respect to abundance. An exponent between zero and one means catchability rises as the cohort declines. The other density predictors use a signed slope on log catchability.
+For survey catchability with a log link, the four predictors use abundance or biomass at the survey date. A stock total sums contributions across all ages, each advanced to that date. The index still uses the abundance of the observed age in @eq-index. For `density_dependent(N)` and `q_power(N)`, the slope in @eq-density-effect is $p_{a,y,j}-1$ (@eq-catchability), so the predicted index is proportional to $D_i^{p_{a,y,j}}$. An exponent of one gives constant catchability with respect to abundance. An exponent between zero and one means catchability rises as the cohort declines. The other density predictors use a signed slope on log catchability.
 
 The names `abundance` and `biomass` can also be used for `N_total` and `B_total` inside `density_dependent()`.
 
