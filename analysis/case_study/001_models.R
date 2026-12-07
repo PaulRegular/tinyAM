@@ -1,6 +1,4 @@
 
-pkgload::load_all(".", quiet = TRUE)
-
 dir.create("analysis/case_study/outputs", recursive = TRUE, showWarnings = FALSE)
 
 scaa <- fit_tam(
