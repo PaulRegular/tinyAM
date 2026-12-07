@@ -16,10 +16,10 @@
   the prey-to-stock-biomass ratio.
 * **Breaking change:** Raw population reports and simulations use `N`, `B`
   and `S` for year-by-age quantities, `N_total`, `B_total`, `S_total` and `R`
-  for annual quantities, and `selectivity` for relative fishing selectivity. Refit saved
-  objects to use the new report names. Tidy annual summaries retain the
-  descriptive names. Use `get_abundance()`, `get_biomass()` and `get_ssb()`
-  to extract annual totals.
+  for annual quantities, and `selectivity` for relative fishing selectivity.
+  Refit saved objects to use the new report names. Tidy annual summaries
+  retain the descriptive names. Use `get_abundance()`, `get_biomass()`,
+  `get_ssb()`, and `get_recruitment()` to extract annual estimates.
 
 # tinyAM 0.1.1.9001
 
