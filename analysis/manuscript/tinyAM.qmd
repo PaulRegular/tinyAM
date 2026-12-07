@@ -356,7 +356,7 @@ where $D_i$ is the positive quantity specified for model row $i$. Holding other 
 
 For natural mortality (@eq-natural-mortality), $D_i$ can be abundance $N_{a,y}$ or biomass $B_{a,y}$ at the focal age, or the corresponding stock total $N_y$ or $B_y$, all evaluated at the start of the year (@eq-biomass). A predictor such as prey availability per unit of stock biomass is $D_i=U_y/B_y$, where $U_y$ is a positive annual covariate estimated on the log scale (@sec-latent-covariates). The effect starts in the second year. Each slope can take either sign and is shared across ages. An age-specific predictor requires separate mortality states for the ages with stochastic mortality.
 
-For survey catchability, evaluate abundance and biomass at the observation's sampling time $t=\tau_{a,y,j}$. At any modelled age $b$, these quantities are
+For survey catchability, evaluate abundance and biomass at sampling time $t=\tau_{a,y,j}$. At any modelled age $b$, these quantities are
 
 $$
 N_{b,y}(t)=N_{b,y}e^{-t Z_{b,y}}, \qquad B_{b,y}(t)=W_{b,y}N_{b,y}(t).
