@@ -192,6 +192,22 @@ Other possibilities include:
 Recruitment boundary states are fixed by default; `R_settings$init = "latent"`
 integrates them without an initial density. For abundance-dependent catchability,
 use [`q_power(N, by = q_key)`](https://paulregular.github.io/tinyAM/reference/q_power.html) in `q_form` with the log link.
+In natural mortality and survey catchability formulas, use `density_dependent(N)`
+or `density_dependent(B)` for abundance or biomass at the focal age.
+`density_dependent(N_total)` and `density_dependent(B_total)` use whole-stock
+totals. The descriptive names `abundance` and `biomass` also work inside
+`density_dependent()`. Mortality uses January 1 values and catchability uses
+the survey date. [Density-dependent effects](https://paulregular.github.io/tinyAM/reference/density_dependent.html)
+
+An annual covariate can carry measurement uncertainty into the assessment.
+Supply its value and a matching `_sd` column in an existing input table, then
+declare an IID, random-walk or AR1 process in `covariate_settings`. Multiple
+formulas can use the same trajectory. The [Northern cod example](https://paulregular.github.io/tinyAM/articles/latent-covariates.html)
+compares natural mortality models with and without a capelin effect while
+fitting the same capelin observations in every model.
+Projections continue the covariate process from the forecast origin. Projected
+F follows the chosen fishing scenario (a terminal selectivity pattern and an F
+multiplier or catch target), including when historical F used a covariate.
 
 With fleet catches, F is estimated separately for each fleet and summed for
 population survival. A single formula can give fleets different selectivity
@@ -291,8 +307,9 @@ before interpreting rankings.
   OSAs for dashboards, use `base <- add_osa_residuals(base, method = "oneStepGeneric")`.
   Calculation can be expensive and does not refit the model.
 - [Population shortcuts](https://paulregular.github.io/tinyAM/reference/get_population.html):
-  `get_ssb(base)`, `get_recruitment(base)`, `get_fbar(base)` and `get_mbar(base)`
-  select annual summaries; `get_f(base)` and `get_m(base)` select age-specific tables.
+  `get_ssb(base)`, `get_biomass(base)`, `get_abundance(base)`, `get_recruitment(base)`,
+  `get_fbar(base)` and `get_mbar(base)` select annual summaries. `get_f(base)` and
+  `get_m(base)` select age-specific tables.
 - [Simulation](https://paulregular.github.io/tinyAM/reference/sim_tam.html) and
   [projections](https://paulregular.github.io/tinyAM/reference/prepare_tam.html)
   explore model behavior and future scenarios.

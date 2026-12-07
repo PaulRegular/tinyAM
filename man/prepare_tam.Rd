@@ -17,7 +17,8 @@ prepare_tam(
   catch_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal()),
   index_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal(),
         q_form = ~q_block, q_link = "log"),
-  proj_settings = NULL
+  proj_settings = NULL,
+  covariate_settings = list()
 )
 
 # Optional projections:
@@ -164,6 +165,11 @@ dropped (warning) so supplied levels act as fixed offsets.
 \code{\link[=iid]{iid()}}, \code{\link[=rw]{rw()}} and \code{\link[=ar1]{ar1()}} support random mean effects with IID residuals
 or the residual process off. Use \code{~ 0 + rw(year)} to vary supplied M through
 time. All mean components must be constant within fitted M age blocks.
+\code{\link[=density_dependent]{density_dependent()}} can link mean M to January 1 abundance or biomass
+at age (\code{N}, \code{B}) or across the stock (\code{N_total}, \code{B_total}).
+It can also use a positive annual covariate per unit of stock biomass
+(\code{covariate / biomass}). Use single-age blocks for age-specific density
+effects if M is stochastic.
 With AR1 residuals, one age-defined IID random slope is also supported,
 e.g. \code{~ 0 + capelin + iid(M_age_group, by = capelin)}. The grouping column
 must be constant across years at each age and the \code{by} column numeric.
@@ -232,6 +238,8 @@ selectivity curves. \code{~ q_key + q_power(N, by = q_power_group)} allows
 abundance-dependent catchability using internally calculated abundance at
 survey time. Missing power-group labels mean p = 1, not missing observations.
 Powers require the log q link. See \code{\link[=q_power]{q_power()}} and \link{formula_effects}.
+With the log q link, \code{\link[=density_dependent]{density_dependent()}} also accepts biomass at age,
+total abundance, and total biomass evaluated at the survey date.
 \code{\link[=normal]{normal()}} and \code{\link[=double_logistic]{double_logistic()}} give dome-shaped selectivity that
 multiplies baseline q after its inverse link.
 Penalized \code{s()} and \code{t2(age, year)} terms instead modify the selected q-link
@@ -267,6 +275,23 @@ projection years or \code{n_proj} values, using either \code{catch} or \code{F_m
 Use \code{catch = "observed"} in \code{\link[=fit_hindcast]{fit_hindcast()}} to condition on held-out
 removals. See \link{tinyAM-model} for the catch solver and feasibility safeguards.
 }}
+
+\item{covariate_settings}{Named list of annual covariates measured with
+error. Each entry specifies a \code{process} ("iid", "rw", or "ar1") and
+optionally \code{process_scale} ("identity" or "log"), innovation \code{sd},
+stationary \code{mean} (IID/AR1), or AR1 \code{phi}. Omitted parameters are
+estimated. Supply the annual value and its positive observation SD
+(e.g. \code{temp} and \code{temp_sd}) on their original scale in the same input
+table. Copies across ages or fleets must agree. Missing years have a
+process state and contribute no measurement. On the log scale, the
+observed log value has approximate measurement SD \code{temp_sd / temp}
+(the delta method). The exponentiated state is the conditional median
+measurement on its original scale. Reported measurement SDs are fixed.
+Add a bare name or \code{log(name)} (log-scale processes) to N, R, F or M
+mean formulas or survey catchability. Each formula estimates its own
+slope for the same trajectory. Unused series retain their process and
+measurement likelihood. See \code{\link[=density_dependent]{density_dependent()}} for mortality feedback
+from the fitted population.}
 }
 \value{
 A named list \code{dat} containing:

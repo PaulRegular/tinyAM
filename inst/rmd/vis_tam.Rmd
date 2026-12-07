@@ -173,6 +173,14 @@ table_link <- function(x, table_name = NULL, download_text = "Download table") {
 ```{r surveys, child = "surveys.Rmd"}
 ```
 
+```{r covariate-pages, results='asis'}
+if (length(tabs$covariates) && nrow(tabs$covariates) > 0L) {
+  for (series in unique(tabs$covariates$covariate)) {
+    cat(knitr::knit_child("covariate.Rmd", envir = environment(), quiet = TRUE), sep = "\n")
+  }
+}
+```
+
 ```{r trends, child = "trends.Rmd"}
 ```
 

@@ -10,7 +10,7 @@ tidy_rep(fit)
 \item{fit}{A fitted TAM object as returned by \code{\link[=fit_tam]{fit_tam()}}.}
 }
 \value{
-A named list of data frames (e.g., \code{N}, \code{abundance}, \code{ssb}, \code{F}, \code{F_bar}),
+A named list of data frames (e.g., \code{N}, \code{N_total}, \code{S_total}, \code{F}, \code{F_bar}),
 where each data frame has one column per dimension (e.g., \code{year}, \code{age}),
 a value column \code{est}, and an \code{is_proj} column.
 }

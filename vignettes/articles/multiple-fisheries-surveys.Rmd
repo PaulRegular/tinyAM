@@ -30,7 +30,9 @@ sum. Both fits use the same survey indices and population biology.
 The simulated cod stock declines over 20 years. Trawl fishing drops to a low
 bycatch level from year 11, while gillnet and longline fishing continue. Two survey
 programs represent an offshore research-vessel survey and a coastal Sentinel
-gillnet survey. The example uses [SimSurvey](https://paulregular.github.io/SimSurvey/).
+gillnet survey. The population and surveys were simulated with
+[SimSurvey](https://paulregular.github.io/SimSurvey/)
+([Regular et al. 2020](https://doi.org/10.1371/journal.pone.0232822)).
 The [dataset help](../reference/sim_cod_obs.html) describes the 3Ps cod
 inspiration, simulation and generating values.
 
@@ -255,7 +257,7 @@ older. The generator drops surviving age-20 fish at the next year boundary.
 These survivors represent up to
 `r sprintf("%.3f%%", 100 * max(sim_cod_truth$checks$terminal_survivors$proportion))`
 of annual abundance and
-`r sprintf("%.2f%%", 100 * max(sim_cod_truth$checks$terminal_survivors$SSB_proportion))`
+`r sprintf("%.2f%%", 100 * max(sim_cod_truth$checks$terminal_survivors$S_proportion))`
 of annual SSB at their age-20 weight and maturity.
 
 ## Inspect fleets, surveys and the common population
@@ -277,7 +279,7 @@ ssb <- get_ssb(MultiFleet = multifleet, Aggregate = aggregate_fit)
 ssb$model <- factor(ssb$model, levels = model_order)
 plot_trend(ssb, color = ~model, colors = tam_pal(2), ylab = "SSB (tonnes)",
            add_buttons = FALSE) |>
-  plotly::add_lines(data = sim_cod_truth$annual, x = ~year, y = ~SSB,
+  plotly::add_lines(data = sim_cod_truth$annual, x = ~year, y = ~S_total,
     inherit = FALSE, name = "Generating SSB",
     line = list(color = "#333333", dash = "dot"),
     hovertemplate = "%{x}<br>%{y} tonnes<extra>Generating SSB</extra>") |>
@@ -300,10 +302,10 @@ The dotted lines show generating SSB and abundance-weighted F over ages
 5–10. The SSB errors are percentages of generating SSB in each year.
 
 ```{r fit-errors, echo=FALSE}
-comparison <- merge(ssb, sim_cod_truth$annual[c("year", "SSB")], by = "year")
+comparison <- merge(ssb, sim_cod_truth$annual[c("year", "S_total")], by = "year")
 stopifnot(nrow(comparison) == 2L * nrow(sim_cod_truth$annual),
   !anyDuplicated(comparison[c("model", "year")]))
-comparison$relative_error <- (comparison$est - comparison$SSB) / comparison$SSB
+comparison$relative_error <- (comparison$est - comparison$S_total) / comparison$S_total
 fbar_comparison <- merge(fbar, fbar_truth, by = "year")
 errors <- do.call(rbind, lapply(model_order, function(model) {
   d <- comparison[comparison$model == model, ]
@@ -347,3 +349,10 @@ if (nzchar(dashboard_cache)) {
       mgcv = as.character(packageVersion("mgcv")))), dashboard_cache)
 }
 ```
+
+## References
+
+Regular, P. M., Robertson, G. J., Lewis, K. P., Babyn, J., Healey, B., and
+Mowbray, F. 2020. SimSurvey: An R package for comparing the design and analysis
+of surveys by simulating spatially-correlated populations. *PLOS ONE*, 15(5),
+e0232822. [doi:10.1371/journal.pone.0232822](https://doi.org/10.1371/journal.pone.0232822).

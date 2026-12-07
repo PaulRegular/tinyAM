@@ -94,7 +94,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   empty_mat <- matrix(NA, n_years, n_ages,
     dimnames = list(year = years, age = ages)
   )
-  log_F <- log_mu_F <- S <- empty_mat
+  log_F <- log_mu_F <- selectivity <- empty_mat
   N <- log_N <- pred_log_N <- empty_mat
   M <- log_mu_M <- empty_mat
   Z <- empty_mat
@@ -106,6 +106,11 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   if (dat$has_fleet) log_mu_F <- .F_matrix(0, dat)
   log_mu_F[] <- drop(F_modmat %*% log_mu_f) + F_effects$contribution
   log_mu_M[] <- log_mu_supplied_m + drop(M_modmat %*% mu_m) + M_effects$contribution
+  covariates <- .covariate_process(par, dat, simulate)
+  if (length(dat$covariate_terms$F)) log_mu_F[] <- log_mu_F +
+    .covariate_predictor("F", par, dat, covariates$state, length(log_mu_F))
+  if (length(dat$covariate_terms$M)) log_mu_M[] <- log_mu_M +
+    .covariate_predictor("M", par, dat, covariates$state, length(log_mu_M))
   if (simulate) {
     if (dat$has_fleet && F_settings$process != "off") {
       log_f <- .fleet_F_process(log_f, log_mu_F, par, dat, simulate = TRUE)
@@ -192,9 +197,19 @@ nll_fun <- function(par, dat, simulate = FALSE) {
 
   population <- .population_states(par, dat, Z, simulate, F = F, M = M,
     F_by_fleet = if (dat$has_fleet) F_by_fleet else NULL,
-    log_F_by_fleet = if (dat$has_fleet) log_F_grid else NULL)
+    log_F_by_fleet = if (dat$has_fleet) log_F_grid else NULL,
+    covariate_state = covariates$state)
   F <- population$F
   Z <- population$Z
+  if (!is.null(population$density_effect)) {
+    log_mu_M <- log_mu_M + population$density_effect
+    mu_M <- exp(log_mu_M)
+    M <- population$M
+    log_M <- log(M)
+    if (simulate && M_settings$process != "off") {
+      log_m[] <- log_M[rownames(log_m), M_settings$age_block_start, drop = FALSE]
+    }
+  }
   total_active <- if (dat$has_fleet) base::rowSums(base::matrix(f_active, n_ages)) > 0L else f_active
   structural_zero <- base::matrix(base::rep(!total_active, each = n_years), n_years, n_ages)
   structural_zero <- structural_zero | base::matrix(base::rep(projection_zero, n_ages), n_years, n_ages)
@@ -207,7 +222,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   log_Z <- log(Z)
   log_N <- population$log_N
   pred_log_N <- population$pred_log_N
-  log_recruitment <- population$log_recruitment
+  log_R <- population$log_R
   log_mu_R <- population$log_mu_R
   log_pred_R <- population$log_pred_R
   eta_R <- population$eta_R
@@ -220,13 +235,13 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   }
   P <- population$P
   N <- exp(log_N)
-  recruitment <- exp(log_recruitment)
+  R <- exp(log_R)
   if (identical(dat$.likelihood_component, "process_innovations")) {
     return(.process_innovations(par, dat, population, log_F,
       if (dat$has_fleet) log_mu_F_by_fleet else log_mu_F, log_mu_M))
   }
   if (simulate) {
-    if (dat$rec$type != "off") log_r[] <- log_recruitment[dat$rec$eligible]
+    if (dat$rec$type != "off") log_r[] <- log_R[dat$rec$eligible]
     if (N_settings$process != "off") log_n[] <- log_N[-1, -1, drop = FALSE]
   }
   if (!is.null(dat$plus_ages)) {
@@ -239,12 +254,12 @@ nll_fun <- function(par, dat, simulate = FALSE) {
 
   ## Likelihood ----
 
-  jnll <- 0
+  jnll <- covariates$process_nll
 
 
   ## Recruitment process ----
 
-  jnll <- jnll + .rec_nll(log_recruitment, log_mu_R, par, dat)
+  jnll <- jnll + .rec_nll(log_R, log_mu_R, par, dat)
 
 
   ## N process ----
@@ -347,6 +362,8 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   jnll <- jnll + q_effects$nll + F_effects$nll + M_effects$nll
   jnll <- jnll + sd_catch_effects$nll + sd_index_effects$nll
   q_predictor <- q_predictor + q_effects$contribution
+  if (length(dat$covariate_terms$q)) q_predictor <- q_predictor +
+    .covariate_predictor("q", par, dat, covariates$state, length(q_predictor))
   # Compute log(q) directly to remain stable near the logit boundaries.
   log_q_obs <- if (identical(index_settings$q_link, "logit")) {
     -RTMB::logspace_add(0, -q_predictor)
@@ -365,10 +382,15 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   log_pred[zero_catch] <- -Inf
 
   ii <- obs_map$type == "index"
+  signed_q_density <- .survey_density_terms(dat)
+  if (!is.null(dat$q_power) || length(signed_q_density)) log_q_base <- log_q_obs
   if (!is.null(dat$q_power)) {
-    log_q_base <- log_q_obs
     q_power <- .q_power_values(par, dat)
-    log_q_obs <- log_q_base + (q_power - 1) * (log_N_obs[ii] - Z_obs[ii] * samp_time[ii])
+    log_q_obs <- log_q_obs + (q_power - 1) * (log_N_obs[ii] - Z_obs[ii] * samp_time[ii])
+  }
+  if (length(signed_q_density)) {
+    log_q_obs <- log_q_obs + .survey_density_effect(par, signed_q_density,
+      log_N, Z, W, samp_time[ii], iya[ii, , drop = FALSE])
   }
   log_pred[ii] <- log_q_obs + log_N_obs[ii] - Z_obs[ii] * samp_time[ii]
 
@@ -377,7 +399,11 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     # Only Tweedie uses dispersion for a zero. Family-specific coordinates
     # are present only for estimated parameters in series with observations.
     has_dispersion <- is_observed & (obs_values > 0 | obs_map$family == "tweedie")
-    return(c(log_pred[is_observed], sd_obs[has_dispersion], par$logit_rho_obs,
+    cov_design <- if (length(dat$covariates)) {
+      measured <- vapply(dat$covariates, function(spec) is.finite(spec$y), logical(length(years)))
+      covariates$state[measured]
+    }
+    return(c(log_pred[is_observed], sd_obs[has_dispersion], cov_design, par$logit_rho_obs,
       par$log_y50_catch, par$log_y50_index,
       par$eta_gengamma_Q_catch, par$eta_gengamma_Q_index,
       par$logit_tweedie_power_catch, par$logit_tweedie_power_index))
@@ -462,11 +488,19 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   } else {
     observation_nll <- .obs_cor_nll(dat, par, observed, log_pred[is_observed], sd_obs[is_observed])
   }
+  observation_nll <- observation_nll + covariates$observation_nll
   if (identical(dat$.likelihood_component, "observation")) return(observation_nll)
   if (identical(dat$.likelihood_component, "process")) return(jnll)
   jnll <- jnll + observation_nll
   if (simulate) {
     log_obs <- .draw_log_observations(dat, par, log_pred, sd_obs, delta)
+  }
+  if (length(dat$covariates)) {
+    covariate_state <- covariates$state
+    covariate_innovation <- covariates$innovation
+    REPORT(covariate_state)
+    REPORT(covariate_innovation)
+    ADREPORT(covariate_state)
   }
 
   ## Derived quantities ----
@@ -477,11 +511,11 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   zero_F <- projection_zero
   F_full <- apply(F, 1, max)
   log_F_full <- apply(log_F[, total_active, drop = FALSE], 1, max)
-  S <- exp(sweep(log_F, 1, log_F_full, `-`))
-  S[, !total_active] <- 0
+  selectivity <- exp(sweep(log_F, 1, log_F_full, `-`))
+  selectivity[, !total_active] <- 0
   if (any(zero_F)) {
     zero <- which(zero_F)
-    if (length(zero)) S[zero, ] <- S[rep(max(which(!is_proj)), length(zero)), , drop = FALSE]
+    if (length(zero)) selectivity[zero, ] <- selectivity[rep(max(which(!is_proj)), length(zero)), , drop = FALSE]
   }
 
   ia <- as.character(F_settings$mean_ages)
@@ -499,14 +533,14 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   M_bar <- rowSums(M[, ia, drop = FALSE] * N[, ia, drop = FALSE]) / rowSums(N[, ia, drop = FALSE])
   log_M_bar <- log(M_bar)
 
-  abundance <- rowSums(N)
-  log_abundance <- log(abundance)
-  biomass_mat <- W * N
-  biomass <- rowSums(biomass_mat)
-  log_biomass <- log(biomass)
-  ssb_mat <- population$ssb_mat
-  ssb <- rowSums(ssb_mat)
-  log_ssb <- log(ssb)
+  N_total <- rowSums(N)
+  log_N_total <- log(N_total)
+  B <- W * N
+  B_total <- rowSums(B)
+  log_B_total <- log(B_total)
+  S <- population$S
+  S_total <- rowSums(S)
+  log_S_total <- log(S_total)
 
   pred <- exp(log_pred)
   C_obs <- C_pred <- empty_mat
@@ -534,9 +568,9 @@ nll_fun <- function(par, dat, simulate = FALSE) {
 
   ## Output ----
 
-  REPORT(recruitment)
+  REPORT(R)
   REPORT(N)
-  REPORT(abundance)
+  REPORT(N_total)
   REPORT(M)
   REPORT(mu_M)
   REPORT(M_bar)
@@ -583,12 +617,12 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   REPORT(F_full)
   ADREPORT(log_F_full)
   REPORT(F_bar)
-  REPORT(S)
+  REPORT(selectivity)
   REPORT(Z)
-  REPORT(biomass_mat)
-  REPORT(biomass)
-  REPORT(ssb_mat)
-  REPORT(ssb)
+  REPORT(B)
+  REPORT(B_total)
+  REPORT(S)
+  REPORT(S_total)
 
   if (F_settings$process != "off" && !dat$process_sd$F$default) {
     sd_F <- .process_sd_surface(par, dat, "F")
@@ -628,7 +662,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     ADREPORT(rec_innovation)
   }
   if (!is.null(dat$rec$curve)) {
-    rec_log_parent <- log_ssb[dat$rec$eligible - dat$rec$curve$lag]
+    rec_log_parent <- log_S_total[dat$rec$eligible - dat$rec$curve$lag]
     REPORT(rec_log_parent)
     ADREPORT(rec_log_parent)
   }
@@ -666,11 +700,11 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   REPORT(log_obs)
   REPORT(sd_obs)
   REPORT(log_q_obs)
-  if (!is.null(dat$q_power)) {
+  if (!is.null(dat$q_power) || length(signed_q_density)) {
     REPORT(log_q_base)
-    REPORT(q_power)
     ADREPORT(log_q_base)
   }
+  if (!is.null(dat$q_power)) REPORT(q_power)
   q_link_prediction <- if (identical(index_settings$q_link, "logit")) {
     if (any(vapply(dat$q_terms, .is_selectivity_curve, logical(1)))) {
       log_q_obs - log(-expm1(log_q_obs))
@@ -711,10 +745,10 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   if (length(eta_sd_catch_increments)) ADREPORT(eta_sd_catch_increments)
   if (length(eta_sd_index_increments)) ADREPORT(eta_sd_index_increments)
 
-  ADREPORT(log_recruitment)
-  ADREPORT(log_abundance)
-  ADREPORT(log_biomass)
-  ADREPORT(log_ssb)
+  ADREPORT(log_R)
+  ADREPORT(log_N_total)
+  ADREPORT(log_B_total)
+  ADREPORT(log_S_total)
   ADREPORT(log_F_bar)
   ADREPORT(log_M_bar)
   if (N_settings$init %in% c("mono", "capped")) {
@@ -725,7 +759,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
 
   if (simulate) {
     sims <- c(if (F_settings$process != "off") list(log_f = log_f), list(
-      log_r = if (dat$rec$type == "off") setNames(log_recruitment[dat$rec$eligible], dat$years[dat$rec$eligible]) else log_r,
+      log_r = if (dat$rec$type == "off") setNames(log_R[dat$rec$eligible], dat$years[dat$rec$eligible]) else log_r,
       log_obs = log_obs
     ))
     sims$log_r0 <- par$log_r0
@@ -738,6 +772,10 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     }
     if (M_settings$process != "off") {
       sims$log_m <- log_m
+    }
+    if (length(dat$covariates)) {
+      sims$covariate_obs <- .draw_covariate_observations(covariates$state, dat)
+      sims <- c(sims, covariates$parameters)
     }
     return(c(
       sims, q_effects$parameters, F_effects$parameters, M_effects$parameters,

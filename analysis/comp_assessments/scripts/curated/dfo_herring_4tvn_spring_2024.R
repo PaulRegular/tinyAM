@@ -157,7 +157,7 @@ comparison_outputs <- source$outputs[
 ]
 
 # Request the additional age-specific SSB comparison in the shared fish/kg calculation.
-comparison_scales <- c(ssb_mat = .001)
+comparison_scales <- c(S = .001)
 
 comparison_definitions <- list(
   ssb = list(

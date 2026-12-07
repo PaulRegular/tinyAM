@@ -18,6 +18,8 @@
 #' @details The algorithms use different predictive approximations and can
 #' differ numerically. `oneStepGeneric` uses numerical integration and can be
 #' expensive. The existing off-mode Gaussian calculation remains the default.
+#' Models with measured latent covariates use quantile residuals for fish
+#' observations. A joint one-step ordering across both data sources is unavailable.
 #' Log observations have a continuous Gaussian likelihood, so `discrete = FALSE`
 #' is supplied unless explicitly overridden. Method-dependent upstream defaults,
 #' including `reverse`, are retained. When SAM is also loaded, parallel OSA
@@ -156,6 +158,9 @@ add_osa_residuals <- function(fit, method = "oneStepGaussianOffMode", ...) {
 }
 
 .check_osa_family <- function(fit) {
+  if (length(fit$dat$covariates)) {
+    cli::cli_abort("One-step-ahead residuals do not yet order the covariate and fish observations jointly. Use quantile residuals for fish and tidy_covariates() for the measured series.")
+  }
   if (.obs_has_non_lognormal(fit$dat)) {
     cli::cli_abort(c(
       "One-step-ahead residuals require an all-lognormal fit.",

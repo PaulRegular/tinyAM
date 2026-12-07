@@ -32,7 +32,7 @@ test_that("fit_tam runs on a cod dataset and returns expected structure", {
   expect_equal(dim(fit$rep$F), c(length(YEARS), length(AGES)))
   expect_equal(dim(fit$rep$M), c(length(YEARS), length(AGES)))
   expect_equal(dim(fit$rep$Z), c(length(YEARS), length(AGES)))
-  expect_equal(length(fit$rep$ssb), length(YEARS))
+  expect_equal(length(fit$rep$S_total), length(YEARS))
   expect_equal(fit$grad_tol, 0.1)
 })
 

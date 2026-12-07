@@ -12,9 +12,9 @@ test_that("spawning-time survival uses the supplied fraction of F and M", {
     # Shortened plus-group biology is constructed inside the population path.
     population <- tinyAM:::.population_states(par, dat, report$Z)
     expected <- report$N * population$W * population$P * exp(-time * report$Z)
-    expect_equal(report$ssb_mat, expected)
-    expect_equal(unname(report$ssb), unname(rowSums(expected)))
-    expect_equal(report$biomass, rowSums(report$N * population$W), ignore_attr = TRUE)
+    expect_equal(report$S, expected)
+    expect_equal(unname(report$S_total), unname(rowSums(expected)))
+    expect_equal(report$B_total, rowSums(report$N * population$W), ignore_attr = TRUE)
   }
   for (time in list(-.1, 1.1, NA_real_, Inf, "fall")) {
     expect_error(make_test_dat(data = timed_obs(time)), "spawn_time")
@@ -37,10 +37,10 @@ test_that("simulated BH/Ricker parents use the same spawning-time population", {
     report <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, silent = TRUE)$report()
     population <- tinyAM:::.population_states(par, dat, report$Z)
     i <- dat$rec$eligible
-    parent <- log(report$ssb[i - dat$rec$curve$lag])
+    parent <- log(report$S_total[i - dat$rec$curve$lag])
     expect_equal(unname(report$rec_log_parent), unname(parent))
     expect_equal(population$log_mu_R[i], tinyAM:::.rec_log_curve(parent, par, curve), ignore_attr = TRUE)
-    expect_true(all(is.finite(report$ssb)))
+    expect_true(all(is.finite(report$S_total)))
   }
 })
 
@@ -55,7 +55,7 @@ test_that("curve initialization anchors the configured spawning-time SSB", {
       par <- make_par(dat)
       report <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, silent = TRUE)$report()
       parent <- dat$rec$eligible[1L] - dat$rec$curve$lag
-      S <- report$ssb[parent]
+      S <- report$S_total[parent]
       expect_equal(unname(exp(par$log_sr_beta)), unname(1 / S))
       expect_equal(unname(exp(tinyAM:::.rec_log_curve(log(S), par, curve))), exp(par$log_r0))
     }
@@ -95,8 +95,8 @@ test_that("age/year timing is aligned and contributes exact survival", {
   par <- make_par(dat)
   report <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, silent = TRUE)$report()
   expected <- report$N * dat$W * dat$P * exp(-dat$spawn_time * report$Z)
-  expect_equal(report$ssb_mat, expected)
-  expect_equal(report$ssb, rowSums(expected), ignore_attr = TRUE)
+  expect_equal(report$S, expected)
+  expect_equal(report$S_total, rowSums(expected), ignore_attr = TRUE)
   expect_identical(data$catch, before$catch)
   expect_match(tinyAM:::.ssb_timing_label(dat), "Age-specific")
 })
@@ -112,7 +112,7 @@ test_that("hidden ages retain their own timing and project terminal values", {
   report <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, silent = TRUE)$report()
   expected <- rowSums(report$N_plus * dat$W_plus_input * dat$P_plus_input *
     exp(-dat$spawn_time_plus * report$Z[, "8"]))
-  expect_equal(unname(report$ssb_mat[, "8"]), unname(expected))
+  expect_equal(unname(report$S[, "8"]), unname(expected))
   averaged <- rowSums(report$N_plus * dat$W_plus_input * dat$P_plus_input) *
     exp(-rowMeans(dat$spawn_time_plus) * report$Z[, "8"])
   expect_gt(max(abs(expected - averaged)), 1e-6)
@@ -120,7 +120,7 @@ test_that("hidden ages retain their own timing and project terminal values", {
     expect_equal(unname(matrix[9, ]), unname(matrix[8, ]))
     expect_equal(matrix[9, ], matrix[10, ])
   }
-  expect_equal(sum(report$ssb_mat[1, ]), report$ssb[1], ignore_attr = TRUE)
+  expect_equal(sum(report$S[1, ]), report$S_total[1], ignore_attr = TRUE)
 })
 
 test_that("timing is validated even at immature and hidden biological ages", {
@@ -145,7 +145,7 @@ test_that("zero-lag parent SSB uses age-specific timing without circularity", {
   )
   par <- make_par(dat)
   report <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, silent = TRUE)$report()
-  expect_equal(report$rec_log_parent, log(report$ssb[dat$rec$eligible]), ignore_attr = TRUE)
+  expect_equal(report$rec_log_parent, log(report$S_total[dat$rec$eligible]), ignore_attr = TRUE)
   data$maturity$obs[data$maturity$age == 2] <- .1
   expect_error(make_test_dat(data = data, R_settings = list(process = "iid", mu_form = ~ bh(ssb, lag = 0))), "circular")
 })
@@ -172,10 +172,10 @@ test_that("variable timing is reported honestly and retains derived uncertainty"
     simulated <- nll_fun(par, dat, simulate = TRUE)
     par[intersect(names(par), names(simulated))] <- simulated[intersect(names(par), names(simulated))]
     report <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, silent = TRUE)$report()
-    expect_equal(report$rec_log_parent, log(report$ssb[dat$rec$eligible - dat$rec$curve$lag]), ignore_attr = TRUE)
+    expect_equal(report$rec_log_parent, log(report$S_total[dat$rec$eligible - dat$rec$curve$lag]), ignore_attr = TRUE)
     anchor <- make_par(dat)
     anchored <- RTMB::MakeADFun(function(p) nll_fun(p, dat), anchor, silent = TRUE)$report()
     parent <- dat$rec$eligible[1] - dat$rec$curve$lag
-    expect_equal(exp(anchor$log_sr_beta), 1 / anchored$ssb[parent], ignore_attr = TRUE)
+    expect_equal(exp(anchor$log_sr_beta), 1 / anchored$S_total[parent], ignore_attr = TRUE)
   }
 })

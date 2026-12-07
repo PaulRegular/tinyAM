@@ -53,7 +53,7 @@ fit <- fit_tam(
 )
 trends <- tidy_sdrep(fit, interval = 0.9)
 names(trends)
-head(trends$ssb)
+head(trends$S_total)
 
 }
 \seealso{

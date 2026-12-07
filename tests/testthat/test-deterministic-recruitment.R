@@ -7,13 +7,13 @@ test_that("deterministic recruitment follows its formula with free boundaries", 
   expect_false(any(c("log_r","log_sd_r","logit_phi_r") %in% names(p)))
   o <- RTMB::MakeADFun(function(p)nll_fun(p,d),p,silent=TRUE)
   r <- o$report()
-  expect_equal(unname(log(r$recruitment)[1]),p$log_r0)
-  expect_equal(unname(log(r$recruitment)[-1]),drop(d$rec$matrix[-1,]%*%p$rec_beta),ignore_attr=TRUE)
+  expect_equal(unname(log(r$R)[1]),p$log_r0)
+  expect_equal(unname(log(r$R)[-1]),drop(d$rec$matrix[-1,]%*%p$rec_beta),ignore_attr=TRUE)
   expect_null(r$rec_residual)
-  expect_equal(.rec_nll(log(r$recruitment),r$rec_log_mean,p,d),0)
+  expect_equal(.rec_nll(log(r$R),r$rec_log_mean,p,d),0)
   expect_true(all(is.finite(o$gr(o$par))))
   set.seed(12);sim<-nll_fun(p,d,simulate=TRUE)
-  expect_equal(unname(sim$log_r),unname(log(r$recruitment)[-1]))
+  expect_equal(unname(sim$log_r),unname(log(r$R)[-1]))
 })
 
 test_that("deterministic stock-recruit models use the same chronological parents", {
@@ -27,16 +27,16 @@ test_that("deterministic stock-recruit models use the same chronological parents
     p<-.initialize_rec_curve(p,d)
     o<-RTMB::MakeADFun(function(p)nll_fun(p,d),p,silent=TRUE)
     r<-o$report();i<-d$rec$eligible
-    expect_equal(unname(log(r$recruitment)[d$rec$boundary]),unname(c(p$log_r0,p$log_r_init)))
-    expect_equal(unname(log(r$recruitment)[i]),unname(.rec_log_curve(log(r$ssb[i-lag]),p,curve)),tolerance=1e-10)
+    expect_equal(unname(log(r$R)[d$rec$boundary]),unname(c(p$log_r0,p$log_r_init)))
+    expect_equal(unname(log(r$R)[i]),unname(.rec_log_curve(log(r$S_total[i-lag]),p,curve)),tolerance=1e-10)
     expect_true(all(is.finite(o$gr(o$par))))
-    expect_equal(unname(.rec_log_curve(log(sum(.population_states(p,d,r$Z)$ssb_mat[i[1]-lag,])),p,curve)),unname(p$log_r0),tolerance=1e-8)
+    expect_equal(unname(.rec_log_curve(log(sum(.population_states(p,d,r$Z)$S[i[1]-lag,])),p,curve)),unname(p$log_r0),tolerance=1e-8)
     # Other random processes may change parents; the deterministic relationship still holds.
     sim<-nll_fun(p,d,simulate=TRUE)
     ps<-p
     for(nm in intersect(c("log_n","log_f","log_m"),names(sim)))ps[[nm]]<-sim[[nm]]
     simulated<-RTMB::MakeADFun(function(p)nll_fun(p,d),ps,silent=TRUE)$report()
-    expect_equal(unname(sim$log_r),unname(log(simulated$recruitment)[i]),tolerance=1e-10)
+    expect_equal(unname(sim$log_r),unname(log(simulated$R)[i]),tolerance=1e-10)
   }
 })
 
@@ -78,15 +78,15 @@ test_that("deterministic fits retain uncertainty, updates and evaluation workflo
   stochastic<-prepare_tam(data,N_settings=list(process="off"),R_settings=list(process="iid",mu_form=~1),
     F_settings=list(process="off",mu_form=~1),index_settings=list(q_form=~1))
   start<-.merge_start_par(make_par(stochastic),.start_parameters(f,stochastic))
-  expect_equal(unname(start$log_r),unname(log(f$rep$recruitment[-1])))
+  expect_equal(unname(start$log_r),unname(log(f$rep$R[-1])))
   future::plan(future::sequential)
   h<-fit_hindcast(f,folds=1,start_from_fit=TRUE,progress=FALSE)
   expect_true(all(h$fold_diagnostics$is_converged))
   expect_true(nrow(h$scores)>0)
   sim<-sim_tam(f,n=1,redraw_random=TRUE,par_uncertainty="none")
-  expect_equal(sim$recruitment$est,f$pop$recruitment$est)
+  expect_equal(sim$R$est,f$pop$recruitment$est)
   set.seed(68);fixed<-sim_tam(f,n=1,redraw_random=TRUE,par_uncertainty="fixed")
   set.seed(68);joint<-sim_tam(f,n=1,redraw_random=TRUE,par_uncertainty="joint")
   expect_identical(joint,fixed)
-  expect_true(all(is.finite(joint$recruitment$est)))
+  expect_true(all(is.finite(joint$R$est)))
 })

@@ -44,7 +44,7 @@ test_that('cohort projection designs hold terminal values without changing histo
  p<-make_par(b);p$mu_n[]<-c(.1,.2,.3)
  set.seed(4); s<-.population_states(p,b,matrix(.5,10,5),simulate=TRUE)
  expect_true(all(is.finite(s$log_N)))
- expect_true(all(is.finite(s$ssb_mat)))
+ expect_true(all(is.finite(s$S)))
  expect_equal(s$pred_log_N[1,2],-.5)
 })
 

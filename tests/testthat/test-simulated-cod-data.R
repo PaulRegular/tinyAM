@@ -61,16 +61,16 @@ test_that("simulated cod weights and maturity reproduce biomass and SSB", {
   maturity <- sim_cod_obs$maturity
   expected_biomass <- population$N * stock$obs[match(key(population), key(stock))]
   expect_equal(population$B, expected_biomass, tolerance = 1e-12)
-  expect_equal(population$SSB,
+  expect_equal(population$S,
     expected_biomass * maturity$obs[match(key(population), key(maturity))],
     tolerance = 1e-12)
-  expected_ssb <- aggregate(SSB ~ year, population, sum)
+  expected_ssb <- aggregate(S ~ year, population, sum)
   annual <- sim_cod_truth$annual
-  expect_equal(annual$SSB, expected_ssb$SSB[match(annual$year, expected_ssb$year)])
+  expect_equal(annual$S_total, expected_ssb$S[match(annual$year, expected_ssb$year)])
   first <- which.min(annual$year)
   last <- which.max(annual$year)
-  expect_lt(annual$N[last], annual$N[first])
-  expect_lt(annual$SSB[last], annual$SSB[first])
+  expect_lt(annual$N_total[last], annual$N_total[first])
+  expect_lt(annual$S_total[last], annual$S_total[first])
 })
 
 test_that("simulated cod fits can pool observations and retain older biology", {
@@ -142,7 +142,7 @@ test_that("simulated cod truth conserves mortality, removals and yield", {
   loss <- sim_cod_truth$checks$terminal_survivors
   i <- match(loss$year, terminal$year)
   expect_equal(loss$N, with(terminal, N * exp(-Z))[i])
-  expect_equal(loss$SSB, with(terminal, SSB * exp(-Z))[i])
+  expect_equal(loss$S, with(terminal, S * exp(-Z))[i])
 })
 
 test_that("fleet F walks follow the seeded design and only trawl is reduced", {
@@ -217,12 +217,12 @@ test_that("survey truth describes distinct, stable footprints", {
   survey <- sim_cod_truth$surveys
   population <- sim_cod_truth$population
   position <- match(paste(survey$year, survey$age), paste(population$year, population$age))
-  expect_equal(survey$N_total, population$N[position], tolerance = 1e-12)
-  expect_true(all(survey$N_region >= 0 & survey$N_region <= survey$N_total))
-  populated <- survey$N_total > 0
+  expect_equal(survey$N, population$N[position], tolerance = 1e-12)
+  expect_true(all(survey$N_region >= 0 & survey$N_region <= survey$N))
+  populated <- survey$N > 0
   expect_true(all(is.na(survey$availability[!populated])))
   expect_equal(survey$availability[populated],
-    survey$N_region[populated] / survey$N_total[populated], tolerance = 1e-12)
+    survey$N_region[populated] / survey$N[populated], tolerance = 1e-12)
   expect_equal(survey$index_expected, survey$N_region * survey$selection, tolerance = 1e-12)
 
   footprint <- sim_cod_truth$footprint
@@ -238,7 +238,7 @@ test_that("survey truth describes distinct, stable footprints", {
   sets <- with(monitoring, tapply(n_sets, survey, sum))
   density <- sets[names(area)] / area
   expect_gt(density[["Sentinel"]], density[["RV"]])
-  well_populated <- subset(survey, N_total >= 100)
+  well_populated <- subset(survey, N >= 100)
   spread <- vapply(split(well_populated$availability, well_populated$survey),
     function(x) diff(range(x)), numeric(1))
   expect_true(all(is.finite(spread) & spread <= .005))

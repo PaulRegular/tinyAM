@@ -61,7 +61,7 @@ stopifnot(
   all(m_values$age == 1:15),
   isTRUE(all.equal(m_values$M_assumption, c(0.9, 0.45, rep(0.3, 13)))),
   identical(translated$comparison_age_groups$N[["10+"]], 10:15),
-  identical(translated$comparison_age_groups$biomass_at_age[["3+"]], 3:15),
+  identical(translated$comparison_age_groups$B[["3+"]], 3:15),
   identical(translated$comparison_definitions$ssb$status, "matched"),
   all(obs$maturity$spawn_time == 0.25)
 )

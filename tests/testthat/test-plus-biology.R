@@ -86,8 +86,8 @@ test_that("hidden age composition conserves N, biomass and mature biomass", {
     expect_equal(rep$W[, "4"], biomass / total, tolerance = 1e-12)
     expect_equal(rep$P[, "4"], mature / biomass, tolerance = 1e-12)
     expect_true(all(rep$P >= 0 & rep$P <= 1))
-    expect_equal(rep$biomass_mat[, "4"], biomass, tolerance = 1e-12)
-    expect_equal(rep$ssb_mat[, "4"], mature, tolerance = 1e-12)
+    expect_equal(rep$B[, "4"], biomass, tolerance = 1e-12)
+    expect_equal(rep$S[, "4"], mature, tolerance = 1e-12)
     expect_equal(rep$W[, 1:2], dat$W[, 1:2])
     expect_equal(rep$P[, 1:2], dat$P[, 1:2])
     expect_false(isTRUE(all.equal(rep$P[, "4"], rowSums(rep$N_plus * dat$P_plus_input) / total)))
@@ -104,8 +104,8 @@ test_that("hidden biology uses realized initial and simulated states through pro
     par[shared] <- sim[shared]
     rep <- plus_biology_report(dat, par)
     expect_equal(rowSums(rep$N_plus), rep$N[, "4"], tolerance = 1e-12)
-    expect_equal(rep$ssb_mat[, "4"], rowSums(rep$N_plus * dat$W_plus_input * dat$P_plus_input), tolerance = 1e-12)
-    expect_true(all(is.finite(rep$biomass)))
+    expect_equal(rep$S[, "4"], rowSums(rep$N_plus * dat$W_plus_input * dat$P_plus_input), tolerance = 1e-12)
+    expect_true(all(is.finite(rep$B_total)))
     expect_equal(rownames(rep$N_plus), as.character(dat$years))
     pop <- tidy_rep(list(dat = dat, rep = rep))
     expect_equal(sum(pop$N_plus$is_proj), 2 * length(dat$plus_ages))
@@ -119,10 +119,10 @@ test_that("no hidden ages leaves existing population and biology equations uncha
   expect_null(dat$P_plus_input)
   rep <- plus_biology_report(dat)
   expect_null(rep$N_plus)
-  expect_equal(rep$biomass_mat, rep$N * dat$W)
-  expect_equal(rep$ssb_mat, rep$N * dat$W * dat$P)
-  expect_equal(rep$biomass, rowSums(rep$N * dat$W))
-  expect_equal(rep$ssb, rowSums(rep$N * dat$W * dat$P))
+  expect_equal(rep$B, rep$N * dat$W)
+  expect_equal(rep$S, rep$N * dat$W * dat$P)
+  expect_equal(rep$B_total, rowSums(rep$N * dat$W))
+  expect_equal(rep$S_total, rowSums(rep$N * dat$W * dat$P))
 })
 
 test_that("hidden terminal group works with one extra age and zero biological weight", {
@@ -134,7 +134,7 @@ test_that("hidden terminal group works with one extra age and zero biological we
   rep <- plus_biology_report(dat)
   expect_equal(rep$W[1, "6"], 0)
   expect_equal(rep$P[1, "6"], 0)
-  expect_equal(rep$ssb_mat[1, "6"], 0)
+  expect_equal(rep$S[1, "6"], 0)
 })
 
 test_that("hidden biology adds no likelihood terms and has valid summary derivatives", {

@@ -45,9 +45,11 @@ Annual catchability now includes `rw(year, by = adfg_indicator)`, applied
 ADF&G fixed effects by penalizing changes between years. The official model
 instead penalizes log-q changes using source-supplied, year-specific increment
 SDs; tinyAM's formula uses one estimated increment SD and operates on
-logit-q rather than log-q. Shelikof uses the observed environmental covariate
-as a logit-q predictor; the source fits a latent environmental AR1 process
-with observation error, which is not reconstructed here. Bottom-trawl and
+logit-q rather than log-q. Shelikof uses a zero-mean stationary AR1 for the
+environmental predictor, with the 40 source measurements entered once per
+year and their observation SD fixed at 0.02 on the native scale. The estimated
+innovation SD is conditional on the previous year. The environmental slope
+applies only to Shelikof catchability. Bottom-trawl and
 summer acoustic catchability have no annual random walk in the candidate,
 consistent with the absence of active q deviations in the official fit.
 The bottom-trawl prior is also omitted and all tinyAM catchabilities remain
@@ -137,6 +139,19 @@ structural difference, but this test cannot establish that the bounded q link
 is preferable: the reconstructed age-specific observations and independent
 lognormal likelihood may leave q and absolute abundance weakly identified.
 
+### Joint environmental covariate fit
+
+On SAIO release `saio-2026-11-16-curation`, the previous observed-predictor
+recipe and the latent AR1 recipe both passed numerical checks. Maximum adjusted
+gradients were 0.00022 and 0.00013, respectively. The latent fit estimated
+annual autocorrelation of 0.43, innovation SD of 0.89 on the native scale,
+and a Shelikof logit-q slope of 0.60. The external measurement SD of 0.02
+leaves little room to revise the measured values. Across 1970–2024 the median
+absolute change in SSB was 0.001%, with terminal SSB 0.006% lower. Median
+absolute changes in recruitment, abundance and mean F were each about 0.001%.
+The joint model propagates uncertainty and predicts unmeasured years. Both
+fits still have age groups with large residuals or atypical residual spread.
+
 ## Paper-working-set review before migration
 
 Only distinct notes from the earlier main review are retained below. Their settings and diagnostics may differ from the expanded-library recipe.
@@ -146,11 +161,8 @@ Only distinct notes from the earlier main review are retained below. Their setti
 The candidate is intended as a structurally informed approximation rather
 than an exact operational replication. In particular, the logistic age curves
 are grouped by survey type, the fitted q effects use a logit rather than log
-link, and the source's selectivity priors, environmental measurement process,
+link, and the source's selectivity priors,
 ADF&G increment-specific penalties, age-reading error and composition
 likelihoods are not fitted directly. Official F-at-age is unavailable for
 direct comparison. The older custom paired-age q blocks and unpenalized
-ADF&G annual-factor construction are no longer used. No new numerical
-agreement measures, convergence codes or objective values are recorded here:
-those require the revised candidate fit and comparison outputs. Previous
-fitting results should not be attributed to this candidate.
+ADF&G annual-factor construction are no longer used.

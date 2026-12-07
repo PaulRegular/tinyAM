@@ -20,6 +20,10 @@
 #' actual formulas, fleets, surveys, state blocks and projection controls.
 #' Short formula labels appear in the diagram; dashed input arrows identify
 #' the catch, index or population table supplying active predictors.
+#' Declared annual covariates have their own nodes, including series fitted
+#' without an effect on fish. Arrows connect each shared trajectory to the
+#' components that use it. An abundance- or biomass-dependent mortality mean adds a feedback
+#' arrow from population abundance to natural mortality.
 #'
 #' This is a model overview, not a diagnostic of identifiability or numerical
 #' convergence. It reads stored settings without evaluating the fitted
@@ -120,7 +124,7 @@ plot_model <- function(..., model_list = NULL) {
     variables <- unique(unlist(lapply(forms, .formula_input_variables), use.names = FALSE))
     # Population year/age coordinates exist even without pop_covariates.
     if (table == "pop_covariates") exclude <- c(exclude, "year", "age")
-    variables <- intersect(setdiff(variables, c("obs", exclude)), names(data))
+    variables <- intersect(setdiff(variables, c("obs", exclude, names(dat$covariates))), names(data))
     if (length(variables)) paste0(table, ": ", paste(variables, collapse = ", ")) else ""
   }
   correlation <- if (inherits(dat$F_settings$cor_form, "formula"))
@@ -251,12 +255,38 @@ plot_model <- function(..., model_list = NULL) {
     c("population", "survey"), c("population", "catch"),
     c("fishing", "catch"), c("population", "ssb"))
   if (spec$feedback) edges[[length(edges) + 1L]] <- c("ssb", "recruitment")
+  links <- list()
+  recipients <- c(N = "population", R = "recruitment", F = "fishing", M = "natural", q = "survey")
+  for (i in seq_along(dat$covariates)) {
+    name <- names(dat$covariates)[i]
+    series <- dat$covariates[[i]]
+    id <- paste0("cov", i)
+    titles[id] <- name
+    uses <- names(Filter(function(terms) {
+      any(vapply(terms, function(term) identical(term$name, name), logical(1)))
+    }, dat$covariate_terms))
+    targets <- unname(recipients[uses])
+    for (target in targets) links[[length(links) + 1L]] <- c(id, target)
+    nodes[[length(nodes) + 1L]] <- htmltools::tags$div(class = "tam-model-node-wrap",
+      htmltools::tags$div(class = "tam-model-input", `data-input-component` = id,
+        paste0(series$source, ": ", name, ", ", name, "_sd")),
+      htmltools::tags$section(class = "tam-model-node", `data-component` = id,
+        `data-process` = "stochastic", htmltools::tags$h4(name),
+        htmltools::tags$p(paste(toupper(series$process), "covariate process")),
+        htmltools::tags$p(if (length(targets)) paste("Used by", paste(titles[targets], collapse = ", "))
+          else "Measured trajectory with no fish-model effect")))
+  }
+  if (length(.mortality_density_terms(dat))) {
+    links[[length(links) + 1L]] <- c("population", "natural")
+  }
   graph <- htmltools::tags$div(class = "tam-model-graph", role = "group",
     `aria-label` = paste("Model structure:", label), `data-feedback` = tolower(spec$feedback),
     htmltools::HTML('<svg class="tam-model-connectors" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"></svg>'),
     nodes,
-    htmltools::tags$ul(class = "tam-model-connections", lapply(edges, function(edge)
-      htmltools::tags$li(paste(titles[edge], collapse = " to ")))))
+    htmltools::tags$ul(class = "tam-model-connections",
+      lapply(edges, function(edge) htmltools::tags$li(paste(titles[edge], collapse = " to "))),
+      lapply(links, function(edge) htmltools::tags$li(`data-from` = edge[1L], `data-to` = edge[2L],
+        paste(titles[edge], collapse = " to ")))))
   cards <- lapply(spec$cards, function(card) htmltools::tags$section(class = "tam-model-card",
     htmltools::tags$h4(card$title), lapply(card$lines, htmltools::tags$p),
     htmltools::tags$a(href = paste0("https://paulregular.github.io/tinyAM/reference/", card$help, ".html"),

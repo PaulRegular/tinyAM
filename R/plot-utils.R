@@ -9,6 +9,13 @@
   )
 )
 
+.add_observed_points <- function(p, ..., error_y = NULL) {
+  colour <- "grey40"
+  if (!is.null(error_y)) error_y$color <- plotly::toRGB(colour)
+  plotly::add_markers(p, ..., name = "Observed", color = I(colour),
+    opacity = 0.5, error_y = error_y)
+}
+
 .forecast_hover <- function(data) {
   if (!all(c("fold", "year") %in% names(data))) return(rep("", nrow(data)))
   horizon <- if ("horizon" %in% names(data)) data$horizon else pmax(0, data$year - data$fold)

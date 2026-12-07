@@ -9,6 +9,7 @@ ic_test_fit <- function(..., map = list()) {
   d <- do.call(prepare_tam, args)
   p <- make_par(d)
   random <- c("log_f", "log_r", tinyAM:::.formula_random_parameters(d))
+  random <- c(random, unname(vapply(d$covariates, `[[`, character(1), "state_par")))
   if (d$N_settings$init == "latent") random <- c(random, "log_n0")
   if (d$N_settings$process != "off") random <- c(random, "log_n")
   if (d$M_settings$process != "off") random <- c(random, "log_m")
@@ -33,6 +34,30 @@ test_that("marginal likelihood and AIC use active outer parameters", {
   expect_equal(multiple$AIC, rep(suppressWarnings(AIC(f)), 2))
   expect_error(AIC(f, list()), "tam_fit")
   expect_error(AIC(f, k = NA_real_), "finite")
+})
+
+test_that("independent measured states add their Gaussian likelihood and shrinkage EDF", {
+  data <- cod_obs
+  years <- 1983:1992
+  # Register a series independent of all fish observations.
+  d <- data$pop_covariates
+  d$temp <- sin(d$year)
+  d$temp_sd <- .4
+  data$pop_covariates <- d
+  base <- ic_test_fit(data = data)
+  latent <- ic_test_fit(data = data,
+    covariate_settings = list(temp = list(process = "iid", sd = .6, mean = 0)))
+  ll <- function(f) suppressWarnings(logLik(f))
+  expect_equal(attr(ll(latent), "nobs") - attr(ll(base), "nobs"), length(years))
+  expect_equal(as.numeric(ll(latent)) - as.numeric(ll(base)),
+    sum(dnorm(sin(years), 0, sqrt(.6^2 + .4^2), log = TRUE)), tolerance = 1e-6)
+  edf <- function(f) suppressWarnings(cAIC(f, details = TRUE))$EDF
+  expect_equal(edf(latent) - edf(base), length(years) * .6^2 / (.4^2 + .6^2),
+    tolerance = 1e-6)
+  expect_error(suppressWarnings(AIC(base, latent)), "covariate")
+  changed <- latent
+  changed$dat$covariates$temp$obs_sd[3] <- .9
+  expect_error(suppressWarnings(cAIC(latent, changed)), "covariate")
 })
 
 test_that("Laplace marginal likelihood agrees with an exact Gaussian integral", {
@@ -248,6 +273,9 @@ test_that("criterion warnings distinguish intrinsic and anchored walks", {
   f$dat$rec$curve <- list(type = "bh")
   expect_warning(tinyAM:::.aic_warnings(f, conditional = TRUE), "nonlinear")
   f$dat$rec$curve <- NULL
+  f$dat$covariate_terms$M <- list(list(kind = "N"))
+  expect_warning(tinyAM:::.aic_warnings(f, conditional = TRUE), "nonlinear")
+  f$dat$covariate_terms$M <- NULL
   f$bounds <- list(lower = f$opt$par, upper = rep(Inf, length(f$opt$par)))
   expect_warning(logLik(f), "bound")
 })

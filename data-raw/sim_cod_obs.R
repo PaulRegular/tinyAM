@@ -133,7 +133,7 @@ tinyAM::check_tam_data(sim_cod_obs, quiet = TRUE)
 
 # Keep realized states and monitoring diagnostics separate from the fitting data.
 population <- stock[, .(year, age, weight, maturity, N = as.numeric(pop$N) / 1000,
-  Z = as.numeric(pop$Z), B = as.numeric(pop$B) / 1000, SSB = as.numeric(pop$S) / 1000)]
+  Z = as.numeric(pop$Z), B = as.numeric(pop$B) / 1000, S = as.numeric(pop$S) / 1000)]
 realized <- fishery$catch_error$catch_at_age[, .(year, age, fishery, n_true, mean_weight_true_kg)]
 fleet <- merge(fishery$reference, realized, by = c("fishery", "year", "age"))
 fleet[stock, on = .(year, age), weight := fcoalesce(mean_weight_true_kg, i.weight)]
@@ -144,16 +144,16 @@ fleet[, (counts) := lapply(.SD, function(x) x / 1000), .SDcols = counts]
 rates <- fleet[, .(F = sum(F_realized), F_reference = sum(F_reference)), by = .(year, age)]
 population <- merge(population, rates, by = c("year", "age"))
 population[, `:=`(M = Z - F, M_reference = Z - F_reference)]
-annual <- merge(population[, .(N = sum(N), B = sum(B), SSB = sum(SSB),
-  recruitment = N[age == min(age)]), by = year],
+annual <- merge(population[, .(N_total = sum(N), B_total = sum(B), S_total = sum(S),
+  R = N[age == min(age)]), by = year],
   fleet[, .(yield = sum(yield)), by = year], by = "year")
 
 curves <- list(Gillnet = gillnet, Longline = longline, Trawl = trawl, RV = rv, Sentinel = gillnet)
 survey_truth <- surveys$age_strat_error[!is.na(age),
-  .(year, age, survey, N_region = N_frame / 1000, N_total = N_stock / 1000,
+  .(year, age, survey, N_region = N_frame / 1000, N = N_stock / 1000,
     index_expected = I / 1000)]
 survey_truth[, selection := curves[[.BY$survey]](age), by = survey]
-survey_truth[, availability := fifelse(N_total > 0, N_region / N_total, NA_real_)]
+survey_truth[, availability := fifelse(N > 0, N_region / N, NA_real_)]
 selectivity <- rbindlist(lapply(names(curves), function(name) {
   age <- seq(1, 20, by = 0.1)
   data.table(component = name, age, selectivity = curves[[name]](age))
@@ -162,9 +162,9 @@ footprint$area_km2 <- abs(prod(stars::st_res(grid)))
 
 tail <- population[age == max(age)]
 tail[, N := N * exp(-Z)]
-tail[, SSB := N * weight * maturity]
-tail <- merge(tail[, .(year, N, SSB)], annual[, .(year, N_total = N, SSB_total = SSB)], by = "year")
-tail[, `:=`(proportion = N / N_total, SSB_proportion = SSB / SSB_total)]
+tail[, S := N * weight * maturity]
+tail <- merge(tail[, .(year, N, S)], annual[, .(year, N_total, S_total)], by = "year")
+tail[, `:=`(proportion = N / N_total, S_proportion = S / S_total)]
 M_center <- population[age %in% 5:10 & is.finite(M), M]
 fishery_annual <- copy(fishery$annual)
 fishery_annual[, F_full_unreduced := F_full_unreduced[[.BY$fishery]][match(year, years)], by = fishery]
@@ -206,7 +206,7 @@ print(checks$shortfalls)
 stopifnot(
   abs(mean(M_center) - 0.30) <= 0.03,
   all(abs(checks$realized_M_by_period$mean - 0.30) <= 0.03),
-  annual$SSB[which.max(annual$year)] < annual$SSB[which.min(annual$year)],
+  annual$S_total[which.max(annual$year)] < annual$S_total[which.min(annual$year)],
   all(fishery_annual$F_full_reference == fishery_annual$F_full_unreduced *
     ifelse(fishery_annual$fishery == "Trawl" & fishery_annual$year >= trawl_reduction_year, 0.2, 1))
 )

@@ -1,6 +1,6 @@
 #' Extract common population estimates
 #'
-#' Return a ready-to-plot table of spawning biomass, recruitment or mortality,
+#' Return a ready-to-plot table of abundance, biomass, recruitment or mortality,
 #' without navigating the nested tidy output. These functions select the same
 #' estimates, uncertainty and units used in [tidy_tam()] and the dashboard.
 #'
@@ -12,8 +12,11 @@
 #'   retained as supplied, because it cannot be recalculated from a reporting
 #'   reference.
 #' @details
-#' `get_ssb()` and `get_recruitment()` return annual estimates. `get_fbar()`
-#' and `get_mbar()` return the model's abundance-weighted means over the ages
+#' `get_abundance()` returns annual total numbers of fish across the modeled
+#' ages. `get_biomass()` returns annual total stock biomass at the start of
+#' each year. `get_ssb()` returns annual spawning stock biomass at the
+#' specified spawning time. `get_recruitment()` returns annual recruitment.
+#' `get_fbar()` and `get_mbar()` return abundance-weighted means over the ages
 #' chosen by `F_settings$mean_ages` and `M_settings$mean_ages`, respectively.
 #' `get_f()` and `get_m()` return year-by-age surfaces; F is total fishing
 #' mortality, summed over fleets. They do not return process deviations.
@@ -34,6 +37,8 @@
 #' @examples
 #' \dontrun{
 #' get_ssb(fit)
+#' get_abundance(fit)
+#' get_biomass(fit)
 #' get_recruitment(fit, interval = 0.8)
 #' get_fbar(Base = fit, Alternative = other_fit)
 #' get_f(model_list = list(Base = fit, Alternative = other_fit))
@@ -46,6 +51,20 @@ NULL
 #' @export
 get_ssb <- function(..., model_list = NULL, interval = 0.95) {
   .get_population_quantity("ssb", list(...), as.list(substitute(list(...)))[-1L],
+    model_list, interval)
+}
+
+#' @rdname get_population
+#' @export
+get_abundance <- function(..., model_list = NULL, interval = 0.95) {
+  .get_population_quantity("abundance", list(...), as.list(substitute(list(...)))[-1L],
+    model_list, interval)
+}
+
+#' @rdname get_population
+#' @export
+get_biomass <- function(..., model_list = NULL, interval = 0.95) {
+  .get_population_quantity("biomass", list(...), as.list(substitute(list(...)))[-1L],
     model_list, interval)
 }
 

@@ -33,12 +33,16 @@ also includes conditional \code{logLik}, \code{n_fixed}, \code{n_random}, \code{
 Single-model detailed output has \code{delta = 0}.
 }
 \description{
-Compare models fitted to the same catch and survey observations. Smaller
+Compare models fitted to the same catch, survey and covariate observations. Smaller
 values indicate a better balance between fit and model complexity.
 Marginal AIC assesses the model after integrating over its random effects.
 Conditional AIC (cAIC) assesses new observations sharing the fitted population
 and other random effects. Neither replaces hindcast evaluation of forecasting
 skill.
+A declared latent covariate contributes its measurements even in a model
+without a covariate effect. Compare effects on the same measurement scale
+and with the same supplied measurement SDs. Each annual measurement counts
+once, irrespective of how many input rows carry it.
 }
 \details{
 \strong{Likelihood scale.} Lognormal densities are evaluated on log observations
@@ -89,7 +93,7 @@ likelihood normalization is arbitrary, and comparisons between different
 unpenalized structures are particularly uncertain. Recruitment and formula
 random walks anchored at a fixed starting value are not intrinsically
 improper. Equation 6 assumes jointly Gaussian random effects; nonlinear
-stock-recruit and active cohort-survival constructions can violate this
+stock-recruit, density-dependent mortality and active cohort-survival constructions can violate this
 assumption despite Gaussian innovations. Their cAIC is an exploratory local
 approximation. Parameter boundaries and poor numerical convergence also
 limit the usual approximations. A singular or indefinite joint random

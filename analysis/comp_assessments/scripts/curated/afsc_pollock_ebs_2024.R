@@ -49,7 +49,7 @@ obs$index$survey[
 ## Background and comparisons ----
 age_plus_group <- 15
 
-comparison_age_groups <- list(N = list(`10+` = 10:15), biomass_at_age = list(`3+` = 3:15))
+comparison_age_groups <- list(N = list(`10+` = 10:15), B = list(`3+` = 3:15))
 
 comparison_aggregates <- "ssb"
 

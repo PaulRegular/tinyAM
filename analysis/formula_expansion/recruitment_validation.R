@@ -182,13 +182,13 @@ rec_full_recovery <- function(case, seed) {
     return(list(diagnostics = warm_start, warm_start = warm_start))
   }
   start <- as.list(baseline$sdrep, "Estimate")
-  if (is.null(d$rec$curve)) start$rec_beta <- setNames(if (d$rec$type == "rw") 0 else c(mean(log(baseline$rep$recruitment)), 0), colnames(d$rec$matrix))
+  if (is.null(d$rec$curve)) start$rec_beta <- setNames(if (d$rec$type == "rw") 0 else c(mean(log(baseline$rep$R)), 0), colnames(d$rec$matrix))
   fit <- do.call(fit_tam, c(list(data = obs, start_par = start, silent = TRUE, add_osa_res = FALSE), settings))
   estimates <- tinyAM:::.tam_parameter_summary(fit, "Estimate")
   se <- as.list(fit$sdrep, "Std. Error")
   recruitment <- data.frame(
-    year = d$years, ssb = report$ssb, truth = report$recruitment,
-    estimate = fit$rep$recruitment
+    year = d$years, ssb = report$S_total, truth = report$R,
+    estimate = fit$rep$R
   )
   curve <- if (is.null(d$rec$curve)) {
     data.frame(

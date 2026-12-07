@@ -40,7 +40,7 @@ abundance at sampling time scaled by catchability.
 ### Delta observations
 
 Delta models describe whether a sample records any fish and how much it
-records when fish are observed (Stefánsson 1996). In tinyAM, both parts use
+records when fish are observed ([Stefánsson 1996](https://doi.org/10.1006/jmsc.1996.0079)). In tinyAM, both parts use
 the same predicted catch or survey index, \(\widetilde{Y}_i\). This
 prediction is the arithmetic mean across zeros and positives.
 
@@ -52,7 +52,7 @@ the prediction relative to that scale.
 
 The logit link makes \(r_i\) the odds of recording a positive. The
 Poisson link gives the chance of at least one event under a Poisson model
-with encounter rate \(\lambda_i=\log(2)\,r_i\) (Thorson 2018).
+with encounter rate \(\lambda_i=\log(2)\,r_i\) ([Thorson 2018](https://doi.org/10.1139/cjfas-2017-0266)).
 
 \[
 p_{+,i}=\Pr(Y_i>0)=
@@ -130,7 +130,7 @@ controls how the survey formula maps to catchability.
 Tweedie models zeros and positive observations through a single
 distribution. With power \(1<p_j<2\), it describes a sum of a
 Poisson-distributed number of positive Gamma amounts. The sum is zero when
-there are no amounts to add (Foster and Bravington 2013).
+there are no amounts to add ([Foster and Bravington 2013](https://doi.org/10.1007/s10651-012-0233-0)).
 
 The variance and probability of zero depend on the predicted arithmetic
 mean \(\widetilde{Y}_i\), dispersion \(\phi_i\), and the series' power \(p_j\).
@@ -466,7 +466,7 @@ the log scale, so a twofold overprediction and a twofold underprediction
 count equally. Log-RMSE gives large misses more weight. MASE compares
 mean absolute log error with a simple forecast that carries forward the
 last available positive observation. Lower scores are better, and a MASE
-below one shows that the model beats that benchmark (Carvalho et al. 2021).
+below one shows that the model beats that benchmark ([Carvalho et al. 2021](https://doi.org/10.1016/j.fishres.2021.105959)).
 
 ```{r hindcast-scores, echo=FALSE}
 survey <- hind$forecast_pairs$index

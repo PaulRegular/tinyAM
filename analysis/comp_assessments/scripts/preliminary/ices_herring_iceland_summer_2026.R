@@ -101,12 +101,12 @@ comparison_definitions <- list(
     definition = "Total biomass derived from official N-at-age and the reported stock weights over ages 2-15.",
     reason = "The terminal age treatment differs, and tinyAM uses an annual weight surface on its model-year grid."
   ),
-  biomass_at_age = list(
+  B = list(
     status = "approximate",
     definition = "Official N-at-age multiplied by the reported stock weight at each age and year.",
     reason = "The terminal age treatment differs; derived rows have no reported uncertainty."
   ),
-  ssb_mat = list(
+  S = list(
     status = "approximate",
     definition = "Official N-at-age multiplied by reported stock weight and maturity at each age and year.",
     reason = "This start-of-year common definition does not include survival to spawning; the production timing is unknown and derived rows have no uncertainty."

@@ -165,7 +165,7 @@
 #' @seealso [prepare_tam()], [fit_tam()], [tinyAM-model]
 #' @export
 make_par <- function(dat) {
-  par <- list()
+  par <- .covariate_parameters(dat)
   par$log_r0 <- 0
   if (dat$N_settings$init %in% c("free", "latent")) {
     par$log_n0 <- setNames(numeric(length(dat$ages) - 1L), as.character(dat$ages[-1]))
@@ -336,6 +336,10 @@ make_par <- function(dat) {
   if (dat$F_settings$process == "off" || is.null(par$log_mu_f)) return(par)
   surface <- matrix(drop(dat$F_modmat %*% par$log_mu_f) +
     .mean_effects(par,dat,"F")$contribution,length(dat$years),nrow(dat$F_columns))
+  if (length(dat$covariate_terms$F)) {
+    state <- .covariate_process(par, dat)$state
+    surface[] <- surface + .covariate_predictor("F", par, dat, state, length(surface))
+  }
   par$log_f[] <- .f_state_mean(surface[!dat$is_proj,,drop=FALSE],dat)
   par
 }

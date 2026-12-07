@@ -45,8 +45,8 @@ testthat::test_that("simulated stock-recruit curves use the current biological s
     shared <- intersect(names(p), names(simulated))
     p[shared] <- simulated[shared]
     report <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)$report()
-    expected <- tinyAM:::.rec_log_curve(log(report$ssb[d$rec$eligible - 1L]), p, d$rec$curve$type)
+    expected <- tinyAM:::.rec_log_curve(log(report$S_total[d$rec$eligible - 1L]), p, d$rec$curve$type)
     testthat::expect_equal(unname(report$rec_log_mean), unname(expected))
-    testthat::expect_equal(unname(report$rec_residual), unname(log(report$recruitment[d$rec$eligible]) - expected))
+    testthat::expect_equal(unname(report$rec_residual), unname(log(report$R[d$rec$eligible]) - expected))
   }
 })

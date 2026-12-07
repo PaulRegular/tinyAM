@@ -11,8 +11,8 @@ test_that("recruitment has a fixed first-year anchor and subsequent RW states", 
   rep <- n0_report(par, dat)
   expect_equal(unname(log(rep$N[1, 1])), par$log_r0)
   expect_identical(names(par$log_r), as.character(dat$years[-1]))
-  expect_equal(as.numeric(diff(log(rep$recruitment))), increments)
-  expect_equal(names(rep$recruitment), as.character(dat$years))
+  expect_equal(as.numeric(diff(log(rep$R))), increments)
+  expect_equal(names(rep$R), as.character(dat$years))
   no_obs <- dat
   no_obs$observed <- numeric()
   no_obs$is_observed[] <- FALSE

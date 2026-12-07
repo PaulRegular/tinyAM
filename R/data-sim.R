@@ -22,18 +22,19 @@
 #' abundance within its survey footprint.
 #'
 #' `sim_cod_truth` keeps generating quantities separate from the fitting data.
-#' - `population` gives abundance `N` (thousand fish), biomass `B` and `SSB`
+#' - `population` gives abundance `N` (thousand fish), biomass `B` and spawning biomass `S`
 #'   (tonnes), individual weight (kg), maturity, total mortality `Z`, total
 #'   fishing mortality `F`, and realized and reference natural mortality
 #'   (`M` and `M_reference`, per year), by year and age.
-#' - `annual` gives total abundance, recruitment, biomass, SSB and yield in
-#'   the same units.
+#' - `annual` gives total abundance `N_total`, recruitment `R`, total biomass
+#'   `B_total`, spawning stock biomass `S_total` and yield in the same units.
 #' - `fleet` gives reference and realized catches (thousand fish) and F (per
 #'   year), realized catch weights (kg) and yield (tonnes) by fleet, year and age.
 #'   Empty catch cells use stock weight.
 #'   `catch_biology` gives monitored catch weights and their support status.
-#' - `surveys` gives selectivity, the regional availability fraction, and
-#'   regional abundance, total abundance and expected index in thousand fish.
+#' - `surveys` gives selectivity and the regional availability fraction, with
+#'   regional abundance `N_region`, whole-area abundance `N` and expected index
+#'   at age in thousand fish.
 #' - `footprint` gives cell coordinates (km), depth (m), area (square km),
 #'   strata and access for each fishery and survey. `selectivity` gives the
 #'   generating curves by component and age.
