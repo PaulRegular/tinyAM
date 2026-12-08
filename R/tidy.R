@@ -408,7 +408,7 @@ tidy_rep <- function(fit) {
     rep, function(x) length(dim(x)) >= 2L || length(x) == length(dat$years),
     logical(1)
   )
-  keep[grepl("^eta_(q|mu_[FM]|sd_catch|sd_index)_(increments|smooth)$", names(keep))] <- FALSE
+  keep[grepl("^eta_(q|mu_[FMNR]|sd_catch|sd_index)_(increments|smooth)$", names(keep))] <- FALSE
   keep[startsWith(names(keep), "rec_")] <- FALSE
   keep[names(keep) == "initial_log_N"] <- FALSE
   keep[names(keep) %in% c("covariate_state", "covariate_innovation")] <- FALSE
@@ -528,7 +528,7 @@ tidy_sdrep <- function(fit, interval = 0.95) {
   ## assumes all ADREPORTED objects are equal length to years and are in log space
   vals <- as.list(fit[["sdrep"]], "Estimate", report = TRUE)
   ses <- as.list(fit[["sdrep"]], "Std. Error", report = TRUE)
-  vals <- vals[!grepl("^(q_link_prediction|log_q_base|eta_(q|mu_[FM]|sd_catch|sd_index)_(increments|smooth))$", names(vals))]
+  vals <- vals[!grepl("^(q_link_prediction|log_q_base|eta_(q|mu_[FMNR]|sd_catch|sd_index)_(increments|smooth))$", names(vals))]
   vals <- vals[!startsWith(names(vals), "rec_")]
   vals$initial_log_N <- NULL
   vals$covariate_state <- NULL
@@ -795,7 +795,8 @@ tidy_par <- function(fit, interval = 0.95) {
     } else {
       "reported"
     }
-    smooth_fixed <- nm %in% c("log_mu_f", "log_q", "logit_q", "log_sd_catch", "log_sd_index") & df$coef %in% smooth_columns
+    smooth_fixed <- nm %in% c("log_mu_f", "mu_n", "mu_m", "rec_beta",
+      "log_q", "logit_q", "log_sd_catch", "log_sd_index") & df$coef %in% smooth_columns
     original_smooth <- df[smooth_fixed,c("est","lwr","upr","se"),drop=FALSE]
 
     if (startsWith(nm, "atanh_")) {
@@ -817,6 +818,9 @@ tidy_par <- function(fit, interval = 0.95) {
       df$se_scale[smooth_fixed] <- "reported"
       df$par[smooth_fixed] <- switch(nm,
         log_mu_f = "mu_F_smooth",
+        mu_n = "mu_N_smooth",
+        mu_m = "mu_M_smooth",
+        rec_beta = "mu_R_smooth",
         log_sd_catch = "sd_catch_smooth_fixed",
         log_sd_index = "sd_index_smooth_fixed",
         "q_smooth_fixed"
@@ -828,6 +832,9 @@ tidy_par <- function(fit, interval = 0.95) {
       if (nm == "log_q_power") "unitless" else NA_character_
     if (any(smooth_fixed)) df$unit[smooth_fixed] <- switch(nm,
       log_mu_f = "log F coefficient",
+      mu_n = "log apparent survival coefficient",
+      mu_m = "log M coefficient",
+      rec_beta = "log recruitment coefficient",
       log_q = "log q coefficient",
       logit_q = "logit q coefficient",
       "log SD coefficient"
@@ -1534,8 +1541,12 @@ tidy_covariates <- function(fit, interval = .95) {
 #' while innovations remove the preceding residual's predicted contribution.
 #' Deterministic recruitment has no residual/innovation tables; stock-recruit
 #' pairs retain missing residual values and available derived uncertainty.
-#' The curve is evaluated at median historical numeric covariates and reference
-#' factor levels. `reference` identifies those values. Curve intervals use the
+#' The curve uses median historical values for ordinary numeric covariates and
+#' the reference levels for factors. For a model with smooths, those settings
+#' use the historical years with an eligible stock-recruit relationship.
+#' Each smooth contributes zero on the log scale, its average over those years.
+#' Annual means and predictions include the fitted smooth for that year.
+#' `reference` identifies the settings used for the curve. Curve intervals use the
 #' exact curve derivatives and RTMB's fixed-parameter covariance (the delta
 #' method); pair/prediction/residual uncertainty comes from ADREPORT. Missing
 #' uncertainty remains `NA`. Curve intervals do not include new process noise.
@@ -1609,7 +1620,9 @@ tidy_recruitment <- function(fit, interval = .95) {
 .rec_curve_table <- function(fit, interval) {
   rec <- fit$dat$rec
   p <- .tam_parameter_summary(fit, "Estimate")
-  historic <- rec$data[!fit$dat$is_proj, , drop = FALSE]
+  historic <- if (length(fit$dat$R_terms)) {
+    .drop_unused_levels(rec$data[rec$historical, , drop = FALSE])
+  } else rec$data[!fit$dat$is_proj, , drop = FALSE]
   reference <- historic[1L, , drop = FALSE]
   variables <- all.vars(rec$fixed_form)
   for (name in variables) {
@@ -1621,11 +1634,14 @@ tidy_recruitment <- function(fit, interval = .95) {
       factor(levels[1L], levels = levels, ordered = is.ordered(value))
     }
   }
-  X <- matrix(numeric(), 1L, 0L)
+  # A centered smooth averages to zero over the years used to fit its basis.
+  # Both its fixed and penalized columns therefore vanish on the reference curve.
+  X <- matrix(0, 1L, ncol(rec$matrix), dimnames = list(NULL, colnames(rec$matrix)))
   if (ncol(rec$matrix)) {
     frame <- stats::model.frame(rec$terms, reference, xlev = rec$xlevels, na.action = stats::na.pass)
-    X <- stats::model.matrix(rec$terms, frame, contrasts.arg = rec$contrasts)
-    X <- X[, colnames(rec$matrix), drop = FALSE]
+    ordinary <- stats::model.matrix(rec$terms, frame, contrasts.arg = rec$contrasts)
+    columns <- intersect(colnames(ordinary), colnames(X))
+    X[, columns] <- ordinary[, columns, drop = FALSE]
   }
   offset <- if (ncol(X)) drop(X %*% p$rec_beta) else 0
   parent <- exp(fit$rep$rec_log_parent[!fit$dat$is_proj[rec$eligible]])
@@ -1649,14 +1665,19 @@ tidy_recruitment <- function(fit, interval = .95) {
     }
   }
   z <- stats::qnorm(.5 + interval / 2)
+  settings <- data.frame(
+    covariate = variables,
+    value = vapply(variables, function(name) as.character(reference[[name]]), character(1))
+  )
+  for (term in fit$dat$R_terms) {
+    settings <- rbind(settings, data.frame(covariate = term$smooth$label,
+      value = "0 (centered log recruitment contribution)"))
+  }
   list(
     curve = data.frame(
       ssb = S, est = exp(value), lwr = exp(value - z * se),
       upr = exp(value + z * se), se = se, se_scale = "log"
     ),
-    reference = data.frame(
-      covariate = variables,
-      value = vapply(variables, function(name) as.character(reference[[name]]), character(1))
-    )
+    reference = unique(settings)
   )
 }

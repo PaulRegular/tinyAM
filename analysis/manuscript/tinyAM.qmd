@@ -49,10 +49,11 @@ $$
 \log(N_{a,y}) =
 \log(\widetilde{N}_{a,y}) +
 \mathbf{X}_{N,a,y}^\top\boldsymbol{\beta}_N +
+h_{N,a,y} +
 \eta_{N,a,y},
 $$ {#eq-cohort-covariates}
 
-for $a = a_R+1,\ldots,A$ and $y = y_0+1,\ldots,Y$, where $\widetilde{N}_{a,y}$ is the abundance predicted by @eq-cohort. Throughout the model equations, $\mathbf{X}$ denotes a vector of predictor values, $\boldsymbol{\beta}$ a vector of estimated regression coefficients, and $\eta$ a process deviation on the log scale (@sec-process-variation), with subscripts identifying the associated model component and applicable dimensions. Covariate effects and process deviations are optional where supported.
+for $a = a_R+1,\ldots,A$ and $y = y_0+1,\ldots,Y$, where $\widetilde{N}_{a,y}$ is the abundance predicted by @eq-cohort. Throughout the model equations, $\mathbf{X}$ denotes a vector of predictor values, $\boldsymbol{\beta}$ a vector of estimated regression coefficients, $h$ an optional structured predictor effect (@sec-structured-effects), and $\eta$ a process deviation on the log scale (@sec-process-variation). The subscripts identify the model component and applicable dimensions. For cohort survival, $h_{N,a,y}$ can describe a penalized smooth of an observed covariate. Covariate effects and process deviations are optional where supported.
 
 ### Initial abundance {#sec-initial-abundance}
 
@@ -109,10 +110,11 @@ Recruitment, $R_y = N_{a_R,y}$, is modelled on the log scale,
 $$
 \log(R_y) =
 \mathbf{X}_{R,y}^\top\boldsymbol{\beta}_R +
+h_{R,y} +
 \eta_{R,y},
 $$ {#eq-recruitment}
 
-where $\mathbf{X}_{R,y}$ and $\boldsymbol{\beta}_R$ define regression effects and $\eta_{R,y}$ is a process deviation (@sec-process-variation).
+where $\mathbf{X}_{R,y}$ and $\boldsymbol{\beta}_R$ define regression effects, $h_{R,y}$ can describe a penalized smooth of an observed covariate (@sec-structured-effects), and $\eta_{R,y}$ is a process deviation (@sec-process-variation).
 
 Recruitment can also be linked to spawning stock biomass by adding $\log[g(S_{y'})]$ to the right-hand side of @eq-recruitment, where $y'=y-\ell$ accounts for the lag between spawning and recruitment (by default, $\ell=a_R$). Supported stock–recruitment functions include Beverton–Holt and Ricker,
 
@@ -141,7 +143,7 @@ h_{F,a,y,f} +
 \eta_{F,a,y,f},
 $$ {#eq-fishing-mortality}
 
-where $\mathbf{X}_{F,a,y,f}$ and $\boldsymbol{\beta}_F$ define regression effects and $\eta_{F,a,y,f}$ is a process deviation (@sec-process-variation). Throughout the model equations, $h$ denotes optional structured predictor effects, including Gaussian random effects, parametric selectivity curves, monotonic effects, penalized smooths, and density dependence (@sec-structured-effects).
+where $\mathbf{X}_{F,a,y,f}$ and $\boldsymbol{\beta}_F$ define regression effects, $h_{F,a,y,f}$ can include Gaussian random effects, parametric selectivity curves, monotonic effects, or penalized smooths (@sec-structured-effects), and $\eta_{F,a,y,f}$ is a process deviation (@sec-process-variation).
 
 For a single fleet or when catches are aggregated across fleets, the fleet subscript is omitted; otherwise, total fishing mortality is $F_{a,y} = \sum_f F_{a,y,f}$. Fishing mortality can also be shared across blocks of ages, requiring predictor components and process deviations to be constant within each block, or fixed at zero for unfished ages.
 
@@ -157,7 +159,7 @@ h_{M,a,y} +
 \eta_{M,a,y},
 $$ {#eq-natural-mortality}
 
-where $M^{\mathrm{sup}}_{a,y}$ is an optionally supplied rate of natural mortality, $\mathbf{X}_{M,a,y}$ and $\boldsymbol{\beta}_M$ define regression effects, $h_{M,a,y}$ can include Gaussian random effects and density dependence (@sec-structured-effects), and $\eta_{M,a,y}$ is a process deviation (@sec-process-variation). When mortality rates are supplied, the regression intercept is omitted.
+where $M^{\mathrm{sup}}_{a,y}$ is an optionally supplied rate of natural mortality, $\mathbf{X}_{M,a,y}$ and $\boldsymbol{\beta}_M$ define regression effects, $h_{M,a,y}$ can include Gaussian random effects, penalized smooths, or density dependence (@sec-structured-effects), and $\eta_{M,a,y}$ is a process deviation (@sec-process-variation). When mortality rates are supplied, the regression intercept is omitted.
 
 As with fishing mortality, ages may be grouped into blocks sharing the same mortality state when process deviations are enabled, requiring supplied rates and predictor components to be constant within each block. Natural mortality deviations can also be restricted to selected ages and years, beginning by default in the second year to reduce potential confounding with initial abundance. Outside these ranges, process deviations are set to zero.
 
@@ -335,7 +337,9 @@ where $i$ indexes a predictor row, $k_i$ is the position of its predictor value 
 
 ### Penalized smooths
 
-As in the `a4a` framework [@jardim2015], penalized smooths can be used to describe fishing mortality. Smooths can also be included in predictors for survey catchability and observation-error scales. Following the implementation in `sdmTMB` [@anderson2025], `tinyAM` uses `mgcv` [@wood2017] to construct spline bases and represent penalized coefficients as Gaussian random effects. The penalized contribution takes the general form
+As in the `a4a` framework [@jardim2015], penalized smooths can describe fishing mortality. Smooths can also describe survey catchability and observation dispersion. Cohort survival, recruitment, and natural mortality can use univariate smooths of fully observed covariates, with process deviations turned off or modelled as IID or AR1. For example, a smooth can explore whether recruitment is highest within a range of observed temperatures.
+
+Following the implementation in `sdmTMB` [@anderson2025], `tinyAM` uses `mgcv` [@wood2017] to construct spline bases and represent penalized coefficients as Gaussian random effects. The penalized contribution takes the general form
 
 $$
 h_i^{\mathrm{smooth}} =
@@ -345,7 +349,7 @@ h_i^{\mathrm{smooth}} =
 \mathcal{N}(\mathbf{0},\sigma_{u,j}^2\mathbf{I}),
 $$ {#eq-penalized-smooths}
 
-where $\mathbf{b}_{j,i}$ is a vector of basis function values and $\mathbf{u}_j$ is a vector of penalized coefficients. Unpenalized basis components are included in the linear predictor. Both univariate and tensor-product smooths are supported, with smoothness estimated during model fitting.
+where $\mathbf{b}_{j,i}$ is a vector of basis function values and $\mathbf{u}_j$ is a vector of penalized coefficients. Unpenalized basis components are included in the linear predictor. Age–year tensor-product smooths are available for fishing mortality, survey catchability, and observation dispersion. Smoothness is estimated during model fitting.
 
 
 ### Density dependence {#sec-density-dependence}

@@ -27,8 +27,12 @@ RW residuals are increments; AR1 residuals are deviations from the baseline,
 while innovations remove the preceding residual's predicted contribution.
 Deterministic recruitment has no residual/innovation tables; stock-recruit
 pairs retain missing residual values and available derived uncertainty.
-The curve is evaluated at median historical numeric covariates and reference
-factor levels. \code{reference} identifies those values. Curve intervals use the
+The curve uses median historical values for ordinary numeric covariates and
+the reference levels for factors. For a model with smooths, those settings
+use the historical years with an eligible stock-recruit relationship.
+Each smooth contributes zero on the log scale, its average over those years.
+Annual means and predictions include the fitted smooth for that year.
+\code{reference} identifies the settings used for the curve. Curve intervals use the
 exact curve derivatives and RTMB's fixed-parameter covariance (the delta
 method); pair/prediction/residual uncertainty comes from ADREPORT. Missing
 uncertainty remains \code{NA}. Curve intervals do not include new process noise.

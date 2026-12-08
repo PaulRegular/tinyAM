@@ -1,5 +1,8 @@
 # tinyAM 0.1.1.9002
 
+* Use `s()` with observed covariates in the mean formulas for cohort survival,
+  natural mortality and recruitment. Inspect fitted curves and intervals in
+  `tidy_tam()`.
 * Fit independently measured annual covariates with `covariate_settings`.
   IID, random-walk and AR(1) trajectories can enter several model formulas.
   Each declared trajectory retains its annual measurements in null models.

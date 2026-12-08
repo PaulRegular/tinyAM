@@ -1005,20 +1005,29 @@ mono <- function(x, by = NULL) {
     if (!inherits(formula, "formula") || length(formula) != 2L) {
       cli::cli_abort("N_settings$mu_form must be a one-sided formula or NULL.")
     }
+    d <- .population_data(dat, formula, "N_settings$mu_form")
+    active <- d$year > min(dat$years) & d$age > min(dat$ages)
+    historical <- active & !dat$is_proj[match(d$year, dat$years)]
+    smooth <- .population_smooth_design(formula, d, historical, active,
+      component, dat$N_settings$process)
+    if (!is.null(smooth)) formula <- smooth$formula
     forbidden <- function(x) {
       if (!is.call(x)) return(FALSE)
       .formula_call_name(x) %in% c("iid", "rw", "ar1", "mono", "logistic", "normal", "double_logistic", "s", "t2", "te", "ti", "bh", "ricker", "|", "offset", "for_fleet", "for_survey") ||
         any(vapply(as.list(x)[-1L], forbidden, logical(1)))
     }
     if (forbidden(formula[[2L]])) {
-      cli::cli_abort("N_settings$mu_form supports ordinary fixed covariates only; specify residual dependence with N_settings$process.")
+      cli::cli_abort("N_settings$mu_form supports ordinary fixed terms and observed-covariate s() terms. Specify residual dependence with N_settings$process.")
     }
-    d <- .population_data(dat, formula, "N_settings$mu_form")
-    active <- d$year > min(dat$years) & d$age > min(dat$ages)
-    historical <- active & !dat$is_proj[match(d$year, dat$years)]
     fixed <- .fixed_mean_design(formula, d, historical, active, label = "N_settings$mu_form")
     design <- fixed$historical
     full <- fixed$matrix
+    terms <- list()
+    if (!is.null(smooth)) {
+      design <- cbind(design, smooth$fixed[historical, , drop = FALSE])
+      full <- cbind(full, smooth$fixed[active, , drop = FALSE])
+      terms <- smooth$terms
+    }
     informative <- design
     if (dat$N_settings$process == "rw" && ncol(design)) {
       ny <- sum(!dat$is_proj) - 1L
@@ -1027,18 +1036,21 @@ mono <- function(x, by = NULL) {
         as.vector(z[-1L, , drop = FALSE] - z[-ny, , drop = FALSE])
       }, numeric((ny - 1L) * (length(dat$ages) - 1L)))
     }
-    if ((!ncol(design) && !length(dat$covariate_terms$N)) ||
+    if ((!ncol(design) && !length(terms) && !length(dat$covariate_terms$N)) ||
         (ncol(design) && (nrow(informative) < ncol(design) || qr(informative)$rank < ncol(design)))) {
       cli::cli_abort(c("N_settings$mu_form has redundant or unsupported mean directions.",
         i = if (dat$N_settings$process == "rw") "Constant mean directions cancel under an intrinsic RW. Use ~ 0 + time-varying covariates with independent temporal contrasts." else "Remove redundant columns and provide variation over destination years and ages."))
     }
     out <- matrix(0, nrow(d), ncol(full), dimnames = list(NULL, colnames(full)))
     out[active, ] <- full
-    return(list(matrix = out, terms = list(), mono_matrix = NULL, mono_steps = NULL))
+    return(list(matrix = out, terms = terms, mono_matrix = NULL, mono_steps = NULL))
   }
   if (component == "F") .f_data(dat, formula, "F_settings$mu_form") else
     .population_data(dat, formula, paste0(component, "_settings$mu_form"))
   d <- .mean_formula_data(dat, component)
+  smooth <- if (component == "M") .population_smooth_design(formula, d,
+    !d$is_proj, rep(TRUE, nrow(d)), component, dat$M_settings$process) else NULL
+  if (!is.null(smooth)) formula <- smooth$formula
   fixed_design <- if (component == "F") function(formula, data) {
     .fixed_mean_design(formula, data, !data$is_proj, carry_terminal = TRUE,
       label = "F_settings$mu_form")$matrix
@@ -1046,8 +1058,7 @@ mono <- function(x, by = NULL) {
   design <- .parse_q_formula(formula, d, fixed_design, scope=if(component == "F") "fleet" else NULL)
   terms <- design$q_terms
   has_smooth <- any(vapply(terms,function(x)x$type == "smooth",logical(1)))
-  if (has_smooth && component != "F") cli::cli_abort("Smooth means are supported for F and q only, not M.")
-  if (has_smooth && !dat$F_settings$process %in% c("off","iid","ar1")) cli::cli_abort("Smooth F means require process = 'off', 'iid' or 'ar1'; intrinsic RW/correlated-RW residuals are not supported.")
+  if (component == "F" && has_smooth && !dat$F_settings$process %in% c("off","iid","ar1")) cli::cli_abort("Smooth F means require process = 'off', 'iid' or 'ar1'; intrinsic RW/correlated-RW residuals are not supported.")
   curves <- Filter(.is_selectivity_curve, terms)
   mono <- design$q_mono_steps
   n_mono <- if (is.null(mono)) 0L else length(unique(mono$variable))
@@ -1077,6 +1088,14 @@ mono <- function(x, by = NULL) {
     if (!is.null(term$sd_parameter)) term$sd_parameter <- paste0("log_sd_mu_", term$id)
     if (!is.null(term$phi_parameter)) term$phi_parameter <- paste0("logit_phi_mu_", term$id)
     terms[[i]] <- term
+  }
+  if (!is.null(smooth)) {
+    design$q_modmat <- cbind(design$q_modmat, smooth$fixed)
+    terms <- c(terms, smooth$terms)
+    historical <- design$q_modmat[!d$is_proj, , drop = FALSE]
+    if (ncol(historical) && qr(historical)$rank < ncol(historical)) {
+      cli::cli_abort("M_settings$mu_form has a rank-deficient historical design. Remove redundant ordinary terms or smooth null-space columns.")
+    }
   }
   if (length(terms)) names(terms) <- vapply(terms, `[[`, character(1), "id")
   list(
@@ -1182,7 +1201,8 @@ mono <- function(x, by = NULL) {
       }
     }
   }
-  if (identical(dat$M_settings$process, "iid") && estimated(dat$M_terms)) {
+  M_mean_processes <- Filter(function(term) !identical(term$type, "smooth"), dat$M_terms)
+  if (identical(dat$M_settings$process, "iid") && estimated(M_mean_processes)) {
     out <- rbind(out, data.frame(issue = "M_variance_separation", detail = paste(
       "Both M mean-process and IID residual SDs are estimated. Simulations showed that small shared M variation can be difficult to separate from residual variation.",
       "Start with M_settings$process = 'off', or supply sd in the mean term when external information supports it; check recovery before interpreting both components."
@@ -1199,7 +1219,7 @@ mono <- function(x, by = NULL) {
 
 .mean_effects <- function(par, dat, component, simulate = FALSE) {
   proxy <- list(
-    obs = list(index = .mean_formula_data(dat, component)),
+    obs = list(index = .smooth_component_data(dat, component)),
     q_terms = dat[[paste0(component, "_terms")]]
   )
   out <- .q_effects(par, proxy, simulate = simulate)
@@ -1213,7 +1233,8 @@ mono <- function(x, by = NULL) {
 }
 
 .formula_terms <- function(dat) {
-  c(dat$q_terms, dat$F_terms, dat$M_terms, dat$sd_catch_terms, dat$sd_index_terms)
+  c(dat$q_terms, dat$F_terms, dat$M_terms, dat$sd_catch_terms, dat$sd_index_terms,
+    dat$N_terms, dat$R_terms)
 }
 
 .formula_random_parameters <- function(dat) {
@@ -1223,22 +1244,18 @@ mono <- function(x, by = NULL) {
 .tidy_formula_effects <- function(fit, interval = .95) {
   all <- list(q = .tidy_q_effects(fit, interval))
   all$q$smooths <- .tidy_smooth_functions(fit,interval,"q")
-  for (component in c("F", "M", "sd_catch", "sd_index")) {
+  for (component in c("F", "M", "sd_catch", "sd_index", "N", "R")) {
     if (!length(fit$dat[[paste0(component, "_terms")]])) next
     proxy <- fit
     proxy$dat$q_terms <- fit$dat[[paste0(component, "_terms")]]
-    proxy$dat$obs$index <- if (startsWith(component, "sd_")) {
-      fit$dat$obs[[sub("^sd_", "", component)]]
-    } else {
-      .mean_formula_data(fit$dat, component)
-    }
+    proxy$dat$obs$index <- .smooth_component_data(fit$dat, component)
     all[[component]] <- .tidy_q_effects(proxy, interval,
       increment_report = paste0(
         "eta_", if (startsWith(component, "sd_")) "" else "mu_",
         component, "_increments"
       )
     )
-    if (component != "M") all[[component]]$smooths <- .tidy_smooth_functions(fit, interval, component)
+    all[[component]]$smooths <- .tidy_smooth_functions(fit, interval, component)
   }
   out <- list(levels = list(), increments = list(), contributions = list(), smooths = list())
   for (component in names(all)) {

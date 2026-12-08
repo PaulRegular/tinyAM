@@ -1,4 +1,4 @@
-#' Penalized smooths for fishing mortality, catchability and observation SD
+#' Penalized smooths for population and observation models
 #'
 #' Use `s()` or `t2()` in `F_settings$mu_form`, `index_settings$q_form`,
 #' `catch_settings$sd_form` or `index_settings$sd_form`. [for_fleet()] scopes
@@ -6,6 +6,10 @@
 #' categorical `by` column for separate observation-SD smooths by group.
 #' mgcv builds the basis, and the assessment jointly estimates each
 #' relationship and its smoothness.
+#' Use a univariate `s()` in `N_settings$mu_form`, `M_settings$mu_form` or
+#' `R_settings$mu_form` for a nonlinear effect of an observed covariate.
+#' For example, a smooth can explore whether recruitment is highest within
+#' a range of temperatures.
 #'
 #' @details Supported terms are univariate `s(x, k, bs, by)` with thin-plate
 #' (`"tp"`) or cubic-regression (`"cr"`) bases, and `t2(age, year, k, bs, by)`
@@ -14,6 +18,20 @@
 #' multidimensional `s()`, linked penalties, fixed smoothness, random-effect
 #' bases and custom constraints are not supported. Choose a modest `k` supported
 #' by distinct predictor values; it limits basis size, not the fitted EDF.
+#'
+#' **Cohort survival, natural mortality and recruitment.** Supply a finite
+#' numeric column in `data$pop_covariates` for every year and age where the
+#' effect applies. Use additive `s(x, k, bs)` with one curve for each
+#' predictor. Grouped or interacting smooths and predictors registered in
+#' `covariate_settings` are unavailable in these three mean formulas.
+#' The cohort-survival curve adds to log survivor abundance at the destination
+#' year and age after mortality, including the plus group. It describes
+#' apparent survival. The mortality curve adds to log mean M, with a common
+#' effect across any ages that share an M state. Use `~ 0 + s(x)` with
+#' `M_settings$mu_supplied` to add a smooth to the supplied baseline.
+#' The recruitment curve adds to log median recruitment at the youngest
+#' modeled age and can modify the productivity of a [recruitment_formulas]
+#' curve without changing its lag.
 #'
 #' Unpenalized basis directions are fixed coefficients. Each penalized block
 #' has coefficients \eqn{u_j\sim N(0,\tau_j^2 I)} with its complete normalized
@@ -28,13 +46,15 @@
 #' correlation among observation errors. Ordinary terms provide intercepts, and
 #' `sd_supplied` continues to supply an offset on the log-SD scale.
 #'
-#' F smooths support `process = "off"`, `"iid"` or `"ar1"`. Smooth means with
+#' N, M, R and F smooths support `process = "off"`, `"iid"` or `"ar1"`.
+#' Set the recruitment process explicitly when adding a smooth because
+#' recruitment defaults to a random walk. Smooth means with
 #' residual variation are experimental: both may describe the same pattern.
-#' Inspect [check_tam()], uncertainty, and recovery simulations. Intrinsic
-#' RW/correlated-RW F residuals are not supported with smooth means.
+#' Inspect [check_tam()] and compare with a simpler mean on the same data.
 #'
 #' Bases use historical covariates and are rebuilt in every fold. Temporal
 #' smooth contributions hold the terminal training year in projections.
+#' Observed population covariates carry forward from the terminal year.
 #' The [rw()]/[ar1()] q effects follow their own process definitions. Warm starts
 #' are retained only for compatible bases. Simulation draws each penalized
 #' coefficient once per realization and applies the same function throughout
@@ -60,6 +80,11 @@
 #'   for_survey("Sentinel", ~ logistic(age))
 #' catch_settings <- list(sd_form = ~ s(age, k = 5))
 #' index_settings <- list(sd_form = ~ survey + s(age, k = 5, by = survey))
+#' # Supply x in data$pop_covariates for an observed covariate effect:
+#' N_settings <- list(process = "iid", mu_form = ~ s(x, k = 4))
+#' M_settings <- list(process = "off", mu_form = ~ 0 + s(x, k = 4),
+#'   mu_supplied = ~ I(0.3))
+#' R_settings <- list(process = "iid", mu_form = ~ bh(ssb) + s(x, k = 4))
 #' @seealso [fit_tam()], [for_fleet()], [formula_effects], [double_logistic()]
 #' @name smooth_formulas
 NULL
@@ -184,6 +209,72 @@ NULL
   list(fixed=fixed,terms=terms)
 }
 
+# Population smooths are compiled on eligible state rows, then put back on
+# the full process grid. The inactive rows carry no part of the fitted curve.
+.population_smooth_design <- function(formula, data, historical, active, component, process) {
+  smooth_calls <- c("s", "t2", "te", "ti")
+  if (!.formula_has_call(formula, smooth_calls)) return(NULL)
+  setting <- paste0(component, "_settings$mu_form")
+  if (!process %in% c("off", "iid", "ar1")) {
+    cli::cli_abort("{setting} smooths require process = 'off', 'iid' or 'ar1'.")
+  }
+  if (.formula_has_call(formula, setdiff(smooth_calls, "s"))) {
+    cli::cli_abort("{setting} supports univariate s() terms only.")
+  }
+  specs <- list()
+  strip <- function(expr) {
+    if (!is.call(expr)) return(expr)
+    op <- .formula_call_name(expr)
+    if (op == "s") {
+      spec <- .smooth_spec(expr, environment(formula))
+      if (!is.null(spec$by)) cli::cli_abort("{setting} smooths do not support by.")
+      specs[[length(specs) + 1L]] <<- spec
+      return(NULL)
+    }
+    if (op == "(") return(strip(expr[[2L]]))
+    if (op == "+") {
+      parts <- Filter(Negate(is.null), lapply(as.list(expr)[-1L], strip))
+      if (!length(parts)) return(NULL)
+      return(Reduce(function(a, b) call("+", a, b), parts))
+    }
+    if (op == "-" && length(expr) == 3L && !.formula_has_call(expr[[3L]], "s")) {
+      left <- strip(expr[[2L]])
+      return(call("-", if (is.null(left)) 1 else left, expr[[3L]]))
+    }
+    if (.formula_has_call(expr, "s")) cli::cli_abort("Use additive s() terms in {setting}.")
+    expr
+  }
+  ordinary <- strip(formula[[2L]])
+  formula[[2L]] <- if (is.null(ordinary)) 1 else ordinary
+  variables <- vapply(specs, `[[`, character(1), "variable")
+  if (anyDuplicated(variables)) cli::cli_abort("Use one s() term per predictor in {setting}.")
+  if (any(variables %in% c("age", "year"))) {
+    cli::cli_abort("{setting} smooths require an observed numeric predictor column in data$pop_covariates.")
+  }
+  if (!any(historical)) cli::cli_abort("{setting} has no eligible historical rows for s().")
+  rows <- which(active)
+  grid <- data[rows, , drop = FALSE]
+  grid$is_proj <- !historical[rows]
+  compiled <- .compile_smooths(specs, grid)
+  expand <- function(design) {
+    out <- matrix(0, nrow(data), ncol(design), dimnames = list(NULL, colnames(design)))
+    out[rows, ] <- design
+    out
+  }
+  terms <- lapply(compiled$terms, function(term) {
+    term$id <- paste(component, term$id, sep = "_")
+    term$parameter <- paste0("eta_mu_", term$id)
+    term$sd_parameter <- paste0("log_sd_mu_", term$id)
+    term$design <- expand(term$design)
+    term$smooth_fixed <- expand(term$smooth_fixed)
+    term$multiplier <- rep(1, nrow(data))
+    term$groups[[1L]]$rows <- rows[term$groups[[1L]]$rows]
+    term
+  })
+  names(terms) <- vapply(terms, `[[`, character(1), "id")
+  list(formula = formula, fixed = expand(compiled$fixed), terms = terms)
+}
+
 # A smooth2random basis can change eigenvector signs (or rotate an eigenspace)
 # without changing its function or Gaussian penalty. Transfer coefficients only
 # when both the function and, for random coefficients, the penalty are preserved.
@@ -224,6 +315,9 @@ NULL
 .smooth_coefficient <- function(dat, component) {
   switch(component,
     F = "log_mu_f",
+    N = "mu_n",
+    M = "mu_m",
+    R = "rec_beta",
     q = if (dat$index_settings$q_link == "logit") "logit_q" else "log_q",
     sd_catch = "log_sd_catch",
     sd_index = "log_sd_index"
@@ -231,13 +325,15 @@ NULL
 }
 
 .smooth_component_data <- function(dat, component) {
-  if (component == "F") return(.mean_formula_data(dat, "F"))
+  if (component %in% c("F", "N", "M")) return(.mean_formula_data(dat, component))
+  if (component == "R") return(dat$rec$data)
   dat$obs[[if (component == "q") "index" else sub("^sd_", "", component)]]
 }
 
 .smooth_warm_starts <- function(start, old, new) {
-  components <- c("q", "F", "sd_catch", "sd_index")
+  components <- c("q", "F", "sd_catch", "sd_index", "N", "M", "R")
   designs <- stats::setNames(old[paste0(components, "_modmat")], components)
+  designs["R"] <- list(old$rec$matrix)
   for (component in components) {
     field <- paste0(component, "_terms")
     coefficient <- .smooth_coefficient(new, component)
@@ -303,7 +399,8 @@ NULL
 .tidy_smooth_functions <- function(fit, interval, component) {
   terms <- Filter(function(x) x$type == "smooth", fit$dat[[paste0(component, "_terms")]])
   if (!length(terms)) return(list())
-  field <- paste0("eta_", if (component == "F") "mu_F" else component, "_smooth")
+  field <- paste0("eta_", if (component %in% c("F", "N", "M", "R")) "mu_" else "",
+    component, "_smooth")
   estimate <- fit$rep[[field]]
   if (is.null(estimate)) return(list())
   error <- if (is.null(fit[["sdrep"]])) NULL else as.list(fit$sdrep,"Std. Error",report=TRUE)[[field]]
@@ -324,6 +421,9 @@ NULL
     tab$se_scale <- "reported"
     tab$unit <- switch(component,
       F = "log F contribution",
+      N = "log apparent survival contribution",
+      M = "log M contribution",
+      R = "log recruitment contribution",
       q = if (fit$dat$index_settings$q_link == "logit") "logit q contribution" else "log q contribution",
       "log SD contribution"
     )
@@ -335,18 +435,22 @@ NULL
 
 .smooth_design_advisories <- function(dat) {
   out <- data.frame(issue=character(),detail=character())
-  F <- Filter(function(x)x$type == "smooth",dat$F_terms)
-  if (length(F) && dat$F_settings$process %in% c("iid","ar1")) out <- rbind(out,data.frame(
-    issue="smooth_F_residuals",detail=paste(
-      "Smooth F means with IID/AR1 residuals are experimental. Both components may explain the same age/year patterns;",
-      "inspect smoothing and residual SD uncertainty, their correlation, and recovery simulations. No component is simplified automatically.")))
-  for (component in c("q", "F", "sd_catch", "sd_index")) {
+  population <- c("N", "M", "R", "F")
+  for (component in c("q", population, "sd_catch", "sd_index")) {
     terms <- Filter(function(x) x$type == "smooth", dat[[paste0(component, "_terms")]])
     if (!length(terms)) next
+    if (component %in% population &&
+        dat[[paste0(component, "_settings")]]$process %in% c("iid", "ar1")) {
+      out <- rbind(out, data.frame(issue = paste0("smooth_", component, "_residuals"),
+        detail = paste("A smooth", component, "mean and IID or AR1 residuals may explain",
+          "the same changes. Inspect uncertainty in their SDs and compare a simpler model.")))
+    }
     d <- .smooth_component_data(dat, component)
-    eligible <- !d$is_proj
-    if (component == "F") eligible <- eligible & .f_state_rows(dat) else
+    eligible <- !dat$is_proj[match(d$year, dat$years)]
+    if (component == "F") eligible <- eligible & .f_state_rows(dat)
+    if (!component %in% population) {
       eligible <- eligible & is.finite(d$obs) & d$obs > 0
+    }
     for (term in terms) {
       rows <- term$groups[[1L]]$rows
       rows <- rows[eligible[rows]]
@@ -363,16 +467,24 @@ NULL
   out <- data.frame(issue=character(),detail=character())
   sdr <- fit[["sdrep"]]
   if (is.null(sdr) || !isTRUE(sdr$pdHess) || is.null(sdr$cov.fixed)) return(out)
-  terms <- Filter(function(x)x$type == "smooth",fit$dat$F_terms)
-  if (!length(terms) || !fit$dat$F_settings$process %in% c("iid","ar1")) return(out)
-  smooth <- unlist(lapply(terms,`[[`,"sd_parameter"),use.names=FALSE)
-  residual <- fit$dat$process_sd$F$parameter
-  i <- which(names(sdr$par.fixed) %in% smooth)
-  j <- which(names(sdr$par.fixed) %in% residual)
+  dat <- fit$dat
   variance <- diag(sdr$cov.fixed)
-  if (!length(i) || !length(j) || any(!is.finite(variance[c(i,j)]) | variance[c(i,j)] <= 0)) return(out)
-  correlation <- sdr$cov.fixed[i,j,drop=FALSE]/sqrt(outer(variance[i],variance[j]))
-  if (any(abs(correlation) > .9,na.rm=TRUE)) out <- rbind(out,data.frame(
-    issue="smooth_F_separation",detail="Smoothing and F residual SD estimates have absolute correlation above 0.9. Their separate contributions may be weakly identified; compare supported simpler hypotheses and recovery simulations."))
+  for (component in c("F", "N", "M", "R")) {
+    terms <- Filter(function(x) x$type == "smooth", dat[[paste0(component, "_terms")]])
+    if (!length(terms) ||
+        !dat[[paste0(component, "_settings")]]$process %in% c("iid", "ar1")) next
+    smooth <- vapply(terms, `[[`, character(1), "sd_parameter")
+    residual <- if (component == "R") "log_sd_r" else dat$process_sd[[component]]$parameter
+    i <- which(names(sdr$par.fixed) %in% smooth)
+    j <- which(names(sdr$par.fixed) %in% residual)
+    if (!length(i) || !length(j) ||
+        any(!is.finite(variance[c(i, j)]) | variance[c(i, j)] <= 0)) next
+    correlation <- sdr$cov.fixed[i, j, drop = FALSE] / sqrt(outer(variance[i], variance[j]))
+    if (any(abs(correlation) > .9, na.rm = TRUE)) {
+      out <- rbind(out, data.frame(issue = paste0("smooth_", component, "_separation"),
+        detail = paste("Smoothing and", component, "residual SD estimates have absolute",
+          "correlation above 0.9. Their separate contributions may be weakly identified.")))
+    }
+  }
   out
 }

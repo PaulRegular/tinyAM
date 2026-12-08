@@ -2,7 +2,7 @@
 % Please edit documentation in R/smooths.R
 \name{smooth_formulas}
 \alias{smooth_formulas}
-\title{Penalized smooths for fishing mortality, catchability and observation SD}
+\title{Penalized smooths for population and observation models}
 \description{
 Use \code{s()} or \code{t2()} in \code{F_settings$mu_form}, \code{index_settings$q_form},
 \code{catch_settings$sd_form} or \code{index_settings$sd_form}. \code{\link[=for_fleet]{for_fleet()}} scopes
@@ -10,6 +10,10 @@ F mean formulas and \code{\link[=for_survey]{for_survey()}} scopes catchability 
 categorical \code{by} column for separate observation-SD smooths by group.
 mgcv builds the basis, and the assessment jointly estimates each
 relationship and its smoothness.
+Use a univariate \code{s()} in \code{N_settings$mu_form}, \code{M_settings$mu_form} or
+\code{R_settings$mu_form} for a nonlinear effect of an observed covariate.
+For example, a smooth can explore whether recruitment is highest within
+a range of temperatures.
 }
 \details{
 Supported terms are univariate \code{s(x, k, bs, by)} with thin-plate
@@ -19,6 +23,20 @@ bare input-column names. Other mgcv options, numeric \code{by}, \code{te()}, \co
 multidimensional \code{s()}, linked penalties, fixed smoothness, random-effect
 bases and custom constraints are not supported. Choose a modest \code{k} supported
 by distinct predictor values; it limits basis size, not the fitted EDF.
+
+\strong{Cohort survival, natural mortality and recruitment.} Supply a finite
+numeric column in \code{data$pop_covariates} for every year and age where the
+effect applies. Use additive \code{s(x, k, bs)} with one curve for each
+predictor. Grouped or interacting smooths and predictors registered in
+\code{covariate_settings} are unavailable in these three mean formulas.
+The cohort-survival curve adds to log survivor abundance at the destination
+year and age after mortality, including the plus group. It describes
+apparent survival. The mortality curve adds to log mean M, with a common
+effect across any ages that share an M state. Use \code{~ 0 + s(x)} with
+\code{M_settings$mu_supplied} to add a smooth to the supplied baseline.
+The recruitment curve adds to log median recruitment at the youngest
+modeled age and can modify the productivity of a \link{recruitment_formulas}
+curve without changing its lag.
 
 Unpenalized basis directions are fixed coefficients. Each penalized block
 has coefficients \eqn{u_j\sim N(0,\tau_j^2 I)} with its complete normalized
@@ -33,13 +51,15 @@ own coefficients and penalties. The \code{cor_str} setting controls
 correlation among observation errors. Ordinary terms provide intercepts, and
 \code{sd_supplied} continues to supply an offset on the log-SD scale.
 
-F smooths support \code{process = "off"}, \code{"iid"} or \code{"ar1"}. Smooth means with
+N, M, R and F smooths support \code{process = "off"}, \code{"iid"} or \code{"ar1"}.
+Set the recruitment process explicitly when adding a smooth because
+recruitment defaults to a random walk. Smooth means with
 residual variation are experimental: both may describe the same pattern.
-Inspect \code{\link[=check_tam]{check_tam()}}, uncertainty, and recovery simulations. Intrinsic
-RW/correlated-RW F residuals are not supported with smooth means.
+Inspect \code{\link[=check_tam]{check_tam()}} and compare with a simpler mean on the same data.
 
 Bases use historical covariates and are rebuilt in every fold. Temporal
 smooth contributions hold the terminal training year in projections.
+Observed population covariates carry forward from the terminal year.
 The \code{\link[=rw]{rw()}}/\code{\link[=ar1]{ar1()}} q effects follow their own process definitions. Warm starts
 are retained only for compatible bases. Simulation draws each penalized
 coefficient once per realization and applies the same function throughout
@@ -61,6 +81,11 @@ Validation pins mgcv 1.9.4 and sdmTMB revision
   for_survey("Sentinel", ~ logistic(age))
 catch_settings <- list(sd_form = ~ s(age, k = 5))
 index_settings <- list(sd_form = ~ survey + s(age, k = 5, by = survey))
+# Supply x in data$pop_covariates for an observed covariate effect:
+N_settings <- list(process = "iid", mu_form = ~ s(x, k = 4))
+M_settings <- list(process = "off", mu_form = ~ 0 + s(x, k = 4),
+  mu_supplied = ~ I(0.3))
+R_settings <- list(process = "iid", mu_form = ~ bh(ssb) + s(x, k = 4))
 }
 \references{
 Wood, S. N. (2017). \emph{Generalized Additive Models: An Introduction
