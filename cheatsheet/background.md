@@ -1,6 +1,3 @@
-Row
-----------------------------------------------------------------------------------------
-
 ### Dashboard from tinyAM cheatsheet example
 
 This dashboard accompanies the [tinyAM cheatsheet](https://paulregular.github.io/tinyAM/cheatsheet/tinyAM_cheatsheet.pdf). It shows how three model structures fitted to the same Northern cod example data can produce different population estimates and diagnostics.
