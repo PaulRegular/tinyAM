@@ -114,7 +114,7 @@ h_{R,y} +
 \eta_{R,y},
 $$ {#eq-recruitment}
 
-where $\mathbf{X}_{R,y}$ and $\boldsymbol{\beta}_R$ define regression effects, $h_{R,y}$ can describe a penalized smooth of an observed covariate (@sec-structured-effects), and $\eta_{R,y}$ is a process deviation (@sec-process-variation).
+where $\mathbf{X}_{R,y}$ and $\boldsymbol{\beta}_R$ define regression effects, $h_{R,y}$ can describe a penalized smooth effect (@sec-structured-effects), and $\eta_{R,y}$ is a process deviation (@sec-process-variation).
 
 Recruitment can also be linked to spawning stock biomass by adding $\log[g(S_{y'})]$ to the right-hand side of @eq-recruitment, where $y'=y-\ell$ accounts for the lag between spawning and recruitment (by default, $\ell=a_R$). Supported stock–recruitment functions include Beverton–Holt and Ricker,
 
@@ -337,9 +337,7 @@ where $i$ indexes a predictor row, $k_i$ is the position of its predictor value 
 
 ### Penalized smooths
 
-As in the `a4a` framework [@jardim2015], penalized smooths can describe fishing mortality. Smooths can also describe survey catchability and observation dispersion. Cohort survival, recruitment, and natural mortality can use univariate smooths of fully observed covariates, with process deviations turned off or modelled as IID or AR1. For example, a smooth can explore whether recruitment is highest within a range of observed temperatures.
-
-Following the implementation in `sdmTMB` [@anderson2025], `tinyAM` uses `mgcv` [@wood2017] to construct spline bases and represent penalized coefficients as Gaussian random effects. The penalized contribution takes the general form
+As in the `a4a` framework [@jardim2015], penalized smooths can describe fishing mortality. Smooths can also describe survey catchability, observation dispersion, cohort survival, recruitment, and natural mortality. Following the implementation in `sdmTMB` [@anderson2025], `tinyAM` uses `mgcv` [@wood2017] to construct spline bases and represent penalized coefficients as Gaussian random effects. The penalized contribution takes the general form
 
 $$
 h_i^{\mathrm{smooth}} =
@@ -349,8 +347,7 @@ h_i^{\mathrm{smooth}} =
 \mathcal{N}(\mathbf{0},\sigma_{u,j}^2\mathbf{I}),
 $$ {#eq-penalized-smooths}
 
-where $\mathbf{b}_{j,i}$ is a vector of basis function values and $\mathbf{u}_j$ is a vector of penalized coefficients. Unpenalized basis components are included in the linear predictor. Age–year tensor-product smooths are available for fishing mortality, survey catchability, and observation dispersion. Smoothness is estimated during model fitting.
-
+where $\mathbf{b}_{j,i}$ is a vector of basis function values and $\mathbf{u}_j$ is a vector of penalized coefficients. Unpenalized basis components are included in the linear predictor. Age–year tensor-product smooths are available for fishing mortality, survey catchability, and observation dispersion. For cohort survival, recruitment, and natural mortality, only univariate smooths of observed covariates are supported. Smooths of population process means require process deviations to be turned off or modelled as IID or AR1.
 
 ### Density dependence {#sec-density-dependence}
 
@@ -422,9 +419,19 @@ These settings enable the exploration of a range of observation assumptions: Are
 
 Future population trajectories can be projected using `proj_settings`, which specifies the number of projection years (`n_proj`) and the number of recent historical years used to average weight and maturity inputs (`n_mean`). Fishing mortality can be controlled by applying a multiplier (`F_mult`) to the terminal historical year's fishing mortality at age, or by specifying annual catch biomass targets (`catch`), for which the required fishing mortality multiplier is calculated internally. `F_mult` or `catch` can be specified as a single value or separately for each projected year. Recruitment, cohort survival, and natural mortality follow their specified population processes.
 
+
 ### Diagnostics and model comparison {#sec-model-diagnostics}
 
-A critical first step in evaluating any model is to determine whether the data can support the specified model [citation?]. A first clue in this regard is whether the model is capable of finding parameters that provide a minimal explanation of the data. In other words, determine whether the model is capable of converging. To aid this process, when a model has been constructed using `fit_tam()`,  a series of checks are run determine whether a model has converged (`check_tam()`). One of the key things `check_tam()` evaluates is numerical convergence, checking the message from `nlminb()` and the gradient reported by `RTMB`. A model may still converge, but have weakly estimated parameters or unsuitable assumptions, which is why a critical second step is to check the parameter estimates and detailed diagnostics.
+Numerical convergence is a necessary first check when evaluating a fitted model, but does not ensure that parameters are well estimated or that model assumptions are appropriate [@augermethe2021]. Each call to `fit_tam()` automatically runs `check_tam()`, which examines the optimization status returned by `nlminb()`, the likelihood gradient, finite estimates and predictions, and whether uncertainty can be estimated from a positive-definite Hessian. Additional checks identify potentially redundant model structures and flag weakly estimated parameters or residual patterns that warrant further investigation.
+
+Model estimates and diagnostics can be accessed directly from a `tam_fit` object using methods such as `summary()` and `residuals()`. Dedicated `plot_*()` functions provide interactive visualizations using `plotly` [@sievert2020]. Alternatively, `vis_tam()` brings results from one or more models into a self-contained HTML dashboard built using `flexdashboard` [@adenbuie2026]. The dashboard includes views of model structure, observed and predicted fishery catches and survey indices, residuals, population trends, parameter estimates, and diagnostic and output tables. Additional views are available for models with measured annual covariates or stock–recruitment relationships. @fig-dashboard illustrates the Surveys page for the Northern cod example presented below.
+
+Alternative models can be compared using marginal Akaike information criterion (`AIC()`) and conditional AIC (`cAIC()`), which assess different aspects of model performance [@vaida2005; @zheng2026]. These comparisons require the same underlying observations and warrant caution when models contain unpenalized random walks or weakly supported parameters. Retrospective analyses (`fit_retro()`) examine the stability of historical estimates as recent observations are removed [@mohn1999], while hindcast cross-validation (`fit_hindcast()`) evaluates predictions against withheld observations [@kell2016; @kell2021]. Together, these tools help evaluate model fit, stability, and predictive performance.
+
+```{r fig-dashboard, echo=FALSE, fig.cap="The Surveys page of a `vis_tam()` dashboard illustrating observed and predicted survey indices and residual diagnostics for the Northern cod example.", out.width="100%", fig.align="center"}
+knitr::include_graphics("tinyam-dashboard.png")
+```
+
 
 
 
