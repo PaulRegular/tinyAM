@@ -1201,7 +1201,7 @@ mono <- function(x, by = NULL) {
       }
     }
   }
-  M_mean_processes <- Filter(function(term) term$type != "smooth", dat$M_terms)
+  M_mean_processes <- Filter(function(term) !identical(term$type, "smooth"), dat$M_terms)
   if (identical(dat$M_settings$process, "iid") && estimated(M_mean_processes)) {
     out <- rbind(out, data.frame(issue = "M_variance_separation", detail = paste(
       "Both M mean-process and IID residual SDs are estimated. Simulations showed that small shared M variation can be difficult to separate from residual variation.",
