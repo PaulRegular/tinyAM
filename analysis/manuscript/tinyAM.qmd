@@ -375,10 +375,10 @@ knitr::include_graphics("tinyam-workflow.svg")
 
 ### Data inputs {#sec-data-inputs}
 
-Data are assembled using `make_tam_data()` (@fig-data). Four core tidy data frames are supplied: catch numbers at age, optionally by fleet (`catch`); survey indices at age (`index`); weights at age (`weight`); and proportions mature at age (`maturity`). Each contains `year`, `age`, and `obs` columns. The `catch` table may distinguish fleets using a `fleet` column, while the `index` table identifies surveys (`survey`) and sampling times (`samp_time`). The `weight` table can distinguish required stock weights from optional catch weights (`type`), and the `maturity` table may specify spawning time (`spawn_time`). Additional columns may be included as predictors in `fit_tam()`: fishing mortality predictors are supplied in `catch`, survey catchability predictors in `index`, and population predictors in an optional `pop_covariates` table. Catch, weight, and maturity tables require complete year–age grids, whereas survey indices may be sparse. Missing catch and index observations are recorded as `NA`. The `make_tam_data()` function assembles these inputs and performs basic validation.
+`make_tam_data()` assembles and validates four tidy tables for use in `fit_tam()` (@fig-data). Catch numbers and survey indices are supplied at age. Catch rows are retained for the full year–age grid, including rows with missing values, and survey tables may omit unsampled year–age pairs. Stock weights are required, and catch weights can also be supplied. Additional columns in `catch` can supply predictors of fishing mortality, and predictors of survey catchability go in `index`. Use the optional `pop_covariates` table for predictors of population processes.
 
-```{r fig-data, fig.cap="Tidy data inputs for `make_tam_data()`. Four core tables provide catch, survey indices, weight, and maturity observations, while an optional `pop_covariates` table supplies population predictors. Additional columns identify fleets, surveys, sampling times, and other model-specific information. The function assembles and validates these inputs for use in `fit_tam()`.", out.width="100%", fig.align="center"}
-knitr::include_graphics("tinyam-data-inputs.png")
+```{r fig-data, fig.cap="Tidy input tables, required columns, and selected additional columns for `make_tam_data()`. A complete grid contains every year–age pair in the input range, with separate rows for each fleet or weight group where applicable.", out.width="100%", fig.align="center"}
+knitr::include_graphics("tinyam-data-inputs.svg")
 ```
 
 ### Model specification {#sec-model-specification}

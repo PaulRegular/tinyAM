@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="180mm" height="87mm" viewBox="0 0 1120 542" role="img" aria-labelledby="title description">
+  <title id="title">make_tam_data() inputs</title>
+  <desc id="description">Four required tables and one optional table. Catch, index, weight and maturity require year, age and obs. The index also requires survey and samp_time. Catch and weight need complete year–age grids within their groups, and maturity needs a complete grid. Survey observations may be sparse. The optional pop_covariates table contains year, age and supplied predictors on the complete grid. Missing catch and index values are marked NA.</desc>
+  <style>
+    text { font-family: Arial, Helvetica, sans-serif; fill: #003e56; }
+    .code { font-family: Consolas, "Liberation Mono", monospace; }
+    .title { font-size: 31px; font-weight: 700; }
+    .header, .label { font-size: 22px; font-weight: 700; }
+    .field, .coverage { font-size: 21px; }
+    .description, .note { font-size: 19px; fill: #435c66; }
+    .function { fill: #016f77; }
+    .observation { fill: #844e3d; }
+    .covariate { fill: #2e6758; }
+    .rule { stroke: #d1dcdf; stroke-width: 1.25; }
+  </style>
+  <rect width="1120" height="542" fill="white"/>
+
+  <g id="figure-heading">
+    <rect x="24" y="17" width="282" height="53" rx="8" fill="#f1f2f3"/>
+    <text x="36" y="53" class="code title"><tspan class="function">make_tam_data</tspan>()</text>
+    <text x="319" y="53" class="title">inputs</text>
+  </g>
+
+  <g id="column-headings">
+    <text x="36" y="108" class="header">Input table</text>
+    <text x="302" y="108" class="header">Required columns</text>
+    <text x="588" y="108" class="header">Additional columns</text>
+    <text x="856" y="108" class="header">Year–age coverage</text>
+    <path class="rule" d="M24 124H1096"/>
+  </g>
+
+  <g id="catch">
+    <rect x="24" y="133" width="241" height="54" rx="7" fill="#fbf1ed"/>
+    <text x="36" y="155" class="code label observation">catch</text>
+    <text x="36" y="176" class="description">Catch numbers at age</text>
+    <text x="302" y="167" class="code field">year, age, obs</text>
+    <text x="588" y="167" class="code field">fleet, unit</text>
+    <text x="856" y="167" class="coverage">Complete per fleet</text>
+    <path class="rule" d="M24 196H1096"/>
+  </g>
+
+  <g id="index">
+    <rect x="24" y="205" width="241" height="54" rx="7" fill="#fbf1ed"/>
+    <text x="36" y="227" class="code label observation">index</text>
+    <text x="36" y="248" class="description">Survey index at age</text>
+    <text x="302" y="228" class="code field">year, age, obs</text>
+    <text x="302" y="252" class="code field">survey, samp_time</text>
+    <text x="588" y="239" class="code field">unit</text>
+    <text x="856" y="239" class="coverage">May be sparse</text>
+    <path class="rule" d="M24 268H1096"/>
+  </g>
+
+  <g id="weight">
+    <rect x="24" y="277" width="241" height="54" rx="7" fill="#eaf4f5"/>
+    <text x="36" y="299" class="code label">weight</text>
+    <text x="36" y="320" class="description">Mean individual weight</text>
+    <text x="302" y="311" class="code field">year, age, obs</text>
+    <text x="588" y="311" class="code field">type, fleet, unit</text>
+    <text x="856" y="302" class="coverage">Complete per type</text>
+    <text x="856" y="325" class="description">and fleet when supplied</text>
+    <path class="rule" d="M24 340H1096"/>
+  </g>
+
+  <g id="maturity">
+    <rect x="24" y="349" width="241" height="54" rx="7" fill="#eaf4f5"/>
+    <text x="36" y="371" class="code label">maturity</text>
+    <text x="36" y="392" class="description">Proportion mature</text>
+    <text x="302" y="383" class="code field">year, age, obs</text>
+    <text x="588" y="383" class="code field">spawn_time</text>
+    <text x="856" y="383" class="coverage">Complete</text>
+    <path class="rule" d="M24 412H1096"/>
+  </g>
+
+  <g id="pop_covariates">
+    <rect x="24" y="421" width="241" height="54" rx="7" fill="#f2f7eb"/>
+    <text x="36" y="443" class="code label covariate">pop_covariates</text>
+    <text x="36" y="464" class="description">Optional predictor table</text>
+    <text x="302" y="455" class="code field">year, age</text>
+    <text x="588" y="455" class="description">e.g.,</text>
+    <text x="631" y="455" class="code field">temperature, prey</text>
+    <text x="856" y="455" class="coverage">Complete if supplied</text>
+    <path class="rule" d="M24 484H1096"/>
+  </g>
+
+  <text x="24" y="518" class="note"><tspan class="code">NA</tspan> marks missing catch or index values. Record sampled zeros as <tspan class="code">0</tspan>.</text>
+</svg>
