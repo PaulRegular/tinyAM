@@ -367,9 +367,7 @@ Models are fitted by maximum likelihood using RTMB [@kristensen2026]. The joint 
 
 ## Package workflow {#sec-package-workflow}
 
-The `tinyAM` workflow consists of three steps: preparing inputs, fitting models, and assessing results (@fig-workflow). First, `make_tam_data()` assembles catch, survey-index, weight, and maturity tables into a validated dataset. Next, `fit_tam()` fits models specified through settings for recruitment, cohort survival, fishing mortality, natural mortality, and observation processes. Familiar R formulas define effects such as variation in survey catchability among ages (`q_form = ~ factor(age)`) and alternative model configurations can be fitted using `update()`, which retains settings that are not explicitly changed. Finally, `vis_tam()` generates interactive dashboards for exploring and comparing fitted models. Retrospective analyses assess the stability of model estimates, while hindcast cross-validation evaluates predictions of withheld observations [@kell2016; @kell2021]. Conditional Akaike information criterion (cAIC) provides a complementary measure of model fit and complexity [@vaida2005; @zheng2026].
-
-The following three sections demonstrate this workflow using Northern cod, the Atlantic cod (*Gadus morhua*) stock in Northwest Atlantic Fisheries Organization (NAFO) Divisions 2J3KL. A subset of the data used in the 2026 stock assessment [@dfo2026] is included with `tinyAM` as the `cod_obs` object.
+The `tinyAM` workflow consists of three steps: preparing inputs, fitting models, and assessing results (@fig-workflow). First, `make_tam_data()` assembles catch, survey-index, weight, and maturity tables into a validated dataset. Next, `fit_tam()` fits models specified through settings for recruitment, cohort survival, fishing mortality, natural mortality, and observation processes. Familiar R formulas define effects such as variation in survey catchability among ages (`q_form = ~ factor(age)`) and alternative model configurations can be fitted using `update()`, which retains settings that are not explicitly changed. Finally, `vis_tam()` generates interactive dashboards for exploring and comparing fitted models. Retrospective analyses assess the stability of model estimates, while hindcast cross-validation evaluates predictions of withheld observations [@kell2016; @kell2021]. Conditional Akaike information criterion (cAIC) provides a complementary measure of model fit and complexity [@vaida2005; @zheng2026]. The next three subsections describe these steps in more detail.
 
 ```{r fig-workflow, fig.cap="The three-step tinyAM workflow: preparing data inputs, fitting alternative model configurations, and exploring and comparing model estimates and diagnostics.", out.width="100%", fig.align="center"}
 knitr::include_graphics("tinyam-workflow.svg")
@@ -377,31 +375,19 @@ knitr::include_graphics("tinyam-workflow.svg")
 
 ### Data inputs {#sec-data-inputs}
 
-Four tidy data frames are supplied to `make_tam_data()`: catch numbers at age, optionally by fleet (`catch`); survey indices at age (`index`); individual weights at age (`weight`); and proportions mature at age (`maturity`). Each contains `year`, `age`, and `obs` columns. The `catch` table may distinguish fleets using a `fleet` column, while the `index` table identifies surveys (`survey`) and sampling times (`samp_time`). The `weight` table can distinguish required stock weights from optional catch weights (`type`), and the `maturity` table may specify spawning time (`spawn_time`). Additional columns can be used as predictors in `fit_tam()`, with fishing mortality predictors supplied in `catch`, survey catchability predictors in `index`, and population predictors in an optional `pop_covariates` table. Catch, weight, and maturity tables require complete year–age grids, whereas survey indices may be sparse. Missing catch and index observations are recorded as `NA`. The `make_tam_data()` function assembles and validates these inputs.
+Data are assembled using `make_tam_data()` (@fig-data). Four core tidy data frames are supplied: catch numbers at age, optionally by fleet (`catch`); survey indices at age (`index`); weights at age (`weight`); and proportions mature at age (`maturity`). Each contains `year`, `age`, and `obs` columns. The `catch` table may distinguish fleets using a `fleet` column, while the `index` table identifies surveys (`survey`) and sampling times (`samp_time`). The `weight` table can distinguish required stock weights from optional catch weights (`type`), and the `maturity` table may specify spawning time (`spawn_time`). Additional columns may be included as predictors in `fit_tam()`: fishing mortality predictors are supplied in `catch`, survey catchability predictors in `index`, and population predictors in an optional `pop_covariates` table. Catch, weight, and maturity tables require complete year–age grids, whereas survey indices may be sparse. Missing catch and index observations are recorded as `NA`. The `make_tam_data()` function assembles these inputs and performs basic validation.
 
-The Northern cod example is provided as a validated `tam_data` object (`cod_obs`). The following excerpt illustrates the `cod_obs$index` table:
-
-```{r, comment = NA}
-tinyAM::cod_obs$index |>
-  subset(
-    year == 2025 & age %in% 4:7,
-    select = c("year", "age", "obs", "survey", "samp_time", "q_block")
-  ) |>
-  print(row.names = FALSE)
+```{r fig-data, fig.cap="Tidy data inputs for `make_tam_data()`. Four core tables provide catch, survey indices, weight, and maturity observations, while an optional `pop_covariates` table supplies population predictors. Additional columns identify fleets, surveys, sampling times, and other model-specific information. The function assembles and validates these inputs for use in `fit_tam()`.", out.width="100%", fig.align="center"}
+knitr::include_graphics("tinyam-data-inputs.png")
 ```
-
-where `q_block` groups ages that may share catchability parameters in the models described next (@sec-model-specification).
-
 
 ### Model specification {#sec-model-specification}
 
-Models are fitted using `fit_tam()`, which accepts the prepared data and optional `years` and `ages` arguments to define the modelled period and age range. The oldest modelled age becomes the plus group, with catch and survey observations at that age and above aggregated and biological inputs retained to calculate effective plus-group weight and maturity. The remaining settings allow users to explore alternative assumptions about population and observation processes (@fig-specification), and specify future projection scenarios, as described below.
+Models are fitted using `fit_tam()`, which accepts the prepared data and optional `years` and `ages` arguments to define the modelled period and age range. The oldest modelled age becomes the plus group, with catch and survey observations at that age and above aggregated and biological inputs retained to calculate effective plus-group weight and maturity. The remaining settings allow users to explore alternative assumptions about population and observation processes, incorporate covariate effects (@fig-specification), and specify future projection scenarios, as described below.
 
 ```{r fig-specification, fig.cap="Model specification in `tinyAM`, with example arguments and formulas for each setting. Solid arrows connect inputs to the settings that use them. Dashed arrows show how abundance, weight and maturity give spawning biomass for recruitment. The arrows into `covariate_settings` show two possible sources of annual covariate measurements.", out.width="95%", fig.align="center"}
 knitr::include_graphics("tinyam-specification.svg")
 ```
-
-An annual covariate measured with uncertainty can be registered in `covariate_settings` by name. Its measurements and matching `_sd` column come from the same input table. The estimated annual states (@sec-latent-covariates) can be shared across population and survey catchability formulas.
 
 #### Population process settings {#sec-population-process-settings}
 
@@ -419,12 +405,11 @@ These settings enable the exploration of a range of observation assumptions: Are
 
 Future population trajectories can be projected using `proj_settings`, which specifies the number of projection years (`n_proj`) and the number of recent historical years used to average weight and maturity inputs (`n_mean`). Fishing mortality can be controlled by applying a multiplier (`F_mult`) to the terminal historical year's fishing mortality at age, or by specifying annual catch biomass targets (`catch`), for which the required fishing mortality multiplier is calculated internally. `F_mult` or `catch` can be specified as a single value or separately for each projected year. Recruitment, cohort survival, and natural mortality follow their specified population processes.
 
-
 ### Diagnostics and model comparison {#sec-model-diagnostics}
 
 Numerical convergence is a necessary first check when evaluating a fitted model, but does not ensure that parameters are well estimated or that model assumptions are appropriate [@augermethe2021]. Each call to `fit_tam()` automatically runs `check_tam()`, which examines the optimization status returned by `nlminb()`, the likelihood gradient, finite estimates and predictions, and whether uncertainty can be estimated from a positive-definite Hessian. Additional checks identify potentially redundant model structures and flag weakly estimated parameters or residual patterns that warrant further investigation.
 
-Model estimates and diagnostics can be accessed directly from a `tam_fit` object using methods such as `summary()` and `residuals()`. Dedicated `plot_*()` functions provide interactive visualizations using `plotly` [@sievert2020]. Alternatively, `vis_tam()` brings results from one or more models into a self-contained HTML dashboard built using `flexdashboard` [@adenbuie2026]. The dashboard includes views of model structure, observed and predicted fishery catches and survey indices, residuals, population trends, parameter estimates, and diagnostic and output tables. Additional views are available for models with measured annual covariates or stock–recruitment relationships. @fig-dashboard illustrates the Surveys page for the Northern cod example presented below.
+Model estimates and diagnostics can be accessed directly from a `tam_fit` object using methods such as `summary()` and `residuals()`. Dedicated `plot_*()` functions provide interactive visualizations using `plotly` [@sievert2020]. Alternatively, `vis_tam()` brings results from one or more models into a self-contained HTML dashboard built using `flexdashboard` [@adenbuie2026]. The dashboard includes views of model structure, observed and predicted fishery catches and survey indices, residuals, population trends, parameter estimates, and diagnostic and output tables. Additional views are available for models with measured annual covariates or stock–recruitment relationships. @fig-dashboard illustrates the Surveys page for the case study presented below.
 
 Alternative models can be compared using marginal Akaike information criterion (`AIC()`) and conditional AIC (`cAIC()`), which assess different aspects of model performance [@vaida2005; @zheng2026]. These comparisons require the same underlying observations and warrant caution when models contain unpenalized random walks or weakly supported parameters. Retrospective analyses (`fit_retro()`) examine the stability of historical estimates as recent observations are removed [@mohn1999], while hindcast cross-validation (`fit_hindcast()`) evaluates predictions against withheld observations [@kell2016; @kell2021]. Together, these tools help evaluate model fit, stability, and predictive performance.
 
@@ -432,6 +417,9 @@ Alternative models can be compared using marginal Akaike information criterion (
 knitr::include_graphics("tinyam-dashboard.png")
 ```
 
+# Case study
+
+To demonstrate the use of `tinyAM`, we use Northern cod, the Atlantic cod (*Gadus morhua*) stock in Northwest Atlantic Fisheries Organization (NAFO) Divisions 2J3KL off Newfoundland and Labrador, Canada. A subset of the data used in the 2026 stock assessment [@dfo2026] is included with `tinyAM` as the `cod_obs` object.
 
 
 
