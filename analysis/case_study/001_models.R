@@ -1,88 +1,52 @@
 
-dir.create("analysis/case_study/outputs", recursive = TRUE, showWarnings = FALSE)
+library(tinyAM)
 
+out_dir <- "analysis/case_study/outputs"
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+
+## ---- scaa-model
 scaa <- fit_tam(
-  cod_obs,
-  years = 1983:2025,
-  ages = 2:14,
-  N_settings = list(
-    process = "off",
-    init = "exp"
-  ),
-  R_settings = list(
-    process = "off",
-    mu_form = ~ factor(year)
-  ),
-  F_settings = list(
-    process = "off",
-    mu_form = ~ factor(year) + factor(age),
-    mean_ages = 5:14
-  ),
-  M_settings = list(
-    process = "off",
-    mu_supplied = ~ I(0.3),
-    mean_ages = 5:14
-  ),
-  catch_settings = list(
-    sd_form = ~ 1
-  ),
-  index_settings = list(
-    sd_form = ~ 1,
-    q_form = ~ mono(q_block)
-  )
+  cod_obs, years = 1983:2025, ages = 2:14,
+  N_settings = list(process = "off", init = "exp"),
+  R_settings = list(process = "off", mu_form = ~ factor(year)),
+  F_settings = list(process = "off", mu_form = ~ factor(year) + factor(age)),
+  M_settings = list(process = "off", mu_supplied = ~ I(0.3)),
+  catch_settings = list(sd_form = ~ 1),
+  index_settings = list(sd_form = ~ 1, q_form = ~ mono(q_block))
 )
-scaa
 
+## ---- sam-model
 sam <- update(
   scaa,
-  N_settings = list(
-    process = "iid"
-  ),
-  R_settings = list(
-    process = "rw",
-    mu_form = NULL
-  ),
-  F_settings = list(
-    process = "cor_rw",
-    mu_form = NULL,
-    mean_ages = 5:14
-  )
+  N_settings = list(process = "iid", init = "latent"),
+  R_settings = list(process = "rw", init = "latent", mu_form = NULL),
+  F_settings = list(process = "cor_rw", mu_form = NULL)
 )
-sam
 
+## ---- ncam-model
 ncam <- update(
   scaa,
-  R_settings = list(
-    process = "rw",
-    mu_form = NULL
-  ),
-  F_settings = list(
-    process = "ar1",
-    mu_form = ~ 1,
-    mean_ages = 5:14
-  ),
-  M_settings = list(
-    process = "ar1",
-    age_breaks = c(2, 5, 8, 14)
-  )
+  R_settings = list(process = "rw", mu_form = NULL),
+  F_settings = list(process = "ar1", mu_form = ~ 1),
+  M_settings = list(process = "ar1", age_breaks = c(2, 5, 8, 14))
 )
+
+## ---- print-results
+scaa
+sam
 ncam
 
+## ---- fit-hindcast
+future::plan(future::multisession, workers = 4)
+hind <- fit_hindcast(scaa, sam, ncam, folds = 20)
+future::plan(future::sequential)
 
-future::plan(future::multisession, workers = 10)
-hind <- fit_hindcast(
-  scaa,
-  sam,
-  ncam,
-  folds = 20,
-  proj_settings = list(
-    n_proj = 1,
-    n_mean = 1,
-    catch = "observed"
-  ),
-  start_from_fit = TRUE
-)
-hind
+## ---- save-results
+saveRDS(list(scaa = scaa, sam = sam, ncam = ncam),
+        file.path(out_dir, "models.rds"))
+saveRDS(hind, file.path(out_dir, "hindcasts.rds"))
 
-vis_tam(scaa, sam, ncam)
-
+## ---- vis-tam
+vis_tam(scaa, sam, ncam,
+        output_file = file.path(out_dir, "dashboard.html"),
+        open_file = FALSE)

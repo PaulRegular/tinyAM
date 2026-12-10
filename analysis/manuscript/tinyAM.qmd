@@ -2,7 +2,7 @@
 title: "`tinyAM`: An accessible R framework for exploring the assumptions behind age-structured stock assessment models"
 format:
   docx:
-    reference-doc: manuscript-template.docx
+    reference-doc: template.docx
 bibliography: references.bib
 number-sections: true
 number-depth: 4
@@ -363,11 +363,11 @@ For natural mortality (@eq-natural-mortality), these quantities are evaluated at
 
 ## Model fitting {#sec-model-fitting}
 
-Models are fitted by maximum likelihood using RTMB [@kristensen2026]. The joint likelihood combines observation and process densities with Gaussian random-effect densities. Latent states and random effects are integrated using the Laplace approximation, and nlminb() minimizes the resulting marginal negative log-likelihood with respect to the remaining parameters. Approximate standard errors and confidence intervals are obtained using automatic differentiation and the estimated likelihood curvature.
+Models are fit by maximum likelihood using RTMB [@kristensen2026]. The joint likelihood combines observation and process densities with Gaussian random-effect densities. Latent states and random effects are integrated using the Laplace approximation, and nlminb() minimizes the resulting marginal negative log-likelihood with respect to the remaining parameters. Approximate standard errors and confidence intervals are obtained using automatic differentiation and the estimated likelihood curvature.
 
 ## Package workflow {#sec-package-workflow}
 
-The `tinyAM` workflow consists of three steps: preparing inputs, fitting models, and assessing results (@fig-workflow). First, `make_tam_data()` assembles catch, survey-index, weight, and maturity tables into a validated dataset. Next, `fit_tam()` fits models specified through settings for recruitment, cohort survival, fishing mortality, natural mortality, and observation processes. Familiar R formulas define effects such as variation in survey catchability among ages (`q_form = ~ factor(age)`) and alternative model configurations can be fitted using `update()`, which retains settings that are not explicitly changed. Finally, `vis_tam()` generates interactive dashboards for exploring and comparing fitted models. Retrospective analyses assess the stability of model estimates, while hindcast cross-validation evaluates predictions of withheld observations [@kell2016; @kell2021]. Conditional Akaike information criterion (cAIC) provides a complementary measure of model fit and complexity [@vaida2005; @zheng2026]. The next three subsections describe these steps in more detail.
+The `tinyAM` workflow consists of three steps: preparing inputs, fitting models, and assessing results (@fig-workflow). First, `make_tam_data()` assembles catch, survey-index, weight, and maturity tables into a validated dataset. Next, `fit_tam()` fits models specified through settings for recruitment, cohort survival, fishing mortality, natural mortality, and observation processes. Familiar R formulas define effects such as variation in survey catchability among ages (`q_form = ~ factor(age)`) and alternative model configurations can be fit using `update()`, which retains settings that are not explicitly changed. Finally, `vis_tam()` generates interactive dashboards for exploring and comparing fitted models. Retrospective analyses assess the stability of model estimates, while hindcast cross-validation evaluates predictions of withheld observations [@kell2016; @kell2021]. Conditional Akaike information criterion (cAIC) provides a complementary measure of model fit and complexity [@vaida2005; @zheng2026]. The next three subsections describe these steps in more detail.
 
 ```{r fig-workflow, fig.cap="The three-step tinyAM workflow: preparing data inputs, fitting alternative model configurations, and exploring and comparing model estimates and diagnostics.", out.width="100%", fig.align="center"}
 knitr::include_graphics("tinyam-workflow.svg")
@@ -383,7 +383,7 @@ knitr::include_graphics("tinyam-data-inputs.svg")
 
 ### Model specification {#sec-model-specification}
 
-Models are fitted using `fit_tam()`, which accepts the prepared data and optional `years` and `ages` arguments to define the modelled period and age range. The oldest modelled age becomes the plus group, with catch and survey observations at that age and above aggregated and biological inputs retained to calculate effective plus-group weight and maturity. The remaining settings allow users to explore alternative assumptions about population and observation processes, incorporate covariate effects (@fig-specification), and specify future projection scenarios, as described below.
+Models are fit using `fit_tam()`, which accepts the prepared data and optional `years` and `ages` arguments to define the modelled period and age range. The oldest modelled age becomes the plus group, with catch and survey observations at that age and above aggregated and biological inputs retained to calculate effective plus-group weight and maturity. The remaining settings allow users to explore alternative assumptions about population and observation processes, incorporate covariate effects (@fig-specification), and specify future projection scenarios, as described below.
 
 ```{r fig-specification, fig.cap="Model specification in `tinyAM`, with example arguments and formulas for each setting. Solid arrows connect inputs to the settings that use them. Dashed arrows show how abundance, weight and maturity give spawning biomass for recruitment. The arrows into `covariate_settings` show two possible sources of annual covariate measurements.", out.width="95%", fig.align="center"}
 knitr::include_graphics("tinyam-specification.svg")
@@ -419,7 +419,35 @@ knitr::include_graphics("tinyam-dashboard.png")
 
 # Case study
 
-To demonstrate the use of `tinyAM`, we use Northern cod, the Atlantic cod (*Gadus morhua*) stock in Northwest Atlantic Fisheries Organization (NAFO) Divisions 2J3KL off Newfoundland and Labrador, Canada. A subset of the data used in the 2026 stock assessment [@dfo2026] is included with `tinyAM` as the `cod_obs` object.
+```{r case-study-source, include = FALSE, cache = FALSE}
+knitr::read_chunk("../case_study/001_models.R")
+```
+
+To demonstrate the use of `tinyAM`, we fit three illustrative model configurations to a subset of the data used in the 2026 assessment of Northern cod, the Atlantic cod (*Gadus morhua*) stock in Northwest Atlantic Fisheries Organization (NAFO) Divisions 2J3KL off Newfoundland and Labrador, Canada [@dfo2026]. These data are included with `tinyAM` as the `cod_obs` object.
+
+The configurations represent contrasting approaches to age-structured stock assessment: (1) a statistical catch-at-age (SCAA) model with deterministic cohort survival [@fournier1982]; (2) a state-space assessment model (SAM) with stochastic cohort survival, recruitment, and fishing mortality, following an approach widely used in ICES assessments [@nielsen2014]; and (3) a model inspired by the Northern Cod Assessment Model (NCAM), with stochastic recruitment, fishing mortality, and natural mortality [@cadigan2016]. Rather than testing individual hypotheses, these configurations deliberately change several settings to demonstrate the range of model structures supported by `tinyAM`.
+
+We first fit an SCAA-style model using `fit_tam()`:
+
+```{r scaa-model, eval=FALSE, echo=TRUE}
+```
+
+In this configuration, cohort survival is deterministic, recruitment is estimated using annual fixed effects, and fishing mortality follows a separable age–year relationship. Natural mortality is fixed at 0.3 per year, and survey catchability follows a monotonic relationship with the specified age groups.
+
+We then used `update()` to modify the SCAA configuration to follow a more typical SAM approach:
+
+```{r sam-model, eval=FALSE, echo=TRUE}
+```
+
+This configuration introduces independent process deviations in cohort survival, models recruitment as a random walk, and allows annual changes in fishing mortality to be correlated across ages. Initial abundances at older ages and initial recruitment states are also treated as latent variables, replacing their respective defaults of exponential initialization and fixed-parameter estimation. All other settings are retained from the SCAA configuration.
+
+Finally, an NCAM-inspired model was fit by retaining deterministic cohort survival while allowing recruitment to follow a random walk and both fishing and natural mortality to follow separable age–year AR1 processes:
+
+```{r ncam-model, eval=FALSE, echo=TRUE}
+```
+
+Here, natural mortality was allowed to vary around a baseline rate of 0.3 per year, with AR1 correlation across years and three age groups (2–4, 5–7, and 8–14). These groups distinguish younger, intermediate, and older cod, allowing mortality trajectories to differ across groups while remaining correlated. All other settings were retained from the SCAA configuration.
+
 
 
 
