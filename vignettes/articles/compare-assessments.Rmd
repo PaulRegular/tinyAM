@@ -145,6 +145,10 @@ Check whether estimates for earlier years shift as you remove data. Use
 retro <- fit_retro(ncam, folds = 5)
 ```
 
+Mohn's rho summarizes shifts in historical estimates across refits.
+Values near zero indicate small average shifts
+([Mohn 1999](https://doi.org/10.1006/jmsc.1999.0481)).
+
 A hindcast also predicts the observations left out of a refit. The case study
 runs `r n_folds` one-year hindcasts for each model. By default, the prediction uses the
 observed catch biomass for the held-out year. tinyAM calculates that biomass
@@ -158,15 +162,16 @@ fishing mortality pattern to meet the catch target.
 hind
 ```
 
-Mohn's rho summarizes shifts in historical estimates across refits. Values
-near zero indicate small average shifts. Log-RMSE is the root mean squared
-error on the log scale. The mean absolute scaled error (MASE) compares a
-model's forecast errors with those from carrying the last positive index
-value forward. A MASE below one indicates an improvement on that forecast.
-The printed summary uses peels that pass numerical checks for all models.
-It scores survey forecasts on the same held-out observations for each model.
-Review `hind$fold_diagnostics` for failed fits and coverage.
-([Mohn 1999](https://doi.org/10.1006/jmsc.1999.0481))
+The printed summary compares forecasts of withheld survey indices on peels
+that pass numerical checks for all models
+([Kell et al. 2021](https://doi.org/10.1093/icesjms/fsab104)).
+It scores age-summed indices
+when the same complete observations are available for every model. If no
+age sums match, it uses matched positive observations at age. Log-RMSE
+is the root mean squared error on the log scale. MASE compares absolute log
+errors with those from carrying the last positive index forward. A value
+below one indicates an improvement on that forecast. Review
+`hind$fold_diagnostics` for failed fits and coverage.
 
 Catch composition scores compare observed and predicted proportions at age.
 Those scores test whether predicted cohort sizes and the fishing pattern give
@@ -208,6 +213,11 @@ including under-reported catches and variable natural mortality rates.
 Fournier, D., and Archibald, C. P. 1982. A general theory for analyzing catch
 at age data. *Canadian Journal of Fisheries and Aquatic Sciences*, 39(8),
 1195–1207. [doi:10.1139/f82-157](https://doi.org/10.1139/f82-157).
+
+Kell, L. T., R. Sharma, T. Kitakado, H. Winker, I. Mosqueira, M. Cardinale,
+and D. Fu. 2021. Validation of stock assessment methods:
+Is it me or my model talking? *ICES Journal of Marine Science* 78, 2244–2255.
+[doi:10.1093/icesjms/fsab104](https://doi.org/10.1093/icesjms/fsab104).
 
 Mohn, R. 1999. The retrospective problem in sequential population analysis:
 An investigation using cod fishery and simulated data. *ICES Journal of Marine

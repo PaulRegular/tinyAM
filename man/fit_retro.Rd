@@ -96,32 +96,35 @@ Use \code{F_mult} if catch counts were supplied only for a pooled plus group
 and separate weights for its constituent ages are retained. The pooled
 counts alone cannot recover observed catch biomass for those ages.
 
-\strong{Printed summary.} Compare peels with the same terminal year that pass
-numerical checks for all models. Each model's Mohn's rho for spawning stock
-biomass, recruitment and average fishing mortality uses its unpeeled reference.
-Hindcasts also show
-\code{log_RMSE} (pooled survey-age log prediction errors), \code{MASE} (persistence-relative
-absolute log error, averaged across ages within survey, surveys within horizon,
-then horizons), and \code{n} (survey observation-forecast pairs used for log-RMSE).
-Both scores use the same positive survey observations for all models.
-A case must match by peel, horizon, year, survey, age, observed value, units
-and persistence baseline. \code{scored_folds} counts peels with at least one
-matching survey case. \code{failed_folds} counts each model's failed attempts,
-including a failed reference.
-The unpeeled reference does not contribute forecast scores. A failed reference
-makes rho unavailable; missing forecast pairs or persistence baselines make
-the corresponding scores unavailable. When comparing models, the printed
-summary warns if fewer than half of the requested peels can be compared.
-For hindcasts, this threshold uses peels with at least one matching survey
-case. The detailed \code{scores} and \code{mohns_rho} tables retain each model's own
-eligible peels. Inspect \code{fold_diagnostics} for failed peels.
+\strong{Printed summary.} The summary uses peels with the same terminal year that
+pass numerical checks for every model. Retrospective summaries show Mohn's rho
+for spawning stock biomass, recruitment and average fishing mortality. Each
+value uses the corresponding model's unpeeled reference.
 
-Survey log-RMSE pools observation errors. MASE compares absolute log errors
-with persistence on identical cases; see \code{\link[=compute_hindcast_mase]{compute_hindcast_mase()}}. Overall
-MASE uses the averaging order described above.
-Delta, Tweedie, Gamma and generalized gamma models use their positive
-conditional medians for both log scores. Age-summed log scores are available
-for lognormal surveys with complete, consistent age coverage.
+Hindcast summaries focus on how well models forecast withheld survey
+indices (\href{https://doi.org/10.1093/icesjms/fsab104}{Kell et al. 2021}).
+The main scores use age-summed indices. An age sum must come from the same
+complete set of survey observations in the same units for every model.
+Age-summed scores are available for lognormal surveys with complete,
+consistent age coverage. When no age-summed cases match, the summary uses
+matching positive survey observations at age.
+
+Each case matches by peel, horizon, year, survey, observed value, units and
+persistence baseline. Scores at age also match by age. \code{log_RMSE} measures
+root mean squared error on the log scale. \code{MASE} compares absolute log errors
+with the errors from carrying the last positive index forward. Values below
+one indicate improvement over that forecast. At age, overall MASE averages
+ages within survey, surveys within horizon, then horizons. Delta, Tweedie,
+Gamma and generalized gamma models use their positive conditional medians
+for the log scores at age.
+
+\code{n} counts forecasts used for log-RMSE. \code{scored_folds} counts peels with at
+least one matching survey case, and \code{failed_folds} counts failed attempts,
+including a failed reference. The summary warns when fewer than half of the
+requested peels can be compared across models. Inspect \code{fold_diagnostics}
+for failed peels. The detailed \code{scores} and \code{mohns_rho} tables retain each
+model's own eligible peels. See \code{\link[=compute_hindcast_mase]{compute_hindcast_mase()}} for information
+about missing and zero persistence errors.
 
 Quotas can constrain catch biomass, while the ages caught depend on cohort
 abundance and fishing selectivity. Composition scores assess how well

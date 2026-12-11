@@ -195,37 +195,40 @@ test_that("the main summary uses common passing peels and matched forecast cases
   other <- f
   other$alternative <- TRUE
   other$fail_year <- 2004
-  index <- other$obs_pred$index
-  index$unit[index$year == 2004 & index$age == 3] <- "thousand fish"
-  other$obs_pred$index <- index
 
   hind <- suppressWarnings(fit_hindcast(f, other = other, folds = 4, progress = FALSE))
   summary <- .retro_summary(hind)
   expect_equal(summary$requested_peels, 4)
   expect_equal(summary$common_peels, 2)
-  expect_equal(summary$scored_peels, 2)
-  expect_equal(summary$table$rho_ssb, c(0.2, 0.2))
+  expect_true(summary$age_summed)
+  expect_equal(summary$scored_peels, 1)
   expect_equal(summary$table$log_RMSE, log(c(1.1, 2)))
   expect_equal(summary$table$MASE, log(c(1.1, 2)))
-  expect_equal(summary$table$n, c(2, 2))
-  expect_equal(summary$table$scored_folds, c(2, 2))
+  expect_equal(summary$table$n, c(1, 1))
+  expect_equal(summary$table$scored_folds, c(1, 1))
   expect_equal(summary$table$failed_folds, c(1, 1))
+  expect_false("rho_ssb" %in% names(summary$table))
   expect_false(hind$comparable)
   full <- subset(hind$scores, model == "f" & type == "index" &
     level == "overall" & is.na(horizon))
   expect_equal(full$n, 6)
   expect_gt(full$RMSE, summary$table$log_RMSE[1])
-  printed <- capture.output(expect_no_warning(print(hind)))
+  printed <- capture.output(expect_warning(
+    expect_message(print(hind), "matching age-summed survey indices"), "half|50%"))
   expect_true(any(grepl("log_RMSE", printed)))
 
+  # Equal totals do not make a case comparable if the age records differ.
   pairs <- hind$forecast_pairs$index
-  pairs$pred[pairs$model == "other" & pairs$fold == 2003] <- NA_real_
+  changed <- pairs$model == "other" & pairs$fold == 2003
+  pairs$obs[changed] <- pairs$obs[changed] + ifelse(pairs$age[changed] == 2, 1, -1)
   hind$forecast_pairs$index <- pairs
   summary <- .retro_summary(hind)
   expect_equal(summary$common_peels, 2)
+  expect_false(summary$age_summed)
   expect_equal(summary$scored_peels, 1)
   expect_equal(summary$table$n, c(1, 1))
-  invisible(capture.output(expect_warning(print(hind), "half|50%")))
+  invisible(capture.output(expect_warning(
+    expect_message(print(hind), "matching positive survey observations at age"), "half|50%")))
 })
 
 test_that("retrospectives need common peels and each model's reference for rho", {
