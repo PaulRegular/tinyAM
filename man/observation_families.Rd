@@ -23,7 +23,8 @@ delta_gengamma(type = "logit-link", y50 = NULL, Q = NULL)
 tweedie(power = NULL)
 }
 \arguments{
-\item{type}{Encounter link for the chance of recording a positive observation.
+\item{type}{Encounter link for the experimental delta families. It determines
+the chance of recording a positive observation.
 Choose \code{"logit-link"} (default) or \code{"poisson-link"}. Both use the assessment
 prediction as the arithmetic mean across zeros and positives.}
 
@@ -73,6 +74,10 @@ For the ordinary lognormal family,
 Thus the prediction is the median. No arithmetic-mean correction is applied.
 Recorded zeros are excluded from this likelihood.
 \subsection{Delta observations}{
+
+\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}} The \code{delta_lognormal()},
+\code{delta_gamma()}, and \code{delta_gengamma()} options are experimental in tinyAM.
+Their interfaces may change. This applies to both encounter links.
 
 Delta models describe whether a sample records any fish and how much it
 records when fish are observed (Stefánsson, 1996). In tinyAM, both parts use

@@ -40,6 +40,10 @@ multiplies abundance at the time of sampling by catchability.
 
 ### Delta observations
 
+**Experimental in tinyAM.** The `delta_lognormal()`, `delta_gamma()`, and
+`delta_gengamma()` options may change in future releases. This applies to
+both the logit and Poisson encounter links.
+
 A delta model describes the chance of recording any fish of a given age
 and the size of a positive catch or index
 ([Stefánsson 1996](https://doi.org/10.1006/jmsc.1996.0079)). In tinyAM,
