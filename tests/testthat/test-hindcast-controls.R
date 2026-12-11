@@ -5,6 +5,8 @@ hindcast_fixture <- function() {
   index <- d[d$age <= 3, ]; index$survey <- "Survey"
   index$obs <- exp(index$year - 2000 + index$age)
   index$pred <- index$obs; index$is_proj <- FALSE
+  index$sd <- 0.2
+  index$unit <- "fish"
   classed <- list(dat = list(years = 2000:2005, ages = 2:3, plus_ages = 3:4,
     is_proj = rep(FALSE, 6)), grad_tol = .01,
     refit_args = list(data = list(catch = d, weight = w)),
@@ -72,7 +74,7 @@ test_that("single and multiple model hindcasts retain forecasts and diagnostics"
   expect_equal(h$projection_controls$target, c(18, 18))
   expect_null(h$fits$f[["2005"]]$used_projection)
   expect_equal(h$fits$f[["2003"]]$used_projection, list(n_proj = 1, n_mean = 1, catch = 18))
-  expect_output(print(h), "log_RMSE")
+  expect_output(print(h), "MAE")
   multi <- fit_hindcast(f, same = f, folds = 2, progress = FALSE,
     proj_settings = list(n_proj = 3, n_mean = 3, F_mult = .8))
   expect_equal(names(multi$fits), c("f", "same"))
@@ -191,7 +193,6 @@ test_that("the main summary uses common passing peels and matched forecast cases
   future::plan(future::sequential)
   f <- hindcast_fixture()
   f$fail_year <- 2001
-  f$obs_pred$index$unit <- "fish"
   other <- f
   other$alternative <- TRUE
   other$fail_year <- 2004
@@ -202,33 +203,102 @@ test_that("the main summary uses common passing peels and matched forecast cases
   expect_equal(summary$common_peels, 2)
   expect_true(summary$age_summed)
   expect_equal(summary$scored_peels, 1)
-  expect_equal(summary$table$log_RMSE, log(c(1.1, 2)))
-  expect_equal(summary$table$MASE, log(c(1.1, 2)))
+  totals <- tapply(f$obs_pred$index$obs, f$obs_pred$index$year, sum)
+  expected_mae <- unname(totals["2004"]) * (c(1.1, 2) * exp(0.2^2 / 2) - 1)
+  expect_equal(summary$table$MAE, expected_mae)
+  expect_equal(summary$table$MASE, expected_mae / mean(abs(diff(totals))))
   expect_equal(summary$table$n, c(1, 1))
+  expect_equal(summary$table$n_benchmark, c(5, 5))
   expect_equal(summary$table$scored_folds, c(1, 1))
   expect_equal(summary$table$failed_folds, c(1, 1))
   expect_false("rho_ssb" %in% names(summary$table))
+  expect_false("log_RMSE" %in% names(summary$table))
   expect_false(hind$comparable)
   full <- subset(hind$scores, model == "f" & type == "index" &
     level == "overall" & is.na(horizon))
   expect_equal(full$n, 6)
-  expect_gt(full$RMSE, summary$table$log_RMSE[1])
+  expect_gt(full$RMSE, log(1.1))
   printed <- capture.output(expect_warning(
-    expect_message(print(hind), "matching age-summed survey indices"), "half|50%"))
-  expect_true(any(grepl("log_RMSE", printed)))
+    expect_message(print(hind), "matching.*survey"), "half|50%"))
+  expect_true(any(grepl("MAE", printed)))
 
-  # Equal totals do not make a case comparable if the age records differ.
-  pairs <- hind$forecast_pairs$index
-  changed <- pairs$model == "other" & pairs$fold == 2003
-  pairs$obs[changed] <- pairs$obs[changed] + ifelse(pairs$age[changed] == 2, 1, -1)
-  hind$forecast_pairs$index <- pairs
+  # A saved result still has the age predictions and original reference fits.
+  saved <- hind
+  saved$survey_benchmark <- NULL
+  expect_equal(.retro_summary(saved)$table, summary$table)
+
+  other$dat$plus_ages <- 3L
+  different_plus <- suppressWarnings(fit_hindcast(f, other = other, folds = 4, progress = FALSE))
+  expect_equal(.retro_summary(different_plus)$scored_peels, 0)
+  other$dat$plus_ages <- f$dat$plus_ages
+
+  # Equal totals can come from different observed age records.
+  index <- other$obs_pred$index
+  changed <- index$year == 2004
+  index$obs[changed] <- index$obs[changed] + ifelse(index$age[changed] == 2, 1, -1)
+  other$obs_pred$index <- index
+  hind <- suppressWarnings(fit_hindcast(f, other = other, folds = 4, progress = FALSE))
   summary <- .retro_summary(hind)
   expect_equal(summary$common_peels, 2)
   expect_false(summary$age_summed)
-  expect_equal(summary$scored_peels, 1)
-  expect_equal(summary$table$n, c(1, 1))
+  expect_equal(summary$scored_peels, 0)
+  expect_true(all(summary$table$n == 0))
   invisible(capture.output(expect_warning(
-    expect_message(print(hind), "matching positive survey observations at age"), "half|50%")))
+    expect_message(print(hind), "No matching.*survey"), "half|50%")))
+
+  other$obs_pred$index <- f$obs_pred$index
+  other$obs_pred$index$unit <- "thousand fish"
+  hind <- suppressWarnings(fit_hindcast(f, other = other, folds = 4, progress = FALSE))
+  expect_equal(.retro_summary(hind)$scored_peels, 0)
+})
+
+test_that("survey totals retain sampled zeros and use exact observed calendar lags", {
+  local_mocked_bindings(update = function(object, ...) {
+    r <- mock_hindcast_update(object, ...)
+    d <- r$obs_pred$index
+    d$pred[d$is_proj] <- 1
+    if (isTRUE(object$zero_aware)) d$pred_mean[d$is_proj] <- 3
+    r$obs_pred$index <- d
+    r
+  }, tidy_tam = mock_hindcast_tidy, check_tam = function(...) list(is_converged = TRUE))
+  future::plan(future::sequential)
+  f <- hindcast_fixture()
+  d <- f$obs_pred$index
+  d$obs[d$age == 2] <- c(1, 2, 0, 1, 8, 6)
+  d$obs[d$age == 3] <- c(1, 4, 0, NA_real_, 0, 6)
+  f$obs_pred$index <- d
+  delta <- f
+  delta$zero_aware <- TRUE
+  delta$obs_pred$index$family <- "delta_lognormal"
+  delta$obs_pred$index$pred_mean <- 3
+
+  hind <- fit_hindcast(f, delta = delta, folds = 4, progress = FALSE,
+    proj_settings = list(n_proj = 2))
+  summary <- .retro_summary(hind)$table
+  ordinary <- subset(summary, model == "f")
+  ordinary <- ordinary[order(ordinary$horizon), ]
+  zero_aware <- subset(summary, model == "delta")
+  zero_aware <- zero_aware[order(zero_aware$horizon), ]
+  expect_equal(ordinary$horizon, c(1, 2))
+  expect_equal(ordinary$unit, rep("fish", 2))
+  expect_equal(ordinary$n, c(3, 2))
+  expect_equal(ordinary$n_benchmark, c(3, 2))
+  expected_mae <- c(mean(abs(c(0, 8, 12) - 2 * exp(0.2^2 / 2))),
+    mean(abs(c(8, 12) - 2 * exp(0.2^2 / 2))))
+  benchmark <- c(mean(c(4, 6, 4)), mean(c(2, 8)))
+  expect_equal(ordinary$MAE, expected_mae)
+  expect_equal(ordinary$MASE, expected_mae / benchmark)
+  expect_equal(zero_aware$n, ordinary$n)
+  expect_equal(zero_aware$n_benchmark, ordinary$n_benchmark)
+  expect_equal(zero_aware$MAE, c(14 / 3, 4))
+  expect_equal(zero_aware$MASE, c(1, 0.8))
+
+  totals <- hind$forecast_pairs$aggregate_index
+  expect_equal(sort(unique(totals$year)), c(2002, 2004, 2005))
+  expect_equal(totals$obs[totals$year == 2002], c(0, 0))
+  expect_true(any(hind$scores$type == "index" & hind$scores$level == "age" &
+    hind$scores$scale == "log"))
+  expect_true(any(hind$forecast_pairs$index$year == 2003))
 })
 
 test_that("retrospectives need common peels and each model's reference for rho", {

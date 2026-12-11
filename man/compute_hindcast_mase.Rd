@@ -22,6 +22,8 @@ Compare forecasts with holding the last observation available at the forecast
 origin constant. Values below one indicate smaller absolute errors than
 persistence. This uses the evaluation-period convention of Carvalho et al.,
 rather than a training-period scaling denominator.
+The survey-total score in \code{\link[=fit_hindcast]{fit_hindcast()}} uses the calendar-lag benchmark
+from Kell et al. (2021) with its own set of observed index pairs.
 }
 \details{
 Numerator and denominator use the same forecast cases:

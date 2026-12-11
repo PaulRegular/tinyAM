@@ -21,19 +21,68 @@ test_that("persistence never looks beyond the forecast origin", {
   expect_equal(compute_hindcast_rmse(d), sqrt(mean((log(d$obs) - log(d$pred))^2)))
 })
 
-test_that("survey aggregates sum index predictions and require complete ages", {
+test_that("survey aggregates sum arithmetic means, including sampled zeros", {
   actual <- expand.grid(year = 2000:2002, age = 1:2)
-  actual$survey <- "S"; actual$obs <- actual$year - 1990 + actual$age; actual$is_proj <- FALSE
-  p <- subset(actual, year == 2002); p$pred <- p$obs * 2
-  p$is_proj <- TRUE; p$fold <- 2001; p$horizon <- 1
+  actual$survey <- "S"; actual$obs <- c(6, 0, 0, 4, 0, 12); actual$is_proj <- FALSE
+  p <- subset(actual, year >= 2001)
+  p$pred <- c(0, 3, 2, 12); p$sd <- sqrt(2 * log(2))
+  p$is_proj <- TRUE; p$fold <- p$year - 1; p$horizon <- 1
   result <- .index_score_tables(.forecast_pairs(p, actual), actual)
-  expect_equal(result$aggregate$pred, sum(p$pred))
-  expect_equal(result$aggregate$obs, sum(p$obs))
-  expect_equal(result$aggregate$baseline, sum(actual$obs[actual$year == 2001]))
-  p <- p[1, ]
-  result <- .index_score_tables(.forecast_pairs(p, actual), actual)
+  expect_equal(result$aggregate$pred, c(4, 30))
+  expect_equal(result$aggregate$obs, c(0, 12))
+  expect_equal(result$aggregate$baseline, c(10, 0))
+  expect_equal(result$aggregate$baseline_year, 2000:2001)
+  score <- subset(result$scores, level == "aggregate")
+  expect_equal(score$n, 2L)
+  expect_equal(score$n_benchmark, 2L)
+  expect_equal(score$MAE, 11)
+  expect_equal(score$MASE, 1)
+  expect_equal(score$scale, "natural")
+  expect_equal(sum(subset(result$scores, level == "age" & horizon == 1)$n), 1)
+
+  partial <- subset(p, age == 1)
+  result <- .index_score_tables(.forecast_pairs(partial, actual), actual)
   expect_equal(nrow(result$aggregate), 0L)
   expect_true(any(result$scores$level == "age"))
+  actual$obs[actual$year == 2002 & actual$age == 1] <- NA_real_
+  result <- .index_score_tables(.forecast_pairs(subset(p, year == 2002), actual), actual)
+  expect_equal(nrow(result$aggregate), 0L)
+})
+
+test_that("index means respect family-specific response scales", {
+  d <- data.frame(family = c("lognormal", "delta_lognormal", "tweedie", "lognormal"),
+    pred = c(5, 8, 3, 8), sd = sqrt(2 * log(2)),
+    pred_mean = c(NA, 7, NA, 14))
+  expect_equal(.forecast_index_mean(d), c(10, 7, 3, 14))
+  d$sd <- NULL
+  expect_equal(.forecast_index_mean(d), c(NA, 7, 3, 14))
+})
+
+test_that("survey-total MASE uses separate exact-year benchmarks by horizon", {
+  actual <- data.frame(survey = "S", age = 1, year = 1998:2006, is_proj = FALSE,
+    obs = c(1, 2, 5, NA, 9, 0, NA, 13, 23))
+  pred <- data.frame(survey = "S", age = 1, year = c(2002, 2003, 2005),
+    is_proj = TRUE, pred = c(1, 2, 8), sd = 0, horizon = c(1, 2, 2), fold = c(2001, 2001, 2003))
+  windows <- data.frame(horizon = 1:2, first_year = 2002, last_year = 2006)
+  result <- .index_score_tables(.forecast_pairs(pred, actual), actual, windows)
+  score <- subset(result$scores, level == "aggregate")
+  expect_equal(score$horizon, 1:2)
+  expect_equal(score$n, c(1L, 2L))
+  expect_equal(score$MAE, c(8, 3.5))
+  expect_equal(score$n_benchmark, c(2L, 3L))
+  expect_equal(score$benchmark_MAE, c(9.5, 7))
+  expect_equal(score$MASE, c(8 / 9.5, 0.5))
+  expect_equal(subset(result$benchmark, horizon == 2)$year, c(2000L, 2002L, 2005L))
+  expect_equal(subset(result$benchmark, horizon == 2)$baseline, c(1, 5, 0))
+  expect_true(is.na(subset(result$aggregate, year == 2003)$baseline))
+
+  none <- .score_aggregate_indices(result$aggregate, data.frame())
+  expect_true(all(is.na(none$MASE)))
+  expect_equal(none$n_benchmark, c(0L, 0L))
+  benchmark <- transform(result$benchmark, baseline = obs)
+  zero <- .score_aggregate_indices(result$aggregate, benchmark)
+  expect_true(all(is.na(zero$MASE)))
+  expect_equal(zero$mase_reason, rep("Zero persistence error", 2))
 })
 
 test_that("composition scores retain zeros and exclude incomplete vectors", {
@@ -71,7 +120,7 @@ test_that("delta log scores and the zero Brier score use their own validation ca
   p$is_proj <- TRUE
   p$fold <- 2000
   p$horizon <- 1
-  p$pred <- c(2, 2, 2, 0, 2, 4)
+  p$pred <- c(2, 2, 2, 0, 2, 4); p$sd <- 0
   p$log_pred_positive <- log(rep(3, 6))
   p$p_zero <- c(.25, .4, .1, 1, .7, NA)
   p$is_structural <- p$age == 4

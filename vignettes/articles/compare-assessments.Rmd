@@ -162,16 +162,50 @@ fishing mortality pattern to meet the catch target.
 hind
 ```
 
-The printed summary compares forecasts of withheld survey indices on peels
-that pass numerical checks for all models
-([Kell et al. 2021](https://doi.org/10.1093/icesjms/fsab104)).
-It scores age-summed indices
-when the same complete observations are available for every model. If no
-age sums match, it uses matched positive observations at age. Log-RMSE
-is the root mean squared error on the log scale. MASE compares absolute log
-errors with those from carrying the last positive index forward. A value
-below one indicates an improvement on that forecast. Review
-`hind$fold_diagnostics` for failed fits and coverage.
+The summary compares survey totals on peels that pass numerical checks for
+every model. It sums observations and predicted arithmetic means across the
+same ages. Sampled zeros enter the observed total. A missing age makes the
+total incomplete.
+
+Mean absolute error (MAE) averages the absolute forecast errors in the
+original survey units. Mean absolute scaled error (MASE) divides MAE by
+the mean absolute change between observed totals one year apart
+([Kell et al. 2021](https://doi.org/10.1093/icesjms/fsab104)). This benchmark
+starts one year before the first requested forecast year. Both survey totals
+must be present for a benchmark pair. A MASE below one means the forecast
+errors averaged less than the benchmark's errors. The summary reports the
+number of matched forecasts and the number of benchmark pairs.
+Review `hind$fold_diagnostics` for failed fits and `hind$scores` for age-specific
+scores.
+
+```{r hindcast-error-context, include=FALSE}
+rv_log_rmse <- vapply(list(sam = sam, ncam = ncam), function(fit) {
+  index <- subset(fit$obs_pred$index, !is_proj &
+    is.finite(obs) & obs > 0 & is.finite(pred) & pred > 0)
+  sqrt(mean((log(index$obs) - log(index$pred))^2))
+}, numeric(1))
+common_totals <- tinyAM:::.retro_summary(hind)$pairs
+keys <- c("model", "fold", "year", "survey", "horizon")
+age_pairs <- merge(hind$forecast_pairs$index, common_totals[keys], by = keys)
+age_pairs$error <- abs(age_pairs$obs - tinyAM:::.forecast_index_mean(age_pairs))
+yearly_age_error <- stats::aggregate(error ~ model + year, age_pairs, sum)
+age_error <- tapply(yearly_age_error$error, yearly_age_error$model, mean)
+```
+
+The SAM-style fit has larger log residuals against the survey observations
+in the full fit. The root mean squared log residual is
+`r round(rv_log_rmse[["sam"]], 2)` for SAM and
+`r round(rv_log_rmse[["ncam"]], 2)` for the NCAM-inspired fit. On the matched
+forecast years, the yearly sum of absolute errors at individual ages
+averages `r round(age_error[["sam"]] / 1000)` million fish for SAM and
+`r round(age_error[["ncam"]] / 1000)` million for the NCAM-inspired fit.
+
+SAM gives a closer forecast of the survey total in this example.
+Its overestimates at some ages offset underestimates at other ages when
+the predictions are summed. SAM also estimates a larger survey log-SD.
+When a lognormal prediction is converted from a median to an arithmetic
+mean, a larger log-SD raises the mean more. This raises SAM's initially
+low totals and helps explain its smaller survey-total errors.
 
 Catch composition scores compare observed and predicted proportions at age.
 Those scores test whether predicted cohort sizes and the fishing pattern give

@@ -4,8 +4,10 @@
   Markdown, Word, or PDF. The diagram cards and dashboard Description tab use
   the same equations.
 * Retrospective and hindcast summaries compare peels that pass numerical checks
-  for all models. Printed hindcast scores use matching survey observations.
-  The summary warns when fewer than half the requested peels can be compared.
+  for all models. Hindcast summaries score age-summed survey totals on the
+  original scale using Kell et al. (2021) MASE and include sampled zeros.
+  Age-specific scores are available in `scores`. The summary warns when fewer
+  than half the requested peels can be compared.
 * Use `s()` with observed covariates in the mean formulas for cohort survival,
   natural mortality and recruitment. Inspect fitted curves and intervals in
   `tidy_tam()`.
