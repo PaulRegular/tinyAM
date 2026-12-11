@@ -81,6 +81,7 @@ update_case_study_readme <- function(repo) {
   }
   excerpt <- c("```r", "library(tinyAM)", "",
                case_study_code(repo, "scaa-model"), "",
+               case_study_code(repo, "sam-model"), "",
                case_study_code(repo, "ncam-model"), "```")
   current <- readme[seq.int(first + 1L, last - 1L)]
   if (!identical(excerpt, current)) {

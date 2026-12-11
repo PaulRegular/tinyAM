@@ -27,7 +27,7 @@ pak::pak("PaulRegular/tinyAM")
 
 This example uses `cod_obs`, the Northern cod dataset included with tinyAM.
 
-Start with a statistical catch-at-age model that fixes natural mortality at 0.3 per year. Then use `update()` to fit a state-space alternative inspired by the Northern Cod Assessment Model (NCAM). Recruitment follows a random walk, and changes in fishing mortality and age-specific natural mortality can persist from year to year.
+Start with a statistical catch-at-age (SCAA) model with fixed natural mortality. Use `update()` to fit two alternatives inspired by the state-space assessment model (SAM) and the Northern Cod Assessment Model (NCAM). The SAM example adds cohort survival deviations. The NCAM example lets natural mortality vary by age group and year.
 
 <!-- northern-cod-example:start -->
 ```r
@@ -43,6 +43,13 @@ scaa <- fit_tam(
   index_settings = list(sd_form = ~ 1, q_form = ~ mono(q_block))
 )
 
+sam <- update(
+  scaa,
+  N_settings = list(process = "iid", init = "latent"),
+  R_settings = list(process = "rw", init = "latent", mu_form = NULL),
+  F_settings = list(process = "cor_rw", mu_form = NULL)
+)
+
 ncam <- update(
   scaa,
   R_settings = list(process = "rw", mu_form = NULL),
@@ -55,7 +62,7 @@ ncam <- update(
 The interactive dashboard shows how the assumptions affect survey fits and spawning stock biomass.
 
 ```r
-vis_tam(scaa, ncam)
+vis_tam(scaa, sam, ncam)
 ```
 
 Use the [cheatsheet](https://paulregular.github.io/tinyAM/cheatsheet/tinyAM_cheatsheet.pdf) and [comparison guide](https://paulregular.github.io/tinyAM/articles/compare-assessments.html) to fit alternatives. Explore the [Northern cod dashboard](https://paulregular.github.io/tinyAM/cheatsheet/) to see the three example fits side by side.
