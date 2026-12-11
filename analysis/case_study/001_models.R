@@ -36,17 +36,33 @@ scaa
 sam
 ncam
 
+## ---- vis-tam-interactive
+vis_tam(scaa, sam, ncam)
+
+## ---- vis-tam-save
+vis_tam(scaa, sam, ncam,
+        output_file = file.path(out_dir, "dashboard.html"),
+        open_file = FALSE)
+
+## ---- extract-values
+out <- tidy_tam(scaa, sam, ncam)
+index <- out$obs_pred$index
+ssb <- get_ssb(scaa, sam, ncam)
+ncam_res <- residuals(ncam, type = "quantile")
+
+## ---- information-criteria
+AIC(scaa, sam, ncam)
+cAIC(scaa, sam, ncam)
+
 ## ---- fit-hindcast
 future::plan(future::multisession, workers = 4)
 hind <- fit_hindcast(scaa, sam, ncam, folds = 20)
 future::plan(future::sequential)
 
+## ---- hindcast-summary
+hind
+
 ## ---- save-results
 saveRDS(list(scaa = scaa, sam = sam, ncam = ncam),
         file.path(out_dir, "models.rds"))
 saveRDS(hind, file.path(out_dir, "hindcasts.rds"))
-
-## ---- vis-tam
-vis_tam(scaa, sam, ncam,
-        output_file = file.path(out_dir, "dashboard.html"),
-        open_file = FALSE)

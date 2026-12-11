@@ -448,8 +448,42 @@ Finally, an NCAM-inspired model was fit by retaining deterministic cohort surviv
 
 Here, natural mortality was allowed to vary around a baseline rate of 0.3 per year, with AR1 correlation across years and three age groups (2–4, 5–7, and 8–14). These groups distinguish younger, intermediate, and older cod, allowing mortality trajectories to differ across groups while remaining correlated. All other settings were retained from the SCAA configuration.
 
+Basic diagnostics and summaries of each fitted model can be accessed using the print methods available in `tinyAM`:
 
+```{r print-results, eval=FALSE, echo=TRUE}
+```
 
+Model assumptions and estimates can be explored in more detail by generating an interactive dashboard (@fig-dashboard):
+
+```{r vis-tam-interactive, eval=FALSE, echo=TRUE}
+vis_tam(scaa, sam, ncam)
+```
+
+The dashboard facilitates comparisons of model structure, fit to observations, residual patterns, parameter estimates, and population trends. Dashboards can be saved as self-contained HTML files using the `output_file` argument.
+
+Model estimates and diagnostics can be extracted as tidy tables using `tidy_tam()`, enabling users to generate their own plots and summaries. Dedicated getter functions and standard R methods provide direct access to specific outputs. For example, survey predictions, SSB, and quantile residuals can be extracted as follows:
+
+```{r extract-values, eval=FALSE, echo=TRUE}
+```
+
+Quantile residuals are the default in `tinyAM` diagnostic plots for models with random effects and are calculated by transforming observations to the standard normal scale [@dunn1996], conditional on a joint sample of the random effects from their approximate conditional Gaussian distribution [@thygesen2017; @anderson2025]. Standardized and, for supported model configurations, one-step-ahead (OSA) residuals are also available. Each approach has strengths and limitations that warrant consideration when evaluating state-space model assumptions [@thygesen2017; @augermethe2021; @babyn2025].
+
+Alternative model configurations can also be compared using measures of fit, complexity, stability, and predictive performance [@carvalho2021; @kell2021]. Both marginal and conditional Akaike information criteria (AIC and cAIC, respectively) can be calculated for models fit using `tinyAM` [@akaike1974; @vaida2005; @zheng2026]:
+
+```{r information-criteria, eval=FALSE, echo=TRUE}
+```
+
+Marginal AIC evaluates model fit after integrating over the random effects, whereas cAIC evaluates fit conditional on the estimated random effects and accounts for their effective degrees of freedom. These criteria measure relative model performance but do not establish whether model assumptions are appropriate. Models with systematic residual patterns may not provide a suitable basis for inference, regardless of their relative information criterion scores.
+
+Predictive performance can be evaluated using hindcast cross-validation with `fit_hindcast()` [@kell2016; @carvalho2021; @kell2021]. Here, we sequentially remove up to 20 years of observations from the end of the time series, refit each model, and generate one-year-ahead predictions conditional on observed catch biomass in the forecast year. We use the `future` package [@bengtsson2021] to run the hindcast model fits in parallel.
+
+```{r fit-hindcast, eval=FALSE, echo=TRUE}
+```
+
+Predictive performance is evaluated using the root mean squared error (RMSE) and mean absolute scaled error (MASE) of survey predictions on the log scale. RMSE gives greater weight to large prediction errors, whereas MASE measures absolute prediction errors relative to those of a persistence forecast, which holds the most recent observation available at the forecast origin constant [@carvalho2021; @kell2021]. Values of MASE below one indicate smaller absolute prediction errors, on average, than those of the persistence forecast. Retrospective stability is evaluated using Mohn's $\rho$ for SSB, recruitment, and mean fishing mortality [@mohn1999]. These metrics are available alongside detailed diagnostics for each model and hindcast fold:
+
+```{r hindcast-summary, eval=FALSE, echo=TRUE}
+```
 
 <!-- ## Package structure and use -->
 
