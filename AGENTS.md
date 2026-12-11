@@ -32,6 +32,9 @@ transparent, and consistent with existing package structure.
 - Regenerate documentation after modifying exported interfaces.
 - Write user-facing documentation primarily for fisheries biologists and ecologists
   with basic statistical training.
+- Follow the principles of Simplified Technical English. Use short, active
+  sentences and one term for each concept. Put one action in each numbered step.
+  Define fisheries and statistical terms when readers first need them.
 - Use plain biological and modelling language first.
 - Explain what an option does, what assumption it represents, and when a user might
   choose it before describing implementation details.
@@ -81,8 +84,15 @@ transparent, and consistent with existing package structure.
 - Use `N`, `B`, and `S` for year-by-age abundance, biomass, and spawning
   biomass contributions. Years are rows and ages are columns. Their annual
   sums are `N_total`, `B_total`, and `S_total`, and annual recruitment is
-  `R`. The manuscript puts year before age in subscripts. Use `selectivity`
+  `R`. Mathematical notation puts age before year, as in the manuscript:
+  `N_{a,y}`. This does not change the year-by-age storage layout. Use `selectivity`
   for relative fishing selectivity.
+- In mathematical documentation, use `X^T beta` for ordinary predictor effects,
+  `h` for structured predictor effects and `eta` for process deviations. Keep
+  the population prediction separate from the realized state. Use `s(x)` for
+  relative selectivity, `S` for spawning biomass and `A_max` for the oldest
+  retained biological age. State whether an observation prediction is a median
+  or an arithmetic mean, and distinguish catch numbers from catch biomass.
 - At the tidy population boundary, use `abundance`, `biomass`, `ssb`, and
   `recruitment` for the annual summaries. Resolve supported formula aliases
   to model names before building model terms. External assessment measure

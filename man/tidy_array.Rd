@@ -2,7 +2,7 @@
 % Please edit documentation in R/tidy.R
 \name{tidy_array}
 \alias{tidy_array}
-\title{Tidy a (named) matrix/array into long format}
+\title{Tidy a matrix or array into long format}
 \usage{
 tidy_array(x, value_name = "x", require_dimnames = TRUE)
 }
@@ -19,14 +19,15 @@ A data frame with \code{length(x)} rows, one column per dimension, and a value
 column named \code{value_name}.
 }
 \description{
-Converts a matrix or array \code{x} into a tidy data frame with one row per cell,
+Convert a matrix or array \code{x} into a data frame with one row per cell,
 one column per dimension (using the dimension names if available), and a
 value column.
 }
 \details{
 Internally uses \code{\link[base:table]{base::as.data.frame.table()}} to reshape \code{x}. After reshaping,
-all \strong{dimension columns} are passed through \code{\link[utils:type.convert]{utils::type.convert()}} with
-\code{as.is = TRUE}, so numeric-like labels (e.g., \code{"1"}, \code{"2.5"}) become numeric.
+dimension columns other than \code{fleet} pass through \code{\link[utils:type.convert]{utils::type.convert()}}
+with \code{as.is = TRUE}. Numeric-like labels (e.g., \code{"1"}, \code{"2.5"}) become
+numeric. Fleet labels remain character values.
 }
 \examples{
 m <- matrix(1:6, nrow = 2, dimnames = list(age = c("2", "3"), year = c("2001", "2002", "2003")))

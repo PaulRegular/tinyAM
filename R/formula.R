@@ -81,9 +81,9 @@
 #' not just its unexplained deviations. Use finer breaks for distinct age slopes.
 #'
 #' For example, `~ 0 + capelin + iid(M_age_group, by = capelin)` gives
-#' \deqn{\log M_{t,b} = \log M^{supplied}_{t,b}
-#'       + (\beta + u_{g(b)})x_{t,b} + \eta_{t,b},
-#'       \qquad u_g \sim N(0,\tau^2).}
+#' \deqn{\log M_{a,y} = \log M^{\mathrm{sup}}_{a,y}
+#'       + (\beta + u_{g(a)})x_{a,y} + \eta_{M,a,y},
+#'       \qquad u_g \sim N(0,\sigma_u^2).}
 #' The residual matrix \eqn{\eta} retains the existing stationary age/year AR1
 #' distribution and innovation-scale SD. Random slopes are independent of it.
 #' The ordinary covariate term estimates the common slope \eqn{\beta}; omit
@@ -103,25 +103,34 @@
 #' Other Gaussian means with AR1 residuals, multiple random-slope terms and the
 #' corresponding F extension remain unsupported.
 #'
-#' In observation SD formulas, Gaussian effects modify log SD:
-#' \eqn{\log \sigma_i = \log \sigma_{supplied,i} + X_i\beta + z_i}.
-#' A positive effect increases residual spread; it does not change the expected
-#' log observation. For example, `~ iid(age)` partially pools SDs across ages,
+#' In observation dispersion formulas, Gaussian effects modify a positive scale:
+#' \eqn{\log d_i = \log d_i^{\mathrm{sup}} +
+#' \mathbf X_i^{\mathsf T}\boldsymbol\beta + h_i}.
+#' The [observation family][observation_families] defines this scale: log-SD
+#' for lognormal positives, CV for Gamma positives, or square root of dispersion
+#' for Tweedie. A positive effect increases spread while retaining the family's
+#' interpretation of the population prediction. For example, `~ iid(age)`
+#' partially pools dispersion across ages,
 #' while `~ survey + rw(age, by = survey)` gives separate smooth age patterns.
-#' SD remains positive. Supplied SDs are offsets and remove the ordinary
-#' intercept, as for fixed SD formulas. The effect's process SD describes
-#' variation in log SD, not observation error itself. There is no requirement
-#' that the age curve rise at either tail; a quadratic fixed age term is also
-#' a useful simpler alternative when that pattern is expected.
-#' For penalized univariate `s()` or age-year `t2()` terms on log SD,
-#' see [smooth_formulas].
+#' Dispersion remains positive. Supplied scales are offsets and remove the
+#' ordinary intercept, as for fixed dispersion formulas. The effect's process
+#' SD describes variation in log dispersion, not observation error itself.
+#' There is no requirement that the age curve rise at either tail; a quadratic
+#' fixed age term is also a useful simpler alternative when that pattern is expected.
+#' For penalized univariate `s()` or age-year `t2()` terms on log dispersion,
+#' see [smooth_formulas]. Generalized gamma uses one constant Prentice scale
+#' per series; random effects and smooths on that scale are not supported.
+#' Observation correlation is separate: `cor_str = "ar1"` applies only to
+#' ordinary lognormal series, including those in mixed-family fits.
 #'
-#' One RW/AR1 term is initially allowed per observation SD surface. `mono()`
-#' and the parametric [catchability_curves] apply to F or q. Replication across years at each
-#' age helps estimate residual spread; a few ages give little information about
+#' One RW/AR1 term is initially allowed per observation dispersion surface. `mono()`
+#' and the parametric [catchability_curves] apply to F or q. Replication across
+#' years at each age helps estimate residual spread; a few ages give little information about
 #' AR1 persistence. Fitting warns about levels with fewer than three observations
 #' and estimated processes with fewer than five observed levels per group.
-#' These descriptive cautions exclude missing/zero observations and projections.
+#' These descriptive cautions exclude missing observations and projections.
+#' They count only positive observations, except that Tweedie zeros also inform
+#' dispersion.
 #' Observation-specific random SDs are scale mixtures, not the same variance
 #' component as an additive Gaussian random mean; they are permitted with a
 #' sparse-support warning. SD effects are integrated using RTMB's Laplace
@@ -718,8 +727,8 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
 #' ## Smooth selectivity: logistic()
 #'
 #' For numeric age or size, the curve is
-#' \eqn{S(x) = 1 / (1 + \exp\{-k(x-a_{50})\})}, with positive slope \eqn{k}.
-#' The midpoint \eqn{a_{50}} is the age/size at half the asymptotic selectivity.
+#' \eqn{s(x) = 1 / (1 + \exp\{-k(x-x_{50})\})}, with positive slope \eqn{k}.
+#' The midpoint \eqn{x_{50}} is the age/size at half the asymptotic selectivity.
 #' Ordinary terms supply its baseline: `~ survey + logistic(age, by = survey)`
 #' gives survey-specific baselines and curves. Each curve needs at least three
 #' observed x values. Numeric `by` and interactions are unsupported.
@@ -735,9 +744,9 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
 #' ## Symmetric dome with normal()
 #'
 #' The normal-shaped curve is
-#' \eqn{S(x) = \exp\{-\tfrac{1}{2}[(x-a_{peak})/\sigma]^2\}}.
-#' It estimates a peak location \eqn{a_{peak}} and a positive width
-#' \eqn{\sigma} in the units of `x`. The curve reaches one at its peak and
+#' \eqn{s(x) = \exp\{-\tfrac{1}{2}[(x-x_{\mathrm{peak}})/w]^2\}}.
+#' It estimates a peak location \eqn{x_{\mathrm{peak}}} and a positive width
+#' \eqn{w} in the units of `x`. The curve reaches one at its peak and
 #' falls to about 0.61 one width away on either side. The baseline is the
 #' mean F or q at the peak with other covariates held constant.
 #' Each curve needs at least three observed x values.
@@ -745,11 +754,11 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
 #' ## Dome with double_logistic()
 #'
 #' The four-parameter curve follows WHAM's raw product:
-#' \deqn{S(x)=\frac{1}{1+\exp\{-(x-a_{50,up})/k_{up}\}}
-#'             \frac{1}{1+\exp\{(x-a_{50,down})/k_{down}\}},}
-#' with positive \eqn{k_{up},k_{down}}. The two midpoints can occur in either
-#' order. The peak of the product can fall below one, so the baseline acts as
-#' a scale multiplier. Sparse tails and alternative parameter combinations
+#' \deqn{s(x)=\frac{1}{1+\exp\{-(x-x_{50}^{\uparrow})/w^{\uparrow}\}}
+#'             \frac{1}{1+\exp\{(x-x_{50}^{\downarrow})/w^{\downarrow}\}},}
+#' with positive widths \eqn{w^{\uparrow},w^{\downarrow}}. The two midpoints
+#' can occur in either order. The peak of the product can fall below one, so
+#' the baseline acts as a scale multiplier. Sparse tails and alternative parameter combinations
 #' can yield weak or multimodal estimates. Each curve needs at least five
 #' observed x values.
 #' WHAM evaluates the curve at consecutive age indices starting from one.
@@ -764,9 +773,11 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
 #' constant across years at each age within the fleet. Categorical `by` groups
 #' may have separate curves. M mean curves are not enabled.
 #'
-#' For mono, \eqn{\log\mu_F = X\beta + C d}, where C contains cumulative
-#' indicators and the directly fitted `dmu_f` increments satisfy \eqn{d\geq0}.
-#' Parametric curves use \eqn{\log\mu_F = X\beta + \log S(x)} and have their
+#' For mono, \eqn{\log\mu_{F,i} = \mathbf X_i^{\mathsf T}\boldsymbol\beta +
+#' \mathbf c_i^{\mathsf T}\mathbf d}, where \eqn{\mathbf c_i} contains cumulative
+#' indicators and the directly fitted `dmu_f` increments satisfy \eqn{\mathbf d\geq0}.
+#' Parametric curves use \eqn{\log\mu_{F,i} =
+#' \mathbf X_i^{\mathsf T}\boldsymbol\beta + \log s(x_i)} and have their
 #' own shape parameters separate from q curves. With the residual process off,
 #' F equals this mean. Otherwise realized F fluctuates around it.
 #' `mu_F` is the exponential of expected log F, rather than an arithmetic

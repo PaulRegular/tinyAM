@@ -33,16 +33,21 @@ SSB. Timing may vary by year and age; projections retain terminal timing at
 each age. Supplied weight and maturity do not change seasonally.
 }
 \details{
+The \href{https://paulregular.github.io/tinyAM/analysis/manuscript/tinyam-specification.svg}{model specification diagram}
+connects inputs to the settings that use them. The sections below define
+those relationships and the technical conventions used in fitting and simulation.
 \subsection{Indices, units, and states}{
 
-Let \eqn{t=1,\ldots,T} index consecutive modeled years, with historical years
-ending at \eqn{H \le T}. Let \eqn{a=1,\ldots,A} index consecutive modeled
-ages (these indices need not equal the biological age labels). The final
-age is a plus group. At least two years and two ages are required.
-\eqn{N_{t,a}} is abundance at the start of the year, \eqn{F_{t,a}} and
-\eqn{M_{t,a}} are annual instantaneous mortality rates, and
-\eqn{Z_{t,a}=F_{t,a}+M_{t,a}}. Supplied weight \eqn{W_{t,a}} and mature
-proportion \eqn{P_{t,a}} are treated as known without uncertainty.
+Let \eqn{y=y_0,\ldots,Y} denote consecutive historical years and
+\eqn{a=a_R,\ldots,A} consecutive biological ages. The youngest age,
+\eqn{a_R}, is the recruitment age and \eqn{A} is the plus group.
+Projections add years after \eqn{Y}. At least two years and two ages are required.
+Mathematical subscripts put age before year; R matrices retain years in
+rows and ages in columns, with columns stacked when vectorized.
+\eqn{N_{a,y}} is beginning-of-year abundance. Annual instantaneous
+fishing and natural mortality, \eqn{F_{a,y}} and \eqn{M_{a,y}}, sum to
+\eqn{Z_{a,y}=F_{a,y}+M_{a,y}}. Stock weight \eqn{W_{a,y}} and mature
+proportion \eqn{P_{a,y}} are supplied without uncertainty.
 Optional table \code{unit} columns label the numerical scale. Catch units also
 describe N and recruitment; weight is mass per fish. Their product sets
 biomass and SSB units (thousand fish times kg gives tonnes). F, M and Z
@@ -50,9 +55,7 @@ are per year. Survey units can differ, and q need not be dimensionless.
 The model never converts inputs automatically; see \code{\link[=as_tam_data]{as_tam_data()}}.
 
 Optional catch fleets share N and M but have separate F surfaces:
-\deqn{F^{total}_{t,a}=\sum_f F_{t,a,f},\quad
-Z_{t,a}=M_{t,a}+F^{total}_{t,a},\quad
-\widehat C_{t,a,f}=N_{t,a}\frac{F_{t,a,f}}{Z_{t,a}}(1-e^{-Z_{t,a}}).}
+\deqn{F_{a,y}=\sum_f F_{a,y,f},\qquad Z_{a,y}=M_{a,y}+F_{a,y}.}
 The selected F process operates independently within fleets; sharing SDs or
 correlations does not correlate their innovations. Typed fleet catch weights
 determine yield, while stock weights determine biomass and SSB. A stock-wide
@@ -62,18 +65,22 @@ projection multiplier scales all fleets, preserving their relative F at age.
 states. Full surfaces \code{log_N}, \code{log_F}, and \code{log_M} are constructed from
 them by recursion, age-block expansion, and projection. An \verb{eta_*} quantity
 is a deviation from an expected log state, never an additional absolute state.
-All matrices have years in rows. Vectorization stacks columns, as in R.
+In the equations, \eqn{\mathbf X} contains ordinary predictor values,
+\eqn{\boldsymbol\beta} contains regression coefficients, \eqn{h} is a
+structured predictor effect, and \eqn{\eta} is a process deviation.
+Structured effects can remain active when the residual process is off.
 }
 
 \subsection{Recruitment and initial abundance}{
 
-Recruitment is \eqn{R_t=N_{t,1}}. The first log recruitment \code{log_r0} is an
+Recruitment is \eqn{R_y=N_{a_R,y}}. The first log recruitment \code{log_r0} is an
 estimated fixed state with no process penalty. By default, subsequent \code{log_r} states obey
-\deqn{\log R_t=\log R_{t-1}+\epsilon^R_t,\qquad
-\epsilon^R_t\stackrel{ind}{\sim}N(0,\sigma_R^2),\quad t=2,\ldots,T.}
+\deqn{\log R_y=\log R_{y-1}+\epsilon_{R,y},\qquad
+\epsilon_{R,y}\stackrel{ind}{\sim}N(0,\sigma_R^2),\quad y>y_0.}
 Alternative \link{recruitment_formulas} allow deterministic recruitment, IID/AR1 residuals, fixed covariates,
 and Beverton-Holt or Ricker curves. For a curve,
-\deqn{\log R_t=\log g(SSB_{t-L})+X_t\gamma+u_t.}
+\deqn{\log R_y=\log g(S_{y-\ell})+
+\mathbf X_{R,y}^{\mathsf T}\boldsymbol\beta_R+h_{R,y}+\eta_{R,y}.}
 SSB is mature biomass at the configured spawning time, defined below.
 Lag defaults to the
 youngest modeled age. Additional early years without in-window parent SSB
@@ -83,15 +90,16 @@ AR1 starts at its first eligible year with a stationary residual distribution.
 See \link{recruitment_formulas} for the equations, units and zero-lag restrictions.
 
 Initial older-age abundance is chosen independently of the subsequent N
-process. Write \eqn{b_a=\log N_{1,a-1}-Z_{1,a-1}}, for \eqn{a=2,\ldots,A}.
-With \code{init = "exp"}, \eqn{\log N_{1,a}=b_a}. With \code{"free"}, these log
+process. For \eqn{a=a_R+1,\ldots,A}, the exponential initializer gives
+\deqn{N_{a,y_0}=N_{a-1,y_0}\exp(-Z_{a-1,y_0}).}
+With \code{"free"}, these log
 abundances (\code{log_n0}) are separate unpenalized fixed parameters. With
 \code{"latent"}, the same older-age states are integrated without an initial
 density. Recruitment boundary states, including r0, are fixed by default;
 \code{R_settings$init = "latent"} integrates them without an initial density.
 For \code{"mono"},
-\eqn{\log N_{1,a}=\log r_0-\sum_{j=2}^a d_j}; for \code{"capped"},
-\eqn{\log N_{1,a}=\log r_0-d_a}, with \eqn{d_j\ge0}.
+\eqn{\log N_{a,y_0}=\log R_{y_0}-\sum_{j=a_R+1}^a d_j}; for \code{"capped"},
+\eqn{\log N_{a,y_0}=\log R_{y_0}-d_a}, with \eqn{d_j\ge0}.
 These fixed constraints include the terminal plus group and allow ties.
 A pooled plus group can exceed a single age's abundance, so imposing these
 constraints on it is a deliberate biological assumption. Wald intervals
@@ -103,55 +111,58 @@ This is an initial-state assumption, not a reconstruction of past cohorts.
 
 \subsection{Cohort survival}{
 
-For \eqn{t\ge2}, define expected log abundance for non-plus older ages by
-\deqn{g_{t,a}=\log N_{t-1,a-1}-Z_{t-1,a-1},\quad 2\le a<A.}
-For the plus group,
-\deqn{g_{t,A}=\log\{N_{t-1,A-1}e^{-Z_{t-1,A-1}}+
-N_{t-1,A}e^{-Z_{t-1,A}}\}.}
-An optional \code{N_settings$mu_form} adds \eqn{X_{t,a}\beta_N} to these
-log survivor predictions, using destination-year/age population covariates.
-This multiplies survivor abundance by \eqn{\exp(X_{t,a}\beta_N)} after
+For \eqn{y>y_0}, the survivor prediction is
+\deqn{\widetilde N_{a,y}=N_{a-1,y-1}e^{-Z_{a-1,y-1}},\qquad a_R<a<A.}
+The plus group also retains its own survivors:
+\deqn{\widetilde N_{A,y}=N_{A-1,y-1}e^{-Z_{A-1,y-1}}+
+N_{A,y-1}e^{-Z_{A,y-1}}.}
+Covariates and process deviations extend that prediction:
+\deqn{\log N_{a,y}=\log\widetilde N_{a,y}+
+\mathbf X_{N,a,y}^{\mathsf T}\boldsymbol\beta_N+h_{N,a,y}+\eta_{N,a,y}.}
+The optional \code{N_settings$mu_form} supplies ordinary effects and observed-covariate
+smooths in \eqn{h_N}, evaluated at the destination year and age.
+This multiplies survivor abundance by its fitted covariate effect after
 the plus-group survivor sum. It represents apparent gains or losses, not
 separately identified migration. It does not alter recruitment or N0.
 Covariates can confound mortality, catchability and survival deviations;
 source support and sensitivity analysis are needed.
-With the N process off, \eqn{\log N_{t,a}=g_{t,a}}. Otherwise \code{log_n}
-contains the realized states and \eqn{\eta^N_{t,a}=\log N_{t,a}-g_{t,a}}
-follows the selected process below. Its matrix is \eqn{(T-1)\times(A-1)}.
+With the N process off, \eqn{\eta_{N,a,y}=0}; any supplied covariate effect
+still modifies survival. Otherwise \code{log_n} contains the realized states,
+and the difference from the full systematic log prediction is \eqn{\eta_N}.
+Its matrix has one fewer row than the modeled years and excludes recruitment.
 An N random walk acts on these cohort residuals, not on absolute abundance.
 }
 
 \subsection{Weight and maturity within a shortened plus group}{
 
-If the oldest biological input age \eqn{B} exceeds the modeled plus age
-\eqn{A}, weight and maturity inputs are retained for \eqn{A,\ldots,B}.
-The last internal age is interpreted as \eqn{B+}. Hidden abundances
-\eqn{n_{t,j}}, \eqn{j=0,\ldots,K-1}, with \eqn{K=B-A+1}, partition the
-modeled total \eqn{N_{t,A}}; they are not additional fitted parameters.
-Here A and B denote biological age labels rather than matrix indices.
+When the oldest biological input age \eqn{A_{\max}} exceeds the modeled
+plus age \eqn{A}, retain biology for ages \eqn{A,\ldots,A_{\max}}.
+The last internal age represents \eqn{A_{\max}+}. Internal abundances
+\eqn{n_{j,y}=N^+_{A+j,y}}, for \eqn{j=0,\ldots,K-1} and
+\eqn{K=A_{\max}-A+1}, partition \eqn{N_{A,y}} without adding parameters.
 
-In the first year, let \eqn{s=\exp(-Z_{1,A})}. Geometric survivor shares are
-\eqn{p_j=(1-s)s^j} for \eqn{j<K-1} and \eqn{p_{K-1}=s^{K-1}} for the
+In the first year, let \eqn{v=\exp(-Z_{A,y_0})}. Geometric survivor shares are
+\eqn{p_j=(1-v)v^j} for \eqn{j<K-1} and \eqn{p_{K-1}=v^{K-1}} for the
 hidden plus-group tail. Normalize these shares and set
-\eqn{n_{1,j}=N_{1,A}p_j/\sum_k p_k}. This assumes constant plus-group
+\eqn{n_{j,y_0}=N_{A,y_0}p_j/\sum_k p_k}. This assumes constant plus-group
 mortality for the initial internal composition, without changing the
 chosen initial total abundance (\code{exp}, \code{free}, \code{latent}, \code{mono}, or \code{capped}).
 
 Subsequent predicted components are
-\deqn{v_{t,0}=N_{t-1,A-1}e^{-Z_{t-1,A-1}},}
-\deqn{v_{t,j}=n_{t-1,j-1}e^{-Z_{t-1,A}},\quad 1\le j<K-1,}
-\deqn{v_{t,K-1}=(n_{t-1,K-2}+n_{t-1,K-1})e^{-Z_{t-1,A}}.}
+\deqn{v_{0,y}=N_{A-1,y-1}e^{-Z_{A-1,y-1}},}
+\deqn{v_{j,y}=n_{j-1,y-1}e^{-Z_{A,y-1}},\quad 1\le j<K-1,}
+\deqn{v_{K-1,y}=(n_{K-2,y-1}+n_{K-1,y-1})e^{-Z_{A,y-1}}.}
 Their sum equals the ordinary plus-group cohort prediction. A common
-scaling factor incorporates any N process deviation:
-\deqn{n_{t,j}=N_{t,A}\frac{v_{t,j}}{\sum_k v_{t,k}}.}
+scaling factor incorporates the fitted cohort covariate effects and any N process deviation:
+\deqn{n_{j,y}=N_{A,y}\frac{v_{j,y}}{\sum_k v_{k,y}}.}
 All hidden ages therefore experience the modeled plus-group mortality,
 while entrants experience the previous modeled age's mortality.
 Calculations use log abundances and normalized log shares for stability.
 
 Effective terminal biology is
-\deqn{W_{t,A}^{eff}=\frac{\sum_j n_{t,j}W_{t,A+j}^{input}}{N_{t,A}},\qquad
-P_{t,A}^{eff}=\frac{\sum_j n_{t,j}W_{t,A+j}^{input}P_{t,A+j}^{input}}
-{\sum_j n_{t,j}W_{t,A+j}^{input}}.}
+\deqn{W_{A,y}^{eff}=\frac{\sum_j n_{j,y}W_{A+j,y}^{input}}{N_{A,y}},\qquad
+P_{A,y}^{eff}=\frac{\sum_j n_{j,y}W_{A+j,y}^{input}P_{A+j,y}^{input}}
+{\sum_j n_{j,y}W_{A+j,y}^{input}}.}
 Weight is abundance-weighted; maturity is biomass-weighted. Thus modeled
 terminal biomass and mature biomass equal their hidden-age sums exactly,
 and effective maturity remains a proportion. When all hidden input weights
@@ -174,9 +185,12 @@ abundance and effective biology; the inputs remain in \code{fit$dat}.
 
 \subsection{Mortality means and latent states}{
 
-Formula design matrices define
-\deqn{\log\mu^F=X_F\beta_F,\qquad
-\log\mu^M=\log M^{supplied}+X_M\beta_M.}
+Ordinary and structured predictors define systematic log mortality:
+\deqn{\log\mu^F_{a,y,f}=\mathbf X_{F,a,y,f}^{\mathsf T}\boldsymbol\beta_F+h_{F,a,y,f},}
+\deqn{\log\mu^M_{a,y}=\log M^{supplied}_{a,y}+
+\mathbf X_{M,a,y}^{\mathsf T}\boldsymbol\beta_M+h_{M,a,y}.}
+Structured effects include the supported Gaussian effects, smooths and
+density relationships; F also allows relative selectivity curves.
 An absent F formula contributes zero. Either M contribution may be absent
 (then contributes zero on the log scale), but at least one is required.
 The M formula intercept is removed when supplied M is also present.
@@ -189,17 +203,18 @@ actual M. Ordinary terms supply any common slope; without them the slopes
 are centred on zero. See \link{formula_effects} for the equations and cautions.
 
 F mean curves with no residual process or with IID/AR1 residuals add cumulative non-negative log-F
-increments for \code{\link[=mono]{mono()}}, or \eqn{\log S(a)} for \code{\link[=logistic]{logistic()}},
+increments for \code{\link[=mono]{mono()}}, or \eqn{\log s(a)} for \code{\link[=logistic]{logistic()}},
 \code{\link[=normal]{normal()}} or \code{\link[=double_logistic]{double_logistic()}}. Parametric curves multiply the
 ordinary mean F by selectivity, without extra peak normalization. These are fixed curve
 parameters, separate from Gaussian mean effects and latent F states. Static
 curves cancel from RW increments and are not supported there.
 
-Penalized \link{smooth_formulas} instead contribute
-\eqn{\sum_j Z_j u_j} to the log F or q-link predictor. mgcv supplies the
-basis and penalty conversion; unpenalized directions join \eqn{X\beta}.
+Penalized \link{smooth_formulas} contribute
+\eqn{h_i^{smooth}=\sum_j\mathbf b_{j,i}^{\mathsf T}\mathbf u_j} to a supported
+predictor. mgcv supplies the basis and penalty conversion; unpenalized
+directions join the ordinary predictor.
 Each penalized block has the proper density
-\eqn{u_j\sim N(0,\tau_j^2 I)}, including its normalization. Its SD depends
+\eqn{\mathbf u_j\sim N(0,\sigma_{h,j}^2 I)}, including its normalization. Its SD depends
 on the retained basis scale and is distinct from F residual-process SD.
 Factor groups and tensor penalties have separate coefficient blocks.
 F smooths support off/IID/AR1 residual processes; overlapping mean/residual
@@ -210,7 +225,7 @@ No F latent states, process SD or correlations are created. Projection
 controls still scale terminal historical F or solve for total catch.
 With an active F process, historical F has one \code{log_f} state per year,
 fleet and active age block (separate ages when no blocks are supplied):
-\deqn{\log F_{t,a}=\log\mu^F_{t,a}+\eta^F_{t,a},\quad t\le H.}
+\deqn{\log F_{a,y,f}=\log\mu^F_{a,y,f}+\eta_{F,a,y,f},\qquad y\le Y.}
 \code{log_f} is the left-hand side; \code{eta_log_f} is the deviation on the right.
 For an active M process, \code{log_m} has one state per selected year and age
 block. Its deviation is \code{eta_log_m = log_m - log_mu_M}, evaluated at the
@@ -229,42 +244,71 @@ corresponding delayed start or coupled boundary state.
 
 \code{mu_F} and \code{mu_M} are exponentiated mean \emph{log} surfaces. For zero-mean
 Gaussian deviations they are medians, not arithmetic means on the natural
-scale. No lognormal mean correction is applied to states or observations.
+scale. No lognormal mean correction is applied to these state equations.
+Observation centering depends on the selected \link[=observation_families]{observation family}.
+}
+
+\subsection{Measured annual covariates}{
+
+Register an uncertain annual predictor in \code{covariate_settings} to estimate
+its trajectory with the stock. A measurement \eqn{z_y} with reported
+standard error \eqn{\sigma_{z,y}} contributes
+\deqn{z_y\mid x_y\sim N(x_y,\sigma_{z,y}^2).}
+The underlying annual state \eqn{x_y} follows its own IID, RW or AR1 process.
+IID and AR1 vary around a series mean; RW starts at an estimated level.
+AR1 uses a stationary first state and permits signed annual correlation.
+
+These quantities are on the process scale. For a log-scale covariate,
+transform the measurement to its logarithm and approximate its measurement
+SD by the original SE divided by the original value. The exponentiated
+state is a conditional median on the original scale. Each measured year
+enters the likelihood once, even when several formulas use the state.
+Missing years retain states without measurement contributions. Registered
+states and their process variation also extend into projections.
+See \code{\link[=prepare_tam]{prepare_tam()}} for supported scales, formulas and supplied parameters.
 }
 
 \subsection{Process distributions}{
 
 The following distributions apply separately to the matrices
-\eqn{\eta^N}, \eqn{\eta^F}, and \eqn{\eta^M}; each has its own SD and,
+\eqn{\eta_N}, \eqn{\eta_F}, and \eqn{\eta_M}; each has its own SD and,
 for AR1, two correlations. Processes are independent of one another and
 of recruitment and initial-age innovations before population recursion.
 \itemize{
-\item \strong{IID:} all entries are independent \eqn{N(0,\sigma^2)}.
+\item \strong{IID:} \eqn{\eta_{a,y}\sim N(0,\sigma_{\eta,a}^2)} independently.
 \item \strong{RW:} successive-row differences are independent
-\eqn{N(0,\sigma^2)}, independently across ages or age blocks. The first
-row is unpenalized. Conditional on starting residual \eqn{e_{1,a}},
-\eqn{E(e_{i,a})=e_{1,a}} and
-\eqn{\operatorname{Cov}(e_{i,a},e_{j,b})=
-  \mathbb{1}(a=b)\sigma^2\min(i-1,j-1)}.
+\eqn{\Delta\eta_{a,y}=\eta_{a,y}-\eta_{a,y-1}
+  \sim N(0,\sigma_{\eta,a}^2)}, independently across ages or age blocks.
+The first residual year, \eqn{y_*}, is unpenalized. Conditional on
+\eqn{\eta_{a,y_*}}, its expectation stays at that starting value and
+\eqn{\operatorname{Cov}(\eta_{a,y},\eta_{a',y'})=
+  \mathbb{1}(a=a')\sigma_{\eta,a}^2\min(y-y_*,y'-y_*)}.
 This defines a density of increments, not a proper prior over all levels.
 \item \strong{Correlated F RW:} \code{process = "cor_rw"} uses independent annual
 increment vectors with covariance
-\eqn{\Sigma_{ab}=\sigma_a\sigma_b\rho^{|a-b|}}. Its first row is
+\eqn{\operatorname{Cov}(\Delta\eta_{a,y},\Delta\eta_{a',y})=
+  \sigma_{\eta,a}\sigma_{\eta,a'}\rho^{|a-a'|}}. Its first row is
 unpenalized, as for RW. The signed correlation \eqn{-1<\rho<1} is
 estimated through \code{tanh(atanh_rho_f)}. Here SD describes each age's
 annual increment, without the AR1 variance inflation below.
-\item \strong{AR1:} the whole matrix has a stationary zero-mean Gaussian density with
-\deqn{\operatorname{Cov}\{\operatorname{vec}(\eta)\}=
-  \frac{\sigma^2}{(1-\phi_a^2)(1-\phi_t^2)}\;C_a\otimes C_t,}
+\item \strong{AR1:} the deviations have a stationary zero-mean Gaussian density with
+\deqn{\operatorname{Cov}(\eta_{a,y},\eta_{a',y'})=
+  \frac{\sigma_{\eta,a}\sigma_{\eta,a'}}{(1-\phi_a^2)(1-\phi_y^2)}
+  \phi_a^{|a-a'|}\phi_y^{|y-y'|}.}
+Here \eqn{\sigma_{\eta,a}} is an innovation scale. With one common
+scale \eqn{\sigma_\eta}, column-stacked year-by-age matrices have covariance
+\eqn{\sigma_\eta^2(C_a\otimes C_y)/[(1-\phi_a^2)(1-\phi_y^2)]},
 where \eqn{(C_a)_{ij}=\phi_a^{|i-j|}} and
-\eqn{(C_t)_{ij}=\phi_t^{|i-j|}}. Thus \eqn{\sigma} is an innovation
-scale; marginal SD is larger when correlations are positive.
+\eqn{(C_y)_{ij}=\phi_y^{|i-j|}}. Marginal SD is larger when
+correlations are positive.
 Correlation between age blocks uses their index distance, not block widths.
+The same ordered-state distance is used by correlated F RW.
 }
 
 Scalar SDs use \verb{exp(log_sd_*)}.
 Ordinary age-based \code{sd_form} formulas replace scalar SDs with
-\eqn{\sigma_a=\exp(X_a\beta)}. Sharing an SD does not share states.
+\eqn{\log\sigma_{\eta,a}=\mathbf X_{\sigma_\eta,a}^{\mathsf T}
+\boldsymbol\beta_{\sigma_\eta}}. Sharing an SD does not share states.
 Designs must be finite, identifiable and constant across years at each
 active age. Numeric and categorical terms are supported; temporal variation
 and structured random-effect terms are not. N SDs use destination ages
@@ -282,12 +326,15 @@ uncertainty and simpler sharing structures, especially when estimating M.
 For stationary AR1, standardize each age by its innovation SD before
 evaluating the same separable correlation density, including the scale
 Jacobian. Its marginal SD remains
-\eqn{\sigma_a/\sqrt{(1-\phi_a^2)(1-\phi_t^2)}}.
+\eqn{\sigma_{\eta,a}/\sqrt{(1-\phi_a^2)(1-\phi_y^2)}}.
 
 Fitted AR1 correlations use \verb{plogis(logit_phi_*)} and are restricted to positive correlations less than
 one. A singleton matrix axis has its correlation fixed at zero, since it
 cannot be distinguished from the variance scale. The standalone AR1 helpers
 also accept negative correlations with absolute value below one.
+Recruitment and measured covariates use one-dimensional processes rather
+than age-by-year matrices. Their boundary-state conventions are described
+above and in \link{recruitment_formulas}.
 Independent RW has no correlation parameters. If a RW matrix has only one row, its SD
 is held fixed because there are no increments. Mean coefficients that cancel
 from all RW increments and do not control any other mortality cells are
@@ -297,19 +344,26 @@ held at their starting values rather than estimated from a flat likelihood.
 \subsection{Catchability and observations}{
 
 For survey observation row \eqn{i},
-\deqn{\eta_{q,i}=X_{q,i}\beta_q+B_i d+\sum_h z_{h,i},\qquad d_j\ge0.}
-The default \code{q_link = "log"} gives \eqn{q_i=\exp(\eta_{q,i})}.
+\deqn{\log q_{a,y,j}=\mathbf X_{q,a,y,j}^{\mathsf T}\boldsymbol\beta_q+h_{q,a,y,j}}
+under the default \code{q_link = "log"}. Here \eqn{j} identifies the survey.
+For an observation row \eqn{i}, write the selected-link predictor as
+\eqn{\ell_{q,i}=\mathbf X_{q,i}^{\mathsf T}\boldsymbol\beta_q+h^{add}_{q,i}}.
+The additive part includes supported steps, smooths and Gaussian effects.
+Write \eqn{s_i} for a parametric selectivity curve, or one if absent.
+The log link gives \eqn{q_i=\exp(\ell_{q,i})s_i}, absorbing \eqn{\log s_i}
+into \eqn{h_q} in the first equation.
 The optional \code{q_link = "logit"} gives
-\eqn{q_i=1/(1+\exp(-\eta_{q,i}))}, restricting q to between zero and one.
+\eqn{q_i=s_i/(1+\exp(-\ell_{q,i}))}.
+Supported curves are at most one, so full q also lies between zero and one.
 This bounds the full prediction, including covariates; it is not a prior.
 Formula coefficients are \code{log_q} or \code{logit_q}, respectively.
 Ordinary terms in \code{q_form} build \eqn{X_q}. An additive \code{\link[=mono]{mono()}} term
-builds cumulative step indicators \eqn{B}; its optimized increments are
+builds cumulative step indicators; its optimized increments are
 \code{dq}, on the selected link scale. For level \eqn{k}, its contribution is
 \eqn{\sum_{j<k}d_j}. A zero step gives an exact plateau. Separate \code{by}
 groups have independent steps; ordinary terms supply their baselines.
 Monotonicity holds with other covariates held constant.
-Gaussian formula terms \eqn{z_h} can be IID, random intercepts, anchored RWs,
+Gaussian contributions to \eqn{h_q} can be IID, random intercepts, anchored RWs,
 or stationary AR1 processes; see \link{formula_effects}. Their normalized densities
 include each unique state or increment once, rather than each observation row.
 A categorical \code{by} separates trajectories with shared process parameters;
@@ -318,38 +372,46 @@ inverse-link prediction by rising selectivity curves, so the logit link still
 restricts the full catchability to below one.
 
 Catch and index predictions are
-\deqn{\widetilde C_{t,a}=N_{t,a}\frac{F_{t,a}}{Z_{t,a}}
-(1-e^{-Z_{t,a}}),\qquad
-\widetilde I_i=q_i N_{t_i,a_i}e^{-s_i Z_{t_i,a_i}},}
-where \eqn{s_i\in[0,1]} is survey sampling time within the year.
-With \code{\link[=q_power]{q_power()}} in \code{q_form}, write \eqn{A_i=N_{t_i,a_i}e^{-s_iZ_{t_i,a_i}}}.
+\deqn{\widetilde C_{a,y,f}=N_{a,y}\frac{F_{a,y,f}}{Z_{a,y}}
+(1-e^{-Z_{a,y}}),\qquad
+\widetilde I_{a,y,j}=q_{a,y,j}N_{a,y}e^{-\tau_{a,y,j} Z_{a,y}},}
+where \eqn{\tau_{a,y,j}\in[0,1]} is survey sampling time. Fleet catch uses
+total Z, including all fleets. Omit \eqn{f} and use total F for aggregated catch.
+With \code{\link[=q_power]{q_power()}} in \code{q_form}, write the abundance at sampling time as
+\eqn{D_i=N_{a_i,y_i}e^{-\tau_iZ_{a_i,y_i}}}.
 The log link then gives
-\deqn{q_i=q_{0,i}A_i^{p_i-1},\qquad \widetilde I_i=q_{0,i}A_i^{p_i},
+\deqn{q_i=q_{0,i}D_i^{p_i-1},\qquad \widetilde I_i=q_{0,i}D_i^{p_i},
 \qquad p_i=\exp(\gamma_i)>0.}
 Ordinary and other q terms determine \eqn{q_0}. Abundance is not centered;
 this retains the usual SAM power relationship and its baseline-q sharing.
 Missing power-group labels fix p to one while retaining the observation.
 For each positive observation \eqn{Y_i} under the default \code{\link[=lognormal]{lognormal()}},
 conditional on states,
-\deqn{\log Y_i\sim N(\log\widetilde Y_i,\tau_i^2),\qquad
-\tau_i=\tau_i^{supplied}\exp(X_{sd,i}\beta_{sd}+z_{sd,i}).}
+\deqn{\log Y_i\sim N(\log\widetilde Y_i,\sigma_{Y,i}^2),\qquad
+\log\sigma_{Y,i}=\log\sigma_{Y,i}^{supplied}+
+\mathbf X_{\sigma_Y,i}^{\mathsf T}\boldsymbol\beta_{\sigma_Y}+h_{\sigma_Y,i}.}
 Catch and survey SDs have separate designs and coefficients. Gaussian formula
-effects and penalized smooths contribute to \eqn{z_{sd,i}} on the log-SD scale.
+effects and penalized smooths contribute to \eqn{h_{\sigma_Y,i}} on the log-SD scale.
 See \link{formula_effects} and \link{smooth_formulas}. Without a supplied
 SD the baseline is one; with a supplied SD the formula intercept is removed.
 All supplied SDs and M offsets must be positive and finite; formula covariates
 must produce one finite design row per observation.
 Predictions \eqn{\widetilde Y} are conditional medians. Arithmetic means
-are \eqn{\widetilde Y\exp(\tau^2/2)}.
+are \eqn{\widetilde Y_i\exp(\sigma_{Y,i}^2/2)}.
 Observation errors are independent by default. With \code{cor_str = "ar1"},
 a survey or catch fleet has within-year log-error covariance
-\deqn{\operatorname{Cov}(\log Y_a,\log Y_b)=\tau_a\tau_b\rho^{|a-b|},
-\qquad 0 < \rho < 1.}
+\deqn{\operatorname{Cov}(\log Y_i,\log Y_{i'})=
+\sigma_{Y,i}\sigma_{Y,i'}\rho_j^{|a_i-a_{i'}|},
+\qquad 0 < \rho_j < 1.}
 This uses the same marginal SDs and medians. Each enabled series estimates
 one adjacent-age correlation shared across years. For a gap of two ages,
 the correlation is \eqn{\rho^2}. Years and series remain conditionally independent.
 Check that the data support separate estimation of observation and population
 process correlations when both are enabled.
+This correlation option applies only to ordinary lognormal observations.
+For other families, \code{sd_form} controls the family's positive dispersion:
+log-SD, Gamma CV, generalized-gamma Prentice scale, or square root of Tweedie
+dispersion. Generalized gamma requires one constant scale per series.
 
 With a delta family the population prediction
 \eqn{\widetilde{Y}_i} is the conditional arithmetic mean across zeros and
@@ -374,7 +436,7 @@ NA records are missing under all families. Positive-only families also
 exclude sampled zeros. Population states and predictions are calculated
 throughout the model grid. Complete catch, weight, and maturity year-age grids are required;
 surveys may be sparse. Reducing the maximum age sums catch and index within
-year (and within survey for indices). Weight and maturity use the hidden-age
+year and fleet or survey. Weight and maturity use the hidden-age
 abundance and biomass weighting described above. Other covariates come from the plus age
 or the first available older age. Native delta and Tweedie observations are pooled only
 across complete sampled age groups. See \link[=observation_families]{observation families}
@@ -383,22 +445,33 @@ for details on input resolution and missing terminal observations.
 
 \subsection{Likelihood and inference}{
 
-The joint negative log-likelihood is minus the sum of recruitment innovation,
-active process, formula-effect, and observation log densities. Unpenalized
-initial states have no initial density. Gaussian
+The joint negative log-likelihood sums the negative log densities for
+recruitment, active population processes, Gaussian formula effects,
+penalized smooths, catch/index observations, and registered covariate
+processes and measurements. Each annual covariate measurement contributes
+once. Unpenalized initial states have no initial density. Gaussian
 normalizing constants are retained; there are no added hyperparameter priors.
-Observation densities are evaluated on log data. The response Jacobian
-\eqn{-\sum_i\log Y_i} is omitted because it is constant in the parameters
-for the same observed data. Latent parameters are defined in log coordinates;
-their residual transformations have unit triangular Jacobians.
+Positive catch/index densities use the log-observation scale. For a density
+defined on the response scale, this includes the \eqn{+\log Y_i} term in
+its log density on the log scale. Sampled zeros instead contribute their
+probability mass under delta or Tweedie families. Missing records contribute
+nothing. The response-scale Jacobian \eqn{-\sum_{i:Y_i>0}\log Y_i} is
+omitted because it is constant for the same positive observations. Comparisons
+still need matching observations and likelihood measures; see \link{information_criteria}.
+Population states use log coordinates; their process-residual transformations
+have unit triangular Jacobians.
 
-\code{\link[=fit_tam]{fit_tam()}} integrates \code{log_r}, active \code{log_n}, \code{log_f}, active \code{log_m},
-and \code{log_n0} for \code{init = "latent"} using RTMB's Laplace approximation.
+\code{\link[=fit_tam]{fit_tam()}} integrates active population states, Gaussian formula effects,
+penalized smooth coefficients and registered covariate states using RTMB's
+Laplace approximation. Population blocks include active \code{log_r}, \code{log_n},
+\code{log_f} and \code{log_m}, plus \code{log_n0} for \code{init = "latent"}.
 \code{R_settings$init = "latent"} also integrates \code{log_r0} and any \code{log_r_init}
 boundary states. Their EDF is counted with other initial effects, separately
 from subsequent recruitment innovations. Powers remain fixed effects.
-All remaining estimated parameters, including free \code{log_n0}, are fixed
-effects optimized by \code{nlminb}; \code{dq} has a zero lower bound. Uncertainty is a
+Other estimated parameters are fixed effects optimized by \code{nlminb}:
+regression and curve coefficients, observation and process scales,
+correlations, detection scales, distribution shapes and free \code{log_n0}.
+The \code{dq} increments have a zero lower bound. Uncertainty is a
 local Gaussian approximation from curvature, with delta-method uncertainty
 for reported quantities. Boundary steps can have unreliable symmetric Wald
 intervals. Convergence checks assess gradients (accounting for active step
@@ -409,15 +482,18 @@ when comparing likelihoods with models having proper initial distributions.
 
 \subsection{Projection and simulation}{
 
-For projection year \eqn{H+h}, \eqn{F_{H+h,a}=k_hF_{H,a}}. Multipliers are
+For projection year \eqn{Y+h}, \eqn{F_{a,Y+h,f}=k_hF_{a,Y,f}}. Multipliers are
 relative to terminal historical F, not compounded across years. There are
 no projected F process states. Recruitment, N, and active M processes extend
 forward under the same equations. A zero F multiplier is replaced by
 \code{1e-12} with a warning because the catch equation is evaluated on the log scale.
 Alternatively, \code{proj_settings$catch} fixes annual catch biomass, and an
 AD-aware root solver chooses the nonnegative multiplier to satisfy
-\deqn{C_t=\sum_a N_{t,a}W^{catch}_{t,a}\frac{k_tF_{H,a}}{k_tF_{H,a}+M_{t,a}}
-(1-e^{-(k_tF_{H,a}+M_{t,a})}).}
+\deqn{C^{mass}_y=\sum_{a,f}N_{a,y}W^{catch}_{a,y,f}
+\frac{k_hF_{a,Y,f}}{k_hF_{a,Y}+M_{a,y}}
+(1-e^{-(k_hF_{a,Y}+M_{a,y})}),\qquad y=Y+h.}
+Here \eqn{F_{a,Y}=\sum_f F_{a,Y,f}} and \eqn{C^{mass}_y} is catch biomass,
+rather than catch numbers. One multiplier scales all fleets.
 Catch targets use native abundance-times-weight units. They constrain modeled
 removals, not noisy simulated observation totals. Biology is updated within
 the plus group before solving each year. Zero catch gives exactly zero F;
@@ -426,15 +502,19 @@ uncertainty on its reported scale. Catch control with zero-lag recruitment
 and spawning-time SSB is rejected because F and recruitment depend on each other.
 
 Active AR1 M states already extend into projection years. Their conditional
-log-scale forecast is \eqn{\log\mu_{M,H+h,b}+\phi_y^h\eta^M_{H,b}};
+log-scale forecast is \eqn{\log\mu^M_{b,Y+h}+\phi_y^h\eta_{M,b,Y}};
 simulation includes conditional innovations with the existing age covariance
 and innovation SD normalization. This is not an immediate reset to mean M.
 
 Weight and maturity use age-specific arithmetic
-means over the requested recent historical years; other covariates are copied
-from the last available table year. Future catch and index observations are
+means over the requested recent historical years. Unregistered supplied
+covariates are copied from the last available table year; registered latent
+covariates follow their fitted processes. Numeric recruitment-year trends
+continue at the projected year, and eligible annual-factor recruitment reuses
+its terminal coefficient. Future catch and index observations are
 missing. New formula levels cannot be estimated solely from unobserved future
-data. These projections do not forecast changes in supplied covariates.
+data. See \link{recruitment_formulas} and \link{smooth_formulas} for terms whose
+fitted contribution is held at the terminal historical year.
 
 \code{\link[=nll_fun]{nll_fun()}} simulation first draws mortality and then advances abundance
 chronologically. Recruitment uses parent SSB from that same realization,
@@ -459,9 +539,12 @@ simulations and are excluded from observed catch and yield totals.
 
 \subsection{Derived quantities and uncertainty tables}{
 
-Abundance is \eqn{\sum_a N_{t,a}}, biomass is \eqn{\sum_a W_{t,a}N_{t,a}},
-and SSB is \eqn{\sum_a W_{t,a}P_{t,a}N_{t,a}e^{-\tau_{t,a} Z_{t,a}}}, where
-\eqn{\tau_{t,a}} is \code{data$maturity$spawn_time}, zero if absent. Each supplied
+Annual abundance, biomass and spawning biomass are
+\deqn{N_y=\sum_a N_{a,y},\qquad B_{a,y}=N_{a,y}W_{a,y},\qquad
+B_y=\sum_a B_{a,y},}
+\deqn{S_{a,y}=B_{a,y}P_{a,y}e^{-\tau_{a,y}Z_{a,y}},\qquad
+S_y=\sum_a S_{a,y}.}
+Here \eqn{\tau_{a,y}} is \code{data$maturity$spawn_time}, zero if absent. Each supplied
 fraction applies to both F and M and may vary by year and age. The timing
 column must contain finite values in \verb{[0, 1]} at every supplied biological
 age. Hidden ages contribute with their own timing before aggregation;
@@ -472,8 +555,11 @@ quantity supplies parent
 SSB for recruitment. Weight and maturity retain their supplied definitions;
 seasonal growth, maturation and an additional sex-ratio adjustment are not
 introduced. Fully selected F
-is \eqn{\max_a F_{t,a}} and selectivity is F divided by that maximum.
+is \eqn{\max_a F_{a,y}} and selectivity is F divided by that maximum.
 \code{F_bar} and \code{M_bar} are abundance-weighted means over their selected ages.
+Model matrices \code{N}, \code{B} and \code{S} store the age contributions; \code{N_total},
+\code{B_total} and \code{S_total} store these annual sums. Tidy annual tables use
+\code{abundance}, \code{biomass} and \code{ssb}, and \code{recruitment} stores \eqn{R_y}.
 
 F age blocks share actual mortality, not just mean selectivity or process
 deviations. With \code{F_settings$age_breaks}, each active year--block has one
@@ -495,7 +581,8 @@ for ordinary lognormal catch and arithmetic means for other catch families.
 Optional \code{weight$type} distinguishes complete stock and catch weights
 on the same biological year-age grid. Untyped or stock-only inputs
 use stock weights for both purposes. In the equations above, W denotes stock
-weight. Yield is \eqn{Y_t=\sum_{a,f} C_{t,a,f}W^{catch}_{t,a,f}}; catch targets use
+weight. Yield is catch biomass,
+\eqn{C^{mass}_y=\sum_{a,f} C_{a,y,f}W^{catch}_{a,y,f}}; catch targets use
 these same catch weights. Effective plus-group catch weights use the same
 abundance shares as stock weights, retaining all biological ages. Projection
 averages are calculated separately by age, type and fleet over training years.

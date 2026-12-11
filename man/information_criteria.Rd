@@ -33,8 +33,8 @@ also includes conditional \code{logLik}, \code{n_fixed}, \code{n_random}, \code{
 Single-model detailed output has \code{delta = 0}.
 }
 \description{
-Compare models fitted to the same catch, survey and covariate observations. Smaller
-values indicate a better balance between fit and model complexity.
+Compare models fitted to the same catch, survey and covariate observations.
+Smaller values indicate a better balance between fit and model complexity.
 Marginal AIC assesses the model after integrating over its random effects.
 Conditional AIC (cAIC) assesses new observations sharing the fitted population
 and other random effects. Neither replaces hindcast evaluation of forecasting
@@ -50,7 +50,7 @@ without a natural-scale Jacobian. Gamma and generalized gamma densities
 use the same log-observation scale. Delta and Tweedie likelihoods include
 the probability of zero and evaluate the positive component on log
 observations. Both criteria can compare different families when they use
-the same included catch and survey records, values, and units. A positive-only
+the same included catch and survey records, values, sampling times and units. A positive-only
 fit that omits recorded zeros uses different observations from a delta or
 Tweedie fit that includes them. Use \code{\link[=fit_hindcast]{fit_hindcast()}} to compare predictions
 on common held-out observations in that case.
@@ -82,7 +82,8 @@ variance parameters into observation predictions can change this approximation.
 \code{edf_random} equals \eqn{q-\mathrm{tr}(H_j^{-1}H_r)} and \code{EDF} equals
 \code{edf_fixed + edf_random}. Random EDF is partitioned by fitted coordinates:
 recruitment (\code{log_r}), N (\code{log_n}), F (\code{log_f}), M (\code{log_m}), and other
-coordinates, including latent initial abundance and Gaussian formula effects.
+coordinates, including latent initial abundance, Gaussian formula effects,
+penalized smooth coefficients and measured-covariate states.
 These contributions sum to \code{edf_random}. Their allocation depends on the
 parameterization; they are accounting contributions rather than independent
 measures of support. Unusual contributions are warned about, not truncated.

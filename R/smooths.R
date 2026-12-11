@@ -34,17 +34,21 @@
 #' curve without changing its lag.
 #'
 #' Unpenalized basis directions are fixed coefficients. Each penalized block
-#' has coefficients \eqn{u_j\sim N(0,\tau_j^2 I)} with its complete normalized
+#' has coefficients \eqn{\mathbf u_j\sim N(0,\sigma_{h,j}^2 I)} with its complete normalized
 #' Gaussian density. Smoothing SDs are estimated through RTMB and coefficients
 #' are integrated by Laplace approximation. Tensor terms can have several
 #' independent penalties; factor-by smooths have separate penalties per level.
 #' In mean formulas, contributions enter the log F or selected q-link
 #' predictor before any multiplicative selectivity curve. In `sd_form`,
-#' contributions enter the log of the observation SD. A positive effect
-#' increases residual spread. Catch and index SD smooths each have their
-#' own coefficients and penalties. The `cor_str` setting controls
-#' correlation among observation errors. Ordinary terms provide intercepts, and
-#' `sd_supplied` continues to supply an offset on the log-SD scale.
+#' contributions enter log dispersion. The [observation family][observation_families]
+#' defines that positive scale: log-SD for lognormal positives, CV for Gamma
+#' positives, or square root of dispersion for Tweedie. A positive effect
+#' increases residual spread. Generalized gamma requires one constant Prentice
+#' scale per series and does not support dispersion smooths or random effects.
+#' Catch and index smooths have separate coefficients and penalties.
+#' `cor_str` controls observation correlation for ordinary lognormal series only.
+#' Ordinary terms provide intercepts, and `sd_supplied` supplies an offset on
+#' the corresponding log-dispersion scale.
 #'
 #' N, M, R and F smooths support `process = "off"`, `"iid"` or `"ar1"`.
 #' Set the recruitment process explicitly when adding a smooth because

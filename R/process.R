@@ -3,26 +3,28 @@
 #' @title Separable AR1 process error: density and simulation
 #'
 #' @description
-#' Helpers for a two-dimensional (2D) AR1 process, with separable correlation
-#' across years and ages. TAM uses these helpers only for `process = "ar1"`;
+#' Describe process deviations that are correlated across both years and ages.
+#' Separable correlation means that the age and year correlations multiply.
+#' tinyAM uses these helpers only for `process = "ar1"`;
 #' IID processes use Normal densities and draws directly.
 #'
 #' - [dprocess_ar1()] returns the log-density contribution for a given matrix `x`.
-#' - [rprocess_ar1()] generates a matrix draw with the requested dependence structure.
+#' - [rprocess_ar1()] draws a matrix with the requested correlations.
 #'
 #' @details
-#' Let \eqn{X \in \mathbb{R}^{n_y \times n_a}} denote the process on
-#' year (\eqn{y}) and age (\eqn{a}) indices.
+#' Let \eqn{\boldsymbol\eta \in \mathbb{R}^{n_y \times n_a}} store process
+#' deviations \eqn{\eta_{a,y}}, with years in rows and ages in columns.
 #' It follows a stationary separable AR(1) in both dimensions with correlations
-#' \eqn{\phi_\text{age}} (columns) and \eqn{\phi_\text{year}} (rows), satisfying \eqn{|\phi|<1}.
+#' \eqn{\phi_a} (columns) and \eqn{\phi_y} (rows), each strictly between -1 and 1.
 #'
 #' The implied covariance is
-#' \deqn{\mathrm{Cov}\{\mathrm{vec}(X)\} =
-#'       \frac{\sigma^2}{(1-\phi_\text{age}^2)(1-\phi_\text{year}^2)}
-#'       \; \Sigma_\text{age} \otimes \Sigma_\text{year},}
+#' \deqn{\operatorname{Cov}\{\operatorname{vec}(\boldsymbol\eta)\} =
+#'       \frac{\sigma_\eta^2}{(1-\phi_a^2)(1-\phi_y^2)}
+#'       (C_a \otimes C_y),}
 #'
-#' where \eqn{\Sigma_\cdot} are AR(1) correlation matrices with entries
-#' \eqn{\phi^{|i-j|}}.
+#' where \eqn{\operatorname{vec}} stacks matrix columns. The correlation
+#' matrices have entries \eqn{(C_a)_{ij}=\phi_a^{|i-j|}} and
+#' \eqn{(C_y)_{ij}=\phi_y^{|i-j|}}. Distances use row and column positions.
 #'
 #' @param x A numeric matrix (\eqn{n_y \times n_a}) of process residuals
 #'   for [dprocess_ar1()].
@@ -30,8 +32,8 @@
 #'   [rprocess_ar1()].
 #' @param phi Length-2 numeric vector \code{c(phi_age, phi_year)} with
 #'   values in \eqn{(-1, 1)} for AR(1); zero gives independence.
-#' @param sd Positive innovation-scale SD \eqn{\sigma}; the marginal SD is
-#'   \eqn{\sigma/\sqrt{(1-\phi_\text{age}^2)(1-\phi_\text{year}^2)}}.
+#' @param sd Positive innovation-scale SD \eqn{\sigma_\eta}; the marginal SD is
+#'   \eqn{\sigma_\eta/\sqrt{(1-\phi_a^2)(1-\phi_y^2)}}.
 #'
 #' @return
 #' - [dprocess_ar1()]: a single numeric log-density value.
@@ -88,7 +90,7 @@ rprocess_ar1 <- function(ny, na, phi = c(0, 0), sd = 1) {
 #' `x[y, a] - x[y - 1, a]` are independent Normal variables with mean zero
 #' and standard deviation `sd`. The first row has no increment density.
 #' [rprocess_rw()] keeps that starting row and simulates subsequent rows
-#' conditionally. In TAM these helpers act on process deviations from the
+#' conditionally. In tinyAM these helpers act on process deviations from the
 #' existing mean surfaces (F/M) or cohort predictions (N).
 #'
 #' @param x A numeric matrix with years in rows and ages or age blocks in columns.
@@ -131,9 +133,10 @@ rprocess_rw <- function(x, sd = 1) {
 #' tinyAM uses this process for `F_settings$process = "cor_rw"`.
 #'
 #' @details
-#' For a year by age matrix `x`, each vector of annual increments
-#' \eqn{x_{t,a}-x_{t-1,a}} has a multivariate Normal distribution with mean zero
-#' and covariance \eqn{\Sigma_{ab}=\sigma_a\sigma_b\rho^{|a-b|}}.
+#' For a year-by-age matrix `x` storing deviations \eqn{\eta_{a,y}}, each
+#' annual increment vector \eqn{\eta_{a,y}-\eta_{a,y-1}} has a multivariate
+#' Normal distribution with mean zero and covariance
+#' \eqn{\Sigma_{a,a'}=\sigma_{\eta,a}\sigma_{\eta,a'}\rho^{|a-a'|}}.
 #' Distance is measured by column position, not by numerical age labels.
 #' Each `sd` is a marginal increment SD; correlation does not inflate it.
 #' At `rho = 0`, increments are independent between ages, as in [dprocess_rw()].

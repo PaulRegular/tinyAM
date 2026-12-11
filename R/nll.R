@@ -20,10 +20,14 @@
 #' The mean is not added again when constructing mortality from the latent state.
 #'
 #' With `simulate = FALSE`, the result is the joint negative log-likelihood.
-#' It includes recruitment, active N/F/M processes, random initial abundance,
-#' and observation densities for the selected [observation families][observation_families]. Random
+#' It includes recruitment, active N/F/M processes, Gaussian formula effects,
+#' smooth penalties, registered covariate processes and measurements, and
+#' observation densities for the selected [observation families][observation_families].
+#' Free or integrated boundary states have no separate initial density.
+#' Random
 #' effects are integrated out by [fit_tam()], not by this function itself.
-#' Positive densities are evaluated on log observations. Predictions on the
+#' Positive densities are evaluated on log observations; sampled zeros contribute
+#' probability mass under delta and Tweedie families. Predictions on the
 #' natural scale are conditional medians for ordinary lognormal series and
 #' arithmetic means for Gamma, generalized gamma, delta and Tweedie series.
 #' Delta and Tweedie means include zeros and positives.

@@ -2,7 +2,7 @@
 % Please edit documentation in R/tidy.R
 \name{tidy_tam}
 \alias{tidy_tam}
-\title{Stack TAM outputs across models (retro folds, scenarios, etc.)}
+\title{Stack model outputs across models and retrospective folds}
 \usage{
 tidy_tam(
   ...,
@@ -17,9 +17,10 @@ tidy_tam(
 )
 }
 \arguments{
-\item{...}{One or more fitted TAM objects (as returned by \code{\link[=fit_tam]{fit_tam()}}). Supply these or \code{model_list}, not both.}
+\item{...}{One or more fitted \code{tam_fit} objects returned by \code{\link[=fit_tam]{fit_tam()}}.
+Supply these or \code{model_list}, not both.}
 
-\item{model_list}{A \strong{named list} of fitted TAM objects. Required to be named; the names are used as label values.}
+\item{model_list}{A named list of fitted models. The names label the models.}
 
 \item{interval}{Confidence level passed to \code{\link[=tidy_pop]{tidy_pop()}} and \code{\link[=tidy_par]{tidy_par()}} for interval construction. Default \code{0.95}.}
 
@@ -34,10 +35,10 @@ tidy_tam(
 }}
 
 \item{process_residuals}{Calculate joint-sample process diagnostics? Use
-\code{FALSE} for lightweight consumers that need only existing fitted summaries.}
+\code{FALSE} when only the existing fitted summaries are needed.}
 
 \item{process_seed}{Non-negative integer seed for a reproducible local
-Gaussian joint sample. Default \code{123456L}; the caller's RNG state is restored.}
+Gaussian joint sample. Default \code{123456L}; preserve the caller's random-number state.}
 
 \item{residual_seed}{Optional seed for quantile residuals, as
 in \code{\link[=tidy_obs_pred]{tidy_obs_pred()}}. With \code{NULL}, retain the seed of each fitted model.}
@@ -69,32 +70,34 @@ reference tables with unknown units remain missing;
 see \code{\link[=tidy_recruitment]{tidy_recruitment()}};
 \item \strong{fixed_par} — a single stacked data frame of fixed-effect parameters with columns like \code{par}, \code{est}, \code{se}, \code{lwr}, \code{upr}, plus indices (e.g., \code{coef}, \code{year}, \code{age}) and the label column when applicable;
 \item \strong{random_par} — a named list of stacked data frames, one per random-effect block, each with the same schema as \code{fixed_par} plus block-appropriate indices.
-\item \strong{formula_effects} — signed Gaussian q, F/M mean and log observation-SD effect levels, RW increments and
-numeric-by contributions, grouped by term. Intervals use their joint fitted
+\item \strong{formula_effects} — signed Gaussian q and F/M mean effects, log observation-
+dispersion effects, RW increments and numeric-by contributions, grouped by
+term. Intervals use their joint fitted
 uncertainty; the zero RW anchor is explicitly marked as fixed.
 \code{smooths} contains complete centered smooth functions, including their
-unpenalized directions, with joint uncertainty on the log F/q-link scale.
+unpenalized directions, with joint uncertainty on the fitted predictor scale.
 Log-q and logit-q functions are kept in separate entries. Basis coefficient
 tables identify basis indices, which are not biological ages or years.
 }
 }
 \description{
-Builds tidy, stacked tables from one or more fitted TAM models. For each model it collects:
+Collect and stack tables from one or more fitted models. For each model,
+collect:
 \itemize{
-\item observation diagnostics from the model's \verb{$obs_pred} component (falling back to \code{\link[=tidy_obs_pred]{tidy_obs_pred()}} when absent),
-\item annual measurements and latent trajectories from \code{\link[=tidy_covariates]{tidy_covariates()}} when present,
-\item population summaries from \verb{$pop} (falling back to \code{\link[=tidy_pop]{tidy_pop()}} when absent), and
-\item parameter summaries from \verb{$fixed_par}/\verb{$random_par} (falling back to \code{\link[=tidy_par]{tidy_par()}} when absent),
+\item observation diagnostics from \verb{$obs_pred}, or \code{\link[=tidy_obs_pred]{tidy_obs_pred()}} when absent;
+\item annual measurements and latent trajectories from \code{\link[=tidy_covariates]{tidy_covariates()}};
+\item population summaries from \verb{$pop}, or \code{\link[=tidy_pop]{tidy_pop()}} when absent;
+\item parameter summaries from \verb{$fixed_par}/\verb{$random_par}, or \code{\link[=tidy_par]{tidy_par()}} when absent.
 }
 
-then stacks \strong{per component} across models (e.g., all \code{"catch"} tables together; all \code{"N"}
-tables together; all fixed parameters together; each random-effect block together).
+Stack matching components across models: catch tables together, abundance
+tables together, fixed parameters together, and each random-effect block together.
 }
 \details{
 \strong{Inputs:} Pass models through \code{...} or via \verb{model_list =}.
-Precomputed assessment reference objects of class \code{tam_ref} are also accepted. Their
-existing tables and uncertainty are retained without constructing a tinyAM
-optimizer. A \code{tam_ref} may contain a named \code{comparison_scales} vector;
+Assessment references of class \code{tam_ref} are also accepted. Retain their
+existing tables and uncertainty without fitting a model.
+A \code{tam_ref} may contain a named \code{comparison_scales} vector;
 those factors are applied to the matching tinyAM population estimates and
 uncertainty so the combined tables use the reference's units.
 \itemize{
@@ -106,20 +109,21 @@ uncertainty so the combined tables use the reference's units.
 Names (from \code{...} or \code{model_list}) are passed through \code{\link[utils:type.convert]{utils::type.convert()}} with \code{as.is = TRUE},
 so numeric-like labels (e.g. \code{"2010"}, \code{"2011"}) become numeric.
 
-Components present in any model are stacked; columns missing from particular models are filled with
-\code{NA} values so diagnostics like one-step-ahead residuals survive stacking. Parameter summaries are
-stacked separately for \strong{fixed} and \strong{random} effects: fixed effects in a single data frame; random
-effects as a named list of data frames (one per random-effect block, e.g. \code{"log_f"}, \code{"log_r"},
-…).
+Stack components present in any model. Fill absent columns with \code{NA}, so
+retained diagnostics such as OSA residuals are preserved. Keep fixed parameters
+in one data frame and random parameters in one table per block (e.g., \code{"log_f"}
+or \code{"log_r"}).
 }
 \section{Process diagnostics}{
 
-Innovations are whitened using the fitted IID, RW, age-correlated RW or
-separable AR1 distribution, including stationary boundaries and age-specific
-SDs. All predictions are recomputed through the fitted population code.
+A process innovation is a state change after removing the part predicted by
+its process model. Standardize these innovations and remove their modeled
+correlation using the fitted IID, RW, age-correlated RW or separable AR1
+distribution. Include stationary boundaries and age-specific SDs.
+Recompute predictions through the fitted population code.
 One Gaussian parameter perturbation from the stored joint precision is
-propagated through the automatic-differentiation Jacobian of those
-innovations. This SAM-style local Gaussian approximation retains covariance
+propagated through derivatives of those innovations calculated by automatic
+differentiation. This SAM-style local Gaussian approximation retains covariance
 across components without constructing a dense residual covariance matrix.
 Results for a model do not depend on which other models are supplied or their
 order. See \code{\link[=plot_process_deviations]{plot_process_deviations()}} and \code{\link[=plot_process_residuals]{plot_process_residuals()}} for

@@ -30,9 +30,10 @@ Changes are independent between years, with no tendency to return to a mean.
 tinyAM uses this process for \code{F_settings$process = "cor_rw"}.
 }
 \details{
-For a year by age matrix \code{x}, each vector of annual increments
-\eqn{x_{t,a}-x_{t-1,a}} has a multivariate Normal distribution with mean zero
-and covariance \eqn{\Sigma_{ab}=\sigma_a\sigma_b\rho^{|a-b|}}.
+For a year-by-age matrix \code{x} storing deviations \eqn{\eta_{a,y}}, each
+annual increment vector \eqn{\eta_{a,y}-\eta_{a,y-1}} has a multivariate
+Normal distribution with mean zero and covariance
+\eqn{\Sigma_{a,a'}=\sigma_{\eta,a}\sigma_{\eta,a'}\rho^{|a-a'|}}.
 Distance is measured by column position, not by numerical age labels.
 Each \code{sd} is a marginal increment SD; correlation does not inflate it.
 At \code{rho = 0}, increments are independent between ages, as in \code{\link[=dprocess_rw]{dprocess_rw()}}.

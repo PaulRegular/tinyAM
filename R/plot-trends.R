@@ -1,7 +1,7 @@
-#' Plot utilities for `tidy_tam()` outputs
+#' Plot model estimates, observations and residuals
 #'
-#' These functions provide minimal, Plotly-based visualizations for outputs
-#' from [`tidy_tam()`] and related TAM model objects:
+#' Explore tables from [tidy_tam()] and related tinyAM outputs with interactive
+#' Plotly figures:
 #'
 #' - `plot_trend()`: time‐series trends with optional confidence ribbons.
 #' - `plot_heatmap()`: age × year heatmaps for matrix quantities (e.g., `F`, `M`, `N`).
@@ -16,7 +16,8 @@
 #' recalculating uncertainty. Trend ribbons use `lwr` and `upr` confidence limits;
 #' they are not prediction intervals for future observations. Catch and survey
 #' predictions from [tidy_obs_pred()] are medians for default lognormal
-#' observations and means including zeros for delta and Tweedie families.
+#' observations. They are arithmetic means for Gamma and generalized gamma,
+#' and means including zeros for delta and Tweedie families.
 #' Subset to a single survey or supply a grouping aesthetic when combining surveys
 #' so distinct series are not connected. A log axis requires positive values.
 #' Both trend and observed/predicted plots accept an `x` formula and `xlab`;

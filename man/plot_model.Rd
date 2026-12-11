@@ -27,8 +27,9 @@ A reporting reference displays an unavailable message because it does not
 contain a fitted tinyAM specification. The same viewer appears on the
 dashboard's Model structure page.
 
-An annual process set to \code{"off"} is labeled deterministic: it removes
-process deviations, not the underlying recruitment, survival or mortality.
+An annual process set to \code{"off"} is labeled deterministic. This removes
+that process's deviations; it retains recruitment, survival and mortality.
+Structured formula effects can remain active when the residual process is off.
 Initial states are shown separately from annual processes. Stock-recruit
 relationships add a parent-SSB feedback arrow. Formula cards retain the
 actual formulas, fleets, surveys, state blocks and projection controls.

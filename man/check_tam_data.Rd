@@ -17,11 +17,11 @@ warning? Defaults to \code{FALSE}.}
 \code{TRUE} (invisibly) if validation passes; otherwise aborts.
 }
 \description{
-Validates the minimal structure required by \code{\link[=prepare_tam]{prepare_tam()}} and \code{\link[=fit_tam]{fit_tam()}}.
+Check the input tables required by \code{\link[=prepare_tam]{prepare_tam()}} and \code{\link[=fit_tam]{fit_tam()}}.
 \code{data} must be a list containing data.frames \code{catch}, \code{index},
 \code{weight}, and \code{maturity}. Each table must include columns \code{year}, \code{age},
-and \code{obs}. Types must be numeric (integerish allowed) for \code{year} and \code{age},
-and numeric for \code{obs}. Supply catch numbers at age in \code{catch$obs} and
+and \code{obs}. Supply numeric whole numbers for \code{year} and \code{age}, and numeric
+values for \code{obs}. Supply catch numbers at age in \code{catch$obs} and
 survey indices at age in \code{index$obs}. Total catch, total survey indices,
 and age or length compositions are unsupported fitting inputs, separately
 or jointly. See \code{\link[=as_tam_data]{as_tam_data()}} for input preparation.

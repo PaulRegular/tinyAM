@@ -24,31 +24,33 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>",
   cache.extra = list(versions = versions, sources = unname(source_hashes), inputs = cod_obs))
 ```
 
-When fish are scarce, a catch or survey sample can record zero for an age
-even if fish of that age are present. Positive-only families, including
-lognormal (the default), Gamma, and generalized gamma, use only positive
-observations in the likelihood. Delta and Tweedie families also use sampled
+A sample can contain no fish of a particular age even when those fish are
+present in the stock. A recorded zero tells the model that someone sampled
+that age. A missing value (`NA`) tells it that no observation is available.
+The default lognormal family uses only positive observations. Gamma and
+generalized gamma do the same. Delta and Tweedie families also use sampled
 zeros.
 
 ## Observation models that include sampled zeros
 
-Let \(Y_i\) be a recorded catch or survey index for an age and year, and let
-\(\widetilde{Y}_i\) be its prediction from the population model. The catch
-prediction comes from the Baranov catch equation. The survey prediction is
-abundance at sampling time scaled by catchability.
+Let \(Y_i\) denote the recorded catch or survey index for an age and year.
+The assessment predicts this value, \(\widetilde{Y}_i\), from the population
+model. It uses the Baranov catch equation for catches. For a survey, it
+multiplies abundance at the time of sampling by catchability.
 
 ### Delta observations
 
-Delta models describe whether a sample records any fish and how much it
-records when fish are observed ([Stefánsson 1996](https://doi.org/10.1006/jmsc.1996.0079)). In tinyAM, both parts use
-the same predicted catch or survey index, \(\widetilde{Y}_i\). This
-prediction is the arithmetic mean across zeros and positives.
+A delta model describes the chance of recording any fish of a given age
+and the size of a positive catch or index
+([Stefánsson 1996](https://doi.org/10.1006/jmsc.1996.0079)). In tinyAM,
+the same prediction, \(\widetilde{Y}_i\), enters both parts. It represents
+the arithmetic mean across zeros and positives.
 
-Each fleet or survey \(j\) has a soft detection scale
-\(\widetilde{Y}_{50,j}\), the predicted catch or index at which half of
-observations are expected to be zero. The prediction and the scale use the
-observation's units. Let \(r_i=\widetilde{Y}_i/\widetilde{Y}_{50,j}\) be
-the prediction relative to that scale.
+Each fleet or survey \(j\) has a soft detection scale, \(\widetilde{Y}_{50,j}\).
+At this predicted catch or index, half the samples are expected to record
+zero. The scale has the same units as the observation. The ratio
+\(r_i=\widetilde{Y}_i/\widetilde{Y}_{50,j}\) shows how large the prediction
+is relative to that scale.
 
 The logit link makes \(r_i\) the odds of recording a positive. The
 Poisson link gives the chance of at least one event under a Poisson model
@@ -83,9 +85,9 @@ plotly::plot_ly(curves, x = ~relative_prediction, y = ~probability,
     legend = list(x = 1, y = 1, xanchor = "right", yanchor = "top"))
 ```
 
-The horizontal scale compares predictions relative to the same soft
-detection scale. At large predictions, Poisson-link delta gives a lower
-probability of zero.
+The horizontal axis expresses each prediction as a multiple of the soft
+detection scale. Above that scale, the Poisson link gives a lower probability
+of zero than the logit link.
 
 For either delta option, the positive component has arithmetic mean
 
@@ -105,14 +107,15 @@ Gamma, or generalized gamma. For example, delta lognormal uses
 \sim N\!\left(\log m_{+,i}-\frac{\sigma_i^2}{2},\ \sigma_i^2\right).
 \]
 
-Here \(\sigma_i\) controls the spread on the log scale. Subtracting
-\(\sigma_i^2/2\) makes \(m_{+,i}\) the arithmetic mean of the positives.
-The default ordinary lognormal family uses the assessment prediction as its
-conditional median.
+Here \(\sigma_i\) controls the spread of positive values on the log scale.
+Subtracting \(\sigma_i^2/2\) gives those values an arithmetic mean of
+\(m_{+,i}\). For the ordinary lognormal family, the assessment prediction
+is the conditional median.
 
-A sampled zero contributes its log probability. A positive contributes the
-log probability of a positive plus its log density. Writing \(g_{+,i}\)
-for the positive density on the log-observation scale gives
+A sampled zero contributes its log probability to the log-likelihood. For a
+positive observation, add the log probability of recording a positive and
+the log density of its observed size. Let \(g_{+,i}\) denote the density of
+the log observation given that it is positive.
 
 \[
 \ell_i=
@@ -127,10 +130,11 @@ controls how the survey formula maps to catchability.
 
 ### Tweedie observations
 
-Tweedie models zeros and positive observations through a single
-distribution. With power \(1<p_j<2\), it describes a sum of a
-Poisson-distributed number of positive Gamma amounts. The sum is zero when
-there are no amounts to add ([Foster and Bravington 2013](https://doi.org/10.1007/s10651-012-0233-0)).
+The Tweedie family describes zeros and positives with one distribution.
+When the power \(p_j\) lies between 1 and 2, a sample is a sum of positive
+Gamma amounts. A Poisson distribution determines how many amounts occur.
+When the number is zero, the sample records zero
+([Foster and Bravington 2013](https://doi.org/10.1007/s10651-012-0233-0)).
 
 The variance and probability of zero depend on the predicted arithmetic
 mean \(\widetilde{Y}_i\), dispersion \(\phi_i\), and the series' power \(p_j\).
@@ -142,9 +146,9 @@ mean \(\widetilde{Y}_i\), dispersion \(\phi_i\), and the series' power \(p_j\).
 \exp\!\left[-\frac{\widetilde{Y}_i^{\,2-p_j}}{\phi_i(2-p_j)}\right].
 \]
 
-The model estimates power separately for each series unless `power` is
-supplied. The same dispersion and power govern the probability of zero and
-the spread of the positives.
+The model estimates a power for each series unless you supply `power`.
+The same dispersion and power determine the probability of zero and the
+spread of positive values.
 
 A sampled zero contributes \(\log\Pr(Y_i=0)\). A positive contributes
 \(\log f_{\mathrm{Tw}}(Y_i)+\log Y_i\), where \(f_{\mathrm{Tw}}\) is the
@@ -165,10 +169,11 @@ zero_count <- function(x) sum(x$obs == 0 & x$year %in% years & x$age %in% ages,
   na.rm = TRUE)
 ```
 
-Northern cod has **`r zero_count(cod_obs$catch)` recorded catch zeros** and
-**`r zero_count(cod_obs$index)` Fall 2J3KL survey zeros** at ages 2–20+ in
-1983–2025. Four fits use the same NCAM-inspired population model and differ
-in their catch and survey observation families.
+The Northern cod data contain **`r zero_count(cod_obs$catch)` recorded catch zeros**
+and **`r zero_count(cod_obs$index)` Fall 2J3KL survey zeros** at ages 2–20+
+in 1983–2025. Fit four versions of the same population model, inspired by
+the Northern Cod Assessment Model (NCAM). Change only the families for catch
+and survey observations.
 
 ```{r fits, cache=TRUE, results="hide", warning=FALSE}
 ncam <- fit_tam(cod_obs, years = 1983:2025, ages = 2:20,
@@ -202,11 +207,10 @@ ncam_tweedie <- update(ncam,
 )
 ```
 
-The ordinary lognormal likelihood excludes the recorded zeros. Delta and
-Tweedie likelihoods use them. Missing observations contribute to none of
-the likelihoods. The ordinary lognormal prediction is a median, while the
-other three predictions are arithmetic means across zeros and positives.
-The Tweedie fit uses the lognormal fit to initialize shared parameters.
+The ordinary lognormal fit omits sampled zeros. Both delta fits and the
+Tweedie fit use them. All four omit missing observations. The lognormal fit
+predicts a median. The other fits predict arithmetic means across zeros and
+positives. The Tweedie fit starts shared parameters at their lognormal estimates.
 
 ```{r fitted-models, include=FALSE, error=FALSE}
 fits <- list(Lognormal = ncam, `Logit-link delta` = ncam_delta,
@@ -237,11 +241,11 @@ if (nrow(parameters)) {
 
 ### Which observations are likely to be zero? {.tabset}
 
-The numbers in each cell are observed thousands of fish. Colour gives the
-probability of zero calculated from the selected model. Grey cells mark
-missing observations. Hover shows the recorded value, fitted mean, and
-probability. Small positives stay distinct from zero. In the labels,
-`k` means one thousand of the displayed units.
+Each cell shows the observation in thousands of fish. Its colour shows the
+fitted probability of zero for the selected model. Grey marks a missing
+observation. Hover over a cell to see its recorded value, fitted mean and
+probability of zero. Labels preserve small positive values. A `k` after a
+number means one thousand of the displayed units.
 
 ```{r observation-matrices, include=FALSE}
 observations <- lapply(zero_fits, tidy_obs_pred)
@@ -387,11 +391,12 @@ observation_matrix_tabs("index")
 
 ### Number of zeros {.tabset}
 
-For each year, dots count the recorded zeros and lines sum each model's
-fitted probabilities of zero across the same sampled ages. For example, three
-ages with probabilities of 0.2, 0.5, and 0.8 contribute 1.5 expected zeros.
-Both counts use sampled observations with a fitted probability and exclude
-structural zeros. Years without eligible observations leave a gap.
+Dots show how many ages recorded zero in each year. To calculate the
+expected count, sum the fitted probabilities of zero over the same ages.
+For example, probabilities of 0.2, 0.5 and 0.8 give 1.5 expected zeros.
+Both counts use sampled ages with a fitted probability. They exclude
+structural zeros, such as catches at unfished ages. A gap marks a year
+with no eligible observations.
 
 ```{r annual-zero-counts, include=FALSE}
 zero_counts <- lapply(c("catch", "index"), function(type) {
@@ -416,9 +421,9 @@ tinyAM:::.plot_annual_zeros(zero_counts$index, height = 320)
 
 ## Compare the assessments
 
-Only six catches and two survey observations are positive at age 20+.
-The terminal abundance estimates therefore draw heavily on the fitted
-population dynamics. Shading marks the low-stock years from 1992 to 2010.
+At age 20+, only six catch observations and two survey observations are
+positive. Estimates for this oldest age group therefore depend heavily on
+the fitted population dynamics. Shading marks the low-stock years, 1992–2010.
 
 ```{r trajectories, echo=FALSE}
 terminal <- stack_list(lapply(fits, function(fit) subset(fit$pop$N, age == 20)),
@@ -436,15 +441,15 @@ plot_trend(ssb, color = ~model, colors = tam_pal(4),
   ylab = "Spawning biomass (tonnes)")
 ```
 
-These differences describe sensitivity to the observation family.
-Inspect numerical checks and residual diagnostics alongside the trajectories
-in the [Northern cod dashboard](../examples/northern-cod-zeros/index.html).
+The difference between the trajectories shows how sensitive the assessment
+is to the observation family. Check convergence and residuals alongside the
+trajectories in the [Northern cod dashboard](../examples/northern-cod-zeros/index.html).
 
 ## Forecast held-out observations
 
-For each target year from 2006 to 2025, hindcasts fit through the previous
-year and forecast one year with terminal F held constant. The same 20
-folds are attempted for every family.
+For each target year from 2006 to 2025, fit each model through the
+preceding year. Forecast one year ahead using the final fitted fishing
+mortality (F). This gives each model the same 20 hindcast attempts.
 
 ```{r hindcasts, cache=TRUE, dependson="fits", warning=FALSE}
 hind <- fit_hindcast(ncam, ncam_delta, ncam_poisson, ncam_tweedie,
@@ -460,13 +465,14 @@ if (n_failed) {
 }
 ```
 
-All four models are scored on the same held-out positive survey
-observations. Scores compare predicted medians with observations on
-the log scale, so a twofold overprediction and a twofold underprediction
-count equally. Log-RMSE gives large misses more weight. MASE compares
-mean absolute log error with a simple forecast that carries forward the
-last available positive observation. Lower scores are better, and a MASE
-below one shows that the model beats that benchmark ([Carvalho et al. 2021](https://doi.org/10.1016/j.fishres.2021.105959)).
+Score all four models on the same positive survey observations. Scores
+compare predicted medians with observations on the log scale, so a prediction
+of half the observed value gives the same absolute error as twice that value. Root mean
+squared log error (log-RMSE) gives larger errors more weight. Mean absolute
+scaled error (MASE) compares the model's absolute log errors with those
+from carrying the last positive observation forward. Lower values are
+better for both scores. A MASE below one means the model improves on that
+simple forecast ([Carvalho et al. 2021](https://doi.org/10.1016/j.fishres.2021.105959)).
 
 ```{r hindcast-scores, echo=FALSE}
 survey <- hind$forecast_pairs$index
@@ -494,12 +500,12 @@ The true stock history is unknown, so these scores compare one-year
 forecasts of observed survey indices. On the matched positive records,
 Poisson-link delta had the lowest log-RMSE and MASE.
 
-Brier scores were also calculated to compare forecasts of whether a
-held-out catch or survey observation would be zero. The score averages the
-squared difference between the forecast probability of zero and the
-outcome, coded as one for a zero and zero for a positive. Lower is better,
-and a score of zero indicates perfect forecasts on those records. The
-three models are scored on the same held-out observations.
+The Brier score evaluates the forecast probability of zero for each
+held-out catch or survey observation. Assign an outcome of one to a zero
+and zero to a positive. Average the squared differences between forecast
+probabilities and outcomes. Lower is better. A score of zero means every
+forecast assigned probability one to the observed outcome. The three
+families that allow zeros use the same held-out records.
 
 ```{r hindcast-zero-scores, echo=FALSE}
 occurrence <- hind$forecast_pairs$occurrence
@@ -524,17 +530,17 @@ if (NROW(occurrence)) {
 }
 ```
 
-Poisson-link delta had the lowest Brier score for catch. It matched Tweedie
-for the survey index at the precision shown. The Brier scores assess
-forecasts for individual observations. For agreement in annual totals,
-see the [number of zeros plots](#number-of-zeros).
+Poisson-link delta had the lowest catch Brier score. Its survey score
+matched Tweedie's at the precision shown. These scores describe individual
+observations. The [annual zero counts](#number-of-zeros) show how closely
+the expected and recorded totals agree.
 
 ## Compare information criteria
 
-Marginal AIC averages the likelihood over the model's random effects.
-Conditional AIC (cAIC) evaluates how well each model would predict repeat
-observations from the same underlying stock history. Both account for
-model complexity, and lower values are better.
+The marginal Akaike information criterion (AIC) uses the likelihood
+averaged over the model's random effects. Conditional AIC (cAIC) assesses predictions
+for repeated observations of the same underlying stock history. Both account
+for model complexity. Lower values indicate a better fit after that adjustment.
 
 ```{r information-criteria, warning=FALSE}
 marginal <- AIC(ncam_delta, ncam_poisson, ncam_tweedie)
@@ -554,9 +560,9 @@ criterion_result <- if (identical(best_aic, best_caic)) {
 knitr::kable(criteria, digits = 1, row.names = FALSE)
 ```
 
-The lognormal model is excluded because it treats sampled zeros as
-missing and therefore uses different observations. All three fits have
-parameters at their bounds, so the criteria are approximate.
+The table excludes the ordinary lognormal fit because it omits sampled
+zeros and uses different observations. All three remaining fits have
+parameters at their bounds, so interpret the criteria as approximate.
 `r criterion_result`
 
 ## References

@@ -7,30 +7,28 @@
 tidy_sdrep(fit, interval = 0.95)
 }
 \arguments{
-\item{fit}{A fitted TAM object as returned by \code{\link[=fit_tam]{fit_tam()}}.}
+\item{fit}{A fitted \code{tam_fit} object returned by \code{\link[=fit_tam]{fit_tam()}}.}
 
 \item{interval}{Confidence level in \verb{(0, 1)}; default \code{0.95}.}
 }
 \value{
-A named list of data frames (one per series), each with columns:
+A named list of data frames, one per reported quantity, with columns:
 \itemize{
 \item \code{year}, \code{est}, \code{lwr}, \code{upr}, \code{se}, \code{se_scale}, \code{is_proj}.
+\item \code{age}, \code{age_block} or \code{fleet} for arrays, and \code{unit} where available.
 }
 }
 \description{
-Returns annual recruitment, abundance, biomass, spawning biomass, and
-average F and M, with confidence limits and clearly labelled SE scales.
+Collect population estimates with confidence limits and labelled
+standard-error (SE) scales. These include annual recruitment, abundance,
+biomass, spawning biomass, average F and M, and reported age-specific arrays.
 Estimates and limits are reported in the units of each population quantity.
 }
 \details{
-Assumptions:
-\itemize{
-\item All ADREPORTED series used here have length equal to \code{length(fit$dat$years)}.
-\item Estimates are on the log scale and are transformed with \code{exp} via \code{\link[=trans_est]{trans_est()}}.
-\item List element names are cleaned by removing a leading \code{"log_"} prefix.
-}
-
-The interval is constructed as \verb{est ± z * se} with
+Estimates and SEs come from RTMB's reported log-scale quantities.
+Annual series have one entry per modeled year. Arrays also retain age or
+fleet indices. A leading \code{"log_"} is removed from table names.
+Construct the interval on the log scale as \verb{est ± z * se} with
 \code{z = qnorm(1 - (1 - interval) / 2)}.
 Estimates and confidence limits are then exponentiated. The \code{se} column is
 the standard error on the log scale, labelled by \code{se_scale = "log"}.
@@ -38,6 +36,9 @@ A small log-scale SE approximates the coefficient of variation (CV):
 for example, \code{0.10} is approximately 10\% relative uncertainty. This
 approximation becomes less accurate for large SEs; use the confidence limits
 to describe uncertainty on the reported scale.
+Without an uncertainty calculation, return available annual point estimates
+with missing SEs and confidence limits. Structurally zero F has zero limits
+and a reported-scale SE.
 }
 \examples{
 fit <- fit_tam(

@@ -330,7 +330,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' @param ages Consecutive model ages (at least two).
 #'   Inferred from observed data (non-projection) if `NULL`. If the ages in
 #'   the data extend beyond `max(ages)`, the `"obs"` column is summed for `catch`
-#'   and `index` data within each year (and survey for indices). Older-age
+#'   and `index` data within each year and fleet or survey. Older-age
 #'   weight and maturity are retained for abundance-based aggregation inside
 #'   [nll_fun()], preserving biomass and mature biomass in the plus group.
 #' @param N_settings A list with elements:
@@ -559,11 +559,16 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   slope for the same trajectory. Unused series retain their process and
 #'   measurement likelihood. See [density_dependent()] for mortality feedback
 #'   from the fitted population.
+#'   Registered covariate states extend through projection years under their
+#'   process. They are not held at the last observed measurement.
 #' @param proj_settings Optional list with elements:
 #' - `n_proj`: number of years to project (default `NULL` disables projections).
 #' - `n_mean`: number of recent historical years (default `3`) used to average each weight type and
 #'   maturity by age. Catch/index observations in projection years are missing.
-#'   Other columns are copied from the last available year in each table.
+#'   Ordinary supplied columns are copied from the last available year in each
+#'   table; registered latent covariates follow their process. Numeric-year
+#'   recruitment trends continue and annual-factor recruitment uses the terminal
+#'   fitted coefficient; see [recruitment_formulas].
 #' - `F_mult`: multiplier of terminal historical F (default `1`, status quo).
 #'   Can be a value of length 1 or
 #'   length = `n_proj`. When it is a vector of length one, that multiplier is recycled across all
