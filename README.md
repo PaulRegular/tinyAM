@@ -20,9 +20,8 @@ pak::pak("PaulRegular/tinyAM")
 ![Prepare data, fit models, and compare the results.](analysis/manuscript/tinyam-workflow.svg)
 
 1. Assemble catch numbers at age, survey indices at age, stock weights, and maturity with `make_tam_data()`. [Input diagram](analysis/manuscript/tinyam-data-inputs.svg) · [Input help](https://paulregular.github.io/tinyAM/reference/make_tam_data.html)
-2. Fit an assessment with `fit_tam()`.
-3. Check the fit with `check_tam()`.
-4. Explore estimates and diagnostics in the interactive dashboard with `vis_tam()`. Dashboard rendering uses Pandoc, which comes with RStudio. [Install Pandoc](https://pandoc.org/installing.html)
+2. Fit an assessment with `fit_tam()`, which checks the fit automatically.
+3. Explore estimates and diagnostics in the interactive dashboard with `vis_tam()`. Dashboard rendering uses Pandoc, which comes with RStudio. [Install Pandoc](https://pandoc.org/installing.html)
 
 ## Worked example with Northern cod
 
@@ -53,10 +52,9 @@ ncam <- update(
 ```
 <!-- northern-cod-example:end -->
 
-Check both fits before comparing their estimates. The interactive dashboard shows how the assumptions affect survey fits and spawning stock biomass.
+The interactive dashboard shows how the assumptions affect survey fits and spawning stock biomass.
 
 ```r
-check_tam(scaa, ncam)
 vis_tam(scaa, ncam)
 ```
 
