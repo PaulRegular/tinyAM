@@ -216,7 +216,7 @@ if (nzchar(path)) {
     sources = setNames(unname(sources), source_files),
     background = paste("### Northern cod and capelin",
       "Both assessments use the same catches, fall RV survey, spring capelin index, and reference natural mortality of 0.30 per year. The ratio model adds the spring capelin index per tonne of January 1 cod biomass to the mortality equation.",
-      "[Read the guide](../../articles/latent-covariates.html) for the comparison of RV forecasts over 2006–2025.", sep = "\n\n")), path)
+      "[Read the guide](../../articles/latent-covariates.html) for the comparison of RV forecasts over 2006\u20132025.", sep = "\n\n")), path)
 }
 ```
 

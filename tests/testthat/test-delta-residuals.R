@@ -104,6 +104,8 @@ test_that("annual zero counts use the same sampled cells and retain unsampled ye
   traces <- plotly::plotly_build(.plot_annual_zeros(comparison,
     colors = c("#FF0000", "#003E56", "#000000", "#F95D26")))$x$data
   trend <- plotly::plotly_build(plot_obs_pred(subset(counts, is.finite(obs))))$x$data[[1L]]
+  expect_identical(vapply(traces, `[[`, character(1), "name"),
+    c("Observed", "Delta (expected)", "Delta Gamma (expected)"))
   expect_identical(traces[[1L]]$marker$color, trend$marker$color)
   expect_identical(traces[[1L]]$opacity, trend$opacity)
   expect_equal(as.numeric(traces[[1L]]$x), c(2000, 2005))

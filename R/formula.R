@@ -210,7 +210,8 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
   if (any(c("bh", "ricker") %in% all.names(formula))) {
     cli::cli_abort("bh() and ricker() are restricted to R_settings$mu_form.")
   }
-  special <- c("iid", "rw", "ar1", "logistic", "normal", "double_logistic", "q_power", "|", "s", "t2", "te", "ti")
+  special <- c(.model_feature_choices$formula_process,
+    .model_feature_choices$selectivity_curve, .model_feature_choices$smooth, "q_power", "|", "te", "ti")
   contains <- function(x) {
     is.call(x) && (.formula_call_name(x) %in% special ||
       any(vapply(as.list(x)[-1L], contains, logical(1))))

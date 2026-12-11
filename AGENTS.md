@@ -52,6 +52,10 @@ transparent, and consistent with existing package structure.
   cited work's authors, year, title, journal or report series, and DOI or stable
   link. Keep navigation links to dashboards and package help in the text.
   
+- When adding a fitted-model option or structured effect, update its shared
+  description and equations. Add a prepared fixture to the coverage tests.
+  The site build requires complete descriptions for the vignette fits.
+
 ## Errors and messages
 
 - Use `cli::cli_abort()` for user-facing errors.

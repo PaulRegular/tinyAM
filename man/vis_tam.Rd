@@ -95,7 +95,7 @@ Pandoc, included with RStudio or available from \url{https://pandoc.org/installi
 
 Supply \code{background} to describe assessment assumptions and translation choices.
 Background opens first when present. Otherwise, Model structure opens first.
-Model structure contains Diagram and Function calls tabs.
+Model structure contains Diagram, Description and Function calls tabs.
 }
 
 \subsection{Fisheries and observation diagnostics}{

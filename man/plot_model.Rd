@@ -25,7 +25,9 @@ accompanying cards use the completed settings stored in each fitted model.
 Multiple models have a selector, initially showing the first tinyAM fit.
 A reporting reference displays an unavailable message because it does not
 contain a fitted tinyAM specification. The same viewer appears on the
-dashboard's Model structure page.
+dashboard's Model structure page. The cards use the same descriptions and
+equations as \code{\link[=describe_model]{describe_model()}}. Install Pandoc to display equations when
+using \code{plot_model()} directly.
 
 An annual process set to \code{"off"} is labeled deterministic. This removes
 that process's deviations; it retains recruitment, survival and mortality.

@@ -95,13 +95,13 @@ test_that("Background opens first when present and Model structure groups its ta
   template <- readLines(system.file("rmd", "vis_tam.Rmd", package = "tinyAM"))
   structure <- readLines(system.file("rmd", "model_structure.Rmd", package = "tinyAM"))
   expect_true(any(grepl('child = "model_structure.Rmd"', template, fixed = TRUE)))
-  expect_true(any(grepl("plot_model(model_list = fits)", structure, fixed = TRUE)))
+  expect_true(any(grepl(".model_structure_diagram(fits, model_descriptions, markdown = TRUE)", structure, fixed = TRUE)))
   expect_lt(which(grepl('child = "model_structure.Rmd"', template, fixed = TRUE)),
     which(grepl('child = "fisheries.Rmd"', template, fixed = TRUE)))
   expect_lt(which(grepl('child = if (is.null(background))', template, fixed = TRUE)),
     which(grepl('child = "model_structure.Rmd"', template, fixed = TRUE)))
   expect_true(any(grepl("Row {.tabset}", structure, fixed = TRUE)))
-  expect_true(all(c("### Diagram", "### Function calls") %in% structure))
+  expect_true(all(c("### Diagram", "### Function calls", "### Description") %in% structure))
   tables <- readLines(system.file("rmd", "tables.Rmd", package = "tinyAM"))
   expect_false(any(grepl("### Function calls", tables, fixed = TRUE)))
   expect_false(any(grepl('Settings {data-navmenu="Tables"}', tables, fixed = TRUE)))
@@ -148,4 +148,23 @@ test_that("latent series connect to their recipients and unlinked measurements r
   expect_match(abundance, 'data-from="population" data-to="natural"', fixed = TRUE)
   expect_false(grepl('data-from="cov1" data-to="natural"', abundance, fixed = TRUE))
   expect_match(ratio, "capelin_sd", fixed = TRUE)
+})
+
+test_that("model cards share the fitted equations and preserve the diagram without Pandoc", {
+  section <- list(initial = list(title = "Initial population",
+    prose = "A unique description of the fitted initial population.",
+    equations = "N_{a_0,1} = R_1",
+    help = "tinyAM-model", missing = character()))
+  fit <- default_fit
+  fits <- list(Base = fit)
+  testthat::local_mocked_bindings(pandoc_available = function(...) FALSE,
+                                 .package = "rmarkdown")
+  diagram <- htmltools::renderTags(.model_structure_diagram(fits, list(section)))$html
+  expect_match(diagram, "Install Pandoc to display equations.", fixed = TRUE)
+  expect_match(diagram, section$initial$prose, fixed = TRUE)
+  expect_match(diagram, '<svg class="tam-model-connectors"', fixed = TRUE)
+  source <- .model_structure_diagram(fits, list(section), markdown = TRUE)
+  expect_match(source, section$initial$equations, fixed = TRUE)
+  expect_false(grepl("Install Pandoc to display equations.", source, fixed = TRUE))
+  expect_false(grepl("<!-- tinyam-model-description-", source, fixed = TRUE))
 })

@@ -650,9 +650,9 @@ prepare_tam <- function(
   dat <- mget(setdiff(names(formals(prepare_tam)), "data"))
   dat$obs <- obs
 
-  dat$N_settings$process <- match.arg(dat$N_settings$process, c("off", "iid", "rw", "ar1"))
-  dat$F_settings$process <- match.arg(dat$F_settings$process, c("off", "iid", "rw", "cor_rw", "ar1"))
-  dat$M_settings$process <- match.arg(dat$M_settings$process, c("off", "iid", "rw", "ar1"))
+  dat$N_settings$process <- match.arg(dat$N_settings$process, .model_feature_choices$N_process)
+  dat$F_settings$process <- match.arg(dat$F_settings$process, .model_feature_choices$F_process)
+  dat$M_settings$process <- match.arg(dat$M_settings$process, .model_feature_choices$M_process)
 
   if (!dat$F_settings$process %in% c("rw", "cor_rw") && is.null(dat$F_settings$mu_form)) {
     cli::cli_abort(c(
@@ -753,7 +753,7 @@ prepare_tam <- function(
   dat <- .prepare_f_blocks(dat)
   dat <- .prepare_f_cor(dat)
 
-  dat$N_settings$init <- match.arg(dat$N_settings$init, c("exp", "free", "latent", "mono", "capped"))
+  dat$N_settings$init <- match.arg(dat$N_settings$init, .model_feature_choices$N_init)
   if (length(dat$ages) < 2L) {
     cli::cli_abort("N0 initialization requires at least two modeled ages.")
   }
@@ -844,7 +844,7 @@ prepare_tam <- function(
   if (!is.character(dat$index_settings$q_link) ||
       length(dat$index_settings$q_link) != 1L ||
       is.na(dat$index_settings$q_link) ||
-      !dat$index_settings$q_link %in% c("log", "logit")) {
+      !dat$index_settings$q_link %in% .model_feature_choices$q_link) {
     cli::cli_abort("index_settings$q_link must be either {.val log} or {.val logit}.")
   }
 

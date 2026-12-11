@@ -70,3 +70,18 @@ if (requireNamespace("RTMB", quietly = TRUE) && exists("cod_obs", inherits = TRU
   N_dev <- NULL
   M_dev <- NULL
 }
+
+description_test_fit <- function(...) {
+  settings <- list(
+    years = 2003:2010, ages = 2:12,
+    N_settings = list(process = "off", init = "exp"),
+    R_settings = list(process = "off", mu_form = ~ factor(year)),
+    F_settings = list(process = "off", mu_form = ~ factor(year) + factor(age)),
+    M_settings = list(process = "off", mu_supplied = ~ I(0.42)),
+    index_settings = list(q_form = ~ mono(q_block))
+  )
+  overrides <- list(...)
+  settings[names(overrides)] <- overrides
+  dat <- do.call(make_test_dat, settings)
+  structure(list(dat = dat, call = quote(update(previous_fit))), class = "tam_fit")
+}

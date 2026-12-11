@@ -2,12 +2,12 @@
 .parse_recruitment <- function(dat) {
   settings <- dat$R_settings
   if (!is.character(settings$init) || length(settings$init) != 1L ||
-      is.na(settings$init) || !settings$init %in% c("free", "latent")) {
+      is.na(settings$init) || !settings$init %in% .model_feature_choices$R_init) {
     cli::cli_abort("R_settings$init must be 'free' or 'latent'.")
   }
   type <- settings$process
   if (!is.character(type) || length(type) != 1L || is.na(type) ||
-    !type %in% c("off", "rw", "iid", "ar1")) {
+    !type %in% .model_feature_choices$R_process) {
     cli::cli_abort("R_settings$process must be 'off', 'rw', 'iid', or 'ar1'.")
   }
   fixed <- function(value, name, upper = Inf, zero = FALSE) {
@@ -48,7 +48,7 @@
     if (type %in% c("iid", "rw", "ar1")) {
       cli::cli_abort("Recruitment residual process terms belong in R_settings$process, not mu_form. Use process = '{type}'.")
     }
-    if (type %in% c("bh", "ricker")) {
+    if (type %in% .model_feature_choices$recruitment_curve) {
       x[[1L]] <- as.name(type)
       args <- tryCatch(as.list(match.call(bh, x))[-1L], error = function(e) {
         cli::cli_abort("Invalid {type}() arguments.")

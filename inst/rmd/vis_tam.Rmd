@@ -3,6 +3,8 @@ title: "Tiny Assessment Model Dashboard"
 output:
   flexdashboard::flex_dashboard:
     self_contained: true
+    mathjax: null
+    pandoc_args: [--mathml]
     theme:
       version: 4
       bg: "#FFFFFF"   

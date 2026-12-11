@@ -27,7 +27,7 @@
 #'
 #' Supply `background` to describe assessment assumptions and translation choices.
 #' Background opens first when present. Otherwise, Model structure opens first.
-#' Model structure contains Diagram and Function calls tabs.
+#' Model structure contains Diagram, Description and Function calls tabs.
 #'
 #' ### Fisheries and observation diagnostics
 #' Fisheries has one page per catch fleet, followed by Aggregate fishery.

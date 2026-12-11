@@ -34,7 +34,8 @@ jobs:
         shell: Rscript {0}
         run: |
           source("analysis/case_study/001_models.R")
-          run_case_study(workers = min(2L, future::availableCores()))
+          case <- run_case_study(workers = min(2L, future::availableCores()))
+          tinyAM:::.check_model_description_coverage(case$models, "Northern cod case study")
       - name: Build package documentation
         shell: Rscript {0}
         run: |
@@ -66,6 +67,7 @@ jobs:
               identical(example$inputs, inputs), identical(example$truth, truth),
               length(example$models) > 0L,
               all(vapply(example$models, inherits, logical(1), "tam_fit")))
+            tinyAM:::.check_model_description_coverage(example$models, slug)
             output <- file.path("docs", "examples", slug, "index.html")
             dir.create(dirname(output), recursive = TRUE, showWarnings = FALSE)
             vis_tam(model_list = example$models, background = example$background,

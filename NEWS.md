@@ -1,5 +1,8 @@
 # tinyAM 0.1.1.9002
 
+* Generate a fitted-model methods draft with `describe_model()` and export it to
+  Markdown, Word, or PDF. The diagram cards and dashboard Description tab use
+  the same equations.
 * Retrospective and hindcast summaries compare peels that pass numerical checks
   for all models. Printed hindcast scores use matching survey observations.
   The summary warns when fewer than half the requested peels can be compared.

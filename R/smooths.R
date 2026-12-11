@@ -114,7 +114,7 @@ NULL
   evaluate <- function(x) tryCatch(eval(x, environment),
     error = function(e) cli::cli_abort("Cannot evaluate {type}() option: {conditionMessage(e)}"))
   bs <- if (is.null(args$bs)) if (type == "s") "tp" else "cr" else evaluate(args$bs)
-  if (!is.character(bs) || anyNA(bs) || any(!bs %in% c("tp","cr")) ||
+  if (!is.character(bs) || anyNA(bs) || any(!bs %in% .model_feature_choices$smooth_basis) ||
       !length(bs) || !length(bs) %in% c(1L,length(variables))) {
     cli::cli_abort("Supported smooth bases are 'tp' and 'cr', one per predictor.")
   }

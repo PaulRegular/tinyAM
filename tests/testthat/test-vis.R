@@ -535,6 +535,22 @@ test_that("tam_ref dashboards show level-three Background headings as tabs", {
   diagnostic_html <- gsub(reference_notice, "", visible_html, perl = TRUE)
   expect_false(grepl("unavailable", tolower(diagnostic_html), fixed = TRUE))
   expect_false(grepl("database_to_tam_ref", visible_html, fixed = TRUE))
+  diagram_start <- grep('<div id="diagram" class="section level3">', html, fixed = TRUE)
+  description_start <- grep('<div id="description" class="section level3">', html, fixed = TRUE)
+  calls_start <- grep('<div id="function-calls" class="section level3">', html, fixed = TRUE)
+  expect_length(diagram_start, 1L)
+  expect_length(description_start, 1L)
+  expect_length(calls_start, 1L)
+  expect_true(all(diff(c(diagram_start, description_start, calls_start)) > 0))
+  diagram <- paste(html[seq.int(diagram_start, description_start - 1L)], collapse = "\n")
+  expect_match(diagram, '<svg class="tam-model-connectors"', fixed = TRUE)
+  expect_match(diagram, '(?s)<section class="tam-model-card">.*?<math ', perl = TRUE)
+  description <- paste(html[seq.int(description_start, calls_start - 1L)], collapse = "\n")
+  expect_match(description, 'aria-label="Model for description"', fixed = TRUE)
+  expect_match(description, '<option value="2" selected="selected">tinyAM</option>', fixed = TRUE)
+  expect_match(description, "A reporting reference has no fitted tinyAM model to describe.", fixed = TRUE)
+  expect_match(description, "<math ", fixed = TRUE)
+
   call_start <- regexpr('<div id="function-calls"', visible_html, fixed = TRUE)[[1L]]
   expect_gt(call_start, 0L)
   call_html <- regmatches(visible_html, regexpr(

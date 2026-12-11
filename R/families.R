@@ -284,7 +284,7 @@ tweedie <- function(power = NULL) {
 
 .delta_family <- function(name, type, y50) {
   if (!is.character(type) || length(type) != 1L || is.na(type) ||
-      !type %in% c("logit-link", "poisson-link")) {
+      !type %in% .model_feature_choices$delta_link) {
     cli::cli_abort("{.arg type} must be 'logit-link' or 'poisson-link'.")
   }
   .validate_y50(y50)
@@ -303,7 +303,7 @@ tweedie <- function(power = NULL) {
   }
 }
 
-.is_delta_family <- function(family) family %in% c("delta_lognormal", "delta_gamma", "delta_gengamma")
+.is_delta_family <- function(family) family %in% .model_feature_choices$family[startsWith(.model_feature_choices$family, "delta_")]
 
 .is_zero_family <- function(family) .is_delta_family(family) | family %in% "tweedie"
 
@@ -319,6 +319,9 @@ tweedie <- function(power = NULL) {
   if (inherits(x, "tam_observation_family")) {
     if (!is.character(x$name) || length(x$name) != 1L || is.na(x$name)) {
       cli::cli_abort("{setting} has an invalid observation family name.")
+    }
+    if (!x$name %in% .model_feature_choices$family) {
+      cli::cli_abort("{setting} has an unsupported observation family.")
     }
     if (identical(x$name, "lognormal")) return(lognormal())
     if (identical(x$name, "gamma")) return(x)

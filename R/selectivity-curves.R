@@ -10,7 +10,7 @@ normal <- function(x, by = NULL) {
   cli::cli_abort("normal() is a formula marker for F_settings$mu_form or index_settings$q_form.")
 }
 
-.is_selectivity_curve <- function(term) term$type %in% c("logistic", "normal", "double_logistic")
+.is_selectivity_curve <- function(term) term$type %in% .model_feature_choices$selectivity_curve
 
 # Parameter names keep q/F roles explicit, including inside scoped formulas.
 .curve_parameter_names <- function(term, component = "q") {

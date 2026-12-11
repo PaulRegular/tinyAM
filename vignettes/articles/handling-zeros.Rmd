@@ -595,7 +595,7 @@ if (nzchar(dashboard_cache)) {
     sources = setNames(unname(source_hashes), source_files),
     background = paste(
       "### Northern cod observation families",
-      "These NCAM-inspired fits use 1983–2025 and ages 2–20+. Four fits compare ordinary lognormal, logit-link delta lognormal, Poisson-link delta lognormal, and Tweedie catch and survey observations.",
+      "These NCAM-inspired fits use 1983\u20132025 and ages 2\u201320+. Four fits compare ordinary lognormal, logit-link delta lognormal, Poisson-link delta lognormal, and Tweedie catch and survey observations.",
       "See the [handling zeros guide](../../articles/handling-zeros.html) for the equations and fitted distribution parameters.",
       sep = "\n\n")), dashboard_cache)
 }

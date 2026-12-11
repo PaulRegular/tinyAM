@@ -91,7 +91,8 @@ test_that("Fisheries renders full fleet diagnostics and an unlabeled aggregate",
   expect_match(fleet_html,"(expected)",fixed=TRUE)
   expect_match(fleet_html,'"dash":"dot"',fixed=TRUE)
   expect_false(grepl('"name":"Unlabeled"',fleet_html,fixed=TRUE))
-  pages <- gregexpr('<div id="[^"]+" class="section level1"',html)[[1L]]
+  # Use character offsets, including when MathML adds non-ASCII text.
+  pages <- gregexpr('<div id="[^"]+" class="section level1"', html, perl = TRUE)[[1L]]
   aggregate_html <- substr(html,aggregate,min(pages[pages > aggregate])-1L)
   expect_match(aggregate_html,"Total yield",fixed=TRUE)
   details <- regexpr("Numbers-at-age",aggregate_html,fixed=TRUE)[1L]
