@@ -17,6 +17,8 @@ pak::pak("PaulRegular/tinyAM")
 
 ## Compare two Northern cod models
 
+This example uses `cod_obs`, the Northern cod dataset included with tinyAM.
+
 ![Prepare data, fit models, and compare the results.](analysis/manuscript/tinyam-workflow.svg)
 
 Start with a statistical catch-at-age model that fixes natural mortality at 0.3 per year. Then use `update()` to fit a state-space alternative inspired by the Northern Cod Assessment Model (NCAM). Recruitment follows a random walk, and changes in fishing mortality and age-specific natural mortality can persist from year to year.
