@@ -492,6 +492,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' @param catch_settings A list with elements:
 #' - `family`: [Observation family][observation_families] for all catch data or
 #'   a named list by fleet. The default lognormal fits positive observations.
+#'   The delta families are experimental.
 #' - `sd_form`: formula for log dispersion. The [observation family][observation_families]
 #'   determines whether dispersion is a log-SD, coefficient of variation,
 #'   Prentice scale, or square root of Tweedie dispersion. Supported families allow ordinary terms, Gaussian
@@ -508,7 +509,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   `"Fishery"`.
 #' @param index_settings A list with elements:
 #' - `family`: [Observation family][observation_families] for all index data or
-#'   a named list by survey.
+#'   a named list by survey. The delta families are experimental.
 #' - `sd_form`, `sd_supplied`: as for catch. For example, for lognormal series
 #'   `~ survey + s(age, k = 5, by = survey)` gives each survey its own age curve.
 #' - `cor_str`: as for catch, with names taken from the `survey` column.

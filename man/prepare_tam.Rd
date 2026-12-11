@@ -209,6 +209,7 @@ average M (\code{M_bar}) calculations. All ages used if absent.
 \itemize{
 \item \code{family}: \link[=observation_families]{Observation family} for all catch data or
 a named list by fleet. The default lognormal fits positive observations.
+The delta families are experimental.
 \item \code{sd_form}: formula for log dispersion. The \link[=observation_families]{observation family}
 determines whether dispersion is a log-SD, coefficient of variation,
 Prentice scale, or square root of Tweedie dispersion. Supported families allow ordinary terms, Gaussian
@@ -228,7 +229,7 @@ stay independent. A catch table without fleet labels has one series named
 \item{index_settings}{A list with elements:
 \itemize{
 \item \code{family}: \link[=observation_families]{Observation family} for all index data or
-a named list by survey.
+a named list by survey. The delta families are experimental.
 \item \code{sd_form}, \code{sd_supplied}: as for catch. For example, for lognormal series
 \code{~ survey + s(age, k = 5, by = survey)} gives each survey its own age curve.
 \item \code{cor_str}: as for catch, with names taken from the \code{survey} column.

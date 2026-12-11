@@ -5,7 +5,8 @@
 #' Tweedie families use sampled zeros. The observation family describes
 #' variation around the predicted catch or survey index.
 #'
-#' @param type Encounter link for the chance of recording a positive observation.
+#' @param type Encounter link for the experimental delta families. It determines
+#'   the chance of recording a positive observation.
 #'   Choose `"logit-link"` (default) or `"poisson-link"`. Both use the assessment
 #'   prediction as the arithmetic mean across zeros and positives.
 #' @param y50 Optional positive soft detection scale in the observation's units:
@@ -44,6 +45,10 @@
 #' Recorded zeros are excluded from this likelihood.
 #'
 #' ### Delta observations
+#'
+#' `r lifecycle::badge("experimental")` The `delta_lognormal()`,
+#' `delta_gamma()`, and `delta_gengamma()` options are experimental in tinyAM.
+#' Their interfaces may change. This applies to both encounter links.
 #'
 #' Delta models describe whether a sample records any fish and how much it
 #' records when fish are observed (Stefánsson, 1996). In tinyAM, both parts use

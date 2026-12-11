@@ -413,7 +413,7 @@ For other families, \code{sd_form} controls the family's positive dispersion:
 log-SD, Gamma CV, generalized-gamma Prentice scale, or square root of Tweedie
 dispersion. Generalized gamma requires one constant scale per series.
 
-With a delta family the population prediction
+With an experimental delta family, the population prediction
 \eqn{\widetilde{Y}_i} is the conditional arithmetic mean across zeros and
 positives. Each fleet or survey \eqn{j} has a soft detection scale
 \eqn{\widetilde{Y}_{50,j}} (the predicted catch or index at which half of
