@@ -204,15 +204,72 @@
   }
   if (any(!out$fold_diagnostics$is_converged)) cli::cli_warn("Some retrospective fits or projections failed. See fold_diagnostics; failed fits are excluded from scores.")
   if (hindcast && !out$comparable) {
-    cli::cli_warn("Models have different forecast scoring cases, units or retained folds. Scores are not directly comparable. No ranking is provided.")
+    cli::cli_warn("Detailed scores are not directly comparable across models. Use the printed summary to compare matching forecast cases.")
   }
   class(out) <- c("tam_retro", "list"); out
 }
 
+.common_index_pairs <- function(pairs, models, peels) {
+  if (!nrow(pairs)) return(pairs)
+  pairs <- pairs[pairs$fold %in% peels & .forecast_log_cases(pairs), , drop = FALSE]
+  if (length(models) == 1L || !nrow(pairs)) return(pairs)
+  keys <- intersect(c("fold", "horizon", "year", "survey", "age", "obs", "unit",
+                      "baseline", "baseline_year"), names(pairs))
+  signatures <- lapply(models, function(model) {
+    unique(pairs[pairs$model == model, keys, drop = FALSE])
+  })
+  shared <- Reduce(function(a, b) merge(a, b, by = keys, sort = FALSE), signatures)
+  merge(pairs, shared, by = keys, sort = FALSE)
+}
+
+.retro_summary <- function(x) {
+  models <- names(x$fits)
+  diagnostics <- x$fold_diagnostics
+  peels <- diagnostics[!diagnostics$is_reference, , drop = FALSE]
+  attempted <- lapply(models, function(model) peels$fold[peels$model == model])
+  passed <- lapply(models, function(model) {
+    peels$fold[peels$model == model & peels$is_converged %in% TRUE]
+  })
+  common <- Reduce(intersect, passed)
+  references <- diagnostics[diagnostics$is_reference & diagnostics$is_converged %in% TRUE, ]
+  table <- data.frame(model = models)
+  for (metric in c("ssb", "recruitment", "F_bar")) {
+    d <- x$pop[[metric]]
+    table[[paste0("rho_", metric)]] <- vapply(models, function(model) {
+      ref <- references$fold[references$model == model]
+      if (!length(ref) || !length(common) || !NROW(d)) return(NA_real_)
+      historical <- d[d$model == model & d$fold %in% c(common, ref) & !d$is_proj, ]
+      if (!all(c(common, ref) %in% historical$fold)) return(NA_real_)
+      compute_mohns_rho(historical)
+    }, numeric(1))
+  }
+  scored_peels <- 0L
+  if (x$hindcast) {
+    pairs <- .common_index_pairs(x$forecast_pairs$index, models, common)
+    scored_peels <- length(unique(pairs$fold))
+    scores <- .bind_rows(lapply(models, function(model) {
+      d <- pairs[pairs$model == model, , drop = FALSE]
+      s <- .index_score_tables(d)$scores
+      if (!nrow(s)) return(data.frame(RMSE = NA_real_, MASE = NA_real_, n = 0L))
+      s[s$level == "overall" & is.na(s$horizon), c("RMSE", "MASE", "n")]
+    }))
+    table$log_RMSE <- scores$RMSE
+    table$MASE <- scores$MASE
+    table$n <- scores$n
+  }
+  table$scored_folds <- scored_peels
+  table$failed_folds <- vapply(models, function(model) {
+    sum(diagnostics$model == model & !diagnostics$is_converged)
+  }, integer(1))
+  list(table = table, requested_peels = max(lengths(attempted)),
+       common_peels = length(common), scored_peels = scored_peels)
+}
+
 #' Retrospective fits and observation hindcasts
 #'
-#' Refit models after peeling terminal years. Hindcasts additionally forecast
-#' held-out observations, conditional on observed removals by default.
+#' Refit models after removing recent years, a procedure called peeling.
+#' Hindcasts also predict observations excluded from each fit. By default,
+#' these forecasts are conditional on observed removals.
 #' @param fit,... One or more `tam_fit` objects. Name additional models for distinct
 #'   labels. All other controls must be named.
 #' @param folds Number of peels, leaving at least two historical years per fit.
@@ -250,22 +307,29 @@
 #' and separate weights for its constituent ages are retained. The pooled
 #' counts alone cannot recover observed catch biomass for those ages.
 #'
-#' **Printed summary.** One row per model shows Mohn's rho for SSB, recruitment
-#' and average F, relative to the unpeeled reference fit. Hindcasts also show
+#' **Printed summary.** Compare peels with the same terminal year that pass
+#' numerical checks for all models. Each model's Mohn's rho for spawning stock
+#' biomass, recruitment and average fishing mortality uses its unpeeled reference.
+#' Hindcasts also show
 #' `log_RMSE` (pooled survey-age log prediction errors), `MASE` (persistence-relative
 #' absolute log error, averaged across ages within survey, surveys within horizon,
 #' then horizons), and `n` (survey observation-forecast pairs used for log-RMSE).
-#' `scored_folds` counts folds with eligible survey predictions; `failed_folds`
-#' counts failed numerical/projection attempts, including a failed reference.
+#' Both scores use the same positive survey observations for all models.
+#' A case must match by peel, horizon, year, survey, age, observed value, units
+#' and persistence baseline. `scored_folds` counts peels with at least one
+#' matching survey case. `failed_folds` counts each model's failed attempts,
+#' including a failed reference.
 #' The unpeeled reference does not contribute forecast scores. A failed reference
 #' makes rho unavailable; missing forecast pairs or persistence baselines make
-#' the corresponding scores unavailable. Catch-composition and detailed survey,
-#' age and horizon scores remain in `scores`. Unequal validation coverage is
-#' flagged and no automatic ranking is produced.
+#' the corresponding scores unavailable. When comparing models, the printed
+#' summary warns if fewer than half of the requested peels can be compared.
+#' For hindcasts, this threshold uses peels with at least one matching survey
+#' case. The detailed `scores` and `mohns_rho` tables retain each model's own
+#' eligible peels. Inspect `fold_diagnostics` for failed peels.
 #'
 #' Survey log-RMSE pools observation errors. MASE compares absolute log errors
 #' with persistence on identical cases; see [compute_hindcast_mase()]. Overall
-#' MASE averages ages within survey, surveys within horizon, then horizons.
+#' MASE uses the averaging order described above.
 #' Delta, Tweedie, Gamma and generalized gamma models use their positive
 #' conditional medians for both log scores. Age-summed log scores are available
 #' for lognormal surveys with complete, consistent age coverage.
@@ -348,21 +412,25 @@ fit_hindcast <- function(fit, ..., folds = 2, start_from_fit = FALSE, hindcast =
 #' @export
 print.tam_retro <- function(x, ...) {
   cli::cli_h1(if (x$hindcast) "Retrospectives and hindcasts" else "Retrospectives")
-  models <- names(x$fits); table <- data.frame(model = models)
-  for (metric in c("ssb", "recruitment", "F_bar")) table[[paste0("rho_", metric)]] <- vapply(models, function(model) {
-    d <- x$mohns_rho
-    values <- d$rho[d$model == model & d$metric == metric & is.na(d$age)]
-    if (length(values)) values[1] else NA_real_
-  }, numeric(1))
-  if (x$hindcast) for (stat in c("RMSE", "MASE", "n")) table[[if (stat == "RMSE") "log_RMSE" else stat]] <- vapply(models, function(model) {
-    d <- x$scores
-    if (!nrow(d)) return(NA_real_)
-    d <- d[d$model == model & d$type == "index" & !is.na(d$level) & d$level == "overall" & is.na(d$horizon), ]
-    if (nrow(d)) d[[stat]][1] else NA_real_
-  }, numeric(1))
-  table$scored_folds <- vapply(models, function(m) sum(x$fold_diagnostics$model == m & x$fold_diagnostics$n_scored_index > 0), integer(1))
-  table$failed_folds <- vapply(models, function(m) sum(x$fold_diagnostics$model == m & !x$fold_diagnostics$is_converged), integer(1))
-  print(table, row.names = FALSE, digits = 4)
-  if (x$hindcast) cli::cli_inform(if (!nrow(x$scores)) "No eligible forecast scores are available." else if (x$comparable) "Scores use matching validation cases across models." else "Validation cases differ; scores are not directly comparable.")
+  summary <- .retro_summary(x)
+  print(summary$table, row.names = FALSE, digits = 4)
+  requested <- summary$requested_peels
+  common <- summary$common_peels
+  scored <- summary$scored_peels
+  multiple <- nrow(summary$table) > 1L
+  if (multiple) cli::cli_inform("All models passed in {common} of {requested} requested peel{?s}.")
+  if (x$hindcast) {
+    cli::cli_inform(if (!scored) "No matching survey forecast cases are available." else
+      "Survey scores use matching observations from {scored} peel{?s}.")
+  }
+  comparable <- if (x$hindcast) scored else common
+  if (multiple && 2L * comparable < requested) {
+    cli::cli_warn(c(
+      "Fewer than 50% of requested peels could be compared ({comparable} of {requested}).",
+      "i" = if (x$hindcast) "A comparable peel has a successful fit and a matching survey forecast case for every model." else
+        "A comparable peel has a successful fit for every model.",
+      "i" = "See {.field fold_diagnostics} for model and peel details."
+    ))
+  }
   invisible(x)
 }

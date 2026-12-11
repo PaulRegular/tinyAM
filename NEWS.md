@@ -1,5 +1,8 @@
 # tinyAM 0.1.1.9002
 
+* Retrospective and hindcast summaries compare peels that pass numerical checks
+  for all models. Printed hindcast scores use matching survey observations.
+  The summary warns when fewer than half the requested peels can be compared.
 * Use `s()` with observed covariates in the mean formulas for cohort survival,
   natural mortality and recruitment. Inspect fitted curves and intervals in
   `tidy_tam()`.

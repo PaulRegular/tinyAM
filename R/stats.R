@@ -1,9 +1,9 @@
 #' Compute Mohn's rho for retrospective analyses
 #'
 #' @description
-#' Calculates Mohn's rho (the average proportional retrospective bias)
-#' from a long-format data frame containing terminal and peeled estimates
-#' across retrospective runs.
+#' Measure how terminal estimates change when recent years are removed.
+#' Mohn's rho is the average proportional difference between each shorter
+#' fit and the reference fit in the same year.
 #'
 #' @param data A data frame with columns (e.g., data frames in `pop` output from [fit_retro()]):
 #'
@@ -19,8 +19,8 @@
 #' assessment. Each earlier peel contributes its estimate at `year == fold`,
 #' compared with the reference estimate for that same year:
 #' \deqn{\rho=\frac{1}{K}\sum_{k=1}^K
-#' \frac{\widehat X^{(k)}_{t_k}-\widehat X^{(ref)}_{t_k}}
-#' {\widehat X^{(ref)}_{t_k}}.}
+#' \frac{\widehat X^{(k)}_{y_k}-\widehat X^{(ref)}_{y_k}}
+#' {\widehat X^{(ref)}_{y_k}}.}
 #' Positive values mean the peeled fits tend to estimate higher values than
 #' the reference fit. Supply a single quantity and, for age-specific output,
 #' one age at a time. `fold` must already identify terminal historical years;
@@ -162,12 +162,15 @@ compute_mohns_rho <- function(data) {
   }))
 }
 
-.index_score_tables <- function(pairs, observations) {
+.index_score_tables <- function(pairs, observations = NULL) {
   if (!nrow(pairs)) return(list(pairs = pairs, aggregate = data.frame(), scores = data.frame()))
-  supports <- lapply(split(observations$age, observations$survey), function(x) sort(unique(x)))
-  aggregate <- .aggregate_indices(pairs, supports, TRUE)
-  history <- .aggregate_indices(observations[!observations$is_proj, ], supports)
-  if (nrow(aggregate)) aggregate <- .add_persistence(aggregate, history, "survey")
+  aggregate <- data.frame()
+  if (!is.null(observations)) {
+    supports <- lapply(split(observations$age, observations$survey), function(x) sort(unique(x)))
+    aggregate <- .aggregate_indices(pairs, supports, TRUE)
+    history <- .aggregate_indices(observations[!observations$is_proj, ], supports)
+    if (nrow(aggregate)) aggregate <- .add_persistence(aggregate, history, "survey")
+  }
   tables <- list()
   for (level in c("age", "aggregate")) {
     d <- if (level == "age") pairs else aggregate
@@ -275,11 +278,11 @@ compute_mohns_rho <- function(data) {
 }
 
 
-#' Compute hindcast RMSE (observed vs projected)
+#' Measure hindcast prediction error
 #'
 #' @description
-#' Calculates the root–mean–squared error (RMSE) between observed values and
-#' one–step–ahead projections from a hindcast run (e.g., a data frame from
+#' Calculate the root mean squared error (RMSE) between held-out observations
+#' and hindcast predictions (for example, a data frame from
 #' `hindcasts$obs_pred$catch` or `hindcasts$obs_pred$index`).
 #'
 #' @param data A long-format data frame with columns (e.g., from `obs_pred` in
@@ -291,8 +294,7 @@ compute_mohns_rho <- function(data) {
 #' - **pred**: numeric projected value for the given `year` × `age`.
 #' - **fold**: integer or numeric label for the hindcast peel
 #'   (typically the terminal year used in that run).
-#' - **is_proj**: logical; `TRUE` for projection rows (the one–step–ahead
-#'   predictions), `FALSE` otherwise.
+#' - **is_proj**: logical; `TRUE` for projection rows, `FALSE` otherwise.
 #'
 #' @param log Logical; if `TRUE` (default), compute RMSE on the log scale.
 #'   Zeros in `obs`/`pred` are converted to `NA` before logging.
@@ -373,7 +375,7 @@ compute_hindcast_rmse <- function(data, log = TRUE) {
 #'   For multiple horizons the baseline remains fixed at the origin. This is
 #'   an extension of the paper's one-year calculation. Log MASE uses the same
 #'   predictions as log RMSE, including the positive conditional median for
-#'   Delta, Tweedie, Gamma and generalized gamma fits.
+#'   delta, Tweedie, Gamma and generalized gamma fits.
 #' @references Carvalho et al. (2021). A cookbook for using model diagnostics in
 #'   integrated stock assessments. Fisheries Research 240, 105959.
 #'   \doi{10.1016/j.fishres.2021.105959}.

@@ -71,8 +71,9 @@ When there are eligible forecasts from delta or Tweedie models, also returns
 All-failed runs still return diagnostics.
 }
 \description{
-Refit models after peeling terminal years. Hindcasts additionally forecast
-held-out observations, conditional on observed removals by default.
+Refit models after removing recent years, a procedure called peeling.
+Hindcasts also predict observations excluded from each fit. By default,
+these forecasts are conditional on observed removals.
 }
 \details{
 Only observed years determine folds. Historical references have no
@@ -95,22 +96,29 @@ Use \code{F_mult} if catch counts were supplied only for a pooled plus group
 and separate weights for its constituent ages are retained. The pooled
 counts alone cannot recover observed catch biomass for those ages.
 
-\strong{Printed summary.} One row per model shows Mohn's rho for SSB, recruitment
-and average F, relative to the unpeeled reference fit. Hindcasts also show
+\strong{Printed summary.} Compare peels with the same terminal year that pass
+numerical checks for all models. Each model's Mohn's rho for spawning stock
+biomass, recruitment and average fishing mortality uses its unpeeled reference.
+Hindcasts also show
 \code{log_RMSE} (pooled survey-age log prediction errors), \code{MASE} (persistence-relative
 absolute log error, averaged across ages within survey, surveys within horizon,
 then horizons), and \code{n} (survey observation-forecast pairs used for log-RMSE).
-\code{scored_folds} counts folds with eligible survey predictions; \code{failed_folds}
-counts failed numerical/projection attempts, including a failed reference.
+Both scores use the same positive survey observations for all models.
+A case must match by peel, horizon, year, survey, age, observed value, units
+and persistence baseline. \code{scored_folds} counts peels with at least one
+matching survey case. \code{failed_folds} counts each model's failed attempts,
+including a failed reference.
 The unpeeled reference does not contribute forecast scores. A failed reference
 makes rho unavailable; missing forecast pairs or persistence baselines make
-the corresponding scores unavailable. Catch-composition and detailed survey,
-age and horizon scores remain in \code{scores}. Unequal validation coverage is
-flagged and no automatic ranking is produced.
+the corresponding scores unavailable. When comparing models, the printed
+summary warns if fewer than half of the requested peels can be compared.
+For hindcasts, this threshold uses peels with at least one matching survey
+case. The detailed \code{scores} and \code{mohns_rho} tables retain each model's own
+eligible peels. Inspect \code{fold_diagnostics} for failed peels.
 
 Survey log-RMSE pools observation errors. MASE compares absolute log errors
 with persistence on identical cases; see \code{\link[=compute_hindcast_mase]{compute_hindcast_mase()}}. Overall
-MASE averages ages within survey, surveys within horizon, then horizons.
+MASE uses the averaging order described above.
 Delta, Tweedie, Gamma and generalized gamma models use their positive
 conditional medians for both log scores. Age-summed log scores are available
 for lognormal surveys with complete, consistent age coverage.
