@@ -64,7 +64,7 @@ case_study_code <- function(repo, label) {
   labels <- sub("^\\s*## ---- ", "", script[markers], perl = TRUE)
   index <- match(label, labels)
   if (is.na(index) || index == length(markers)) {
-    stop("Unknown case study code label: ", label, call. = FALSE)
+    cli::cli_abort("Unknown case study code label: {.val {label}}.")
   }
   lines <- script[seq.int(markers[index] + 1L, markers[index + 1L] - 1L)]
   # All calls are indented by two spaces inside their functions.
@@ -77,7 +77,7 @@ update_case_study_readme <- function(repo) {
   first <- match("<!-- northern-cod-example:start -->", readme)
   last <- match("<!-- northern-cod-example:end -->", readme)
   if (anyNA(c(first, last)) || last <= first + 1L) {
-    stop("Could not find the Northern cod example in README.md.", call. = FALSE)
+    cli::cli_abort("Could not find the Northern cod example in {.file README.md}.")
   }
   excerpt <- c("```r", "library(tinyAM)", "",
                case_study_code(repo, "scaa-model"), "",
@@ -103,7 +103,7 @@ case_study_cache <- function(path, key, compute) {
   on.exit(unlink(tmp), add = TRUE)
   saveRDS(result, tmp)
   if (!file.rename(tmp, path)) {
-    stop("Could not save the case study result at ", path, ".", call. = FALSE)
+    cli::cli_abort("Could not save the case study result to {.file {path}}.")
   }
   result
 }
@@ -172,7 +172,7 @@ run_case_study <- function(repo = ".", dashboard = TRUE, hindcast = TRUE,
 if (sys.nframe() == 0L) {
   args <- commandArgs(TRUE)
   if (!(length(args) == 0L || identical(args, "dashboard"))) {
-    stop("Use Rscript analysis/case_study/001_models.R [dashboard].", call. = FALSE)
+    cli::cli_abort("Use {.code Rscript analysis/case_study/001_models.R [dashboard]}.")
   }
   script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE))
   repo <- dirname(dirname(dirname(normalizePath(script, mustWork = TRUE))))
