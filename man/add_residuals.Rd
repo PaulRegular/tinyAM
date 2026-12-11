@@ -30,10 +30,11 @@ A \code{tam_fit} with retained \code{quantile_res} or \code{osa_res} columns in
 unchanged by the quantile calculation.
 }
 \description{
-Store observation diagnostics in a returned copy of a fitted model for use
-with \code{\link[=residuals]{residuals()}} and \code{\link[=vis_tam]{vis_tam()}}. One-step-ahead residuals are available
+Store residuals in a returned copy of a fitted model for use with
+\code{\link[=residuals]{residuals()}} and \code{\link[=vis_tam]{vis_tam()}}. One-step-ahead residuals are available
 for all-lognormal fits without measured latent covariates. Standardized
-residuals are already in the fit.
+residuals are already in the fit. See \code{\link[=residuals.tam_fit]{residuals.tam_fit()}} for the methods
+and their interpretation.
 }
 \seealso{
 \code{\link[=residuals.tam_fit]{residuals.tam_fit()}}, \code{\link[=add_osa_residuals]{add_osa_residuals()}}, \code{\link[=tidy_obs_pred]{tidy_obs_pred()}}

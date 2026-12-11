@@ -44,7 +44,7 @@ Inferred from observed data (non-projection) if \code{NULL}.}
 \item{ages}{Consecutive model ages (at least two).
 Inferred from observed data (non-projection) if \code{NULL}. If the ages in
 the data extend beyond \code{max(ages)}, the \code{"obs"} column is summed for \code{catch}
-and \code{index} data within each year (and survey for indices). Older-age
+and \code{index} data within each year and fleet or survey. Older-age
 weight and maturity are retained for abundance-based aggregation inside
 \code{\link[=nll_fun]{nll_fun()}}, preserving biomass and mature biomass in the plus group.}
 
@@ -219,6 +219,7 @@ average M (\code{M_bar}) calculations. All ages used if absent.
 \itemize{
 \item \code{family}: \link[=observation_families]{Observation family} for all catch data or
 a named list by fleet. The default lognormal fits positive observations.
+The delta families are experimental.
 \item \code{sd_form}: formula for log dispersion. The \link[=observation_families]{observation family}
 determines whether dispersion is a log-SD, coefficient of variation,
 Prentice scale, or square root of Tweedie dispersion. Supported families allow ordinary terms, Gaussian
@@ -238,7 +239,7 @@ stay independent. A catch table without fleet labels has one series named
 \item{index_settings}{A list with elements:
 \itemize{
 \item \code{family}: \link[=observation_families]{Observation family} for all index data or
-a named list by survey.
+a named list by survey. The delta families are experimental.
 \item \code{sd_form}, \code{sd_supplied}: as for catch. For example, for lognormal series
 \code{~ survey + s(age, k = 5, by = survey)} gives each survey its own age curve.
 \item \code{cor_str}: as for catch, with names taken from the \code{survey} column.
@@ -279,7 +280,10 @@ near one. q can approach a boundary with large coefficients and SEs.
 \item \code{n_proj}: number of years to project (default \code{NULL} disables projections).
 \item \code{n_mean}: number of recent historical years (default \code{3}) used to average each weight type and
 maturity by age. Catch/index observations in projection years are missing.
-Other columns are copied from the last available year in each table.
+Ordinary supplied columns are copied from the last available year in each
+table; registered latent covariates follow their process. Numeric-year
+recruitment trends continue and annual-factor recruitment uses the terminal
+fitted coefficient; see \link{recruitment_formulas}.
 \item \code{F_mult}: multiplier of terminal historical F (default \code{1}, status quo).
 Can be a value of length 1 or
 length = \code{n_proj}. When it is a vector of length one, that multiplier is recycled across all
@@ -326,7 +330,9 @@ Add a bare name or \code{log(name)} (log-scale processes) to N, R, F or M
 mean formulas or survey catchability. Each formula estimates its own
 slope for the same trajectory. Unused series retain their process and
 measurement likelihood. See \code{\link[=density_dependent]{density_dependent()}} for mortality feedback
-from the fitted population.}
+from the fitted population.
+Registered covariate states extend through projection years under their
+process. They are not held at the last observed measurement.}
 }
 \value{
 A \code{tam_fit} list with components:
@@ -370,8 +376,9 @@ RTMB integrates random effects using the Laplace approximation; \code{nlminb}
 optimizes the remaining fixed effects. \code{\link[=mono]{mono()}} increments \code{dq} and \code{dmu_f} have a zero
 lower bound, as do initial-abundance decrements \code{d_n0}. Their SEs remain on the increment scale, but symmetric Wald
 intervals are only local approximations at a boundary.
-Random-effect blocks are chosen from the active processes and Gaussian
-formula effects. Initial abundance and recruitment boundaries are integrated
+Random-effect blocks include active population and measured-covariate states,
+Gaussian formula effects and penalized smooth coefficients.
+Initial abundance and recruitment boundaries are integrated
 only when their respective \code{init} setting is \code{"latent"}; see \link{tinyAM-model}
 and \link{recruitment_formulas}. \code{\link[=make_par]{make_par()}} describes the parameter layout.
 

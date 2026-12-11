@@ -2,6 +2,8 @@
   'use strict';
   var root = document.currentScript.closest('.tam-model-structure');
   if (!root) return;
+  var graphs = root.querySelectorAll('.tam-model-graph');
+  var equations = root.querySelectorAll('.tam-model-card math[display=block]');
   var scheduled = false;
   var ns = 'http://www.w3.org/2000/svg';
   function coordinate(x) { return Math.round(x * 1000) / 1000; }
@@ -201,12 +203,29 @@
       arrow(svg, [[x, r.bottom], [x, target.top]], 'input-' + input.getAttribute('data-input-component'), true);
     });
   }
+  function fitEquations() {
+    // Display math does not wrap in every browser. Measure at natural size and
+    // only scale equations that need the space, leaving room for glyph overhang.
+    var sizes = Array.from(equations, function(math) {
+      var width = math.getBoundingClientRect().width;
+      if (!width) return null;
+      var naturalWidth = width / (Number(math.style.zoom) || 1);
+      var available = math.parentElement.getBoundingClientRect().width - 2;
+      if (available <= 0) return null;
+      var scale = Math.min(1, Math.floor(1000 * available / naturalWidth) / 1000);
+      return {math: math, zoom: scale < 1 ? String(scale) : ''};
+    });
+    sizes.forEach(function(size) {
+      if (size && size.math.style.zoom !== size.zoom) size.math.style.zoom = size.zoom;
+    });
+  }
   function schedule() {
     if (scheduled) return;
     scheduled = true;
     window.requestAnimationFrame(function() {
       scheduled = false;
-      root.querySelectorAll('.tam-model-graph').forEach(draw);
+      graphs.forEach(draw);
+      fitEquations();
     });
   }
   var selector = root.querySelector('[data-model-selector]');
@@ -215,12 +234,14 @@
     root.querySelectorAll('[data-model-pane]').forEach(function(pane) {
       pane.style.display = pane.getAttribute('data-model-pane') === value ? '' : 'none';
     });
-    schedule();
+    if (graphs.length) schedule();
   });
+  if (!graphs.length) return;
+  if (equations.length) root.addEventListener('toggle', schedule, true);
   if (window.ResizeObserver) {
     var resize = new window.ResizeObserver(schedule);
     resize.observe(root);
-    root.querySelectorAll('.tam-model-graph').forEach(function(graph) { resize.observe(graph); });
+    graphs.forEach(function(graph) { resize.observe(graph); });
   }
   // Dashboard tabs change ancestor classes/styles without a window resize.
   if (window.MutationObserver) {

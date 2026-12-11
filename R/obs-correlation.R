@@ -1,6 +1,6 @@
 .obs_cor_structure <- function(x, series, setting) {
   if (!is.character(x) || !length(x) || !is.null(dim(x)) ||
-      !all(x %in% c("independent", "ar1"))) {
+      !all(x %in% .model_feature_choices$observation_correlation)) {
     cli::cli_abort("{setting} must use {.val independent} or {.val ar1}.")
   }
   if (is.null(names(x))) {

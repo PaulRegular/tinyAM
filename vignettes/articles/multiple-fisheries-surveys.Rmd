@@ -22,19 +22,20 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", warning = TRUE,
     inputs = sim_cod_obs, truth = sim_cod_truth))
 ```
 
-Different fishing gears remove different parts of a shared population. When
-the fleet mix changes, the age pattern of total fishing mortality can change
-too. This guide compares a fit to individual fleet catches with a fit to their
-sum. Both fits use the same survey indices and population biology.
+Different fishing gears catch fish of different ages. When the fleet mix
+changes, the age pattern of fishing mortality (F) can change too. This guide
+fits one model to catches from three fleets and another to their combined
+catch at each age. Both models use the same survey indices, stock weights
+and maturity.
 
-The simulated cod stock declines over 20 years. Trawl fishing drops to a low
-bycatch level from year 11, while gillnet and longline fishing continue. Two survey
-programs represent an offshore research-vessel survey and a coastal Sentinel
-gillnet survey. The population and surveys were simulated with
-[SimSurvey](https://paulregular.github.io/SimSurvey/)
+The simulated cod stock declines over 20 years. From year 11, the trawl
+catches cod only as low-level bycatch. Gillnet and longline fishing continue.
+An offshore research-vessel (RV) survey and a coastal Sentinel gillnet survey
+sample the stock. [SimSurvey](https://paulregular.github.io/SimSurvey/)
+generated the population and surveys
 ([Regular et al. 2020](https://doi.org/10.1371/journal.pone.0232822)).
-The [dataset help](../reference/sim_cod_obs.html) describes the 3Ps cod
-inspiration, simulation and generating values.
+The [dataset help](../reference/sim_cod_obs.html) describes how 3Ps cod
+informed the simulation and lists the values used to generate the data.
 
 ## Inspect the input keys
 
@@ -45,15 +46,16 @@ head(dat$catch)
 head(dat$index)
 ```
 
-Catch has a complete year–age grid within each `fleet`, with `NA` for
-unavailable observations. Each index row identifies `survey` and `samp_time`.
-Both surveys sample at the start of each year (`samp_time = 0`).
+For each `fleet`, the catch table contains a row for every year and age.
+An `NA` marks an unavailable observation. Each index row identifies the
+survey (`survey`) and the fraction of the year elapsed at sampling
+(`samp_time`). Both surveys sample at the start of the year (`samp_time = 0`).
 
-The Sentinel-like survey samples a coastal band more densely than the RV-like
-survey samples offshore. Its normal selectivity curve is shared with the
-gillnet fishery. RV selectivity rises with age. Both use swept-area sampling,
-so the Sentinel-like program approximates the footprint and selectivity of a
-gillnet survey.
+The Sentinel survey samples a coastal band more densely than the RV survey
+samples offshore. Sentinel and the gillnet fleet share a dome-shaped
+selectivity curve. RV selectivity increases with age. SimSurvey uses the
+area swept by each survey set to generate observations. For Sentinel, this
+approximates the area and ages a gillnet survey would sample.
 
 ```{r footprints, echo=FALSE, fig.width=8, fig.height=4.2, fig.cap="Survey footprints on the synthetic grid. The northern edge represents the coast; grey cells are outside each survey's footprint."}
 local({
@@ -72,22 +74,22 @@ local({
 })
 ```
 
-SimSurvey's `run_catch()` uses sampled fish ages and reported annual fleet totals
-to estimate catch numbers at age before fitting. It also estimates catch
-weights. The tinyAM inputs use stock weights where a fleet has no catch weight
-estimate. The fit takes stock
-weights and maturity from the simulated population. `run_strat()` estimates
-abundance within each survey's footprint. The input tables retain zero
-estimates, which the lognormal likelihood excludes.
-The simulation uses a fixed spatial pattern on a 20-by-20 grid, so the share
-of the population available to each survey is approximately constant.
+SimSurvey's `run_catch()` combines ages from sampled fish with reported
+annual fleet totals to estimate catch numbers at age. It also estimates
+catch weights. Where a fleet lacks a catch weight, this example uses the stock
+weight. Stock weights and maturity come from the simulated population.
+
+For surveys, `run_strat()` estimates abundance in the area each survey
+covers. The spatial pattern stays fixed on a 20-by-20 grid, so each survey
+can reach a roughly constant share of the stock. Keep sampled zeros in the
+input tables. The default lognormal likelihood uses the positive observations.
 
 ## See how fishing changes
 
-Each fleet's reference F at full selectivity follows its own log-scale random
-walk. From year 11, the trawl rate is 20% of what its random walk would
-otherwise produce. Gillnet and longline follow their own paths through the
-change.
+Each fleet has its own fishing mortality rate for fully selected fish.
+That reference rate follows a random walk on the log scale. From year 11,
+the simulation sets the trawl rate to 20% of the value from its random
+walk. Gillnet and longline fishing continue along their original paths.
 
 ```{r fishing-scenario, echo=FALSE, fig.width=7, fig.height=5, fig.cap="Fleet targets at full selectivity. The vertical line marks the trawl reduction between years 10 and 11."}
 local({
@@ -116,17 +118,18 @@ trawl_after <- mean(trawl_fbar$F[trawl_fbar$year >= 11])
 m_by_period <- with(sim_cod_truth$checks$realized_M_by_period, setNames(mean, period))
 ```
 
-Realized F also depends on which ages the fleets catch. The trawl's average
-realized F over ages 5–10 falls from `r sprintf("%.3f", trawl_before)` to
-`r sprintf("%.3f", trawl_after)` per year between the two periods. The simulation
-draws reference M independently of the fishing targets. Realized M is the part
-of Z that remains after accounting for actual fleet catches.
-Recruitment also varies substantially through the decline.
+The ages that each fleet catches affect realized fishing mortality. Average
+trawl F for ages 5–10 falls from `r sprintf("%.3f", trawl_before)` to
+`r sprintf("%.3f", trawl_after)` per year after the trawl reduction.
+The simulation draws reference natural mortality (M) independently of the
+fishing targets. Realized M is total mortality (Z) minus F from the actual
+fleet catches. Recruitment also varies during the decline.
 
 ## Describe each fleet within one formula
 
-`for_fleet()` gives each fleet its own scale and curve. Inner formulas include
-intercepts, so use outer `~ 0 +` to avoid an extra common baseline.
+Use `for_fleet()` to specify a separate mean level and selectivity curve for
+each fleet. Each inner formula includes its own intercept. Start the outer
+formula with `~ 0 +` to avoid adding a common intercept.
 
 ```{r fleet-formula, cache=TRUE}
 fleet_dat <- dat
@@ -137,10 +140,10 @@ fishing <- ~ 0 +
   for_fleet("Gillnet", ~ normal(age))
 ```
 
-Trawl and longline selectivity rise with age. Gillnet selectivity peaks at
-an intermediate age and falls symmetrically on either side. The `trawl_low`
-term lets the trawl scale shift in year 11 while keeping its selectivity
-curve. The fit estimates the size of the shift.
+Trawl and longline selectivity increase with age. Gillnet selectivity peaks
+at an intermediate age and declines symmetrically on either side. The
+`trawl_low` term lets the trawl mortality rate change in year 11. The
+model estimates the size of that change and retains the same curve.
 
 ```{r selection, echo=FALSE, fig.width=7, fig.height=3.8, fig.cap="Generating selectivity curves. Dashed lines identify surveys; solid lines identify fisheries."}
 local({
@@ -159,8 +162,8 @@ local({
 })
 ```
 
-The normal curve estimates two shape parameters, the peak age and the width.
-The curve reaches one at the peak, so the fleet intercept sets peak mean F.
+The normal curve estimates two shape parameters, peak age and width. It reaches
+one at the peak, so the fleet intercept sets the peak mean fishing mortality.
 See [fleet formulas](../reference/for_fleet.html) and
 [catchability and selectivity curves](../reference/catchability_curves.html).
 
@@ -172,20 +175,22 @@ catchability <- ~ 0 +
   for_survey("Sentinel", ~ normal(age))
 ```
 
-Each survey has a separate q scale and shape. The Sentinel curve uses the
-same form as the Gillnet curve and estimates its own peak and width. Survey
-q also includes the fraction of the stock inside the survey footprint.
+Each survey has its own catchability (q) level and age pattern. The Sentinel
+survey uses the same curve shape as the gillnet fleet and estimates its own
+peak and width. Survey q also reflects the fraction of the stock in the area
+the survey covers.
 
 ## Fit the fleet and aggregate models
 
-Both models use deterministic cohort survival, random-walk recruitment and
-an AR1 process for M around a reference value of 0.3 per year. The M process
-correlates deviations across ages and years. In the simulation, realized
-M over ages 5–10 averages
-`r sprintf("%.3f", m_by_period[["Before"]])` before and
-`r sprintf("%.3f", m_by_period[["After"]])` after the trawl reduction.
-Fitting `ages = 1:14` pools catches and survey indices from ages 14–20
-while retaining age-specific weights and maturity for biomass and SSB.
+Both models calculate cohort survival from mortality and let recruitment
+follow a random walk. Natural mortality has a reference rate of 0.3 per year
+and an autoregressive (AR1) process. This process correlates deviations
+across ages and years. In the simulation, realized M for ages 5–10 averages
+`r sprintf("%.3f", m_by_period[["Before"]])` before the trawl reduction and
+`r sprintf("%.3f", m_by_period[["After"]])` afterwards.
+Setting `ages = 1:14` combines catch and survey observations from ages 14–20
+into a 14+ group. The model retains weights and maturity at each biological
+age to calculate biomass and spawning stock biomass (SSB).
 
 ```{r multifleet, cache=TRUE, dependson=c("fleet-formula", "survey-formula"), results='hide'}
 multifleet <- fit_tam(
@@ -200,18 +205,17 @@ multifleet <- fit_tam(
 )
 ```
 
-Within a fleet, F deviations from the mean curve are correlated across ages
-and years. The fleets share process parameters and have separate catch
-observation SDs. Each survey also has its own observation SD. Each fleet's
-Baranov catch prediction uses its own F and the common total mortality
-$Z = M + \sum_f F_f$.
+Within each fleet, F can depart from the mean curve. The AR1 process
+correlates these deviations across ages and years. Fleets share the process
+parameters, but each has its own catch observation standard deviation (SD).
+Each survey also has its own observation SD. The Baranov catch equation uses
+the fleet's F and total mortality across fleets, $Z = M + \sum_f F_f$.
 
-For the aggregate model, sum catch numbers across fleets within each year
-and age. This gives one catch number for each year and age before plus-group
-pooling. A missing fleet catch makes the sum missing. Compute a mean catch
-weight at age weighted by each fleet's catch numbers so the pooled data give
-the same observed yield before plus-group pooling. Use the stock weight
-where the summed catch at age is zero or missing.
+To create the aggregate catch series, sum catch numbers across fleets within
+each year and age. If any fleet catch is missing, leave that sum missing.
+Weight each fleet's catch weight at age by its catch numbers. This preserves
+observed yield (catch biomass) before pooling ages into the plus group.
+Use the stock weight when the summed catch is zero or missing.
 
 ```{r aggregate-inputs, cache=TRUE}
 stock_weight <- subset(dat$weight, type == "stock")
@@ -232,10 +236,10 @@ pooled_weight <- transform(pooled_weight,
 aggregate_dat$weight <- rbind(stock_weight, pooled_weight[names(stock_weight)])
 ```
 
-The aggregate model uses an AR1 process around a logistic mean F curve.
-Departures from the mean are correlated across years and neighboring ages.
-The model learns the timing of changes from the pooled catches and survey
-indices.
+The aggregate model uses a logistic age curve for mean F. An AR1 process
+allows departures from the curve to persist across years and neighbouring
+ages. The model estimates the timing of changes from the combined catches
+and survey indices.
 
 ```{r aggregate-fit, cache=TRUE, dependson=c("aggregate-inputs", "survey-formula"), results='hide'}
 aggregate_fit <- fit_tam(
@@ -252,13 +256,14 @@ aggregate_fit <- fit_tam(
 check_tam(multifleet, aggregate_fit)
 ```
 
-The fitted plus group applies its modeled mortality rates to ages 14 and
-older. The generator drops surviving age-20 fish at the next year boundary.
-These survivors represent up to
+The assessment keeps survivors in the plus group and applies its mortality
+rates to all fish aged 14 and older. The simulation removes fish that
+survive age 20 at the next year boundary. At their age-20 weight and
+maturity, those survivors account for up to
 `r sprintf("%.3f%%", 100 * max(sim_cod_truth$checks$terminal_survivors$proportion))`
 of annual abundance and
 `r sprintf("%.2f%%", 100 * max(sim_cod_truth$checks$terminal_survivors$S_proportion))`
-of annual SSB at their age-20 weight and maturity.
+of annual SSB.
 
 ## Inspect fleets, surveys and the common population
 
@@ -266,12 +271,11 @@ of annual SSB at their age-20 weight and maturity.
 vis_tam(MultiFleet = multifleet, Aggregate = aggregate_fit, open_file = FALSE)
 ```
 
-Explore the [simulated-cod dashboard](../examples/simulated-cod/index.html)
-to inspect the example fits and diagnostics.
-
-Start with each fleet under **Fisheries**. **Aggregate fishery** shows total
-yield for both models and catch-at-age fits and residuals for the aggregate
-model. Both models appear under **Surveys** and **Trends**.
+Open the [simulated-cod dashboard](../examples/simulated-cod/index.html)
+to inspect the fits and diagnostics. Start with each fleet on the
+**Fisheries** page. **Aggregate fishery** shows total yield for both
+models, plus catch-at-age fits and residuals for the aggregate model.
+Use **Surveys** and **Trends** to compare both fits.
 
 ```{r quantities}
 model_order <- c("MultiFleet", "Aggregate")
@@ -298,8 +302,9 @@ plot_trend(fbar, color = ~model, colors = tam_pal(2), ylab = "Average F, ages 5�
   add_plot_buttons()
 ```
 
-The dotted lines show generating SSB and abundance-weighted F over ages
-5–10. The SSB errors are percentages of generating SSB in each year.
+Dotted lines show simulated SSB and simulated F averaged over ages 5–10
+using abundance as weights. Each SSB error is a percentage of that year's
+simulated SSB.
 
 ```{r fit-errors, echo=FALSE}
 comparison <- merge(ssb, sim_cod_truth$annual[c("year", "S_total")], by = "year")
@@ -321,12 +326,13 @@ errors <- do.call(rbind, lapply(model_order, function(model) {
 knitr::kable(errors, digits = c(0, 2, 2, 2, 3, 3), row.names = FALSE)
 ```
 
-Generating F changes by
+Simulated F changes by
 `r sprintf("%+.3f", diff(fbar_truth$F[match(10:11, fbar_truth$year)]))` per year
-at the trawl reduction. Differences between the fits reflect how they use
-the catches and how they describe F, including the fleet model's known
-timing of the trawl reduction. This example compares recovery against the
-generating values because the fits use different catch observations.
+at the trawl reduction. Two differences affect how closely the models recover
+this change. The fleet model uses separate catch observations and specifies
+when trawling declined. The aggregate model must infer the change from the
+combined catches and surveys. Because the models use different catch
+observations, compare each fit with the known simulated values.
 
 ```{r dashboard-export, include=FALSE, cache=FALSE}
 dashboard_cache <- Sys.getenv("TINYAM_GUIDE_FITS")

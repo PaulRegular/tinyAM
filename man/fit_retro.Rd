@@ -64,15 +64,18 @@ numeric catch and F controls; see \code{\link[=prepare_tam]{prepare_tam()}}.}
 A \code{tam_retro} list with \code{fits} nested by model and terminal year;
 stacked \code{pop} and \code{obs_pred} with model, fold and horizon (zero historically);
 \code{mohns_rho}; detailed \code{scores}; matched \code{forecast_pairs}; \code{fold_diagnostics};
-and resolved \code{projection_controls}. Failed references make rho unavailable.
+and resolved \code{projection_controls}. Survey-total forecasts are in
+\code{forecast_pairs$aggregate_index}, with observed lag pairs in
+\code{survey_benchmark}. Failed references make rho unavailable.
 When there are eligible forecasts from delta or Tweedie models, also returns
 \code{occurrence_scores}, \code{occurrence_comparable} and
 \code{forecast_pairs$occurrence} with the individual cases.
 All-failed runs still return diagnostics.
 }
 \description{
-Refit models after peeling terminal years. Hindcasts additionally forecast
-held-out observations, conditional on observed removals by default.
+Refit models after removing recent years, a procedure called peeling.
+Hindcasts also predict observations excluded from each fit. By default,
+these forecasts are conditional on observed removals.
 }
 \details{
 Only observed years determine folds. Historical references have no
@@ -95,25 +98,49 @@ Use \code{F_mult} if catch counts were supplied only for a pooled plus group
 and separate weights for its constituent ages are retained. The pooled
 counts alone cannot recover observed catch biomass for those ages.
 
-\strong{Printed summary.} One row per model shows Mohn's rho for SSB, recruitment
-and average F, relative to the unpeeled reference fit. Hindcasts also show
-\code{log_RMSE} (pooled survey-age log prediction errors), \code{MASE} (persistence-relative
-absolute log error, averaged across ages within survey, surveys within horizon,
-then horizons), and \code{n} (survey observation-forecast pairs used for log-RMSE).
-\code{scored_folds} counts folds with eligible survey predictions; \code{failed_folds}
-counts failed numerical/projection attempts, including a failed reference.
-The unpeeled reference does not contribute forecast scores. A failed reference
-makes rho unavailable; missing forecast pairs or persistence baselines make
-the corresponding scores unavailable. Catch-composition and detailed survey,
-age and horizon scores remain in \code{scores}. Unequal validation coverage is
-flagged and no automatic ranking is produced.
+\strong{Printed summary.} The summary uses peels with the same terminal year that
+pass numerical checks for every model. Retrospective summaries show Mohn's rho
+for spawning stock biomass, recruitment and average fishing mortality. Each
+value uses the corresponding model's unpeeled reference.
 
-Survey log-RMSE pools observation errors. MASE compares absolute log errors
-with persistence on identical cases; see \code{\link[=compute_hindcast_mase]{compute_hindcast_mase()}}. Overall
-MASE averages ages within survey, surveys within horizon, then horizons.
-Delta, Tweedie, Gamma and generalized gamma models use their positive
-conditional medians for both log scores. Age-summed log scores are available
-for lognormal surveys with complete, consistent age coverage.
+Hindcast summaries score the total index for each survey and forecast horizon
+(\href{https://doi.org/10.1093/icesjms/fsab104}{Kell et al. 2021}, Eq. 5). For
+each year, sum the observed values and the predicted arithmetic means over
+the same modeled ages. Include sampled zeros in the sum. A missing age
+makes the total unavailable. For lognormal observations, the forecast mean
+is the fitted median times \eqn{\exp(\sigma^2/2)}, where \eqn{\sigma} is the
+forecast log SD. The comparison requires the same survey, units, age and
+plus-group definitions, and observed values at each age.
+
+Mean absolute error (MAE) uses the survey's original units. For horizon
+\eqn{h}, mean absolute scaled error (MASE) compares it with a persistence
+forecast that uses the survey total exactly \eqn{h} years earlier.
+Let \eqn{I_t} be the survey total and \eqn{\widehat{I}_{t|t-h}} its forecast.
+The calculation is
+\deqn{\mathrm{MASE} =
+  \frac{\mathrm{mean}_{t\in\mathcal{F}}|I_t-\widehat{I}_{t|t-h}|}
+       {\mathrm{mean}_{t\in\mathcal{B}}|I_t-I_{t-h}|}.}
+The forecast set \eqn{\mathcal{F}} contains matching, successful forecast
+cases. The benchmark set \eqn{\mathcal{B}} starts \eqn{h} years before the
+first requested target year and ends at the last target year. It uses
+complete observed pairs with the same values and units across the models
+compared. Skip a benchmark pair if either year lacks a complete total.
+MASE below one indicates lower average error than the persistence benchmark.
+An empty benchmark or zero benchmark MAE makes MASE unavailable.
+
+In the printed table, \code{n} counts forecast totals and \code{n_benchmark} counts
+observed pairs in the benchmark. \code{scored_folds} counts peels contributing
+forecasts. \code{failed_folds} counts failed attempts, including a failed reference.
+The summary warns when fewer than half of the requested peels can be
+compared across models. Inspect \code{fold_diagnostics} for failed peels.
+
+The detailed \code{scores} and \code{mohns_rho} tables use each model's own eligible
+peels. Age-specific and pooled at-age scores use positive observations
+on the log scale. For Gamma, generalized gamma, delta and Tweedie fits,
+these scores use the conditional median for positive observations.
+Age-specific MASE compares log errors with those from carrying forward
+the last positive observation at that age. The overall at-age MASE
+averages ages within survey, surveys within horizon, then horizons.
 
 Quotas can constrain catch biomass, while the ages caught depend on cohort
 abundance and fishing selectivity. Composition scores assess how well
@@ -132,12 +159,8 @@ eligible ages. It excludes missing and known structural-zero rows. Survey
 and catch scores are separate. Catch occurrence predictions with
 \code{catch = "observed"} are conditional on the observed total removal.
 
-Compare equivalent observations and age definitions. No ranking is produced.
-For a cross-family comparison, use the matched survey-age cases in
-\code{forecast_pairs$index}. Age-summed scores may be unavailable for some models.
-Missing baselines or zero persistence error make MASE unavailable. Failed
-numerical fits remain in \code{fits}, but not in stacked results or scores.
-Supplied fits and fitted objectives are unchanged.
+Failed numerical fits remain in \code{fits}. Stacked results and scores use
+successful fits.
 }
 \section{Parallel execution}{
 

@@ -47,16 +47,23 @@ density_dependent <- function(x, by = NULL) {
 #' [density_dependent(N)][density_dependent] gives the same index model,
 #' including when a grouping column is supplied via `by`.
 #' `N` inside this marker is the model's abundance at survey time,
-#' \eqn{A=N\exp(-sZ)}, not an observation column or the observed index.
+#' \eqn{D_i=N_{a_i,y_i}\exp(-\tau_i Z_{a_i,y_i})}, where \eqn{\tau_i}
+#' is the fraction of the year elapsed at sampling. It is not an observation
+#' column or the observed index.
 #'
-#' @details With baseline \eqn{\log q_0=X\beta} (including other q effects),
-#' \deqn{\log q_{effective}=\log q_0+(p-1)\log A,\qquad
-#' \log I\sim N(\log q_0+p\log A,\sigma^2).}
-#' The exponent is positive, \eqn{p=\exp(\gamma)}; it starts at one.
+#' @details With baseline
+#' \eqn{\log q_{0,i}=\mathbf X_{q,i}^{\mathsf T}\boldsymbol\beta_q+h_{q,i}}
+#' (including other q effects),
+#' \deqn{\log q_i=\log q_{0,i}+(p_i-1)\log D_i,\qquad
+#' \widetilde I_i=q_{0,i}D_i^{p_i}.}
+#' The selected [observation family][observation_families] describes variation
+#' around \eqn{\widetilde I_i}; the default lognormal uses it as the median
+#' of positive observations. The exponent is positive,
+#' \eqn{p_i=\exp(\gamma_i)}; it starts at one.
 #' At one, the index is proportional to abundance and q is constant;
 #' above one q increases with abundance,
-#' and below one q increases as abundance declines. Error is multiplicative
-#' on the observation scale. Abundance is not automatically centered or rescaled;
+#' and below one q increases as abundance declines.
+#' Abundance is not automatically centered or rescaled;
 #' baseline q therefore depends on its units and on the exponent.
 #'
 #' One additive power term per observation is supported, with the log q link

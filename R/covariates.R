@@ -7,14 +7,14 @@
         "N", "B", "ssb", "SSB", "fleet", "survey", "is_proj")) {
       cli::cli_abort("Use a non-reserved R column name for covariate {.val {name}}.")
     }
-    fields <- c("process", "process_scale", "mean", "sd", "phi")
+    fields <- .model_feature_choices$covariate_settings
     if (!is.list(spec) || is.null(spec$process) || anyDuplicated(names(spec)) ||
         length(setdiff(names(spec), fields))) {
       cli::cli_abort("Covariate {.val {name}} needs a named process setting and accepts process_scale, mean, sd, and phi.")
     }
-    spec$process <- match.arg(spec$process, c("iid", "rw", "ar1"))
+    spec$process <- match.arg(spec$process, .model_feature_choices$covariate_process)
     if (is.null(spec$process_scale)) spec$process_scale <- "identity"
-    spec$process_scale <- match.arg(spec$process_scale, c("identity", "log"))
+    spec$process_scale <- match.arg(spec$process_scale, .model_feature_choices$covariate_scale)
     for (key in c("sd", "phi", "mean")) {
       v <- spec[[key]]
       if (!is.null(v) && (!is.numeric(v) || length(v) != 1L || !is.finite(v))) {

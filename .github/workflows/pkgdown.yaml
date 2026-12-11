@@ -30,6 +30,12 @@ jobs:
           needs: website
           extra-packages: local::.
       - uses: actions/configure-pages@v5
+      - name: Build Northern cod case study results
+        shell: Rscript {0}
+        run: |
+          source("analysis/case_study/001_models.R")
+          case <- run_case_study(workers = min(2L, future::availableCores()))
+          tinyAM:::.check_model_description_coverage(case$models, "Northern cod case study")
       - name: Build package documentation
         shell: Rscript {0}
         run: |
@@ -61,6 +67,7 @@ jobs:
               identical(example$inputs, inputs), identical(example$truth, truth),
               length(example$models) > 0L,
               all(vapply(example$models, inherits, logical(1), "tam_fit")))
+            tinyAM:::.check_model_description_coverage(example$models, slug)
             output <- file.path("docs", "examples", slug, "index.html")
             dir.create(dirname(output), recursive = TRUE, showWarnings = FALSE)
             vis_tam(model_list = example$models, background = example$background,
@@ -72,8 +79,6 @@ jobs:
             versions = c(base_versions, tweedie = as.character(packageVersion("tweedie"))))
           build_dashboard("northern-cod-capelin", cod_obs)
           stopifnot(!"SimSurvey" %in% loadedNamespaces())
-      - name: Build combined dashboard
-        run: Rscript cheatsheet/examples.R dashboard
       - name: Add cheatsheet and dashboard
         shell: Rscript {0}
         run: |
@@ -82,9 +87,16 @@ jobs:
           xml2::xml_remove(xml2::xml_find_all(sitemap, "//*[local-name()='url'][*[local-name()='loc' and contains(., '/AGENTS.html')]]"))
           xml2::write_xml(sitemap, "docs/sitemap.xml")
           dir.create("docs/cheatsheet/output", recursive = TRUE, showWarnings = FALSE)
-          stopifnot(file.copy("cheatsheet/output/tinyAM_dashboard.html", "docs/cheatsheet/index.html", overwrite = TRUE))
+          case_dashboard <- "analysis/case_study/outputs/dashboard.html"
+          site_dashboard <- "docs/cheatsheet/index.html"
+          stopifnot(file.copy(case_dashboard, site_dashboard, overwrite = TRUE),
+            length(unique(tools::md5sum(c(case_dashboard, site_dashboard)))) == 1L)
           stopifnot(file.copy("cheatsheet/tinyAM_cheatsheet.pdf", "docs/cheatsheet/tinyAM_cheatsheet.pdf", overwrite = TRUE))
           writeLines('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../index.html"><a href="../index.html">Open dashboard</a>', "docs/cheatsheet/output/tinyAM_dashboard.html")
+          dir.create("docs/analysis/manuscript", recursive = TRUE, showWarnings = FALSE)
+          figures <- file.path("analysis/manuscript", c("tinyam-workflow.svg",
+            "tinyam-data-inputs.svg", "tinyam-specification.svg"))
+          stopifnot(all(file.copy(figures, "docs/analysis/manuscript", overwrite = TRUE)))
           stopifnot(all(file.exists(c("docs/index.html", "docs/reference/index.html",
             "docs/cheatsheet/index.html", "docs/cheatsheet/tinyAM_cheatsheet.pdf",
             "docs/examples/simulated-cod/index.html", "docs/examples/northern-cod-zeros/index.html",

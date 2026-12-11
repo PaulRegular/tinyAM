@@ -4,7 +4,7 @@
 \alias{vis_tam}
 \alias{vis_tam.default}
 \alias{vis_tam.tam_retro}
-\title{Make a flexdashboard for visualizing model fits}
+\title{Explore model fits in an HTML dashboard}
 \usage{
 vis_tam(
   ...,
@@ -46,12 +46,12 @@ vis_tam(
 )
 }
 \arguments{
-\item{...}{One or more TAM fits or reporting references.
+\item{...}{One or more tinyAM fits or reporting references.
 Supply these or \code{model_list}, not both. When supplying models
 through \code{...}, their object names are used to label models
 (even when a single model is supplied).}
 
-\item{model_list}{A \strong{named list} of fitted TAM objects or precomputed
+\item{model_list}{A \strong{named list} of fitted \code{tam_fit} objects or precomputed
 reference objects of class \code{tam_ref}. Names label models.}
 
 \item{interval}{Confidence level passed to \code{\link[=tidy_pop]{tidy_pop()}} and \code{\link[=tidy_par]{tidy_par()}} for interval construction. Default \code{0.95}.}
@@ -72,7 +72,7 @@ selected automatically; interactive sessions offer a chooser for several
 models. Scripts must specify a model when several are available.}
 
 \item{process_seed}{Non-negative integer seed for a reproducible local
-Gaussian joint sample. Default \code{123456L}; the caller's RNG state is restored.}
+Gaussian joint sample. Default \code{123456L}; preserve the caller's random-number state.}
 
 \item{residual_seed}{Optional seed for quantile residuals, as
 in \code{\link[=tidy_obs_pred]{tidy_obs_pred()}}. With \code{NULL}, retain the seed of each fitted model.}
@@ -82,73 +82,87 @@ Used for its side effects: writes an HTML dashboard and optionally
 opens it in the browser. Supply \code{output_file} to retain a known file path.
 }
 \description{
-Make a flexdashboard for visualizing model fits
+Explore model fits in an HTML dashboard
 }
 \details{
-Supply models via \code{...} or \code{model_list}, but not both. The models must
-form a uniquely named list so they can be labeled in the dashboard.
-Additional arguments for \code{\link[rmarkdown:render]{rmarkdown::render()}} can be passed through
-\code{render_args}, which must itself be a (named) list.
-Dashboard R packages are installed with tinyAM. Rendering also needs
-Pandoc, included with RStudio or available from
-\url{https://pandoc.org/installing.html}.
-Precomputed assessment references may be mixed with tinyAM fits; they are
-not refittable TAM objects. Supply \code{background} to add a page
-describing assessment assumptions and translation choices.
-When supplied, Background opens first; otherwise Model structure opens
-first. Model structure contains Diagram and Function calls tabs.
-Fisheries is a dropdown with one page per declared catch fleet,
-followed by Aggregate fishery. Fleet pages show yield, catch and F
-at age, and observation residuals. Aggregate fishery compares total
-yield across models and shows catch at age and residuals for models
-fitted to aggregate catches. Fleet residuals appear on each
-fleet's page.
-Panels prefer state-sampled quantile residuals for fits with random
-effects. Delta and Tweedie panels use quantiles and compare observed
-with predicted zero frequencies. Lognormal panels without usable
-sampled quantiles start with standardized residuals. Retained OSAs
-are selectable and partial OSA gaps remain missing.
-Use \code{\link[=add_residuals]{add_residuals()}} to choose a quantile method or retain OSAs.
-Models with measured annual covariates add a Covariates menu with
-observations, estimated trajectories, measurement residuals and
-process innovations for each declared series.
-The Parameters menu separates Fixed and Random pages. Fixed plots
-group similar quantities, with initial abundance shown separately.
-Stock-recruit models add a relationship page with parent-year pairs,
-median curves at declared reference covariates and conditional
-recruitment predictions. Random parameters also show signed
-recruitment deviations. See \code{\link[=tidy_recruitment]{tidy_recruitment()}}.
-The Random page separates Recruitment, N, F and M states from
-Process deviations and Joint-sample residuals. Optional initial
-abundance plots are inside N, followed by optional formula-effect tabs.
-\code{\link[=plot_process_deviations]{plot_process_deviations()}} and \code{\link[=plot_process_residuals]{plot_process_residuals()}} reproduce
-individual diagnostic plots from a single tidy result, selecting
-\code{component = "Recruitment"} or \code{"NFM"}. The dashboard supplies dropdown
-tabs for these views. Joint-sample bubbles have Process and Model menus.
-Shared M blocks are not treated as separate biological ages.
-\code{process_seed} reproduces the same Gaussian joint draw as \code{\link[=tidy_tam]{tidy_tam()}}.
-\code{residual_seed} controls the observation diagnostic's Gaussian draw
-and randomization at observed zeros.
-Random plots include latent states and formula-effect trends.
-Age-year plots offer Annual trends (year axis, age selector) and
-Age profiles (age axis, year selector). Each plot starts in its
-specified orientation and retains each view's controls when switching.
-F-at-age and M-at-age include available process means and their
-separate confidence ribbons; Average F remains the population summary.
-Reproduce ordinary dashboard plots with \code{\link[=plot_trend]{plot_trend()}} and
-\code{\link[=plot_obs_pred]{plot_obs_pred()}}, or use \code{\link[=plot_age_year]{plot_age_year()}} for the two orientations.
-The small F/M mean-overlay helpers and their line styling live in
-\code{inst/rmd/vis_tam.Rmd}.
-A \code{tam_retro} dashboard compares the selected model's successful
-peels with its unpeeled reference. Failed or missing attempts are
-listed on Background. Hindcast forecasts remain visible, with origin
-and horizon in hover text. A common projection separator is omitted
-when origins differ. The result is never refitted or modified.
-Population patterns and Mortality patterns use \code{\link[=plot_matrix]{plot_matrix()}} to
-explore age-year heatmaps, surfaces and contours, with shared ranges
-across models for each metric. Log changes values, not year or age.
-Hover text retains natural units, spawning definitions and projection
-labels. Unknown reference units and unavailable cells remain missing.
+\subsection{Inputs and navigation}{
+
+Supply models through \code{...} or \code{model_list}, not both. Model names must be
+unique. Reporting references can accompany fits, but cannot be refitted.
+Pass additional \code{\link[rmarkdown:render]{rmarkdown::render()}} arguments in the named \code{render_args} list.
+The required R packages are installed with tinyAM. Rendering also needs
+Pandoc, included with RStudio or available from \url{https://pandoc.org/installing.html}.
+
+Supply \code{background} to describe assessment assumptions and translation choices.
+Background opens first when present. Otherwise, Model structure opens first.
+Model structure contains Diagram, Description and Function calls tabs.
+}
+
+\subsection{Fisheries and observation diagnostics}{
+
+Fisheries has one page per catch fleet, followed by Aggregate fishery.
+Fleet pages show yield, catch and F at age, and observation residuals.
+Aggregate fishery compares total yield across models. Its catch-at-age and
+residual plots show models fitted to aggregate catches; fleet residuals
+remain on their respective fleet pages.
+
+Panels prefer state-sampled quantile residuals for fits with random effects.
+Delta and Tweedie panels use quantiles and compare observed and predicted
+annual numbers of zeros. Lognormal panels without usable sampled quantiles
+start with standardized residuals. Retained OSA residuals are selectable;
+gaps in partial calculations remain missing. Use \code{\link[=add_residuals]{add_residuals()}} to choose
+a quantile method or retain OSA residuals.
+\code{residual_seed} controls the observation diagnostic's Gaussian draw and
+randomization at observed zeros.
+}
+
+\subsection{Parameters and population quantities}{
+
+The Parameters menu has Fixed and Random pages. Fixed plots group similar
+quantities and show initial abundance separately. Stock-recruit models add
+parent-year pairs, median curves at reference covariates and conditional
+recruitment predictions. See \code{\link[=tidy_recruitment]{tidy_recruitment()}}.
+
+The Random page separates Recruitment, N, F and M states from Process
+deviations and Joint-sample residuals. Initial-abundance plots appear inside
+N when available, followed by formula-effect tabs. Recruitment deviations
+retain their sign. Shared M blocks remain distinct state blocks, rather
+than being repeated as separate ages.
+\code{\link[=plot_process_deviations]{plot_process_deviations()}} and \code{\link[=plot_process_residuals]{plot_process_residuals()}} reproduce these
+diagnostics from a tidy result. Choose \code{component = "Recruitment"} or \code{"NFM"}.
+Joint-sample bubbles have Process and Model menus. \code{process_seed} reproduces
+the same Gaussian joint draw as \code{\link[=tidy_tam]{tidy_tam()}}.
+
+Age-year plots offer Annual trends (year axis, age selector) and Age profiles
+(age axis, year selector). Each view retains its controls when switching.
+F-at-age and M-at-age include available process means and their separate
+confidence ribbons. Average F remains the population summary.
+Use \code{\link[=plot_trend]{plot_trend()}} and \code{\link[=plot_obs_pred]{plot_obs_pred()}} to reproduce ordinary plots, or
+\code{\link[=plot_age_year]{plot_age_year()}} for both orientations. The dashboard's F/M mean-overlay
+styling is specified in \code{inst/rmd/vis_tam.Rmd}.
+
+Population patterns and Mortality patterns use \code{\link[=plot_matrix]{plot_matrix()}} for age-year
+heatmaps, surfaces and contours. Each metric uses shared ranges across models.
+Log changes values, not year or age. Hover text retains natural units,
+spawning definitions and projection labels. Unknown reference units and
+unavailable cells remain missing.
+}
+
+\subsection{Measured annual covariates}{
+
+Models with measured annual covariates add a Covariates menu. It shows
+observations, fitted trajectories, measurement residuals and process
+innovations for each declared series.
+}
+
+\subsection{Retrospectives and hindcasts}{
+
+A \code{tam_retro} dashboard compares one model's successful peels with its
+unpeeled reference. Background lists failed or missing attempts.
+Hindcast forecasts remain visible, with origin and horizon in hover text.
+A common projection separator is omitted when origins differ.
+Rendering does not refit models or modify the result.
+}
 }
 \examples{
 

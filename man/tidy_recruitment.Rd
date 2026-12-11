@@ -16,8 +16,9 @@ A named list of tables: \code{mean}, \code{prediction}, \code{residual}, \code{i
 and, for stock-recruit models, \code{pairs}, \code{curve}, and \code{reference}.
 }
 \description{
-Collect recruitment predictions, process residuals, and (when specified)
-parent SSB/recruitment pairs and the fitted stock-recruit curve. Early fixed
+Collect recruitment predictions and process residuals. For stock-recruit
+models, also collect the fitted curve and each recruitment estimate paired
+with the spawning biomass that produced it. Early fixed
 boundary recruitment states are excluded from process diagnostics.
 }
 \details{
@@ -34,7 +35,8 @@ Each smooth contributes zero on the log scale, its average over those years.
 Annual means and predictions include the fitted smooth for that year.
 \code{reference} identifies the settings used for the curve. Curve intervals use the
 exact curve derivatives and RTMB's fixed-parameter covariance (the delta
-method); pair/prediction/residual uncertainty comes from ADREPORT. Missing
+method). Pair, prediction and residual uncertainty comes from RTMB's reported
+derived quantities. Missing
 uncertainty remains \code{NA}. Curve intervals do not include new process noise.
 Recruitment predictions and curves carry abundance \code{unit} labels when
 supplied. Pair/curve \code{parent_unit} identifies the SSB scale separately.

@@ -68,8 +68,8 @@ transformed arguments, and ordinary effects of the same \code{x} are unsupported
 \subsection{Smooth selectivity: logistic()}{
 
 For numeric age or size, the curve is
-\eqn{S(x) = 1 / (1 + \exp\{-k(x-a_{50})\})}, with positive slope \eqn{k}.
-The midpoint \eqn{a_{50}} is the age/size at half the asymptotic selectivity.
+\eqn{s(x) = 1 / (1 + \exp\{-k(x-x_{50})\})}, with positive slope \eqn{k}.
+The midpoint \eqn{x_{50}} is the age/size at half the asymptotic selectivity.
 Ordinary terms supply its baseline: \code{~ survey + logistic(age, by = survey)}
 gives survey-specific baselines and curves. Each curve needs at least three
 observed x values. Numeric \code{by} and interactions are unsupported.
@@ -86,9 +86,9 @@ separately by the numerical convergence checks.
 \subsection{Symmetric dome with normal()}{
 
 The normal-shaped curve is
-\eqn{S(x) = \exp\{-\tfrac{1}{2}[(x-a_{peak})/\sigma]^2\}}.
-It estimates a peak location \eqn{a_{peak}} and a positive width
-\eqn{\sigma} in the units of \code{x}. The curve reaches one at its peak and
+\eqn{s(x) = \exp\{-\tfrac{1}{2}[(x-x_{\mathrm{peak}})/w]^2\}}.
+It estimates a peak location \eqn{x_{\mathrm{peak}}} and a positive width
+\eqn{w} in the units of \code{x}. The curve reaches one at its peak and
 falls to about 0.61 one width away on either side. The baseline is the
 mean F or q at the peak with other covariates held constant.
 Each curve needs at least three observed x values.
@@ -97,11 +97,11 @@ Each curve needs at least three observed x values.
 \subsection{Dome with double_logistic()}{
 
 The four-parameter curve follows WHAM's raw product:
-\deqn{S(x)=\frac{1}{1+\exp\{-(x-a_{50,up})/k_{up}\}}
-            \frac{1}{1+\exp\{(x-a_{50,down})/k_{down}\}},}
-with positive \eqn{k_{up},k_{down}}. The two midpoints can occur in either
-order. The peak of the product can fall below one, so the baseline acts as
-a scale multiplier. Sparse tails and alternative parameter combinations
+\deqn{s(x)=\frac{1}{1+\exp\{-(x-x_{50}^{\uparrow})/w^{\uparrow}\}}
+            \frac{1}{1+\exp\{(x-x_{50}^{\downarrow})/w^{\downarrow}\}},}
+with positive widths \eqn{w^{\uparrow},w^{\downarrow}}. The two midpoints
+can occur in either order. The peak of the product can fall below one, so
+the baseline acts as a scale multiplier. Sparse tails and alternative parameter combinations
 can yield weak or multimodal estimates. Each curve needs at least five
 observed x values.
 WHAM evaluates the curve at consecutive age indices starting from one.
@@ -117,9 +117,11 @@ Its numeric coordinate must be age or an age-derived catch-table column
 constant across years at each age within the fleet. Categorical \code{by} groups
 may have separate curves. M mean curves are not enabled.
 
-For mono, \eqn{\log\mu_F = X\beta + C d}, where C contains cumulative
-indicators and the directly fitted \code{dmu_f} increments satisfy \eqn{d\geq0}.
-Parametric curves use \eqn{\log\mu_F = X\beta + \log S(x)} and have their
+For mono, \eqn{\log\mu_{F,i} = \mathbf X_i^{\mathsf T}\boldsymbol\beta +
+\mathbf c_i^{\mathsf T}\mathbf d}, where \eqn{\mathbf c_i} contains cumulative
+indicators and the directly fitted \code{dmu_f} increments satisfy \eqn{\mathbf d\geq0}.
+Parametric curves use \eqn{\log\mu_{F,i} =
+\mathbf X_i^{\mathsf T}\boldsymbol\beta + \log s(x_i)} and have their
 own shape parameters separate from q curves. With the residual process off,
 F equals this mean. Otherwise realized F fluctuates around it.
 \code{mu_F} is the exponential of expected log F, rather than an arithmetic

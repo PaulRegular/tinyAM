@@ -81,6 +81,7 @@ reference:
 - contents:
   - vis_tam
   - plot_model
+  - describe_model
   - plot_covariate
   - plot_tam
   - plot_age_year

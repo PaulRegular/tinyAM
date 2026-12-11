@@ -229,8 +229,9 @@
 #' optimizes the remaining fixed effects. [mono()] increments `dq` and `dmu_f` have a zero
 #' lower bound, as do initial-abundance decrements `d_n0`. Their SEs remain on the increment scale, but symmetric Wald
 #' intervals are only local approximations at a boundary.
-#' Random-effect blocks are chosen from the active processes and Gaussian
-#' formula effects. Initial abundance and recruitment boundaries are integrated
+#' Random-effect blocks include active population and measured-covariate states,
+#' Gaussian formula effects and penalized smooth coefficients.
+#' Initial abundance and recruitment boundaries are integrated
 #' only when their respective `init` setting is `"latent"`; see [tinyAM-model]
 #' and [recruitment_formulas]. [make_par()] describes the parameter layout.
 #'

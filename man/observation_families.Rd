@@ -23,7 +23,8 @@ delta_gengamma(type = "logit-link", y50 = NULL, Q = NULL)
 tweedie(power = NULL)
 }
 \arguments{
-\item{type}{Link for the chance of recording a positive observation.
+\item{type}{Encounter link for the experimental delta families. It determines
+the chance of recording a positive observation.
 Choose \code{"logit-link"} (default) or \code{"poisson-link"}. Both use the assessment
 prediction as the arithmetic mean across zeros and positives.}
 
@@ -43,7 +44,7 @@ A family specification for \code{\link[=fit_tam]{fit_tam()}} or \code{\link[=pre
 \description{
 The default lognormal family fits positive observations. Gamma and
 generalized gamma are also available for positive observations. Delta and
-Tweedie families also use sampled zeros. The observation family describes
+Tweedie families use sampled zeros. The observation family describes
 variation around the predicted catch or survey index.
 }
 \details{
@@ -67,7 +68,16 @@ Baranov catch for a fishery, or abundance at sampling time scaled by
 catchability for a survey. The index \eqn{j} identifies its fleet or survey.
 All probabilities, densities, means and medians below are conditional on
 the model states and parameters.
+
+For the ordinary lognormal family,
+\deqn{\log Y_i\sim N(\log\widetilde Y_i,\sigma_i^2).}
+Thus the prediction is the median. No arithmetic-mean correction is applied.
+Recorded zeros are excluded from this likelihood.
 \subsection{Delta observations}{
+
+\ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}} The \code{delta_lognormal()},
+\code{delta_gamma()}, and \code{delta_gengamma()} options are experimental in tinyAM.
+Their interfaces may change. This applies to both encounter links.
 
 Delta models describe whether a sample records any fish and how much it
 records when fish are observed (Stefánsson, 1996). In tinyAM, both parts use
@@ -80,6 +90,9 @@ half of sampled observations are expected to be zero. Let
 \eqn{r_i=\widetilde{Y}_i/\widetilde{Y}_{50,j}} be the prediction relative to
 that scale, \eqn{p_{+,i}=\Pr(Y_i>0)} the probability of a positive, and
 \eqn{p_{0,i}=\Pr(Y_i=0)=1-p_{+,i}} the probability of zero.
+The indicator \eqn{\mathbb{1}(Y_i>0)} follows a Bernoulli distribution
+with success probability \eqn{p_{+,i}}. Its contribution records whether
+fish were observed; the positive density records how much was observed.
 
 With \code{type = "logit-link"}, the odds of recording a positive equal
 \eqn{r_i}.

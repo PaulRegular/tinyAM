@@ -1,9 +1,9 @@
 #' Compute Mohn's rho for retrospective analyses
 #'
 #' @description
-#' Calculates Mohn's rho (the average proportional retrospective bias)
-#' from a long-format data frame containing terminal and peeled estimates
-#' across retrospective runs.
+#' Measure how terminal estimates change when recent years are removed.
+#' Mohn's rho is the average proportional difference between each shorter
+#' fit and the reference fit in the same year.
 #'
 #' @param data A data frame with columns (e.g., data frames in `pop` output from [fit_retro()]):
 #'
@@ -19,8 +19,8 @@
 #' assessment. Each earlier peel contributes its estimate at `year == fold`,
 #' compared with the reference estimate for that same year:
 #' \deqn{\rho=\frac{1}{K}\sum_{k=1}^K
-#' \frac{\widehat X^{(k)}_{t_k}-\widehat X^{(ref)}_{t_k}}
-#' {\widehat X^{(ref)}_{t_k}}.}
+#' \frac{\widehat X^{(k)}_{y_k}-\widehat X^{(ref)}_{y_k}}
+#' {\widehat X^{(ref)}_{y_k}}.}
 #' Positive values mean the peeled fits tend to estimate higher values than
 #' the reference fit. Supply a single quantity and, for age-specific output,
 #' one age at a time. `fold` must already identify terminal historical years;
@@ -144,43 +144,121 @@ compute_mohns_rho <- function(data) {
              mase_reason = if (!length(b)) "No valid forecast/persistence pairs" else if (denominator == 0) "Zero persistence error" else NA_character_)
 }
 
+.forecast_index_mean <- function(d) {
+  prediction <- d$pred
+  lognormal <- if (is.null(d$family)) rep(TRUE, nrow(d)) else
+    is.na(d$family) | d$family == "lognormal"
+  sd <- if (is.null(d[["sd"]])) rep(NA_real_, nrow(d)) else d$sd
+  prediction[lognormal] <- prediction[lognormal] * exp(sd[lognormal]^2 / 2)
+  if (!is.null(d$pred_mean)) {
+    reported <- !is.na(d$pred_mean)
+    prediction[reported] <- d$pred_mean[reported]
+  }
+  prediction
+}
+
 .aggregate_indices <- function(data, supports, predicted = FALSE) {
   if (!nrow(data)) return(data.frame())
   groups <- intersect(c("model", "fold", "horizon", "year", "survey"), names(data))
+  if (predicted) data$pred <- .forecast_index_mean(data)
   .bind_rows(lapply(split(data, interaction(data[groups], drop = TRUE)), function(d) {
     ages <- supports[[as.character(d$survey[1])]]
     if (anyDuplicated(d$age) || !setequal(d$age, ages)) return(NULL)
-    # The summed index score currently uses the lognormal prediction convention.
-    if (any(!is.na(d$family) & d$family != "lognormal")) return(NULL)
-    values <- d$obs
-    if (any(!is.finite(values) | values <= 0)) return(NULL)
+    if (length(unique(d$unit)) > 1L) return(NULL)
+    if (any(!is.finite(d$obs) | d$obs < 0)) return(NULL)
+    if (predicted && any(!is.finite(d$pred) | d$pred < 0)) return(NULL)
     out <- d[1, groups, drop = FALSE]
     if ("unit" %in% names(d)) out$unit <- d$unit[1]
-    out$obs <- sum(values)
-    if (predicted) out$pred <- if (all(is.finite(d$pred) & d$pred > 0)) sum(d$pred) else NA_real_
+    out$obs <- sum(d$obs)
+    if (predicted) out$pred <- sum(d$pred)
+    if (!is.finite(out$obs) || (predicted && !is.finite(out$pred))) return(NULL)
     out
   }))
 }
 
-.index_score_tables <- function(pairs, observations) {
-  if (!nrow(pairs)) return(list(pairs = pairs, aggregate = data.frame(), scores = data.frame()))
-  supports <- lapply(split(observations$age, observations$survey), function(x) sort(unique(x)))
-  aggregate <- .aggregate_indices(pairs, supports, TRUE)
-  history <- .aggregate_indices(observations[!observations$is_proj, ], supports)
-  if (nrow(aggregate)) aggregate <- .add_persistence(aggregate, history, "survey")
-  tables <- list()
-  for (level in c("age", "aggregate")) {
-    d <- if (level == "age") pairs else aggregate
-    if (!nrow(d)) next
-    if (level == "aggregate") d$age <- NA_real_
-    for (h in c(0, sort(unique(d$horizon)))) {
-      x <- if (h == 0) d else d[d$horizon == h, ]
-      groups <- if (level == "age") c("survey", "age") else "survey"
-      tables <- c(tables, lapply(split(x, interaction(x[groups], drop = TRUE)), function(z) {
-        cbind(data.frame(level = level, survey = as.character(z$survey[1]), age = z$age[1],
-                         horizon = if (h == 0) NA_real_ else h, scale = "log"), .score_forecasts(z))
+.add_index_lag <- function(pairs, history) {
+  if (!nrow(pairs)) return(pairs)
+  pairs$baseline_year <- pairs$year - pairs$horizon
+  if (!nrow(history)) {
+    pairs$baseline <- NA_real_
+    return(pairs)
+  }
+  series <- intersect(c("survey", "unit"), names(history))
+  lagged <- history[c(series, "year", "obs")]
+  names(lagged) <- c(series, "baseline_year", "baseline")
+  merge(pairs, lagged, by = c(series, "baseline_year"), all.x = TRUE, sort = FALSE)
+}
+
+.index_benchmarks <- function(history, windows) {
+  if (!nrow(history) || !nrow(windows)) return(data.frame())
+  .bind_rows(lapply(seq_len(nrow(windows)), function(i) {
+    h <- windows$horizon[i]
+    # The benchmark in Kell et al. (2021, Eq. 5) starts h years before the forecast window.
+    d <- history[history$year >= windows$first_year[i] - h &
+                 history$year <= windows$last_year[i], , drop = FALSE]
+    if (!nrow(d)) return(NULL)
+    d$horizon <- h
+    d <- .add_index_lag(d, history)
+    d[is.finite(d$baseline), , drop = FALSE]
+  }))
+}
+
+.valid_aggregate_index <- function(d) {
+  is.finite(d$obs) & d$obs >= 0 & is.finite(d$pred) & d$pred >= 0
+}
+
+.score_aggregate_indices <- function(pairs, benchmark) {
+  if (!nrow(pairs)) return(data.frame())
+  groups <- intersect(c("model", "survey", "unit", "horizon"), names(pairs))
+  cases <- split(pairs, lapply(pairs[groups], addNA, ifany = TRUE), drop = TRUE)
+  .bind_rows(lapply(cases, function(d) {
+    b <- benchmark
+    for (key in intersect(groups, names(b))) {
+      b <- b[b[[key]] %in% d[[key]][1L], , drop = FALSE]
+    }
+    lag_error <- abs(b$obs - b$baseline)
+    lag_error <- lag_error[is.finite(lag_error)]
+    valid <- .valid_aggregate_index(d)
+    error <- d$obs[valid] - d$pred[valid]
+    mae <- if (length(error)) mean(abs(error)) else NA_real_
+    benchmark_mae <- if (length(lag_error)) mean(lag_error) else NA_real_
+    reason <- if (!length(error)) "No valid forecasts" else
+      if (!length(lag_error)) "No observed persistence pairs" else
+      if (benchmark_mae == 0) "Zero persistence error" else NA_character_
+    cbind(d[1, groups, drop = FALSE], data.frame(
+      level = "aggregate", age = NA_real_, scale = "natural",
+      RMSE = if (length(error)) sqrt(mean(error^2)) else NA_real_,
+      MAE = mae, MASE = if (is.na(reason)) mae / benchmark_mae else NA_real_,
+      n = length(error), n_mase = if (is.na(reason)) length(error) else 0L,
+      n_benchmark = length(lag_error), benchmark_MAE = benchmark_mae, mase_reason = reason))
+  }))
+}
+
+.index_score_tables <- function(pairs, observations = NULL, windows = NULL) {
+  if (!nrow(pairs)) {
+    return(list(pairs = pairs, aggregate = data.frame(), scores = data.frame(),
+                benchmark = data.frame()))
+  }
+  aggregate <- benchmark <- data.frame()
+  if (!is.null(observations)) {
+    supports <- lapply(split(observations$age, observations$survey), function(x) sort(unique(x)))
+    history <- .aggregate_indices(observations[!observations$is_proj, ], supports)
+    aggregate <- .add_index_lag(.aggregate_indices(pairs, supports, TRUE), history)
+    if (is.null(windows)) {
+      windows <- .bind_rows(lapply(sort(unique(pairs$horizon)), function(h) {
+        years <- pairs$year[pairs$horizon %in% h]
+        data.frame(horizon = h, first_year = min(years), last_year = max(years))
       }))
     }
+    benchmark <- .index_benchmarks(history, windows)
+  }
+  tables <- list()
+  for (h in c(0, sort(unique(pairs$horizon)))) {
+    x <- if (h == 0) pairs else pairs[pairs$horizon == h, ]
+    tables <- c(tables, lapply(split(x, interaction(x[c("survey", "age")], drop = TRUE)), function(z) {
+      cbind(data.frame(level = "age", survey = as.character(z$survey[1]), age = z$age[1],
+                       horizon = if (h == 0) NA_real_ else h, scale = "log"), .score_forecasts(z))
+    }))
   }
   scores <- .bind_rows(tables)
   for (h in c(0, sort(unique(pairs$horizon)))) {
@@ -197,7 +275,8 @@ compute_mohns_rho <- function(data) {
     scores <- rbind(scores, cbind(data.frame(level = "overall", survey = NA_character_, age = NA_real_,
                                              horizon = if (h == 0) NA_real_ else h, scale = "log"), score))
   }
-  list(pairs = pairs, aggregate = aggregate, scores = scores)
+  scores <- .bind_rows(list(scores, .score_aggregate_indices(aggregate, benchmark)))
+  list(pairs = pairs, aggregate = aggregate, scores = scores, benchmark = benchmark)
 }
 
 .occurrence_forecasts <- function(pairs) {
@@ -275,11 +354,11 @@ compute_mohns_rho <- function(data) {
 }
 
 
-#' Compute hindcast RMSE (observed vs projected)
+#' Measure hindcast prediction error
 #'
 #' @description
-#' Calculates the root–mean–squared error (RMSE) between observed values and
-#' one–step–ahead projections from a hindcast run (e.g., a data frame from
+#' Calculate the root mean squared error (RMSE) between held-out observations
+#' and hindcast predictions (for example, a data frame from
 #' `hindcasts$obs_pred$catch` or `hindcasts$obs_pred$index`).
 #'
 #' @param data A long-format data frame with columns (e.g., from `obs_pred` in
@@ -291,8 +370,7 @@ compute_mohns_rho <- function(data) {
 #' - **pred**: numeric projected value for the given `year` × `age`.
 #' - **fold**: integer or numeric label for the hindcast peel
 #'   (typically the terminal year used in that run).
-#' - **is_proj**: logical; `TRUE` for projection rows (the one–step–ahead
-#'   predictions), `FALSE` otherwise.
+#' - **is_proj**: logical; `TRUE` for projection rows, `FALSE` otherwise.
 #'
 #' @param log Logical; if `TRUE` (default), compute RMSE on the log scale.
 #'   Zeros in `obs`/`pred` are converted to `NA` before logging.
@@ -362,6 +440,8 @@ compute_hindcast_rmse <- function(data, log = TRUE) {
 #' origin constant. Values below one indicate smaller absolute errors than
 #' persistence. This uses the evaluation-period convention of Carvalho et al.,
 #' rather than a training-period scaling denominator.
+#' The survey-total score in [fit_hindcast()] uses the calendar-lag benchmark
+#' from Kell et al. (2021) with its own set of observed index pairs.
 #' @param data Matched forecast rows containing `obs`, `pred` and `baseline`.
 #'   The baseline must use observations available at the forecast origin.
 #' @param log Use log-scale errors (default); observations and baselines must
@@ -373,7 +453,7 @@ compute_hindcast_rmse <- function(data, log = TRUE) {
 #'   For multiple horizons the baseline remains fixed at the origin. This is
 #'   an extension of the paper's one-year calculation. Log MASE uses the same
 #'   predictions as log RMSE, including the positive conditional median for
-#'   Delta, Tweedie, Gamma and generalized gamma fits.
+#'   delta, Tweedie, Gamma and generalized gamma fits.
 #' @references Carvalho et al. (2021). A cookbook for using model diagnostics in
 #'   integrated stock assessments. Fisheries Research 240, 105959.
 #'   \doi{10.1016/j.fishres.2021.105959}.

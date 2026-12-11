@@ -5,7 +5,7 @@
 \alias{print.tam_fit}
 \alias{summary.tam_fit}
 \alias{print.summary_tam_fit}
-\title{Print and summarize a TAM fit}
+\title{Print and summarize a tinyAM fit}
 \usage{
 \method{print}{tam_fit}(x, ...)
 
@@ -14,7 +14,7 @@
 \method{print}{summary_tam_fit}(x, ...)
 }
 \arguments{
-\item{x, object}{A fitted TAM object, or its summary for
+\item{x, object}{A fitted \code{tam_fit} object, or its summary for
 \code{print.summary_tam_fit()}.}
 
 \item{...}{Additional arguments passed to printing functions; unused by
@@ -29,7 +29,7 @@ taken from the tidy tables (95\% by default).
 }
 \description{
 Summarize parameter estimates, uncertainty, convergence information, and
-terminal population quantities from a fitted TAM model. Estimates and
+terminal population quantities from a fitted tinyAM model. Estimates and
 confidence limits are shown with their standard errors and the scale on
 which those standard errors are reported.
 }

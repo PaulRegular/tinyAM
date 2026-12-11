@@ -1,7 +1,7 @@
-#' Tidy a (named) matrix/array into long format
+#' Tidy a matrix or array into long format
 #'
 #' @description
-#' Converts a matrix or array `x` into a tidy data frame with one row per cell,
+#' Convert a matrix or array `x` into a data frame with one row per cell,
 #' one column per dimension (using the dimension names if available), and a
 #' value column.
 #'
@@ -12,8 +12,9 @@
 #'
 #' @details
 #' Internally uses [base::as.data.frame.table()] to reshape `x`. After reshaping,
-#' all **dimension columns** are passed through [utils::type.convert()] with
-#' `as.is = TRUE`, so numeric-like labels (e.g., `"1"`, `"2.5"`) become numeric.
+#' dimension columns other than `fleet` pass through [utils::type.convert()]
+#' with `as.is = TRUE`. Numeric-like labels (e.g., `"1"`, `"2.5"`) become
+#' numeric. Fleet labels remain character values.
 #'
 #' @return
 #' A data frame with `length(x)` rows, one column per dimension, and a value
@@ -63,10 +64,11 @@ tidy_array <- function(x, value_name = "x", require_dimnames = TRUE) {
 #' Tidy observed, predicted, and residual diagnostics
 #'
 #' @description
-#' Extracts observations, predictions, and observation SDs for `catch` and `index`
-#' from a fitted TAM object, and adds standardized residuals on the log scale.
+#' Collect catch and survey observations, predictions, dispersion scales and
+#' residuals from a fitted model. Residual calculations follow the selected
+#' [observation family][observation_families].
 #'
-#' @param fit A fitted TAM object as returned by [fit_tam()].
+#' @param fit A fitted `tam_fit` object returned by [fit_tam()].
 #' @param interval Confidence level for combined catchability intervals.
 #' @param add_osa_res Logical; calculate one-step-ahead residuals?
 #' @param method OSA algorithm; defaults to `"oneStepGaussianOffMode"`.
@@ -85,9 +87,10 @@ tidy_array <- function(x, value_name = "x", require_dimnames = TRUE) {
 #' mean including zeros. For delta families `sd` describes the positive
 #' component. The `sd_scale` column identifies a log SD, CV, Prentice scale or
 #' square-root Tweedie dispersion.
-#' Fits using these families also report the `family`, the scale of `pred` in
+#' The tables also report the `family`, the scale of `pred` in
 #' `pred_scale`, the arithmetic mean in `pred_mean`, the positive-component
-#' mean and median. Delta and Tweedie rows include zero and positive
+#' mean and median (`pred_positive_mean`, `pred_positive_median`). Delta and
+#' Tweedie rows include zero and positive
 #' probabilities (`p_zero`, `p_positive` and their logs). Delta rows identify
 #' `delta_type`. Generalized gamma rows include the signed `gengamma_Q`.
 #' Tweedie rows report `tweedie_power` and `tweedie_phi` and use response-scale
@@ -99,8 +102,10 @@ tidy_array <- function(x, value_name = "x", require_dimnames = TRUE) {
 #' use standardized residuals in the default plots. The `quantile_method` and
 #' `quantile_status` columns identify the calculation and any fallback. Both
 #' residual types use the marginal distribution of correlated observations.
-#' One-step-ahead residuals use a different predictive calculation and are
-#' available for all-lognormal fits. See [tinyAM-model] for the equations.
+#' Marginal residuals do not remove this correlation. One-step-ahead (OSA)
+#' residuals use a different predictive calculation. They are available for
+#' all-lognormal fits without measured latent covariates. See [tinyAM-model]
+#' for the equations and [residuals.tam_fit()] for residual methods.
 #' OSA calculation rebuilds a temporary objective at stored fitted parameters;
 #' it does not refit fixed parameters or modify the fitted objective.
 #' With `add_osa_res = TRUE`, it computes the requested method afresh and records
@@ -364,9 +369,9 @@ tidy_obs_pred <- function(fit, add_osa_res = FALSE, interval = .95,
 #' Tidy reported trends
 #'
 #' @description
-#' Converts year and age x year objects in `fit$rep` to long (tidy) data frames.
+#' Convert annual series and year-by-age arrays in `fit$rep` to data frames.
 #'
-#' @param fit A fitted TAM object as returned by [fit_tam()].
+#' @param fit A fitted `tam_fit` object returned by [fit_tam()].
 #'
 #' @return
 #' A named list of data frames (e.g., `N`, `N_total`, `S_total`, `F`, `F_bar`),
@@ -439,7 +444,7 @@ tidy_rep <- function(fit) {
 #' Transform and rescale estimate columns
 #'
 #' @description
-#' Applies a transformation (e.g., `exp`) and optional rescaling to the columns
+#' Apply a transformation (e.g., `exp`) and optional rescaling to the columns
 #' `est`, `lwr`, and `upr` of a data frame.
 #' SE columns and their scale labels are left unchanged; this helper does not
 #' calculate transformed standard errors.
@@ -472,18 +477,16 @@ trans_est <- function(data, transform = exp, scale = 1) {
 #' Population time series with confidence intervals
 #'
 #' @description
-#' Returns annual recruitment, abundance, biomass, spawning biomass, and
-#' average F and M, with confidence limits and clearly labelled SE scales.
+#' Collect population estimates with confidence limits and labelled
+#' standard-error (SE) scales. These include annual recruitment, abundance,
+#' biomass, spawning biomass, average F and M, and reported age-specific arrays.
 #' Estimates and limits are reported in the units of each population quantity.
 #'
 #' @details
-#' Assumptions:
-#'
-#' - All ADREPORTED series used here have length equal to `length(fit$dat$years)`.
-#' - Estimates are on the log scale and are transformed with `exp` via [trans_est()].
-#' - List element names are cleaned by removing a leading `"log_"` prefix.
-#'
-#' The interval is constructed as `est ± z * se` with
+#' Estimates and SEs come from RTMB's reported log-scale quantities.
+#' Annual series have one entry per modeled year. Arrays also retain age or
+#' fleet indices. A leading `"log_"` is removed from table names.
+#' Construct the interval on the log scale as `est ± z * se` with
 #' `z = qnorm(1 - (1 - interval) / 2)`.
 #' Estimates and confidence limits are then exponentiated. The `se` column is
 #' the standard error on the log scale, labelled by `se_scale = "log"`.
@@ -491,14 +494,18 @@ trans_est <- function(data, transform = exp, scale = 1) {
 #' for example, `0.10` is approximately 10% relative uncertainty. This
 #' approximation becomes less accurate for large SEs; use the confidence limits
 #' to describe uncertainty on the reported scale.
+#' Without an uncertainty calculation, return available annual point estimates
+#' with missing SEs and confidence limits. Structurally zero F has zero limits
+#' and a reported-scale SE.
 #'
-#' @param fit A fitted TAM object as returned by [fit_tam()].
+#' @param fit A fitted `tam_fit` object returned by [fit_tam()].
 #' @param interval Confidence level in `(0, 1)`; default `0.95`.
 #'
 #' @return
-#' A named list of data frames (one per series), each with columns:
+#' A named list of data frames, one per reported quantity, with columns:
 #'
 #' - `year`, `est`, `lwr`, `upr`, `se`, `se_scale`, `is_proj`.
+#' - `age`, `age_block` or `fleet` for arrays, and `unit` where available.
 #'
 #' @example inst/examples/example_fit_default.R
 #' @examples
@@ -589,14 +596,14 @@ tidy_sdrep <- function(fit, interval = 0.95) {
 #' Collect population trends and age-specific estimates
 #'
 #' @description
-#' Combines population time series with uncertainty from [tidy_sdrep()] and
+#' Combine population time series with uncertainty from [tidy_sdrep()] and
 #' age-specific estimates and other reported quantities from [tidy_rep()]
-#' into a single named list for downstream plotting and summaries.
+#' into one named list for plotting and summaries.
 #' SSB includes a timing label and the common spawning fraction for each year.
 #' Its fraction is `NA` when ages have different spawning times; the full
-#' timing table remains in the fitted data and dashboard settings.
+#' age-specific timing remains in the fitted data.
 #'
-#' @param fit A fitted TAM object as returned by [fit_tam()].
+#' @param fit A fitted `tam_fit` object returned by [fit_tam()].
 #' @param interval Confidence level for intervals passed to [tidy_sdrep()]; default `0.95`.
 #'
 #' @return
@@ -633,21 +640,22 @@ tidy_pop <- function(fit, interval = 0.95) {
 }
 
 
-#' Tidy parameter estimates (fixed & random) with CIs and back-transforms
+#' Tidy fixed and random parameter estimates with confidence intervals
 #'
 #' @description
-#' Summarizes fitted parameters with estimates, confidence limits, and clearly
+#' Collect fitted parameters with estimates, confidence limits, and clearly
 #' labelled SE scales. Use this to inspect process variability, catchability
 #' effects, and latent population states. Actual catchability for each survey
 #' observation is available from [tidy_obs_pred()].
 #'
 #' @details
-#' Combines estimates (`Estimate`) and standard errors (`Std. Error`) from
-#' `fit$sdrep`. Parameters whose names begin with `log_` or `logit_` are
-#' back-transformed to the natural scale:
+#' Combine estimates (`Estimate`) and standard errors (`Std. Error`) from
+#' `fit$sdrep`. Without this uncertainty calculation, retain parameter estimates
+#' with missing SEs and limits. Parameter names identify their transformations:
 #'
 #' - `log_`  → `exp()` (and the `log_` prefix is dropped, e.g. `log_sd_r` → `sd_r`)
 #' - `logit_` → `plogis()` (and the `logit_` prefix is dropped, e.g. `logit_phi_f` → `phi_f`)
+#' - `atanh_` → `tanh()` for signed correlations (and the prefix is dropped).
 #'
 #' An exception is `logit_q`: formula coefficients, confidence limits and SEs
 #' remain on the fitted logit scale (`se_scale = "logit"`). A slope or contrast
@@ -655,8 +663,9 @@ tidy_pop <- function(fit, interval = 0.95) {
 #' Actual observation-specific q is reported by [tidy_obs_pred()].
 #'
 #' Estimates and confidence limits are shown on the reported scale. SEs remain
-#' on the fitted scale, identified by `se_scale`: `"log"`, `"logit"`, or
-#' `"reported"` (the same scale as the displayed estimate). A small log-scale
+#' on the fitted scale, identified by `se_scale`: `"log"`, `"logit"`, `"atanh"`,
+#' `"log SD coefficient"`, or `"reported"` (the displayed estimate's scale).
+#' A small log-scale
 #' SE approximates a CV: `0.10` is approximately 10% relative uncertainty.
 #' This interpretation does not apply to logit or reported-scale SEs, and is
 #' unreliable for large log-scale SEs. Confidence limits are the preferred
@@ -709,11 +718,10 @@ tidy_pop <- function(fit, interval = 0.95) {
 #'   initialization, derived `n0` estimates use joint RTMB uncertainty.
 #' - For matrices (e.g., `log_f`, `log_n`), `year` and/or `age` columns are added
 #'   from their dimensions; shared F/M states use `age_block` rather than
-#'   duplicating the parameter at each biological age.
-#'   via [tidy_array()].
+#'   duplicating the parameter at each biological age. See [tidy_array()].
 #'
-#' @param fit A fitted TAM object (from [fit_tam()]) containing an `sdrep`
-#'   (an [RTMB::sdreport()] object) and `obj$env$.random` (names of random effects).
+#' @param fit A fitted model from [fit_tam()], with optional uncertainty from
+#'   [RTMB::sdreport()].
 #' @param interval Confidence level for Wald intervals; default `0.95`.
 #'
 #' @return
@@ -1133,24 +1141,25 @@ stack_nested <- function(x, label = "model",
 }
 
 
-#' Stack TAM outputs across models (retro folds, scenarios, etc.)
+#' Stack model outputs across models and retrospective folds
 #'
 #' @description
-#' Builds tidy, stacked tables from one or more fitted TAM models. For each model it collects:
+#' Collect and stack tables from one or more fitted models. For each model,
+#' collect:
 #'
-#' - observation diagnostics from the model's `$obs_pred` component (falling back to [tidy_obs_pred()] when absent),
-#' - annual measurements and latent trajectories from [tidy_covariates()] when present,
-#' - population summaries from `$pop` (falling back to [tidy_pop()] when absent), and
-#' - parameter summaries from `$fixed_par`/`$random_par` (falling back to [tidy_par()] when absent),
+#' - observation diagnostics from `$obs_pred`, or [tidy_obs_pred()] when absent;
+#' - annual measurements and latent trajectories from [tidy_covariates()];
+#' - population summaries from `$pop`, or [tidy_pop()] when absent;
+#' - parameter summaries from `$fixed_par`/`$random_par`, or [tidy_par()] when absent.
 #'
-#' then stacks **per component** across models (e.g., all `"catch"` tables together; all `"N"`
-#' tables together; all fixed parameters together; each random-effect block together).
+#' Stack matching components across models: catch tables together, abundance
+#' tables together, fixed parameters together, and each random-effect block together.
 #'
 #' @details
 #' **Inputs:** Pass models through `...` or via `model_list =`.
-#' Precomputed assessment reference objects of class `tam_ref` are also accepted. Their
-#' existing tables and uncertainty are retained without constructing a tinyAM
-#' optimizer. A `tam_ref` may contain a named `comparison_scales` vector;
+#' Assessment references of class `tam_ref` are also accepted. Retain their
+#' existing tables and uncertainty without fitting a model.
+#' A `tam_ref` may contain a named `comparison_scales` vector;
 #' those factors are applied to the matching tinyAM population estimates and
 #' uncertainty so the combined tables use the reference's units.
 #'
@@ -1161,24 +1170,24 @@ stack_nested <- function(x, label = "model",
 #' Names (from `...` or `model_list`) are passed through [utils::type.convert()] with `as.is = TRUE`,
 #' so numeric-like labels (e.g. `"2010"`, `"2011"`) become numeric.
 #'
-#' Components present in any model are stacked; columns missing from particular models are filled with
-#' `NA` values so diagnostics like one-step-ahead residuals survive stacking. Parameter summaries are
-#' stacked separately for **fixed** and **random** effects: fixed effects in a single data frame; random
-#' effects as a named list of data frames (one per random-effect block, e.g. `"log_f"`, `"log_r"`,
-#' …).
+#' Stack components present in any model. Fill absent columns with `NA`, so
+#' retained diagnostics such as OSA residuals are preserved. Keep fixed parameters
+#' in one data frame and random parameters in one table per block (e.g., `"log_f"`
+#' or `"log_r"`).
 #'
-#' @param ... One or more fitted TAM objects (as returned by [fit_tam()]). Supply these or `model_list`, not both.
-#' @param model_list A **named list** of fitted TAM objects. Required to be named; the names are used as label values.
+#' @param ... One or more fitted `tam_fit` objects returned by [fit_tam()].
+#'   Supply these or `model_list`, not both.
+#' @param model_list A named list of fitted models. The names label the models.
 #' @param interval Confidence level passed to [tidy_pop()] and [tidy_par()] for interval construction. Default `0.95`.
 #' @param label Character scalar giving the label column name to add when stacking across multiple/named models. Default `"model"`.
 #' @param process_residuals Calculate joint-sample process diagnostics? Use
-#'   `FALSE` for lightweight consumers that need only existing fitted summaries.
+#'   `FALSE` when only the existing fitted summaries are needed.
 #' @param residual_seed Optional seed for quantile residuals, as
 #'   in [tidy_obs_pred()]. With `NULL`, retain the seed of each fitted model.
 #' @param quantile_method Method passed to [tidy_obs_pred()]. With `NULL`, retain
 #'   any explicitly stored quantile calculation and otherwise choose by model.
 #' @param process_seed Non-negative integer seed for a reproducible local
-#'   Gaussian joint sample. Default `123456L`; the caller's RNG state is restored.
+#'   Gaussian joint sample. Default `123456L`; preserve the caller's random-number state.
 #' @inheritParams stack_nested
 #'
 #' @return
@@ -1205,11 +1214,12 @@ stack_nested <- function(x, label = "model",
 #'   see [tidy_recruitment()];
 #' - **fixed_par** — a single stacked data frame of fixed-effect parameters with columns like `par`, `est`, `se`, `lwr`, `upr`, plus indices (e.g., `coef`, `year`, `age`) and the label column when applicable;
 #' - **random_par** — a named list of stacked data frames, one per random-effect block, each with the same schema as `fixed_par` plus block-appropriate indices.
-#' - **formula_effects** — signed Gaussian q, F/M mean and log observation-SD effect levels, RW increments and
-#'   numeric-by contributions, grouped by term. Intervals use their joint fitted
+#' - **formula_effects** — signed Gaussian q and F/M mean effects, log observation-
+#'   dispersion effects, RW increments and numeric-by contributions, grouped by
+#'   term. Intervals use their joint fitted
 #'   uncertainty; the zero RW anchor is explicitly marked as fixed.
 #'   `smooths` contains complete centered smooth functions, including their
-#'   unpenalized directions, with joint uncertainty on the log F/q-link scale.
+#'   unpenalized directions, with joint uncertainty on the fitted predictor scale.
 #'   Log-q and logit-q functions are kept in separate entries. Basis coefficient
 #'   tables identify basis indices, which are not biological ages or years.
 #'
@@ -1237,12 +1247,14 @@ stack_nested <- function(x, label = "model",
 #' @importFrom utils type.convert
 #' @seealso [tidy_obs_pred()], [tidy_pop()], [tidy_par()], [fit_tam()], [fit_retro()]
 #' @section Process diagnostics:
-#' Innovations are whitened using the fitted IID, RW, age-correlated RW or
-#' separable AR1 distribution, including stationary boundaries and age-specific
-#' SDs. All predictions are recomputed through the fitted population code.
+#' A process innovation is a state change after removing the part predicted by
+#' its process model. Standardize these innovations and remove their modeled
+#' correlation using the fitted IID, RW, age-correlated RW or separable AR1
+#' distribution. Include stationary boundaries and age-specific SDs.
+#' Recompute predictions through the fitted population code.
 #' One Gaussian parameter perturbation from the stored joint precision is
-#' propagated through the automatic-differentiation Jacobian of those
-#' innovations. This SAM-style local Gaussian approximation retains covariance
+#' propagated through derivatives of those innovations calculated by automatic
+#' differentiation. This SAM-style local Gaussian approximation retains covariance
 #' across components without constructing a dense residual covariance matrix.
 #' Results for a model do not depend on which other models are supplied or their
 #' order. See [plot_process_deviations()] and [plot_process_residuals()] for
@@ -1527,8 +1539,9 @@ tidy_covariates <- function(fit, interval = .95) {
 #' Tidy recruitment relationships and residuals
 #'
 #' @description
-#' Collect recruitment predictions, process residuals, and (when specified)
-#' parent SSB/recruitment pairs and the fitted stock-recruit curve. Early fixed
+#' Collect recruitment predictions and process residuals. For stock-recruit
+#' models, also collect the fitted curve and each recruitment estimate paired
+#' with the spawning biomass that produced it. Early fixed
 #' boundary recruitment states are excluded from process diagnostics.
 #'
 #' @param fit A fitted `tam_fit` object.
@@ -1548,7 +1561,8 @@ tidy_covariates <- function(fit, interval = .95) {
 #' Annual means and predictions include the fitted smooth for that year.
 #' `reference` identifies the settings used for the curve. Curve intervals use the
 #' exact curve derivatives and RTMB's fixed-parameter covariance (the delta
-#' method); pair/prediction/residual uncertainty comes from ADREPORT. Missing
+#' method). Pair, prediction and residual uncertainty comes from RTMB's reported
+#' derived quantities. Missing
 #' uncertainty remains `NA`. Curve intervals do not include new process noise.
 #' Recruitment predictions and curves carry abundance `unit` labels when
 #' supplied. Pair/curve `parent_unit` identifies the SSB scale separately.

@@ -3,8 +3,9 @@
 #' @param data A table returned by [tidy_covariates()] or the `covariates`
 #'   element of [tidy_tam()].
 #' @param covariate Name of the annual series to show.
-#' @param view Plot the estimated trajectory and measurements, standardized
-#'   measurement residuals, or standardized process innovations.
+#' @param view Choose `"trajectory"` for estimated states and measurements,
+#'   `"residuals"` for standardized measurement residuals, or `"innovations"`
+#'   for standardized process innovations.
 #' @param ylab Optional y-axis label, such as a covariate name and its units.
 #' @param add_whiskers Show measurement uncertainty around observed points in
 #'   the trajectory view? Set to `FALSE` to show just the observed points

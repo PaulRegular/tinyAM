@@ -1,17 +1,21 @@
 #' Check numerical convergence and model diagnostics
 #'
 #' @description
-#' Reviews one or more fitted models' optimization, uncertainty, formula designs and
+#' Review one or more fitted models' optimization, uncertainty, formula designs and
 #' residual patterns. Numerical convergence, known structural problems and
 #' advisory findings are reported separately. A converged model can still have
 #' weakly estimated parameters or unsuitable biological assumptions.
 #'
 #' @details
+#' ### Numerical convergence
+#'
 #' Numerical checks require optimizer success, finite estimates and predictions,
 #' a sufficiently small gradient, and successful uncertainty calculation with a
 #' positive-definite Hessian. At an active parameter bound, the gradient is
 #' adjusted for the direction in which the parameter is allowed to move. Both
 #' raw and adjusted gradients are retained.
+#'
+#' ### Structure and advisory findings
 #'
 #' Structural checks look for redundant formula coefficients. Passing these
 #' checks does not prove that abundance, mortality and catchability are
@@ -23,8 +27,8 @@
 #' not independent tests of the assumed observation distribution.
 #'
 #' By default the function uses information already available in the fit and
-#' does not refit the model. `detailed = TRUE` also examines the fixed-parameter
-#' covariance eigenvalues and weakly supported parameter combinations. Profiles,
+#' does not refit the model. `detailed = TRUE` also examines covariance
+#' eigenvalues to identify weakly estimated combinations of fixed parameters. Profiles,
 #' one-step residuals, simulations and retrospectives are separate investigations.
 #' Mortality-mean advisories highlight jointly estimated M mean/residual
 #' variation and F/M mean variation. Formula-effect advisories flag 95% AR1

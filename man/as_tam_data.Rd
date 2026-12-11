@@ -50,22 +50,24 @@ the index-at-age likelihood, which differs from fitting a total index and its
 composition as separate likelihood components.
 
 For a catch-only model, keep \code{index} as a zero-row table with its required
-columns. Catchability and survey observation-SD settings then contribute no
-parameters. Model identification still depends on the remaining assumptions.
+columns. Catchability and survey observation-dispersion settings then add no
+parameters. Separating the remaining effects still requires suitable assumptions.
 An optional \code{pop_covariates} table supplies columns used by N and M
 formulas, including recruitment covariates and supplied M assumptions.
 It has one row per input year and age, with \code{year} and \code{age} keys and no
 required \code{obs} column. Values may be missing where a formula does not use
 them. Recruitment covariates are read at the youngest modeled age.
 
-Population formulas use these columns and intrinsic \code{year} and \code{age}, never
-search other tables. Process-SD designs must remain constant across years
-and within shared M age blocks. For a model plus group, the supplied row at
+Population formulas use these columns and \code{year} and \code{age} from the model
+grid. They do not search other tables. Process-SD designs must remain
+constant across years and within shared M age blocks. For a model plus group, the supplied row at
 its terminal age is used; covariates are not averaged or summed. Projections
-carry terminal covariates forward by age. Modeled SSB is calculated internally.
+carry ordinary supplied covariates forward by age. Registered measured
+covariates follow their fitted processes; see \code{\link[=prepare_tam]{prepare_tam()}}.
+The model calculates SSB internally.
 
-Catch/index observation-SD covariates and survey catchability covariates stay
-in their respective observation tables. Weight, maturity and spawning timing
+Observation-dispersion covariates stay in the catch or index table.
+Survey catchability covariates stay in the index table. Weight, maturity and spawning timing
 stay in the biological tables. Validation does not add the class, and inputs
 are checked again during preparation after any edits.
 F mean, process-SD and correlation-group covariates belong in \code{catch},

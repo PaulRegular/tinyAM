@@ -29,7 +29,7 @@ For a year by age matrix \code{x}, increments
 \code{x[y, a] - x[y - 1, a]} are independent Normal variables with mean zero
 and standard deviation \code{sd}. The first row has no increment density.
 \code{\link[=rprocess_rw]{rprocess_rw()}} keeps that starting row and simulates subsequent rows
-conditionally. In TAM these helpers act on process deviations from the
+conditionally. In tinyAM these helpers act on process deviations from the
 existing mean surfaces (F/M) or cohort predictions (N).
 }
 \examples{

@@ -5,35 +5,41 @@ output: rmarkdown::html_document
 
 ```{r setup, include=FALSE}
 library(tinyAM)
+case_file <- "analysis/case_study/001_models.R"
 guide_root <- Sys.getenv("TINYAM_GUIDE_ROOT")
-source_files <- if (nzchar(guide_root)) {
-  c(list.files(file.path(guide_root, "R"), "[.]R$", full.names = TRUE),
-    file.path(guide_root, "NAMESPACE"))
-} else {
-  c(list.files(system.file("R", package = "tinyAM"),
-    pattern = "[.](R|rdb|rdx)$", full.names = TRUE),
-    system.file("NAMESPACE", package = "tinyAM"))
+if (!nzchar(guide_root)) {
+  paths <- c(".", "..", "../..")
+  guide_root <- paths[file.exists(file.path(paths, case_file))][1L]
 }
-knitr::opts_chunk$set(collapse = TRUE, comment = "#>", warning = TRUE,
-  cache.extra = list(package = as.character(packageVersion("tinyAM")),
-    R = as.character(getRversion()), RTMB = as.character(packageVersion("RTMB")),
-    mgcv = as.character(packageVersion("mgcv")),
-    sources = unname(tools::md5sum(source_files)),
-    inputs = cod_obs))
+if (is.na(guide_root) || !file.exists(file.path(guide_root, case_file))) {
+  cli::cli_abort("Set TINYAM_GUIDE_ROOT to the tinyAM checkout to build this guide.")
+}
+source(file.path(guide_root, case_file), local = TRUE)
+labels <- c("scaa-model", "sam-model", "ncam-model", "fit-hindcast")
+calls <- lapply(labels, function(label) case_study_code(guide_root, label))
+knitr::knit_code$set(stats::setNames(calls, labels))
+case <- run_case_study(guide_root, dashboard = FALSE)
+scaa <- case$models$scaa
+sam <- case$models$sam
+ncam <- case$models$ncam
+hind <- case$hindcast
+n_folds <- with(hind$fold_diagnostics, sum(model == "scaa" & !is_reference))
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-An age-structured assessment combines catch, survey indices and biology to
-estimate abundance, recruitment and mortality. Different assumptions can explain
-the same observations differently. This guide uses the Northern cod example to
-compare three assessment structures, then inspect their diagnostics and
-forecasting skill.
+An age-structured assessment uses catch, survey indices, and biological data
+to estimate abundance, recruitment, and mortality. This guide fits three
+structures to the same Northern cod data. It shows how to check the fits,
+compare estimates, and evaluate predictions.
 
-The models match the [cheatsheet](../cheatsheet/tinyAM_cheatsheet.pdf). They are
-SCAA-, SAM- and NCAM-*like* examples, rather than reproductions of complete
-official assessments or recommended settings for another stock. For fleet catches
-and multiple surveys, continue with [the simulated example](multiple-fisheries-surveys.html).
+These examples resemble statistical catch-at-age (SCAA), state-space
+assessment model (SAM), and bespoke Northern cod assessment model (NCAM)
+structures. The guide, [cheatsheet](../cheatsheet/tinyAM_cheatsheet.pdf), and
+[dashboard](../cheatsheet/index.html) use the same case
+study fits. Run the model calls in order to reproduce the example. For several
+fleets or surveys, see the [simulated example](multiple-fisheries-surveys.html).
 
-## Start with tidy inputs
+## Prepare the data
 
 ```{r inputs}
 dat <- cod_obs
@@ -41,116 +47,87 @@ print(dat, n = 2)
 check_tam_data(dat)
 ```
 
-Arrange your own data in the same four required tables. Catch and index contain
-observations; weight and maturity contain biological inputs. Each index row
-identifies its survey and sampling time as a fraction of the year. Optional
-population covariates explain recruitment, cohort survival or natural mortality.
-Catch-table covariates explain fishing mortality, while index-table covariates
-explain catchability and index precision.
+Supply catch numbers at age, survey indices at age, weights, and maturity.
+Identify the survey and the fraction of the year elapsed at sampling in each
+index row. Put optional predictors of recruitment, cohort survival, or natural
+mortality in `pop_covariates`. Add fishing mortality predictors to `catch` and
+catchability or index dispersion predictors to `index`.
 
-The example catches and indices use thousand fish, and weights use kg, giving
-biomass in tonnes. Unit columns describe supplied values; they do not convert
-them. Keep unavailable observations as `NA`. Genuine catch/index zeros remain in
-the inputs but are excluded from the current lognormal likelihood. Biological
-inputs must be complete. Read [input requirements](../reference/check_tam_data.html)
-before fitting, and [the data help](../reference/cod_obs.html) for provenance.
+Catch and index values are in thousands of fish. Weights are in kilograms.
+Together, these units give biomass in tonnes. The `unit` column labels the
+values you supply. Use `NA` for missing observations. Keep recorded zeros in the
+input tables. The lognormal likelihood uses positive observations. Supply
+complete biological inputs. [Input requirements](../reference/check_tam_data.html) ·
+[Data and sources](../reference/cod_obs.html)
 
-## Specify three structures
+## Fit three model structures
 
-First fit a statistical catch-at-age model
-([Fournier and Archibald 1982](https://doi.org/10.1139/f82-157)). Annual recruitment is estimated as
-fixed effects, cohort survival follows the mortality calculation exactly, and F
-is separable into annual and age effects. Natural mortality is supplied as 0.3
-per year.
+### SCAA-style fit
 
-```{r scaa, cache=TRUE, results='hide'}
-scaa <- fit_tam(
-  dat, years = 1983:2025, ages = 2:14,
-  N_settings = list(process = "off", init = "exp"),
-  R_settings = list(process = "off", mu_form = ~ factor(year)),
-  F_settings = list(process = "off",
-    mu_form = ~ factor(year) + factor(age), mean_ages = 5:14),
-  M_settings = list(process = "off",
-    mu_supplied = ~ I(0.3), mean_ages = 5:14),
-  catch_settings = list(sd_form = ~ 1),
-  index_settings = list(sd_form = ~ 1, q_form = ~ mono(q_block))
-)
+Fit a statistical catch-at-age model. The model estimates recruitment separately
+each year and calculates cohort survival from mortality. Fishing mortality has
+year and age effects. The model uses a supplied rate of natural mortality.
+([Fournier and Archibald 1982](https://doi.org/10.1139/f82-157))
+
+```{r scaa-model, eval=FALSE}
 ```
 
-Age 14 is the modeled plus group: it includes older fish retained by the model's
-biological calculations. `mean_ages` defines the ages used to report average
-mortality. The catchability formula allows non-decreasing steps among `q_block`
-groups under the default log link.
+Age `r max(scaa$dat$ages)` is the plus group. It includes fish of that age and older. The reporting
+ages for average fishing and natural mortality default to all modelled ages.
+Use `mean_ages` to choose a different set. `mono(q_block)` lets survey
+catchability rise or stay level across successive age groups.
 
-Now allow cohort-survival deviations, random-walk recruitment and correlated
-annual F increments ([Nielsen and Berg 2014](https://doi.org/10.1016/j.fishres.2014.01.014)).
-This SAM-like model explains additional variation through population processes
-while retaining the same observations and fixed M.
+### SAM-style fit
 
-```{r sam, cache=TRUE, dependson="scaa", results='hide'}
-sam <- update(scaa,
-  N_settings = list(process = "iid"),
-  R_settings = list(process = "rw", mu_form = NULL),
-  F_settings = list(process = "cor_rw", mu_form = NULL)
-)
+Use `update()` to add independent deviations in cohort survival. Recruitment
+follows a random walk and annual changes in fishing mortality are correlated
+across ages. The model integrates over initial abundance and recruitment states.
+Natural mortality stays fixed.
+([Nielsen and Berg 2014](https://doi.org/10.1016/j.fishres.2014.01.014))
+
+```{r sam-model, eval=FALSE}
 ```
 
-The NCAM-like alternative keeps exact cohort survival but allows temporally
-correlated F and M, following the Northern cod assessment model
-([Cadigan 2016](https://doi.org/10.1139/cjfas-2015-0047)). Ages within each
-M block share actual M.
+### NCAM-inspired fit
 
-```{r ncam, cache=TRUE, dependson="scaa", results='hide'}
-ncam <- update(scaa,
-  R_settings = list(process = "rw", mu_form = NULL),
-  F_settings = list(process = "ar1", mu_form = ~ 1),
-  M_settings = list(process = "ar1", age_breaks = c(2, 5, 8, 14))
-)
+Keep deterministic cohort survival and use a random walk for recruitment.
+Use AR1 processes for fishing and natural mortality so their deviations can
+persist from year to year. Fish in the same age block share natural mortality.
+([Cadigan 2016](https://doi.org/10.1139/cjfas-2015-0047))
+
+```{r ncam-model, eval=FALSE}
 ```
 
-Partial updates retain omitted settings. These examples differ in several
-deliberate assumptions; a focused investigation would also compare intermediate
-models that change one assumption at a time. The [population equations](../reference/tinyAM-model.html)
-describe process and initial-state conventions.
+`update()` keeps settings you omit. These examples change several assumptions
+to illustrate the range of structures. To test a specific assumption, change
+one setting at a time. [Model equations](../reference/tinyAM-model.html)
 
-## Inspect diagnostics before trends
+## Check the fits
 
 ```{r checks}
 check_tam(scaa, sam, ncam)
 plot_model(scaa, sam, ncam)
 ```
 
-Choose a model above the diagram, then expand **Formulas and settings** to
-inspect its formulas, age blocks and initial conditions. The diagram shows
-the model as specified, even when the fit fails convergence checks.
-
-`check_tam()` reports numerical checks separately from statistical advisories.
-Convergence does not establish that the observations distinguish F, M and cohort
-variation. Warnings and failed numerical checks are reasons to investigate, not
-an invitation to rank the models immediately.
+Choose a model above the diagram. Open **Formulas and settings** to see its
+formulas, age blocks, and initial conditions. Review the numerical checks
+before interpreting estimates. A converged model can still have parameters
+that the data estimate poorly.
 
 ```{r dashboard, eval=FALSE}
 vis_tam(scaa, sam, ncam, open_file = FALSE)
 ```
 
-Explore the [example dashboard](https://paulregular.github.io/tinyAM/cheatsheet/)
-to inspect these three models without fitting them first.
+Open **Fisheries** and **Surveys** in the
+[case-study dashboard](../cheatsheet/index.html). Compare
+the observations with predictions and look for patterns in residuals across
+ages and years. The SCAA-style fit starts with standardized residuals. State-space
+fits start with quantile residuals based on one draw of the population states.
+Choose other available residuals from the selector.
 
-When supplied, **Background** is the first page, followed by **Model structure**
-and its **Function calls** tab. Without Background, Model structure opens first.
-Start your diagnostic review in **Fisheries → Aggregate fishery** and **Surveys**:
-inspect observed/predicted trajectories and residual patterns across age and
-year. For state-space models, the plots start with quantile residuals evaluated
-at one sampled set of states. The lognormal SCAA example starts with
-standardized residuals. Retained OSA residuals are available in the selector.
-
-Next inspect **Parameters** and **Tables → Diagnostics** for uncertainty and
-process behavior. Then use **Trends** to compare abundance and mortality. The
-pattern tabs show age–year structure; they can reveal differences hidden by
-annual totals. Standardized residuals condition on fitted states and are affected
-by shrinkage.
-
-Public plotting functions reproduce these views outside the dashboard:
+Use **Tables → Diagnostics** and **Parameters** to inspect numerical checks
+and uncertainty. Use **Trends** to compare population estimates. The code below
+plots spawning stock biomass (SSB) from the three fits.
 
 ```{r ssb}
 ssb <- get_ssb(SCAA = scaa, SAM = sam, NCAM = ncam)
@@ -158,73 +135,107 @@ plot_trend(ssb, color = ~model, colors = tam_pal(3),
            ylab = "SSB (tonnes)")
 ```
 
-## Check historical stability and prediction
+## Check historical stability and forecast skill
 
-First examine historical stability by refitting the NCAM-like model after
-successively withholding five terminal years. This example runs sequentially;
-the evaluation functions respect the caller's future plan.
+A retrospective analysis removes recent observations and refits the model.
+Check whether estimates for earlier years shift as you remove data. Use
+`fit_retro()` to run this check.
 
-```{r retrospective, cache=TRUE, dependson="ncam", results='hide'}
-future::plan(future::sequential)
+```{r retrospective, eval=FALSE}
 retro <- fit_retro(ncam, folds = 5)
 ```
 
+Mohn's rho summarizes shifts in historical estimates across refits.
+Values near zero indicate small average shifts
+([Mohn 1999](https://doi.org/10.1006/jmsc.1999.0481)).
+
+A hindcast also predicts the observations left out of a refit. The case study
+runs `r n_folds` one-year hindcasts for each model. By default, the prediction uses the
+observed catch biomass for the held-out year. tinyAM calculates that biomass
+from catch numbers at age and catch weights. It scales the last fitted
+fishing mortality pattern to meet the catch target.
+
+```{r fit-hindcast, eval=FALSE}
+```
+
+```{r hindcast-summary}
+hind
+```
+
+The summary compares survey totals on peels that pass numerical checks for
+every model. It sums observations and predicted arithmetic means across the
+same ages. Sampled zeros enter the observed total. A missing age makes the
+total incomplete.
+
+Mean absolute error (MAE) averages the absolute forecast errors in the
+original survey units. Mean absolute scaled error (MASE) divides MAE by
+the mean absolute change between observed totals one year apart
+([Kell et al. 2021](https://doi.org/10.1093/icesjms/fsab104)). This benchmark
+starts one year before the first requested forecast year. Both survey totals
+must be present for a benchmark pair. A MASE below one means the forecast
+errors averaged less than the benchmark's errors. The summary reports the
+number of matched forecasts and the number of benchmark pairs.
+Review `hind$fold_diagnostics` for failed fits and `hind$scores` for age-specific
+scores.
+
+```{r hindcast-error-context, include=FALSE}
+rv_log_rmse <- vapply(list(sam = sam, ncam = ncam), function(fit) {
+  index <- subset(fit$obs_pred$index, !is_proj &
+    is.finite(obs) & obs > 0 & is.finite(pred) & pred > 0)
+  sqrt(mean((log(index$obs) - log(index$pred))^2))
+}, numeric(1))
+common_totals <- tinyAM:::.retro_summary(hind)$pairs
+keys <- c("model", "fold", "year", "survey", "horizon")
+age_pairs <- merge(hind$forecast_pairs$index, common_totals[keys], by = keys)
+age_pairs$error <- abs(age_pairs$obs - tinyAM:::.forecast_index_mean(age_pairs))
+yearly_age_error <- stats::aggregate(error ~ model + year, age_pairs, sum)
+age_error <- tapply(yearly_age_error$error, yearly_age_error$model, mean)
+```
+
+The SAM-style fit has larger log residuals against the survey observations
+in the full fit. The root mean squared log residual is
+`r round(rv_log_rmse[["sam"]], 2)` for SAM and
+`r round(rv_log_rmse[["ncam"]], 2)` for the NCAM-inspired fit. On the matched
+forecast years, the yearly sum of absolute errors at individual ages
+averages `r round(age_error[["sam"]] / 1000)` million fish for SAM and
+`r round(age_error[["ncam"]] / 1000)` million for the NCAM-inspired fit.
+
+SAM gives a closer forecast of the survey total in this example.
+Its overestimates at some ages offset underestimates at other ages when
+the predictions are summed. SAM also estimates a larger survey log-SD.
+When a lognormal prediction is converted from a median to an arithmetic
+mean, a larger log-SD raises the mean more. This raises SAM's initially
+low totals and helps explain its smaller survey-total errors.
+
+Catch composition scores compare observed and predicted proportions at age.
+Those scores test whether predicted cohort sizes and the fishing pattern give
+the observed age mix. The survey scores test the forecast against held-out
+indices. See the [hindcast help](../reference/fit_retro.html) for the scores
+and alternate controls, including `proj_settings = list(F_mult = 1)` to keep
+the last fitted fishing mortality pattern.
+
+### Plot historical estimates from the hindcasts
+
+Use the historical part of the NCAM-inspired hindcast fits to see how recent
+refits shift SSB estimates. The lines show the full-data fit and the successful
+fits among the five most recent peels. Each label is the last year used to fit
+the model.
+
 ```{r retrospective-ssb}
-retro
-retro_fits <- Filter(function(fit) isTRUE(fit$is_converged), retro$fits$ncam)
-ssb_retro <- get_ssb(model_list = retro_fits)
-ssb_retro$fold <- as.integer(ssb_retro$model)
-ssb_retro$terminal_year <- factor(ssb_retro$fold,
-  levels = sort(unique(ssb_retro$fold), decreasing = TRUE))
+recent <- tail(hind$fits$ncam, 6)
+retained <- Filter(function(fit) isTRUE(fit$is_converged), recent)
+ssb_retro <- get_ssb(model_list = retained)
+ssb_retro <- ssb_retro[!ssb_retro$is_proj, ]
+ssb_retro$terminal_year <- factor(ssb_retro$model,
+  levels = rev(names(retained)))
 plot_trend(ssb_retro, color = ~terminal_year,
   colors = tam_pal(nlevels(ssb_retro$terminal_year)), add_intervals = FALSE,
   ylab = "SSB (tonnes)")
 ```
 
-The lines show the reference and successful peels, labeled by terminal year.
-Check `retro$fold_diagnostics` for unsuccessful attempts. This is a view of
-retrospective stability, not a measure of SSB forecast accuracy.
-This run retained `r with(retro$fold_diagnostics, sum(!is_reference & is_converged))`
-of `r sum(!retro$fold_diagnostics$is_reference)` peels. `scored_folds` is zero
-for historical retrospectives because only hindcasts produce forecast scores.
-
-Hindcasts additionally predict excluded observations. The following ten-fold
-example is supplied for you to run; it is not executed when building this guide.
-
-```{r hindcast, eval=FALSE}
-hind <- fit_hindcast(scaa, sam, ncam, folds = 10)
-hind
-hind$fold_diagnostics
-vis_tam(hind, model = "scaa", open_file = FALSE)
-```
-
-The printed summary includes Mohn's rho, survey log-RMSE, MASE and scored/failed
-attempt counts. Rho describes retrospective change; values near zero indicate
-greater historical stability ([Mohn 1999](https://doi.org/10.1006/jmsc.1999.0481)).
-Lower log-RMSE indicates smaller log-scale forecast
-errors. MASE below one beats keeping the last observed index value unchanged.
-
-Quotas can constrain total catch biomass. The ages caught still depend on
-which cohorts are available and how fleets select fish. By default, tinyAM
-calculates the observed catch biomass from held-out catch numbers at age and
-their weights, summed across ages and fleets. It scales the terminal fishing
-mortality pattern to meet that total.
-
-Catch composition scores test how well the projected cohorts and that fishing
-pattern reproduce the observed age mix. They compare the shares of fish caught
-at each age, calculated from observed and predicted catch numbers. Survey
-forecasts are scored against held-out survey observations. Use
-`proj_settings = list(F_mult = 1)` for a status-quo-F alternative.
-
-Inspect failures and compare validation coverage before interpreting score
-differences. Failed numerical fits are retained in diagnostics and excluded from
-scores; unequal coverage is not a fair ranking. These checks examine different
-aspects of model performance. See [hindcast definitions](../reference/fit_retro.html)
-for detailed scores and caller-controlled parallel execution.
-
-For further comparisons, [AIC and cAIC](../reference/information_criteria.html)
-have additional assumptions, especially for intrinsic random walks and
-unpenalized initial states. They complement diagnostic and predictive checks.
+Use [AIC and cAIC](../reference/information_criteria.html) as additional
+comparisons when the models use common observations and compatible likelihoods.
+Check the assumptions for random walks and unpenalized initial states.
 
 ## References
 
@@ -236,6 +247,11 @@ including under-reported catches and variable natural mortality rates.
 Fournier, D., and Archibald, C. P. 1982. A general theory for analyzing catch
 at age data. *Canadian Journal of Fisheries and Aquatic Sciences*, 39(8),
 1195–1207. [doi:10.1139/f82-157](https://doi.org/10.1139/f82-157).
+
+Kell, L. T., R. Sharma, T. Kitakado, H. Winker, I. Mosqueira, M. Cardinale,
+and D. Fu. 2021. Validation of stock assessment methods:
+Is it me or my model talking? *ICES Journal of Marine Science* 78, 2244–2255.
+[doi:10.1093/icesjms/fsab104](https://doi.org/10.1093/icesjms/fsab104).
 
 Mohn, R. 1999. The retrospective problem in sequential population analysis:
 An investigation using cod fishery and simulated data. *ICES Journal of Marine

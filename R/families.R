@@ -2,10 +2,11 @@
 #'
 #' The default lognormal family fits positive observations. Gamma and
 #' generalized gamma are also available for positive observations. Delta and
-#' Tweedie families also use sampled zeros. The observation family describes
+#' Tweedie families use sampled zeros. The observation family describes
 #' variation around the predicted catch or survey index.
 #'
-#' @param type Link for the chance of recording a positive observation.
+#' @param type Encounter link for the experimental delta families. It determines
+#'   the chance of recording a positive observation.
 #'   Choose `"logit-link"` (default) or `"poisson-link"`. Both use the assessment
 #'   prediction as the arithmetic mean across zeros and positives.
 #' @param y50 Optional positive soft detection scale in the observation's units:
@@ -38,7 +39,16 @@
 #' All probabilities, densities, means and medians below are conditional on
 #' the model states and parameters.
 #'
+#' For the ordinary lognormal family,
+#' \deqn{\log Y_i\sim N(\log\widetilde Y_i,\sigma_i^2).}
+#' Thus the prediction is the median. No arithmetic-mean correction is applied.
+#' Recorded zeros are excluded from this likelihood.
+#'
 #' ### Delta observations
+#'
+#' `r lifecycle::badge("experimental")` The `delta_lognormal()`,
+#' `delta_gamma()`, and `delta_gengamma()` options are experimental in tinyAM.
+#' Their interfaces may change. This applies to both encounter links.
 #'
 #' Delta models describe whether a sample records any fish and how much it
 #' records when fish are observed (Stefánsson, 1996). In tinyAM, both parts use
@@ -51,6 +61,9 @@
 #' \eqn{r_i=\widetilde{Y}_i/\widetilde{Y}_{50,j}} be the prediction relative to
 #' that scale, \eqn{p_{+,i}=\Pr(Y_i>0)} the probability of a positive, and
 #' \eqn{p_{0,i}=\Pr(Y_i=0)=1-p_{+,i}} the probability of zero.
+#' The indicator \eqn{\mathbb{1}(Y_i>0)} follows a Bernoulli distribution
+#' with success probability \eqn{p_{+,i}}. Its contribution records whether
+#' fish were observed; the positive density records how much was observed.
 #'
 #' With `type = "logit-link"`, the odds of recording a positive equal
 #' \eqn{r_i}.
@@ -276,7 +289,7 @@ tweedie <- function(power = NULL) {
 
 .delta_family <- function(name, type, y50) {
   if (!is.character(type) || length(type) != 1L || is.na(type) ||
-      !type %in% c("logit-link", "poisson-link")) {
+      !type %in% .model_feature_choices$delta_link) {
     cli::cli_abort("{.arg type} must be 'logit-link' or 'poisson-link'.")
   }
   .validate_y50(y50)
@@ -295,7 +308,7 @@ tweedie <- function(power = NULL) {
   }
 }
 
-.is_delta_family <- function(family) family %in% c("delta_lognormal", "delta_gamma", "delta_gengamma")
+.is_delta_family <- function(family) family %in% .model_feature_choices$family[startsWith(.model_feature_choices$family, "delta_")]
 
 .is_zero_family <- function(family) .is_delta_family(family) | family %in% "tweedie"
 
@@ -311,6 +324,9 @@ tweedie <- function(power = NULL) {
   if (inherits(x, "tam_observation_family")) {
     if (!is.character(x$name) || length(x$name) != 1L || is.na(x$name)) {
       cli::cli_abort("{setting} has an invalid observation family name.")
+    }
+    if (!x$name %in% .model_feature_choices$family) {
+      cli::cli_abort("{setting} has an unsupported observation family.")
     }
     if (identical(x$name, "lognormal")) return(lognormal())
     if (identical(x$name, "gamma")) return(x)

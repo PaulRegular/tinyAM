@@ -155,22 +155,24 @@
 #' composition as separate likelihood components.
 #'
 #' For a catch-only model, keep `index` as a zero-row table with its required
-#' columns. Catchability and survey observation-SD settings then contribute no
-#' parameters. Model identification still depends on the remaining assumptions.
+#' columns. Catchability and survey observation-dispersion settings then add no
+#' parameters. Separating the remaining effects still requires suitable assumptions.
 #' An optional `pop_covariates` table supplies columns used by N and M
 #' formulas, including recruitment covariates and supplied M assumptions.
 #' It has one row per input year and age, with `year` and `age` keys and no
 #' required `obs` column. Values may be missing where a formula does not use
 #' them. Recruitment covariates are read at the youngest modeled age.
 #'
-#' Population formulas use these columns and intrinsic `year` and `age`, never
-#' search other tables. Process-SD designs must remain constant across years
-#' and within shared M age blocks. For a model plus group, the supplied row at
+#' Population formulas use these columns and `year` and `age` from the model
+#' grid. They do not search other tables. Process-SD designs must remain
+#' constant across years and within shared M age blocks. For a model plus group, the supplied row at
 #' its terminal age is used; covariates are not averaged or summed. Projections
-#' carry terminal covariates forward by age. Modeled SSB is calculated internally.
+#' carry ordinary supplied covariates forward by age. Registered measured
+#' covariates follow their fitted processes; see [prepare_tam()].
+#' The model calculates SSB internally.
 #'
-#' Catch/index observation-SD covariates and survey catchability covariates stay
-#' in their respective observation tables. Weight, maturity and spawning timing
+#' Observation-dispersion covariates stay in the catch or index table.
+#' Survey catchability covariates stay in the index table. Weight, maturity and spawning timing
 #' stay in the biological tables. Validation does not add the class, and inputs
 #' are checked again during preparation after any edits.
 #' F mean, process-SD and correlation-group covariates belong in `catch`,
@@ -292,11 +294,11 @@ print.tam_data <- function(x, n = 5, ...) {
 #' Check tinyAM input data
 #'
 #' @description
-#' Validates the minimal structure required by [prepare_tam()] and [fit_tam()].
+#' Check the input tables required by [prepare_tam()] and [fit_tam()].
 #' `data` must be a list containing data.frames `catch`, `index`,
 #' `weight`, and `maturity`. Each table must include columns `year`, `age`,
-#' and `obs`. Types must be numeric (integerish allowed) for `year` and `age`,
-#' and numeric for `obs`. Supply catch numbers at age in `catch$obs` and
+#' and `obs`. Supply numeric whole numbers for `year` and `age`, and numeric
+#' values for `obs`. Supply catch numbers at age in `catch$obs` and
 #' survey indices at age in `index$obs`. Total catch, total survey indices,
 #' and age or length compositions are unsupported fitting inputs, separately
 #' or jointly. See [as_tam_data()] for input preparation.

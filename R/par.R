@@ -97,6 +97,18 @@
 #'   - `log_m` matrix (`M_settings$years` × `age_block`) if `process != "off"`, with
 #'     `age_block = levels(dat$M_settings$age_blocks)`
 #'
+#' - **Measured annual covariates**
+#'   - `cov_state_<name>`: annual states on the chosen identity or log process
+#'     scale, including projection years. A RW stores its first state separately
+#'     in `cov_mean_<name>`; IID/AR1 store all annual states here.
+#'   - `cov_mean_<name>`: the estimated initial RW level or IID/AR1 mean,
+#'     omitted when the latter is supplied in `covariate_settings`.
+#'   - `log_cov_sd_<name>` and `atanh_cov_phi_<name>`: estimated innovation
+#'     SD and signed AR1 correlation, omitted when supplied.
+#'   - `beta_cov`: fixed slopes for registered covariates and population-density
+#'     effects. Different model components can use the same annual trajectory
+#'     with separate slopes. See [prepare_tam()] and [density_dependent()].
+#'
 #' - **Observation model**
 #'   - `log_sd_catch` (length `ncol(dat$sd_catch_modmat)`) adjusting any supplied SDs
 #'   - `log_sd_index` (length `ncol(dat$sd_index_modmat)`) adjusting any supplied SDs
@@ -109,11 +121,13 @@
 #'     to stay strictly between 1 and 2.
 #'   - `logit_rho_obs`: adjacent-age log-error correlations for AR1 catch fleets
 #'     and surveys, named by observation series and initialized at correlation 0.5.
-#'   - Gaussian observation-SD terms add signed `eta_sd_catch_*` or
-#'     `eta_sd_index_*` log-SD effects, initially zero, with process SD parameters
+#'   - Gaussian observation-dispersion terms add signed `eta_sd_catch_*` or
+#'     `eta_sd_index_*` log-dispersion effects, initially zero, with process SD
+#'     parameters
 #'     `log_sd_catch_*`/`log_sd_index_*` initially `log(0.1)` unless supplied.
 #'     Estimated AR1 correlations start at 0.5. These process SDs measure
-#'     variation in log observation SD, not observation SD itself.
+#'     variation in log observation dispersion, not observation error itself.
+#'     The family defines the dispersion scale; see [observation_families].
 #'   - `log_q` for `q_link = "log"`, or `logit_q` for `q_link = "logit"`
 #'     (length `ncol(dat$q_modmat)`). Zero coefficients start q at 1 or 0.5,
 #'     respectively, before any [mono()] increments.
@@ -136,8 +150,13 @@
 #'     [double_logistic()] has ascending/descending midpoints and log
 #'     positive scales. There is no midpoint ordering or peak normalization.
 #'
-#' All scalar SD parameters are on the log scale, and AR(1) parameters are on
-#' the logit scale (later transformed by `plogis()` in the likelihood).
+#' Estimated positive SD and dispersion scales use log parameters. Regression
+#' coefficients that describe log scales remain signed coefficients.
+#' Positive population, Gaussian-formula and ordinary lognormal observation
+#' AR1 correlations use logit parameters, transformed by `plogis()`.
+#' Correlated F RW increments and
+#' measured-covariate AR1 processes instead use signed correlations transformed
+#' by `tanh()` from `atanh_rho_f` and `atanh_cov_phi_<name>`, respectively.
 #' Temporal RW processes have no correlation parameters. Their first process
 #' row supplies a conditional starting state during simulation and has no
 #' increment penalty. See [fit_tam()] for mean coefficients or SDs held fixed

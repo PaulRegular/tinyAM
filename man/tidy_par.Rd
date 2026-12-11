@@ -2,13 +2,13 @@
 % Please edit documentation in R/tidy.R
 \name{tidy_par}
 \alias{tidy_par}
-\title{Tidy parameter estimates (fixed & random) with CIs and back-transforms}
+\title{Tidy fixed and random parameter estimates with confidence intervals}
 \usage{
 tidy_par(fit, interval = 0.95)
 }
 \arguments{
-\item{fit}{A fitted TAM object (from \code{\link[=fit_tam]{fit_tam()}}) containing an \code{sdrep}
-(an \code{\link[RTMB:TMB-interface]{RTMB::sdreport()}} object) and \code{obj$env$.random} (names of random effects).}
+\item{fit}{A fitted model from \code{\link[=fit_tam]{fit_tam()}}, with optional uncertainty from
+\code{\link[RTMB:TMB-interface]{RTMB::sdreport()}}.}
 
 \item{interval}{Confidence level for Wald intervals; default \code{0.95}.}
 }
@@ -23,18 +23,19 @@ columns as \code{fixed} (indices appropriate to each random effect).
 }
 }
 \description{
-Summarizes fitted parameters with estimates, confidence limits, and clearly
+Collect fitted parameters with estimates, confidence limits, and clearly
 labelled SE scales. Use this to inspect process variability, catchability
 effects, and latent population states. Actual catchability for each survey
 observation is available from \code{\link[=tidy_obs_pred]{tidy_obs_pred()}}.
 }
 \details{
-Combines estimates (\code{Estimate}) and standard errors (\verb{Std. Error}) from
-\code{fit$sdrep}. Parameters whose names begin with \code{log_} or \code{logit_} are
-back-transformed to the natural scale:
+Combine estimates (\code{Estimate}) and standard errors (\verb{Std. Error}) from
+\code{fit$sdrep}. Without this uncertainty calculation, retain parameter estimates
+with missing SEs and limits. Parameter names identify their transformations:
 \itemize{
 \item \code{log_}  → \code{exp()} (and the \code{log_} prefix is dropped, e.g. \code{log_sd_r} → \code{sd_r})
 \item \code{logit_} → \code{plogis()} (and the \code{logit_} prefix is dropped, e.g. \code{logit_phi_f} → \code{phi_f})
+\item \code{atanh_} → \code{tanh()} for signed correlations (and the prefix is dropped).
 }
 
 An exception is \code{logit_q}: formula coefficients, confidence limits and SEs
@@ -43,8 +44,9 @@ is not an absolute q and must not be inverse-logit transformed on its own.
 Actual observation-specific q is reported by \code{\link[=tidy_obs_pred]{tidy_obs_pred()}}.
 
 Estimates and confidence limits are shown on the reported scale. SEs remain
-on the fitted scale, identified by \code{se_scale}: \code{"log"}, \code{"logit"}, or
-\code{"reported"} (the same scale as the displayed estimate). A small log-scale
+on the fitted scale, identified by \code{se_scale}: \code{"log"}, \code{"logit"}, \code{"atanh"},
+\code{"log SD coefficient"}, or \code{"reported"} (the displayed estimate's scale).
+A small log-scale
 SE approximates a CV: \code{0.10} is approximately 10\% relative uncertainty.
 This interpretation does not apply to logit or reported-scale SEs, and is
 unreliable for large log-scale SEs. Confidence limits are the preferred
@@ -99,8 +101,7 @@ remains a log-decrement with an SE on that same scale. For constrained
 initialization, derived \code{n0} estimates use joint RTMB uncertainty.
 \item For matrices (e.g., \code{log_f}, \code{log_n}), \code{year} and/or \code{age} columns are added
 from their dimensions; shared F/M states use \code{age_block} rather than
-duplicating the parameter at each biological age.
-via \code{\link[=tidy_array]{tidy_array()}}.
+duplicating the parameter at each biological age. See \code{\link[=tidy_array]{tidy_array()}}.
 }
 }
 \examples{

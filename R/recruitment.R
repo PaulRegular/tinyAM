@@ -2,12 +2,12 @@
 .parse_recruitment <- function(dat) {
   settings <- dat$R_settings
   if (!is.character(settings$init) || length(settings$init) != 1L ||
-      is.na(settings$init) || !settings$init %in% c("free", "latent")) {
+      is.na(settings$init) || !settings$init %in% .model_feature_choices$R_init) {
     cli::cli_abort("R_settings$init must be 'free' or 'latent'.")
   }
   type <- settings$process
   if (!is.character(type) || length(type) != 1L || is.na(type) ||
-    !type %in% c("off", "rw", "iid", "ar1")) {
+    !type %in% .model_feature_choices$R_process) {
     cli::cli_abort("R_settings$process must be 'off', 'rw', 'iid', or 'ar1'.")
   }
   fixed <- function(value, name, upper = Inf, zero = FALSE) {
@@ -48,7 +48,7 @@
     if (type %in% c("iid", "rw", "ar1")) {
       cli::cli_abort("Recruitment residual process terms belong in R_settings$process, not mu_form. Use process = '{type}'.")
     }
-    if (type %in% c("bh", "ricker")) {
+    if (type %in% .model_feature_choices$recruitment_curve) {
       x[[1L]] <- as.name(type)
       args <- tryCatch(as.list(match.call(bh, x))[-1L], error = function(e) {
         cli::cli_abort("Invalid {type}() arguments.")
@@ -200,7 +200,9 @@
 #' modeled age; their values at older ages may be `NA`. Covariates refer to the
 #' recruitment year. Construct lagged or standardized columns explicitly.
 #' Covariate coefficients are estimated; `offset()` terms are not supported.
-#' Projections hold their terminal values and announce that assumption.
+#' Projections hold observed covariate columns at their terminal values and
+#' announce that assumption. Registered measured covariates instead follow
+#' their specified process; see [prepare_tam()].
 #' Add a centered [smooth][smooth_formulas] such as `s(temperature, k = 5)`
 #' to model a nonlinear effect of an observed annual covariate on log median
 #' recruitment. It can accompany a stock-recruit curve under deterministic
@@ -214,21 +216,26 @@
 #' SSB at `data$maturity$spawn_time` (start-of-year by default) and supplied
 #' weight/maturity units. Spawning timing may vary by year and age, changes
 #' both reported and parent SSB, and uses terminal age-specific values in projections.
-#' With parent biomass \eqn{S_{t-L}}, their definitions are
+#' With parent biomass \eqn{S_{y-\ell}}, their definitions are
 #' \deqn{g_{BH}(S)=\alpha S/(1+\beta S),\qquad
 #' g_{Ricker}(S)=\alpha S\exp(-\beta S),\quad \alpha,\beta>0.}
-#' \deqn{\log R_t=\log g(S_{t-L})+X_t\gamma+u_t.}
+#' \deqn{\log R_y=\log g(S_{y-\ell})+
+#' \mathbf{X}_{R,y}^{\top}\boldsymbol{\beta}_R+h_{R,y}+\eta_{R,y}.}
+#' Here \eqn{h_{R,y}} is an optional structured predictor effect, such as a
+#' penalized smooth; \eqn{\eta_{R,y}} is the recruitment process deviation.
 #' The curve supplies its baseline, so the ordinary intercept is omitted.
 #' IID residuals have variance \eqn{\sigma_R^2}. AR1 residuals obey
-#' \eqn{u_t=\phi u_{t-1}+\epsilon_t}, with innovation variance
+#' \eqn{\eta_{R,y}=\phi_R\eta_{R,y-1}+\epsilon_{R,y}}, with innovation variance
 #' \eqn{\sigma_R^2} and stationary first variance
-#' \eqn{\sigma_R^2/(1-\phi^2)}. No lognormal mean correction is applied.
+#' \eqn{\sigma_R^2/(1-\phi_R^2)}. No lognormal mean correction is applied.
 #' Alpha has recruitment-number/SSB units; beta has inverse-SSB units.
 #' Both are optimized on the log scale, independently of equilibrium assumptions.
 #'
-#' Without a curve, IID/AR1 use \eqn{\log R_t=X_t\gamma+u_t}.
+#' Without a curve, IID/AR1 use
+#' \eqn{\log R_y=\mathbf{X}_{R,y}^{\top}\boldsymbol{\beta}_R+h_{R,y}+\eta_{R,y}}.
 #' A RW instead obeys
-#' \deqn{\log R_t-\log R_{t-1}=(X_t-X_{t-1})\gamma+\epsilon_t.}
+#' \deqn{\log R_y-\log R_{y-1}=
+#' (\mathbf{X}_{R,y}-\mathbf{X}_{R,y-1})^{\top}\boldsymbol{\beta}_R+\epsilon_{R,y}.}
 #' Constant columns cancel and are removed. `sd` is estimated unless supplied;
 #' estimated AR1 correlation is positive, or a fixed `phi` in `[0, 1)` can be
 #' supplied. See [formula_effects] for these process conventions.

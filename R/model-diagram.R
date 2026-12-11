@@ -11,10 +11,13 @@
 #' Multiple models have a selector, initially showing the first tinyAM fit.
 #' A reporting reference displays an unavailable message because it does not
 #' contain a fitted tinyAM specification. The same viewer appears on the
-#' dashboard's Model structure page.
+#' dashboard's Model structure page. The cards use the same descriptions and
+#' equations as [describe_model()]. Install Pandoc to display equations when
+#' using `plot_model()` directly.
 #'
-#' An annual process set to `"off"` is labeled deterministic: it removes
-#' process deviations, not the underlying recruitment, survival or mortality.
+#' An annual process set to `"off"` is labeled deterministic. This removes
+#' that process's deviations; it retains recruitment, survival and mortality.
+#' Structured formula effects can remain active when the residual process is off.
 #' Initial states are shown separately from annual processes. Stock-recruit
 #' relationships add a parent-SSB feedback arrow. Formula cards retain the
 #' actual formulas, fleets, surveys, state blocks and projection controls.
@@ -43,11 +46,22 @@ plot_model <- function(..., model_list = NULL) {
   info <- .dots_or_list(list(...), as.list(substitute(list(...)))[-1L],
     model_list, "model_list")
   fits <- info$fits
+  .model_structure_diagram(fits, .model_structure_sections(fits))
+}
+
+.model_structure_sections <- function(fits) {
+  lapply(fits, function(fit) {
+    if (inherits(fit, "tam_fit")) .model_description_sections(fit)
+  })
+}
+
+.model_structure_diagram <- function(fits, sections, markdown = FALSE) {
+  cards <- .model_structure_card_content(sections, markdown)
   first <- which(vapply(fits, inherits, logical(1), "tam_fit"))
   first <- if (length(first)) first[1L] else 1L
   panes <- lapply(seq_along(fits), function(i) {
     content <- if (inherits(fits[[i]], "tam_fit")) {
-      .model_structure_view(fits[[i]]$dat, names(fits)[i])
+      .model_structure_view(fits[[i]]$dat, names(fits)[i], cards$contents[[i]], cards$note)
     } else {
       htmltools::tags$p(role = "status", class = "tam-model-unavailable",
         "Model structure is unavailable for a reporting reference (tam_ref).")
@@ -61,7 +75,7 @@ plot_model <- function(..., model_list = NULL) {
       lapply(seq_along(fits), function(i) htmltools::tags$option(
         value = as.character(i), selected = if (i == first) "selected" else NULL,
         names(fits)[i]))))
-  htmltools::browsable(htmltools::tags$div(class = "tam-model-structure",
+  diagram <- htmltools::tags$div(class = "tam-model-structure",
     htmltools::tags$style(htmltools::HTML(paste0(
       ".tam-model-structure{font:inherit;color:#1f2933;background:#fff;padding:8px;overflow:auto}",
       ".chart-stage .tam-model-structure{height:100%;max-height:100%;min-height:0;box-sizing:border-box}",
@@ -85,16 +99,86 @@ plot_model <- function(..., model_list = NULL) {
       "grid-template-areas:'initial recruitment' 'fishing natural' 'population ssb' 'survey catch'}",
       ".tam-model-graph[data-layout='stacked']{grid-template-columns:minmax(0,1fr);",
       "grid-template-areas:'initial' 'recruitment' 'fishing' 'natural' 'population' 'survey' 'catch' 'ssb'}",
-      ".tam-model-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(235px,1fr));gap:12px}",
-      ".tam-model-card{border:1px solid #d6dce0;border-top:3px solid #007187;padding:10px}",
+      ".tam-model-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,560px),1fr));gap:12px}",
+      ".tam-model-card{min-width:0;border:1px solid #d6dce0;border-top:3px solid #007187;padding:10px}",
       ".tam-model-card h4{font:inherit;font-weight:bold;color:#003e56;margin:0 0 6px}",
       ".tam-model-card p{font-size:.875em;margin:4px 0;overflow-wrap:anywhere}",
+      ".tam-model-card math[display='block']{display:block;width:max-content;",
+      "margin-inline:auto;padding-block:.2em;overflow:visible}",
       ".tam-model-card code{font-size:.85em;white-space:pre-wrap}",
       ".tam-model-legend,.tam-model-note{font-size:.875em;margin:8px 0 12px}",
       ".tam-model-unavailable{padding:25px;border:1px solid #d6dce0}"))),
     selector, panes,
     htmltools::tags$script(htmltools::HTML(paste(readLines(
-      system.file("js", "model-structure.js", package = "tinyAM"), warn = FALSE), collapse = "\n")))))
+      system.file("js", "model-structure.js", package = "tinyAM"), warn = FALSE), collapse = "\n"))))
+  if (!markdown) return(htmltools::browsable(diagram))
+
+  # Preserve the graph's HTML and let Pandoc render each card's Markdown.
+  output <- paste("~~~{=html}", as.character(diagram), "~~~", sep = "\n")
+  for (i in seq_along(cards$markers)) {
+    location <- regexpr(cards$markers[i], output, fixed = TRUE)
+    regmatches(output, location) <- paste("", "~~~", "", cards$markdown[i],
+                                        "", "~~~{=html}", "", sep = "\n")
+  }
+  output
+}
+
+.model_structure_card_content <- function(sections, markdown) {
+  sections <- lapply(sections, function(spec) spec[setdiff(names(spec), "scope")])
+  flat <- unlist(sections, recursive = FALSE, use.names = FALSE)
+  note <- NULL
+  markers <- source <- character()
+  if (!length(flat)) {
+    fragments <- list()
+  } else {
+    source <- vapply(flat, function(section) {
+      .model_description_markdown(list(section), heading = NULL, concise = TRUE)
+    }, character(1))
+    if (markdown) {
+      markers <- sprintf("<!-- tinyam-model-description-%d -->", seq_along(flat))
+      fragments <- lapply(markers, htmltools::HTML)
+    } else if (rmarkdown::pandoc_available()) {
+      fragments <- tryCatch(.model_structure_mathml(source), error = function(error) {
+        note <<- "Pandoc could not render the equations. Use describe_model() for the Markdown and equation source."
+        lapply(flat, .model_structure_card_fallback)
+      })
+    } else {
+      note <- "Install Pandoc to display equations. Use describe_model() for the Markdown and equation source."
+      fragments <- lapply(flat, .model_structure_card_fallback)
+    }
+  }
+  offset <- c(0L, cumsum(lengths(sections)))
+  contents <- lapply(seq_along(sections), function(i) {
+    spec <- sections[[i]]
+    value <- fragments[offset[i] + seq_along(spec)]
+    stats::setNames(Map(function(section, body) list(title = section$title, body = body),
+                        spec, value), names(spec))
+  })
+  list(contents = contents, note = note, markers = markers, markdown = source)
+}
+
+.model_structure_mathml <- function(markdown) {
+  delimiter <- "<!-- tinyam-component-boundary -->"
+  output <- tempfile(fileext = ".html")
+  on.exit(unlink(output))
+  .model_description_convert(paste(markdown, collapse = paste0("\n\n", delimiter, "\n\n")),
+                             output, "html", "--mathml")
+  html <- paste(readLines(output, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
+  fragments <- strsplit(html, delimiter, fixed = TRUE)[[1L]]
+  if (length(fragments) != length(markdown)) {
+    cli::cli_abort("The rendered model description has an unexpected card count.")
+  }
+  lapply(trimws(fragments), htmltools::HTML)
+}
+
+.model_structure_card_fallback <- function(section) {
+  htmltools::tagList(
+    if (length(section$prose)) htmltools::tags$p(section$prose[1L]),
+    if (length(section$missing)) htmltools::tags$p(
+      paste("Description coverage is incomplete for", paste(section$missing, collapse = ", "))),
+    lapply(section$help, function(topic) htmltools::tags$a(
+      href = paste0("https://paulregular.github.io/tinyAM/reference/", topic, ".html"),
+      "Equations and settings")))
 }
 
 .model_structure_spec <- function(dat) {
@@ -221,7 +305,7 @@ plot_model <- function(..., model_list = NULL) {
     fleets = fleets, surveys = surveys)
 }
 
-.model_structure_view <- function(dat, label) {
+.model_structure_view <- function(dat, label, descriptions, render_note) {
   spec <- .model_structure_spec(dat)
   shorten <- function(x, width = 65L) if (nchar(x) > width)
     paste0(substr(x, 1L, width - 3L), "...") else x
@@ -287,10 +371,17 @@ plot_model <- function(..., model_list = NULL) {
       lapply(edges, function(edge) htmltools::tags$li(paste(titles[edge], collapse = " to "))),
       lapply(links, function(edge) htmltools::tags$li(`data-from` = edge[1L], `data-to` = edge[2L],
         paste(titles[edge], collapse = " to ")))))
-  cards <- lapply(spec$cards, function(card) htmltools::tags$section(class = "tam-model-card",
-    htmltools::tags$h4(card$title), lapply(card$lines, htmltools::tags$p),
-    htmltools::tags$a(href = paste0("https://paulregular.github.io/tinyAM/reference/", card$help, ".html"),
-      "Equations and settings")))
+  cards <- lapply(union(names(spec$cards), names(descriptions)), function(component) {
+    card <- spec$cards[[component]]
+    description <- descriptions[[component]]
+    title <- if (is.null(card)) description$title else card$title
+    htmltools::tags$section(class = "tam-model-card",
+      htmltools::tags$h4(title),
+      if (!is.null(card)) lapply(card$lines, htmltools::tags$p),
+      if (is.null(description)) htmltools::tags$a(
+        href = paste0("https://paulregular.github.io/tinyAM/reference/", card$help, ".html"),
+        "Equations and settings") else description$body)
+  })
   htmltools::tagList(graph, htmltools::tags$p(class = "tam-model-legend",
       "Navy: annual stochastic process. Orange: no annual process deviations. ",
       "Dashed arrows: active input-table predictors. Process off retains the biological component. ",
@@ -298,5 +389,6 @@ plot_model <- function(..., model_list = NULL) {
     htmltools::tags$p(class = "tam-model-note",
       "Arrows show biological and observation relationships, not a computation order."),
     htmltools::tags$details(htmltools::tags$summary("Formulas and settings"),
+      if (!is.null(render_note)) htmltools::tags$p(render_note),
       htmltools::tags$div(class = "tam-model-cards", cards)))
 }
