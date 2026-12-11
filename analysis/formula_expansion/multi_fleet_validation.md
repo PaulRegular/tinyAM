@@ -213,8 +213,9 @@ under-cover.
 One-/two-year survey log-RMSE averaged 0.130/0.167 for SCAA, 0.187/0.214 for
 SAM shared, and 0.171/0.204 for SAM separate (MCSE 0.005–0.010). These are
 different generators, not a model ranking. Catch-proportion RMSE averaged
-0.0172/0.0240/0.0229 respectively (MCSE 0.0007–0.0008). MASE is particularly
-unstable with one origin per replicate and nearly zero persistence errors:
+0.0172/0.0240/0.0229 respectively (MCSE 0.0007–0.0008). The study's log-scale
+MASE uses positive survey observations at age. It is unstable with one
+origin per replicate and nearly zero persistence errors:
 SCAA's one-year mean was 359.7 ± 358.1. All individual cases/denominators and
 coverage remain available; this statistic should not drive conclusions here.
 Predictive interval coverage and process-integrated scoring remain future work.

@@ -469,14 +469,16 @@ if (n_failed) {
 }
 ```
 
-Score all four models on the same positive survey observations. Scores
-compare predicted medians with observations on the log scale, so a prediction
-of half the observed value gives the same absolute error as twice that value. Root mean
-squared log error (log-RMSE) gives larger errors more weight. Mean absolute
-scaled error (MASE) compares the model's absolute log errors with those
-from carrying the last positive observation forward. Lower values are
-better for both scores. A MASE below one means the model improves on that
-simple forecast ([Carvalho et al. 2021](https://doi.org/10.1016/j.fishres.2021.105959)).
+To test how well each model predicts the size of a positive observation,
+score the same positive survey observations at age across all four models.
+These scores compare predicted medians on the log scale. The survey-total
+summary from `print(hind)` uses expected totals and includes sampled zeros.
+
+Root mean squared log error (log-RMSE) gives larger errors more weight.
+Mean absolute scaled error (MASE) on the log scale compares absolute log
+errors with those from carrying forward the last positive observation at
+each age. Lower values are better for both scores. A MASE below one means
+the model improves on that simple forecast ([Carvalho et al. 2021](https://doi.org/10.1016/j.fishres.2021.105959)).
 
 ```{r hindcast-scores, echo=FALSE}
 survey <- hind$forecast_pairs$index

@@ -11,4 +11,4 @@ The three models illustrate how assessment assumptions affect estimates and diag
 
 ### Compare predictions
 
-The case study uses hindcasts to test survey predictions against held-out observations. The default hindcast conditions each prediction on observed catch biomass in the held-out year. The [hindcast help](https://paulregular.github.io/tinyAM/reference/fit_retro.html) explains the scores and what they measure.
+The case study tests one-year forecasts of the survey total. The scores use the same held-out observations for all three models and include sampled zeros. Each forecast uses the observed catch biomass in the held-out year. The [hindcast help](https://paulregular.github.io/tinyAM/reference/fit_retro.html) explains the scores.
