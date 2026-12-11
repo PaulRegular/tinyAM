@@ -8,18 +8,25 @@
 
 tinyAM is an R package for fitting age-structured stock assessments and exploring how model assumptions affect estimates and predictions.
 
-## Install
+## Getting started
+
+Install tinyAM from GitHub.
 
 ```r
 # install.packages("pak")
 pak::pak("PaulRegular/tinyAM")
 ```
 
-## Compare two Northern cod models
+![Prepare data, fit models, and compare the results.](analysis/manuscript/tinyam-workflow.svg)
+
+1. Assemble catch numbers at age, survey indices at age, stock weights, and maturity with `make_tam_data()`. [Input diagram](analysis/manuscript/tinyam-data-inputs.svg) · [Input help](https://paulregular.github.io/tinyAM/reference/make_tam_data.html)
+2. Fit an assessment with `fit_tam()`.
+3. Check the fit with `check_tam()`.
+4. Explore estimates and diagnostics in the interactive dashboard with `vis_tam()`. Dashboard rendering uses Pandoc, which comes with RStudio. [Install Pandoc](https://pandoc.org/installing.html)
+
+## Worked example with Northern cod
 
 This example uses `cod_obs`, the Northern cod dataset included with tinyAM.
-
-![Prepare data, fit models, and compare the results.](analysis/manuscript/tinyam-workflow.svg)
 
 Start with a statistical catch-at-age model that fixes natural mortality at 0.3 per year. Then use `update()` to fit a state-space alternative inspired by the Northern Cod Assessment Model (NCAM). Recruitment follows a random walk, and changes in fishing mortality and age-specific natural mortality can persist from year to year.
 
@@ -52,11 +59,5 @@ Check both fits before comparing their estimates. The interactive dashboard show
 check_tam(scaa, ncam)
 vis_tam(scaa, ncam)
 ```
-
-Dashboard rendering uses [Pandoc](https://pandoc.org/installing.html), which comes with RStudio.
-
-## Use your own data
-
-Use `make_tam_data()` to assemble catch numbers at age, survey indices at age, stock weights, and maturity. See the input help for preparing these data from totals and compositions. [Input diagram](analysis/manuscript/tinyam-data-inputs.svg) · [Input help](https://paulregular.github.io/tinyAM/reference/make_tam_data.html)
 
 Use the [cheatsheet](https://paulregular.github.io/tinyAM/cheatsheet/tinyAM_cheatsheet.pdf) and [comparison guide](https://paulregular.github.io/tinyAM/articles/compare-assessments.html) to fit alternatives. Explore the [Northern cod dashboard](https://paulregular.github.io/tinyAM/cheatsheet/) to see the three example fits side by side.
