@@ -325,6 +325,15 @@ rprocess_cor_rw <- function(x, sd = 1, rho = 0) {
   density - nrow(x) * sum(log(sd))
 }
 
+.cohort_log_density <- function(x, sd, process, phi, default_sd) {
+  if (!default_sd) return(.dprocess_scaled(x, sd, process, phi))
+  switch(process,
+    iid = sum(RTMB::dnorm(x, 0, sd, log = TRUE)),
+    rw = dprocess_rw(x, sd = sd),
+    ar1 = dprocess_ar1(x, sd = sd, phi = phi)
+  )
+}
+
 .rprocess_scaled <- function(x, sd, process, phi = c(0, 0)) {
   if (process == "rw") {
     if (nrow(x) > 1L) for (y in 2:nrow(x)) x[y, ] <- x[y - 1L, ] + stats::rnorm(ncol(x), 0, sd)

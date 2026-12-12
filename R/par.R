@@ -71,7 +71,10 @@
 #'   - `mu_n`: signed log-cohort mean coefficients when `N_settings$mu_form` is supplied.
 #'   - `log_sd_n` (if `dat$N_settings$process != "off"`)
 #'   - `logit_phi_n` length 2 (if `process == "ar1"`)
-#'   - `log_n` matrix (`year[-1]` × `age[-1]`) if `process != "off"`
+#'   - `log_n` matrix (`year[-1]` × `age[-1]`) if `process != "off"`.
+#'     Catch-controlled projections retain only historical years here.
+#'   - `eta_n_proj`: zero-start log-abundance innovations for projected years
+#'     and `age[-1]` under catch control. Historical `log_n` remains absolute.
 #'
 #' - **Fishing mortality (F)**
 #'   - `log_sd_f` (only when the F process is active)
@@ -273,9 +276,17 @@ make_par <- function(dat) {
     par$log_sr_alpha <- par$log_sr_beta <- 0
   }
   if (dat$N_settings$process != "off") {
+    state_years <- dat$years[-1L]
+    if (any(dat$is_proj) && is.numeric(dat$proj_settings$catch)) {
+      state_years <- dat$years[!dat$is_proj][-1L]
+      par$eta_n_proj <- matrix(0,
+        nrow = sum(dat$is_proj), ncol = length(dat$ages) - 1L,
+        dimnames = list(year = dat$years[dat$is_proj], age = dat$ages[-1L])
+      )
+    }
     par$log_n <- matrix(0,
-      nrow = length(dat$years) - 1L, ncol = length(dat$ages) - 1,
-      dimnames = list(year = dat$years[-1], age = dat$ages[-1])
+      nrow = length(state_years), ncol = length(dat$ages) - 1,
+      dimnames = list(year = state_years, age = dat$ages[-1])
     )
   }
   if (dat$M_settings$process != "off") {

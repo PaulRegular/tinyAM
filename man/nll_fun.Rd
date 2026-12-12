@@ -21,8 +21,8 @@ quantities are available through the resulting object's \code{report()} method;
 selected log population summaries also receive uncertainty via \code{sdreport()}.
 With \code{TRUE}, a list containing \code{log_r}, \code{log_obs}, \code{log_f} when its process
 is active, and applicable
-\code{log_n0}, \code{log_n}, and \code{log_m} values. Missing observations remain \code{NA};
-predictions and population states are calculated for the full model grid.
+\code{log_n0}, \code{log_n}, \code{eta_n_proj}, and \code{log_m} values. Missing observations
+remain \code{NA}. Predictions and population states cover the full model grid.
 }
 \description{
 Evaluates the population and observation equations for a parameter list.
@@ -39,6 +39,8 @@ represent absolute latent quantities on the log scale. Full model surfaces
 are \code{log_N}, \code{log_F}, and \code{log_M}. Process deviations are separate quantities:
 recruitment uses its formula's conditional predictions (\code{eta_R}), N uses cohort predictions
 (\code{eta_log_N}), and F/M use their mean log surfaces (\code{eta_log_f}, \code{eta_log_m}).
+Catch-controlled forecasts reconstruct older-age abundance with
+\code{eta_n_proj}, the innovations in the projected cohort deviations.
 In particular, \code{log_f = log_mu_F + eta_log_f} and
 \code{log_m = log_mu_M + eta_log_m} on their represented years and ages/blocks.
 The mean is not added again when constructing mortality from the latent state.

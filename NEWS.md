@@ -8,6 +8,9 @@
   original scale using Kell et al. (2021) MASE and include sampled zeros.
   Age-specific scores are available in `scores`. The summary warns when fewer
   than half the requested peels can be compared.
+* Use cohort innovations to compute abundance before solving fishing mortality
+  in catch-controlled projections. This improves numerical stability and
+  retains forecast uncertainty.
 * Use `s()` with observed covariates in the mean formulas for cohort survival,
   natural mortality and recruitment. Inspect fitted curves and intervals in
   `tidy_tam()`.

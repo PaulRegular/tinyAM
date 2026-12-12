@@ -350,7 +350,15 @@ ricker <- function(ssb, lag = NULL) {
   if (length(dat$rec$boundary) > 1L) log_R[dat$rec$boundary[-1L]] <- par$log_r_init
   if (dat$rec$type != "off") log_R[dat$rec$eligible] <- par$log_r
   log_N[, 1L] <- log_R
-  if (dat$N_settings$process != "off") log_N[-1L, -1L] <- par$log_n
+  eta_n_proj <- par[["eta_n_proj"]]
+  if (dat$N_settings$process != "off") {
+    state_rows <- if (is.null(eta_n_proj)) -1L else which(!dat$is_proj)[-1L]
+    log_N[state_rows, older] <- par$log_n
+  }
+  if (!is.null(eta_n_proj)) {
+    proj_rows <- which(dat$is_proj)
+    carry <- switch(dat$N_settings$process, iid = 0, rw = 1, ar1 = plogis(par$logit_phi_n[2L]))
+  }
   initial <- switch(dat$N_settings$init,
     free = par$log_n0, latent = par$log_n0,
     mono = par$log_r0 - cumsum(par$d_n0),
@@ -440,7 +448,15 @@ ricker <- function(ssb, lag = NULL) {
           .rprocess_scaled(eta_log_N, .process_sd(par, dat, "N"), "rw")
         }
       }
-      if (dat$N_settings$process == "off" || simulate) log_N[y, older] <- pred_log_N[y, older] + eta_log_N[y - 1L, ]
+      if (dat$N_settings$process == "off" || simulate) {
+        log_N[y, older] <- pred_log_N[y, older] + eta_log_N[y - 1L, ]
+      } else if (!is.null(eta_n_proj) && dat$is_proj[y]) {
+        deviation <- eta_n_proj[y - proj_rows[1L] + 1L, ]
+        if (dat$N_settings$process != "iid") {
+          deviation <- deviation + carry * (log_N[y - 1L, older] - pred_log_N[y - 1L, older])
+        }
+        log_N[y, older] <- pred_log_N[y, older] + deviation
+      }
     }
     if (!is.null(dat$plus_ages)) {
       if (y == 1L) {
@@ -545,6 +561,12 @@ ricker <- function(ssb, lag = NULL) {
     )
     log_S_total[y] <- log(sum(S[y, ]))
   }
+  if (simulate && !is.null(eta_n_proj)) {
+    eta_n_proj[,] <- eta_log_N[proj_rows - 1L, , drop = FALSE]
+    if (dat$N_settings$process != "iid") {
+      eta_n_proj[,] <- eta_n_proj - carry * eta_log_N[proj_rows - 2L, , drop = FALSE]
+    }
+  }
   names(log_R) <- dat$years
   list(
     log_N = log_N, pred_log_N = pred_log_N, log_R = log_R,
@@ -553,7 +575,7 @@ ricker <- function(ssb, lag = NULL) {
     W = W, W_catch = W_catch, P = P, S = S,
     N_plus = if (!is.null(dat$plus_ages)) exp(log_N_plus) else NULL,
     F = F, M = M, density_effect = density_effect, Z = Z, F_by_fleet = F_by_fleet, W_catch_by_fleet = W_catch_by_fleet,
-    log_F_multiplier = log_F_multiplier
+    log_F_multiplier = log_F_multiplier, eta_n_proj = eta_n_proj
   )
 }
 

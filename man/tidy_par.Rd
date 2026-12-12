@@ -102,6 +102,8 @@ initialization, derived \code{n0} estimates use joint RTMB uncertainty.
 \item For matrices (e.g., \code{log_f}, \code{log_n}), \code{year} and/or \code{age} columns are added
 from their dimensions; shared F/M states use \code{age_block} rather than
 duplicating the parameter at each biological age. See \code{\link[=tidy_array]{tidy_array()}}.
+The \code{log_n} table includes projected abundance at older ages, with its
+standard error on the log scale.
 }
 }
 \examples{

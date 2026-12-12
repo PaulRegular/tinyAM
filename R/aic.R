@@ -54,9 +54,9 @@
 #'
 #' `edf_random` equals \eqn{q-\mathrm{tr}(H_j^{-1}H_r)} and `EDF` equals
 #' `edf_fixed + edf_random`. Random EDF is partitioned by fitted coordinates:
-#' recruitment (`log_r`), N (`log_n`), F (`log_f`), M (`log_m`), and other
-#' coordinates, including latent initial abundance, Gaussian formula effects,
-#' penalized smooth coefficients and measured-covariate states.
+#' recruitment (`log_r`), N (`log_n` and `eta_n_proj`), F (`log_f`), M (`log_m`),
+#' and other coordinates, including latent initial abundance, Gaussian formula
+#' effects, penalized smooth coefficients and measured-covariate states.
 #' These contributions sum to `edf_random`. Their allocation depends on the
 #' parameterization; they are accounting contributions rather than independent
 #' measures of support. Unusual contributions are warned about, not truncated.
@@ -275,7 +275,7 @@ AIC.tam_fit <- function(object, ..., k = 2) {
   } else {
     negative_edf <- numeric()
   }
-  categories <- c(log_r = "rec", log_n = "N", log_f = "F", log_m = "M")
+  categories <- c(log_r = "rec", log_n = "N", eta_n_proj = "N", log_f = "F", log_m = "M")
   group <- unname(categories[names(mode)[random]])
   group[is.na(group)] <- "other"
   edf <- vapply(c("rec", "N", "F", "M", "other"), function(x) {

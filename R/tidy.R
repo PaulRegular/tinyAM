@@ -415,7 +415,7 @@ tidy_rep <- function(fit) {
   )
   keep[grepl("^eta_(q|mu_[FMNR]|sd_catch|sd_index)_(increments|smooth)$", names(keep))] <- FALSE
   keep[startsWith(names(keep), "rec_")] <- FALSE
-  keep[names(keep) == "initial_log_N"] <- FALSE
+  keep[names(keep) %in% c("initial_log_N", "log_n_projection")] <- FALSE
   keep[names(keep) %in% c("covariate_state", "covariate_innovation")] <- FALSE
   keep[names(keep) %in% c("log_q_base", "q_power", "gengamma_Q_report",
     "observation_Q", "log_obs_positive_mean", "tweedie_power")] <- FALSE
@@ -538,6 +538,7 @@ tidy_sdrep <- function(fit, interval = 0.95) {
   vals <- vals[!grepl("^(q_link_prediction|log_q_base|eta_(q|mu_[FMNR]|sd_catch|sd_index)_(increments|smooth))$", names(vals))]
   vals <- vals[!startsWith(names(vals), "rec_")]
   vals$initial_log_N <- NULL
+  vals$log_n_projection <- NULL
   vals$covariate_state <- NULL
   vals$gengamma_Q_report <- NULL
   vals$tweedie_power_report <- NULL
@@ -719,6 +720,8 @@ tidy_pop <- function(fit, interval = 0.95) {
 #' - For matrices (e.g., `log_f`, `log_n`), `year` and/or `age` columns are added
 #'   from their dimensions; shared F/M states use `age_block` rather than
 #'   duplicating the parameter at each biological age. See [tidy_array()].
+#'   The `log_n` table includes projected abundance at older ages, with its
+#'   standard error on the log scale.
 #'
 #' @param fit A fitted model from [fit_tam()], with optional uncertainty from
 #'   [RTMB::sdreport()].
@@ -747,7 +750,21 @@ tidy_par <- function(fit, interval = 0.95) {
 
   est <- .tam_parameter_summary(fit, "Estimate")
   se <- .tam_parameter_summary(fit, "Std. Error")
-  nms <- intersect(names(est), names(se))
+  projected_n <- fit$rep$log_n_projection
+  if (!is.null(projected_n)) {
+    projected_se <- projected_n
+    projected_se[] <- NA_real_
+    if (!is.null(fit$sdrep)) {
+      report_se <- as.list(fit$sdrep, "Std. Error", report = TRUE)$log_n_projection
+      if (!is.null(report_se)) projected_se[] <- report_se
+    }
+    years <- c(rownames(est$log_n), rownames(projected_n))
+    ages <- colnames(est$log_n)
+    est$log_n <- rbind(est$log_n, projected_n)
+    dimnames(est$log_n) <- list(year = years, age = ages)
+    se$log_n <- rbind(se$log_n, projected_se)
+  }
+  nms <- setdiff(intersect(names(est), names(se)), "eta_n_proj")
   nms <- nms[lengths(est[nms]) > 0L]
 
   ran_nms <- intersect(fit$obj$env$.random, nms)
@@ -1100,7 +1117,8 @@ stack_nested <- function(x, label = "model",
 # equations. No fitted objective or parameter mode is changed.
 .tidy_process_deviations <- function(fit) {
   if (is.null(fit$rep$Z) || (is.null(fit$parameter_values) && is.null(fit$sdrep))) return(list())
-  dat <- fit$dat; par <- .start_parameters(fit, dat)
+  dat <- fit$dat
+  par <- .tam_parameter_summary(fit, "Estimate")
   out <- list()
   table <- function(x, process, block = FALSE) {
     if (process %in% c("rw", "cor_rw")) {

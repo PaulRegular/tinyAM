@@ -127,10 +127,10 @@ separately identified migration. It does not alter recruitment or N0.
 Covariates can confound mortality, catchability and survival deviations;
 source support and sensitivity analysis are needed.
 With the N process off, \eqn{\eta_{N,a,y}=0}; any supplied covariate effect
-still modifies survival. Otherwise \code{log_n} contains the realized states,
-and the difference from the full systematic log prediction is \eqn{\eta_N}.
-Its matrix has one fewer row than the modeled years and excludes recruitment.
-An N random walk acts on these cohort residuals, not on absolute abundance.
+still modifies survival. Otherwise \code{log_n} contains the realized log states
+after the initial year and excludes recruitment. The deviation from the
+systematic log prediction is \eqn{\eta_N}. An N random walk acts on these
+cohort deviations. See below for the catch-controlled projection coordinates.
 }
 
 \subsection{Weight and maturity within a shortened plus group}{
@@ -464,7 +464,9 @@ have unit triangular Jacobians.
 \code{\link[=fit_tam]{fit_tam()}} integrates active population states, Gaussian formula effects,
 penalized smooth coefficients and registered covariate states using RTMB's
 Laplace approximation. Population blocks include active \code{log_r}, \code{log_n},
-\code{log_f} and \code{log_m}, plus \code{log_n0} for \code{init = "latent"}.
+\code{log_f} and \code{log_m}, plus \code{log_n0} for \code{init = "latent"}. When the N process
+is active, catch-controlled projections use \code{eta_n_proj} for future cohort
+innovations.
 \code{R_settings$init = "latent"} also integrates \code{log_r0} and any \code{log_r_init}
 boundary states. Their EDF is counted with other initial effects, separately
 from subsequent recruitment innovations. Powers remain fixed effects.
@@ -500,6 +502,13 @@ the plus group before solving each year. Zero catch gives exactly zero F;
 unattainable targets are errors, not reduced quotas. Fixed zero F has zero
 uncertainty on its reported scale. Catch control with zero-lag recruitment
 and spawning-time SSB is rejected because F and recruitment depend on each other.
+
+When the N process is active, catch-controlled projections use \code{eta_n_proj}
+for new log-scale cohort innovations. The IID, random walk or AR1 process
+converts each innovation into a cohort deviation. The model adds the deviation
+to predicted log abundance before solving that year's fishing mortality.
+The process SD and any correlations carry into the forecast. \code{\link[=tidy_par]{tidy_par()}}
+reports the resulting absolute abundance and its uncertainty.
 
 Active AR1 M states already extend into projection years. Their conditional
 log-scale forecast is \eqn{\log\mu^M_{b,Y+h}+\phi_y^h\eta_{M,b,Y}};
