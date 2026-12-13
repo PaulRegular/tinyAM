@@ -207,7 +207,7 @@ plot_mortality <- function(data, mean_line = list(dash = "dot", width = .5), ...
     values <- unlist(data[c("est", "upr", "mean_est", "mean_upr")])
     p <- plotly::layout(p, yaxis = list(range = c(0, max(c(0, values[is.finite(values)])) * 1.05)))
   }
-  add_plot_buttons(p)
+  tinyAM:::.build_trend(p)
 }
 
 make_resid_plots <- function(d) {

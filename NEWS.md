@@ -1,5 +1,8 @@
 # tinyAM 0.1.1.9002
 
+* `plot_age_year()` builds trend plots faster by sharing Plotly traces across
+  controls. Switching between annual trends and age profiles now fits the
+  plot to the current dashboard size after a window resize.
 * Dashboards preserve literal survey and model names, including quotes and
   dollar signs, and keep R function calls separate from mathematical notation.
 * Fishing mortality random walks now support drift across multiple fleets

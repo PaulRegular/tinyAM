@@ -405,11 +405,16 @@ plot_age_year <- function(data, plot = plot_trend, x = ~year, xlab = "Year",
     )
     args$text <- ~.view_hover
   }
+  # Use the same built traces for the trend controls and the view switch.
+  # Other plotters own their controls and may add layers of their own.
+  trend_buttons <- identical(plot, plot_trend) &&
+    (!"add_buttons" %in% names(args) || isTRUE(args$add_buttons))
+  if (trend_buttons) args$add_buttons <- FALSE
   make_view <- function(x, xlab, frame, prefix, view) {
     animated <- length(unique(data[[all.vars(frame)]])) > 1L
     if (!animated) frame <- NULL
     p <- do.call(plot, c(list(data = data, x = x, xlab = xlab, frame = frame), args))
-    p <- .age_year_menu(p, view)
+    p <- .age_year_menu(p, view, trend_buttons)
     if (animated && length(p$x$frames)) {
       p <- plotly::animation_slider(p,
         currentvalue = list(prefix = prefix), pad = list(t = 45)
@@ -439,8 +444,8 @@ plot_age_year <- function(data, plot = plot_trend, x = ~year, xlab = "Year",
   ))
 }
 
-.age_year_menu <- function(p, view) {
-  p <- plotly::plotly_build(p)
+.age_year_menu <- function(p, view, trend_buttons = FALSE) {
+  p <- if (trend_buttons) .build_trend(p) else plotly::plotly_build(p)
   menus <- p$x$layout$updatemenus
   controls <- Filter(function(menu) {
     any(unlist(lapply(menu$buttons, `[[`, "label")) %in%

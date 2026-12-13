@@ -5,7 +5,7 @@ dashboard_helpers <- local({
   first <- match("```{r helpers, include = FALSE}", lines) + 1L
   last <- first + match("```", lines[first:length(lines)]) - 2L
   env <- list2env(list(fits = list(), tam_pal = tinyAM::tam_pal,
-    plot_trend = tinyAM::plot_trend, add_plot_buttons = tinyAM::add_plot_buttons),
+    plot_trend = tinyAM::plot_trend),
     parent = baseenv())
   eval(parse(text = lines[first:last]), envir = env)
   env

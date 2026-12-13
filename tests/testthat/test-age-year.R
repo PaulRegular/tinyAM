@@ -71,28 +71,41 @@ test_that("age-year views honor the requested frame and preserve inputs", {
   expect_match(htmltools::renderTags(profile)$html, 'data-default-view="profile"', fixed = TRUE)
 })
 
+age_year_widgets <- function(views) {
+  lapply(views$children[1:2], function(panel) panel$children[[1]])
+}
+
 test_that("both views preserve ribbons, model groups, and projection semantics", {
-  plots <- list()
-  plot <- function(...) {
-    p <- plot_trend(...)
-    plots[[length(plots) + 1L]] <<- plotly::plotly_build(p)
-    p
-  }
-  views <- tinyAM::plot_age_year(age_year_data(),
-    plot = plot, frame = ~age,
-    color = ~model, legendgroup = ~model
-  )
+  views <- plot_age_year(age_year_data(), color = ~model, legendgroup = ~model)
+  plots <- age_year_widgets(views)
   expect_length(plots, 2L)
   expect_length(plots[[1]]$x$layout$shapes, 1L)
   expect_length(plots[[2]]$x$layout$shapes, 0L)
   for (p in plots) {
     expect_length(p$x$frames, 3L)
-    expect_true(any(vapply(p$x$data, function(tr) !is.null(tr$fill), logical(1))))
-    expect_match(paste(unlist(p$x$layout$updatemenus), collapse = " "), "Hide CI", fixed = TRUE)
+    ribbons <- which(vapply(p$x$data, function(tr) !is.null(tr$fill), logical(1))) - 1L
+    expect_gt(length(ribbons), 0L)
+    menus <- p$x$layout$updatemenus
+    expect_identical(menus[[2]]$buttons[[2]]$label, "Hide CI")
+    expect_equal(menus[[2]]$buttons[[2]]$args[[2]], ribbons)
+    expect_identical(menus[[length(menus)]]$name, "tam-age-year-view")
     expect_setequal(unique(vapply(
       p$x$data, function(tr) as.character(tr$legendgroup),
       character(1)
     )), c("A", "B"))
+  }
+})
+
+test_that("disabled and empty trends keep only applicable controls in both views", {
+  d <- age_year_data()
+  for (views in list(plot_age_year(d, add_buttons = FALSE),
+                     plot_age_year(transform(d, est = NA_real_)))) {
+    for (p in age_year_widgets(views)) {
+      menus <- p$x$layout$updatemenus
+      labels <- unlist(lapply(menus, function(m) vapply(m$buttons, `[[`, "", "label")))
+      expect_true(all(c("Annual trends", "Age profiles") %in% labels))
+      expect_false(any(c("Linear", "Log", "Show CI", "Hide CI") %in% labels))
+    }
   }
 })
 
@@ -132,6 +145,16 @@ test_that("exported controls include ribbons added after the original trend", {
   expect_identical(menu$buttons[[2]]$label, "Hide CI")
   expect_equal(menu$buttons[[2]]$args[[2]], ribbons)
   expect_length(p$x$frames, 3L)
+})
+
+test_that("standalone animated trends still accept layers after adding controls", {
+  p <- plot_trend(age_year_data(), frame = ~age, color = ~model)
+  p <- plotly::plotly_build(plotly::add_markers(p, y = ~est + 7))
+  expect_length(p$x$frames, 3L)
+  for (frame in p$x$frames) {
+    markers <- Filter(function(tr) identical(tr$mode, "markers"), frame$data)
+    expect_length(markers, 2L)
+  }
 })
 
 test_that("observed-predicted plots accept an age axis without changing defaults", {
@@ -257,6 +280,14 @@ test_that("view buttons inherit native Plotly styling and control spacing", {
   menus <- plotly::plotly_build(tinyAM:::.age_year_menu(plot_obs_pred(d), "annual"))$x$layout$updatemenus
   expect_length(menus, 2L)
   expect_equal(menus[[2]]$pad$t, 75)
+})
+
+test_that("an age-year view fits its panel again after resizing the other view", {
+  node <- Sys.which("node")
+  skip_if(!nzchar(node), "Node is unavailable for JavaScript checks")
+  result <- system2(node, c(shQuote(test_path("age-year-controls.js")),
+    shQuote(system.file("js", "age-year.js", package = "tinyAM"))), stdout = TRUE, stderr = TRUE)
+  expect_null(attr(result, "status"), info = paste(result, collapse = "\n"))
 })
 
 test_that("observed-predicted views save HTML without opening a browser", {
