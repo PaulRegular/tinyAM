@@ -1325,7 +1325,7 @@ mono <- function(x, by = NULL) {
 .prepare_family_dispersion <- function(dat, type) {
   rows <- which(dat$obs_map$type == type)
   family <- dat$obs_map$family[rows]
-  dispersion <- sub("^delta_", "", family)
+  dispersion <- .positive_family(family)
   if (!any(dispersion %in% c("gamma", "gengamma", "tweedie"))) return(dat)
   design <- dat[[paste0("sd_", type, "_modmat")]]
   terms <- dat[[paste0("sd_", type, "_terms")]]

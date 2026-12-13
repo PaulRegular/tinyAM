@@ -1,32 +1,31 @@
 # Each tuple identifies one prepared effect and the equation shared by both views.
-.model_description_term_handlers <- function() {
-  list(
-    iid = list(name = "Independent Gaussian effect",
-      equations = r"(h_i^{\mathrm{Gaussian}}=z_i u_{g_i,k_i},\qquad
+.model_description_term_handlers <- list(
+  iid = list(name = "Independent Gaussian effect",
+    equations = r"(h_i^{\mathrm{Gaussian}}=z_i u_{g_i,k_i},\qquad
 u_{g,k}\sim\mathcal N(0,\sigma_h^2).)"),
-    rw = list(name = "Random-walk formula effect with a zero first level",
-      equations = c(r"(h_i^{\mathrm{Gaussian}}=z_i u_{g_i,k_i},\qquad u_{g,1}=0.)",
-        r"(u_{g,k}-u_{g,k-1}\sim\mathcal N(0,\sigma_h^2).)")),
-    ar1 = list(name = "AR(1) formula effect, initialized in its stationary distribution",
-      equations = c(r"(h_i^{\mathrm{Gaussian}}=z_i u_{g_i,k_i}.)",
-        r"(u_{g,k}\mid u_{g,k-1}\sim\mathcal N(\phi_h u_{g,k-1},\sigma_h^2).)",
-        r"(u_{g,1}\sim\mathcal N\!\left(0,\frac{\sigma_h^2}{1-\phi_h^2}\right).)")),
-    logistic = list(name = "Ascending logistic selectivity",
-      notation = "In the logistic curve $s(x)$, the predictor is $x$. The curve reaches half its maximum at $x_{50}$, and $k$ controls its steepness.",
-      equations = r"(s(x)=\{1+\exp[-k(x-x_{50})]\}^{-1},\qquad k>0.)"),
-    normal = list(name = "Normal-shaped selectivity",
-      notation = "The normal curve peaks at $x_{\\mathrm{peak}}$ and has width $w$ on the predictor scale.",
-      equations = r"(s(x)=\exp[-(x-x_{\mathrm{peak}})^2/(2w^2)],\qquad w>0.)"),
-    double_logistic = list(name = "Double-logistic selectivity",
-      notation = "In the double logistic, $x_{50}^{\\uparrow}$ and $x_{50}^{\\downarrow}$ give the half-maximum points of the rising and falling components. Their widths are $w^{\\uparrow}$ and $w^{\\downarrow}$.",
-      equations = r"(s(x)=\{1+\exp[-(x-x_{50}^{\uparrow})/w^{\uparrow}]\}^{-1}
+  rw = list(name = "Random-walk formula effect with a zero first level",
+    equations = c(r"(h_i^{\mathrm{Gaussian}}=z_i u_{g_i,k_i},\qquad u_{g,1}=0.)",
+      r"(u_{g,k}-u_{g,k-1}\sim\mathcal N(0,\sigma_h^2).)")),
+  ar1 = list(name = "AR(1) formula effect, initialized in its stationary distribution",
+    equations = c(r"(h_i^{\mathrm{Gaussian}}=z_i u_{g_i,k_i}.)",
+      r"(u_{g,k}\mid u_{g,k-1}\sim\mathcal N(\phi_h u_{g,k-1},\sigma_h^2).)",
+      r"(u_{g,1}\sim\mathcal N\!\left(0,\frac{\sigma_h^2}{1-\phi_h^2}\right).)")),
+  logistic = list(name = "Ascending logistic selectivity",
+    notation = "In the logistic curve $s(x)$, the predictor is $x$. The curve reaches half its maximum at $x_{50}$, and $k$ controls its steepness.",
+    equations = r"(s(x)=\{1+\exp[-k(x-x_{50})]\}^{-1},\qquad k>0.)"),
+  normal = list(name = "Normal-shaped selectivity",
+    notation = "The normal curve peaks at $x_{\\mathrm{peak}}$ and has width $w$ on the predictor scale.",
+    equations = r"(s(x)=\exp[-(x-x_{\mathrm{peak}})^2/(2w^2)],\qquad w>0.)"),
+  double_logistic = list(name = "Double-logistic selectivity",
+    notation = "In the double logistic, $x_{50}^{\\uparrow}$ and $x_{50}^{\\downarrow}$ give the half-maximum points of the rising and falling components. Their widths are $w^{\\uparrow}$ and $w^{\\downarrow}$.",
+    equations = r"(s(x)=\{1+\exp[-(x-x_{50}^{\uparrow})/w^{\uparrow}]\}^{-1}
 \{1+\exp[(x-x_{50}^{\downarrow})/w^{\downarrow}]\}^{-1},
 \qquad w^{\uparrow},w^{\downarrow}>0.)"),
-    smooth = list(name = "Penalized smooth",
-      notation = "The smooth uses basis values $\\mathbf b_{j,i}$ at row $i$ and penalized coefficients $\\mathbf u_j$ for penalty $j$. Their SD is $\\sigma_{u,j}$.",
-      equations = r"(h_i^{\mathrm{smooth}}=\sum_j \mathbf b_{j,i}^{\top}\mathbf u_j,\qquad
-\mathbf u_j\sim\mathcal N(\mathbf0,\sigma_{u,j}^2\mathbf I).)"))
-}
+  smooth = list(name = "Penalized smooth",
+    notation = "The smooth uses basis values $\\mathbf b_{j,i}$ at row $i$ and penalized coefficients $\\mathbf u_j$ for penalty $j$. Their SD is $\\sigma_{u,j}$.",
+    equations = r"(h_i^{\mathrm{smooth}}=\sum_j \mathbf b_{j,i}^{\top}\mathbf u_j,\qquad
+\mathbf u_j\sim\mathcal N(\mathbf0,\sigma_{u,j}^2\mathbf I).)")
+)
 
 .model_description_mono <- function(steps) {
   if (!NROW(steps)) return(list())
@@ -51,16 +50,16 @@ u_{g,k}\sim\mathcal N(0,\sigma_h^2).)"),
        equations = r"(h_i^{\mathrm{mono}}=\sum_{j=1}^{k_i-1}d_j,\qquad d_j\geq0.)")
 }
 
-.model_description_density_handlers <- function() {
-  list(N = "age-specific abundance", B = "age-specific biomass",
-       N_total = "total abundance", B_total = "total biomass",
-       ratio = "a positive covariate per unit of stock biomass",
-       value = "the latent covariate in its original units",
-       log = "the latent log covariate")
-}
+.model_description_density_handlers <- list(
+  N = "age-specific abundance", B = "age-specific biomass",
+  N_total = "total abundance", B_total = "total biomass",
+  ratio = "a positive covariate per unit of stock biomass",
+  value = "the latent covariate in its original units",
+  log = "the latent log covariate"
+)
 
 .model_description_covariate_effect <- function(term, component, dat) {
-  kind <- .model_description_density_handlers()[[term$kind]]
+  kind <- .model_description_density_handlers[[term$kind]]
   if (is.null(kind)) return(list(missing = paste(component, "covariate effect", term$label)))
   label <- .model_description_code(term$label)
   if (term$kind %in% c("value", "log")) {
@@ -79,17 +78,15 @@ u_{g,k}\sim\mathcal N(0,\sigma_h^2).)"),
          if (term$kind == "ratio") r"(\log D_i=x_y-\log B_y.)"))
 }
 
-.model_description_smooth_bases <- function() {
-  list(tp = c(type = "tprs.smooth", label = "thin-plate regression spline"),
-       cr = c(type = "cr.smooth", label = "cubic regression spline"))
-}
+.model_description_smooth_bases <- list(
+  tp = c(type = "tprs.smooth", label = "thin-plate regression spline"),
+  cr = c(type = "cr.smooth", label = "cubic regression spline")
+)
 
-.model_description_smooth_forms <- function() {
-  c(s = "Univariate basis.", t2 = "Tensor-product basis.")
-}
+.model_description_smooth_forms <- c(s = "Univariate basis.", t2 = "Tensor-product basis.")
 
-.model_description_term <- function(term, handlers, data) {
-  kind <- handlers[[term$type]]
+.model_description_term <- function(term, data) {
+  kind <- .model_description_term_handlers[[term$type]]
   if (is.null(kind)) return(list(missing = paste("Structured effect", term$type, term$id)))
   scope <- if (length(term$scope)) {
     paste("for", term$scope$type, .model_description_code(term$scope$name))
@@ -107,14 +104,14 @@ u_{g,k}\sim\mathcal N(0,\sigma_h^2).)"),
   if (term$type == "smooth") {
     margins <- term$smooth$margin
     if (!length(margins)) margins <- list(term$smooth)
-    bases <- .model_description_smooth_bases()
+    bases <- .model_description_smooth_bases
     types <- vapply(margins, function(m) class(m)[1L], "")
     labels <- unname(stats::setNames(vapply(bases, `[[`, "", "label"),
                                     vapply(bases, `[[`, "", "type"))[types])
     if (anyNA(labels)) missing <- paste("Smooth basis", unique(types[is.na(labels)]))
     if (any(!is.na(labels))) {
       form <- if (length(margins) > 1L) "t2" else "s"
-      detail <- paste(detail, .model_description_smooth_forms()[[form]],
+      detail <- paste(detail, .model_description_smooth_forms[[form]],
         paste(paste0(labels[!is.na(labels)], " (basis size ",
           vapply(margins[!is.na(labels)], function(m) as.integer(m$bs.dim), 1L), ")"),
           collapse = ", "), "Penalized coefficients have an estimated SD for each penalty.")
@@ -138,9 +135,8 @@ u_{g,k}\sim\mathcal N(0,\sigma_h^2).)"),
 }
 
 .model_description_terms <- function(dat, component) {
-  handlers <- .model_description_term_handlers()
   terms <- dat[[paste0(component, "_terms")]]
-  effects <- lapply(terms, .model_description_term, handlers = handlers,
+  effects <- lapply(terms, .model_description_term,
                     data = .smooth_component_data(dat, component))
   latent <- lapply(dat$covariate_terms[[component]], .model_description_covariate_effect,
                    component = component, dat = dat)

@@ -86,17 +86,17 @@ describe_model <- function(fit, file = NULL, overwrite = FALSE) {
   sections
 }
 
-.model_description_projection_handlers <- function() {
-  list(F_mult = "Multipliers of terminal fishing mortality",
-       catch = "Catch biomass targets")
-}
+.model_description_projection_handlers <- list(
+  F_mult = "Multipliers of terminal fishing mortality",
+  catch = "Catch biomass targets"
+)
 
 .model_description_projections <- function(dat) {
   settings <- dat$proj_settings
   years <- dat$years[dat$is_proj]
   control <- if (is.null(settings$catch)) "F_mult" else "catch"
   values <- settings[[control]]
-  title <- .model_description_projection_handlers()[[control]]
+  title <- .model_description_projection_handlers[[control]]
   units <- if (control == "catch") .population_unit(dat, "total_yield")
   # Include the actual annual targets even when a single value was recycled.
   targets <- paste(paste0(years, " = ", .model_description_number(values)), collapse = ", ")
@@ -117,30 +117,27 @@ describe_model <- function(fit, file = NULL, overwrite = FALSE) {
     notation = "The terminal historical year is $Y$. The multiplier $k_h$ applies $h$ years after $Y$.")
 }
 
-.model_description_covariate_handlers <- function() {
-  list(
-    iid = r"(x_y\sim\mathcal N(\mu,\sigma_x^2).)",
-    rw = r"(x_y-x_{y-1}\sim\mathcal N(0,\sigma_x^2).)",
-    ar1 = r"(x_y-\mu=\phi_x(x_{y-1}-\mu)+\epsilon_y,\quad
+.model_description_covariate_handlers <- list(
+  iid = r"(x_y\sim\mathcal N(\mu,\sigma_x^2).)",
+  rw = r"(x_y-x_{y-1}\sim\mathcal N(0,\sigma_x^2).)",
+  ar1 = r"(x_y-\mu=\phi_x(x_{y-1}-\mu)+\epsilon_y,\quad
 \epsilon_y\sim\mathcal N(0,\sigma_x^2),\quad
-x_{y_0}\sim\mathcal N(\mu,\sigma_x^2/(1-\phi_x^2)).)")
-}
+x_{y_0}\sim\mathcal N(\mu,\sigma_x^2/(1-\phi_x^2)).)"
+)
 
-.model_description_covariate_scales <- function() {
-  list(identity = "The measurements and their supplied SDs use the original scale.",
-       log = paste("The model takes the log of each positive measurement.",
-                   "Its SD on the log scale is approximated by the supplied SD divided by the measurement."))
-}
+.model_description_covariate_scales <- list(
+  identity = "The measurements and their supplied SDs use the original scale.",
+  log = paste("The model takes the log of each positive measurement.",
+              "Its SD on the log scale is approximated by the supplied SD divided by the measurement.")
+)
 
 .model_description_covariates <- function(dat) {
-  processes <- .model_description_covariate_handlers()
-  scales <- .model_description_covariate_scales()
   parameter <- function(x, label) if (is.null(x)) {
     paste0(label, " is estimated.")
   } else paste0(label, " is fixed at ", .model_description_number(x), ".")
   parts <- lapply(dat$covariates, function(spec) {
-    process <- processes[[spec$process]]
-    scale <- scales[[spec$process_scale]]
+    process <- .model_description_covariate_handlers[[spec$process]]
+    scale <- .model_description_covariate_scales[[spec$process_scale]]
     list(prose = c(paste0("Measurements of ", .model_description_code(spec$name), " come from ",
       .model_description_code(spec$source), ". The ", toupper(spec$process),
       " process estimates one state per year, including years without measurements."),
@@ -184,10 +181,6 @@ x_{y_0}\sim\mathcal N(\mu,\sigma_x^2/(1-\phi_x^2)).)")
 
 .model_description_missing <- function(fit) {
   unlist(lapply(.model_description_sections(fit), `[[`, "missing"), use.names = FALSE)
-}
-
-.model_description_formula <- function(formula, rhs) {
-  inherits(formula, "formula") && length(formula) == 2L && identical(formula[[2L]], rhs)
 }
 
 .model_description_equation <- function(math) paste("$$", trimws(math), "$$", sep = "\n")

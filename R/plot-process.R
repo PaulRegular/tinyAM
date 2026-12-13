@@ -91,7 +91,7 @@ plot_process_residuals <- function(out, component = c("NFM", "Recruitment")) {
     z <- z[order(z$year), , drop = FALSE]
     if (!residuals && all(c("lwr", "upr") %in% names(z)) && any(is.finite(z$lwr) & is.finite(z$upr))) {
       p <- plotly::add_trace(p, x = c(z$year, rev(z$year)), y = c(z$upr, rev(z$lwr)),
-        type = "scatter", mode = "lines", fill = "toself", fillcolor = .process_alpha(cols[i]),
+        type = "scatter", mode = "lines", fill = "toself", fillcolor = plotly::toRGB(cols[i], alpha = .15),
         line = list(color = "transparent"), showlegend = FALSE, hoverinfo = "skip", legendgroup = models[i])
     }
     p <- plotly::add_trace(p, x = z$year, y = z$est, type = "scatter", mode = "lines+markers",
@@ -104,11 +104,6 @@ plot_process_residuals <- function(out, component = c("NFM", "Recruitment")) {
     shapes = lapply(refs, function(y) list(type = "line", xref = "paper", x0 = 0, x1 = 1,
       y0 = y, y1 = y, line = list(color = "#888888", width = 1, dash = if (y == 0) "solid" else "dot"))),
     margin = list(l = 65, r = 20, t = 20, b = 50))
-}
-
-.process_alpha <- function(col) {
-  rgb <- grDevices::col2rgb(col)
-  sprintf("rgba(%d,%d,%d,0.15)", rgb[1L], rgb[2L], rgb[3L])
 }
 
 .process_nfm <- function(tables, out, models) {

@@ -140,7 +140,7 @@
     for (type in c("catch", "index")) {
       dispersion <- function(d) {
         x <- d$obs_map[d$obs_map$type == type, , drop = FALSE]
-        kind <- if (is.null(x$family)) rep("lognormal", nrow(x)) else sub("^delta_", "", x$family)
+        kind <- if (is.null(x$family)) rep("lognormal", nrow(x)) else .positive_family(x$family)
         species <- .observation_series(x, type)
         vapply(split(kind, species), function(z) z[1L], character(1))
       }

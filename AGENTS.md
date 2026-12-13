@@ -137,7 +137,13 @@ transparent, and consistent with existing package structure.
 
 - Match the surrounding code style.
 - Prefer clear vectorized/base-R code over clever abstractions.
-- Keep helpers small and single-purpose.
+- Keep helpers small and single-purpose. Use one when it names a model
+  assumption, centralizes a rule, isolates a dependency for testing or makes
+  the caller easier to follow.
+- Inline trivial forwarding calls when the underlying operation reads just as
+  clearly. Prefer named objects for fixed lookup tables.
+- Before removing a private helper, check for callers in package code,
+  templates, roxygen comments, workflows, analyses and tests.
 - Dashboard chunks should primarily call exported plotting functions, so users
   can reproduce the displayed plots outside the dashboard. Keep small
   dashboard-specific overlays in the template, with styling visible there.
