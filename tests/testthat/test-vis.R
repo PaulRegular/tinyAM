@@ -51,9 +51,14 @@ test_that("vis_tam renders cleanly and produces an HTML output", {
   expect_match(html, "Population covariates", fixed = TRUE)
   expect_match(html, "allometric_M_assumption", fixed = TRUE)
   expect_match(html, 'id="diagnostics" class="section level1" data-navmenu="Tables"', fixed = TRUE)
-  expect_match(html, 'id="information-criteria" class="section level1" data-navmenu="Tables"', fixed = TRUE)
-  expect_match(html, "<th[^>]*>[[:space:]]*Marginal NLL[[:space:]]*</th>")
-  expect_match(html, "<th[^>]*>[[:space:]]*Conditional NLL[[:space:]]*</th>")
+  criteria_page <- '<div id="information-criteria" class="section level1" data-navmenu="Tables">'
+  expect_match(html, criteria_page, fixed = TRUE)
+  criteria <- strsplit(html, criteria_page, fixed = TRUE)[[1L]][2L]
+  expect_match(criteria, '<tr class="header">[[:space:]]*<th[^>]*>[[:space:]]*Model[[:space:]]*</th>')
+  expect_match(criteria, "<th[^>]*>[[:space:]]*Marginal NLL[[:space:]]*</th>")
+  expect_match(criteria, "<th[^>]*>[[:space:]]*Conditional NLL[[:space:]]*</th>")
+  expect_false(grepl('<div id="comparison-group-1" class="section level4">', criteria, fixed = TRUE))
+  expect_match(criteria, "</table>[[:space:]]*<blockquote>[[:space:]]*<p>Compare criteria within a group")
   expect_match(html, "Numerical checks", fixed = TRUE)
   expect_match(html, "Structural checks", fixed = TRUE)
   expect_match(html, "Advisory findings", fixed = TRUE)
