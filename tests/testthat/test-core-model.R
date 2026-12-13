@@ -65,14 +65,6 @@ test_that("simulated F and M states share the log-mean and zero-deviation conven
 })
 
 test_that("simulation uses returned states, recursive cohorts and matching observation SDs", {
-  # Fixed innovations make the generative equations and row alignment exact checks.
-  calls <- list()
-  testthat::local_mocked_bindings(
-    rnorm = function(n, mean = 0, sd = 1) {
-      calls[[length(calls) + 1L]] <<- list(n = n, mean = mean, sd = sd)
-      rep_len(mean, n) + rep_len(sd, n)
-    }, .package = "stats"
-  )
   testthat::local_mocked_bindings(
     rprocess_ar1 = function(ny, na, phi = c(0, 0), sd = 1) matrix(0.1, ny, na),
     .package = "tinyAM"
@@ -94,32 +86,37 @@ test_that("simulation uses returned states, recursive cohorts and matching obser
     par$log_sd_f <- par$log_sd_m <- log(0.1)
     if (n_process != "off") par$log_sd_n <- log(0.1)
     before <- core_report(par, dat)
-    sims <- nll_fun(par, dat, simulate = TRUE)
-    obs_calls <- tail(calls, 1)
+    sims <- withr::with_seed(704, nll_fun(par, dat, simulate = TRUE))
     par[intersect(names(par), names(sims))] <- sims[intersect(names(par), names(sims))]
     rep <- core_report(par, dat)
-    expect_equal(as.numeric(diff(c(par$log_r0, sims$log_r))), rep(0.2, length(dat$years) - 1))
+    # Replay the standard normal draws in process order, with fixed AR1 departures.
+    withr::local_seed(704)
+    expect_equal(as.vector(sims$log_f), rnorm(length(par$log_f), sd = .1))
+    expect_equal(as.vector(sims$log_m), rnorm(length(par$log_m), log(.3), .1))
+    eta_n <- matrix(switch(n_process, off = 0, iid = rnorm(length(par$log_n), sd = .1),
+                           ar1 = .1), nrow(rep$N) - 1L, ncol(rep$N) - 1L)
+    expect_equal(as.numeric(diff(c(par$log_r0, sims$log_r))), rnorm(length(par$log_r), sd = .2))
     expect_false(isTRUE(all.equal(rep$log_pred, before$log_pred)))
-    expect_equal(obs_calls[[1]]$mean, rep$log_pred[dat$is_observed])
-    expect_equal(obs_calls[[1]]$sd, rep$sd_obs[dat$is_observed])
-    expect_equal(sims$log_obs[dat$is_observed],
-                 unname(rep$log_pred[dat$is_observed] + rep$sd_obs[dat$is_observed]))
+    keep <- dat$is_observed
+    expect_equal(sims$log_obs[keep], rnorm(sum(keep), rep$log_pred[keep], rep$sd_obs[keep]))
     expect_true(all(is.na(sims$log_obs[dat$is_missing])))
     for (y in 2:nrow(rep$N)) {
       survivors <- rep$N[y - 1, ] * exp(-rep$Z[y - 1, ])
       expected <- survivors[-length(survivors)]
       expected[length(expected)] <- expected[length(expected)] + tail(survivors, 1)
-      if (n_process != "off") expected <- expected * exp(0.1)
+      expected <- expected * exp(eta_n[y - 1L, ])
       expect_equal(unname(rep$N[y, -1]), unname(expected))
     }
   }
 })
 
 test_that("IID and AR1 M models fit with absolute mortality states", {
+  base <- evaluation_fit
   for (process in c("iid", "ar1")) {
-    fit <- update(default_fit,
+    fit <- update(base,
       N_settings = list(process = "off", init = "exp"),
-      M_settings = list(process = process, mu_supplied = ~ I(0.3), age_breaks = c(3, 14)),
+      M_settings = list(process = process, mu_supplied = ~ I(0.3),
+                        age_breaks = c(3, max(base$dat$ages))),
       silent = TRUE
     )
     expect_true(is.finite(fit$opt$objective))
@@ -152,7 +149,7 @@ test_that("generative predictions remain finite when abundance underflows", {
 })
 
 test_that("retros and every hindcast fold use observed terminal years", {
-  fit <- update(default_fit,
+  fit <- update(evaluation_fit,
     proj_settings = list(n_proj = 3, n_mean = 3, F_mult = c(0.5, 0.7, 0.9)),
     silent = TRUE
   )
@@ -160,6 +157,7 @@ test_that("retros and every hindcast fold use observed terminal years", {
   original_par <- fit$obj$env$last.par.best
   terminal <- max(fit$dat$years[!fit$dat$is_proj])
   retro <- fit_retro(fit, folds = 1, progress = FALSE, start_from_fit = TRUE)
+  expect_true(all(retro$fold_diagnostics$is_converged))
   expect_equal(as.integer(names(retro$fits[[1]])), (terminal - 1):terminal)
   expect_equal(
     vapply(retro$fits[[1]], tinyAM:::.terminal_year, numeric(1)),
@@ -167,6 +165,7 @@ test_that("retros and every hindcast fold use observed terminal years", {
   )
   hindcast <- fit_hindcast(fit, folds = 1, proj_settings = list(F_mult = 1),
     progress = FALSE, start_from_fit = TRUE)
+  expect_true(all(hindcast$fold_diagnostics$is_converged))
   expect_equal(names(hindcast$fits[[1]]), names(retro$fits[[1]]))
   for (nm in names(hindcast$fits[[1]])) {
     fold <- hindcast$fits[[1]][[nm]]

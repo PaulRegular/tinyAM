@@ -1011,6 +1011,16 @@ mono <- function(x, by = NULL) {
   list(matrix = full, historical = design, frame = frame)
 }
 
+# Rows run by year within each state. Never difference across state boundaries.
+.rw_mean_increments <- function(design, year) {
+  i <- which(year > min(year))
+  design[i, , drop = FALSE] - design[i - 1L, , drop = FALSE]
+}
+
+.n_state_rows <- function(dat) {
+  dat$pop_data$year > min(dat$years) & dat$pop_data$age > min(dat$ages)
+}
+
 .parse_mean_formula <- function(formula, dat, component) {
   if (component == "N") {
     if (is.null(formula)) return(list(matrix = matrix(numeric(), nrow(dat$pop_data), 0L), terms = list()))
@@ -1018,7 +1028,7 @@ mono <- function(x, by = NULL) {
       cli::cli_abort("N_settings$mu_form must be a one-sided formula or NULL.")
     }
     d <- .population_data(dat, formula, "N_settings$mu_form")
-    active <- d$year > min(dat$years) & d$age > min(dat$ages)
+    active <- .n_state_rows(dat)
     historical <- active & !dat$is_proj[match(d$year, dat$years)]
     smooth <- .population_smooth_design(formula, d, historical, active,
       component, dat$N_settings$process)
@@ -1042,11 +1052,7 @@ mono <- function(x, by = NULL) {
     }
     informative <- design
     if (dat$N_settings$process == "rw" && ncol(design)) {
-      ny <- sum(!dat$is_proj) - 1L
-      informative <- vapply(seq_len(ncol(design)), function(j) {
-        z <- matrix(design[, j], ny, length(dat$ages) - 1L)
-        as.vector(z[-1L, , drop = FALSE] - z[-ny, , drop = FALSE])
-      }, numeric((ny - 1L) * (length(dat$ages) - 1L)))
+      informative <- .rw_mean_increments(design, d$year[historical])
     }
     if ((!ncol(design) && !length(terms) && !length(dat$covariate_terms$N)) ||
         (ncol(design) && (nrow(informative) < ncol(design) || qr(informative)$rank < ncol(design)))) {

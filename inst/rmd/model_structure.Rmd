@@ -52,8 +52,9 @@ if (length(calls)) {
                       htmltools::htmlEscape(calls_parsed),
                       "\n</pre>")
   calls_df <- data.frame(Model = htmltools::htmlEscape(names(calls)), Call = calls_html)
-  cat('<div style="height: 100%; overflow-y: auto;">\n\n')
+  # Keep dollar signs in labels and R calls out of Pandoc's math parser.
+  cat('~~~{=html}\n<div style="height: 100%; overflow-y: auto;">\n')
   print(knitr::kable(calls_df, format = "html", escape = FALSE, col.names = NULL))
-  cat('\n</div>\n\n')
+  cat('\n</div>\n~~~\n\n')
 }
 ```

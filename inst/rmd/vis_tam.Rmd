@@ -25,8 +25,6 @@ output:
 ---
 
 ```{r setup, echo=FALSE}
-library(tinyAM)
-library(plotly)
 knitr::opts_chunk$set(cache = FALSE)
 htmltools::tagList(htmltools::tags$style(htmltools::HTML('
   [data-dropdown-tabs] .dropdown-toggle { background: transparent; }
@@ -154,11 +152,11 @@ make_resid_plots <- function(d) {
        expected = plot_resid(d, x = ~log(pred), xlab = "Expected", frame = frame, color = ~model, colors = resid_cols))
 }
 
-table_link <- function(x, table_name = NULL, download_text = "Download table") {
-  d <- tempdir()
-  f <- file.path(d, paste0(table_name, ".csv"))
-  write.csv(x, file = f)
-  xfun::embed_file(f, text = "Download table")
+table_link <- function(x, table_name) {
+  f <- tempfile(fileext = ".csv")
+  on.exit(unlink(f))
+  utils::write.csv(x, file = f)
+  embed_file(f, name = paste0(table_name, ".csv"), text = "Download table")
 }
 
 ```

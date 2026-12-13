@@ -28,6 +28,8 @@ jobs:
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
       R_KEEP_PKG_SOURCE: yes
+      # Include the full-size fits and supplemental dashboards on one runner.
+      TINYAM_EXTENDED_TESTS: ${{ matrix.config.os == 'ubuntu-latest' && matrix.config.r == 'release' }}
 
     steps:
       - uses: actions/checkout@v4

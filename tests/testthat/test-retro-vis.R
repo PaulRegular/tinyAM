@@ -24,6 +24,7 @@ test_that("dashboard dispatch retains reproducible process controls", {
   view <- vis_tam(r, process_seed = 44L)
   expect_identical(view$seed, 44L)
   expect_identical(view$origins, c(`2024` = 2024L))
+  expect_error(vis_tam(r, background = 42), "background")
 })
 
 test_that("retrospective model selection, omissions and ordering are explicit", {

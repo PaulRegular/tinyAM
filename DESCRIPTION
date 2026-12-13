@@ -1,14 +1,22 @@
 Package: tinyAM
 Title: Tiny Assessment Model
 Version: 0.1.1.9002
-Authors@R: 
-    person("Paul", "Regular", , "Paul.Regular@dfo-mpo.gc.ca", role = c("aut", "cre"))
-Description: tinyAM (tiny assessment model; aka TAM) is an R package for fitting
-             age–structured stock assessment models using RTMB. It is designed to
-             be flexible, modular, and lightweight, making alternative model
-             structures and process assumptions easy to specify. (Documentation,
-             tests, classes, and methods drafted with the assistance of ChatGPT 5 
-             and Codex [2025-10-25]).
+Authors@R: c(
+    person("Paul", "Regular", , "Paul.Regular@dfo-mpo.gc.ca", role = c("aut", "cre")),
+    person("Simon N.", "Wood", role = c("ctb", "cph"),
+           comment = "Original smooth prediction example in mgcv"),
+    person("Michael", "Braun", role = c("ctb", "cph"),
+           comment = "Original precision sampler in sparseMVN"),
+    person("John", "MacFarlane", role = "cph",
+           comment = "Pandoc reference document"),
+    person("lifecycle authors", role = "cph",
+           comment = "Experimental lifecycle badge"))
+Description: Fit age-structured stock assessment models to fishery catches,
+    survey indices and biological data. Use formulas to specify recruitment,
+    mortality and survey catchability. Compare estimates and forecasts under
+    alternative assumptions about population processes and observation error.
+    Model fitting uses 'RTMB' as described by Kristensen et al. (2026)
+    <doi:10.1002/ece3.74572>.
 Depends:
     R (>= 4.1.0)
 License: GPL (>= 3)
@@ -30,6 +38,7 @@ Imports:
     htmltools,
     htmlwidgets,
     knitr,
+    xfun,
     rmarkdown,
     flexdashboard,
     plotly
@@ -40,7 +49,7 @@ Suggests:
     lifecycle,
     pkgload,
     jsonlite,
-    testthat (>= 3.0.0),
+    testthat (>= 3.1.8),
     tweedie (>= 3.2.0),
     withr
 Config/testthat/edition: 3

@@ -1,4 +1,4 @@
-`r htmltools::htmlEscape(fishery_page$title)` {#`r fishery_page$id` data-navmenu="Fisheries"}
+`r .dashboard_label(fishery_page$title)` {#`r fishery_page$id` data-navmenu="Fisheries"}
 ================================================================================
 
 Row {.tabset}

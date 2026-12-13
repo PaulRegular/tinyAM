@@ -29,9 +29,9 @@
 #' Create a fast joint (random + fixed) drawer using the Laplace joint precision
 #'
 #' @details Pre-computes a sparse Cholesky of the joint precision. The returned function
-#' draws `par_full ~ N(last.par.best, Q^{-1})` via two sparse triangular solves
-#' and applies the permutation from the factorization. Much of this code is based on
-#' the `sparseMVN::rmvn-sparse()` function.
+#' draws `par_full ~ N(last.par.best, Q^{-1})` with one sparse triangular solve
+#' followed by the inverse permutation. This follows `sparseMVN::rmvn.sparse()`
+#' by Michael Braun (see inst/NOTICE).
 #'
 #' @return A function `function(fit) -> par_list` that generates a joint draw.
 #' @keywords internal

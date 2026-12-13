@@ -187,7 +187,7 @@ test_that("simulation reuses slopes and preserves absolute block states", {
 
 test_that("M random-slope fitting warns before optimization", {
   dat <- m_slope_dat()
-  local_mocked_bindings(nlminb = function(...) stop("stop before optimizer"), .package = "stats")
+  local_mocked_bindings(nlminb = function(...) stop("stop before optimizer"))
   expect_warning(expect_error(fit_tam(dat$obs, years = dat$years, ages = dat$ages,
     F_settings = dat$F_settings[c("process", "mu_form")],
     M_settings = dat$M_settings[c("process", "mu_form", "mu_supplied", "age_breaks", "first_dev_year")],

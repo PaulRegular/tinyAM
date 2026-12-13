@@ -70,7 +70,7 @@
 #' @example inst/examples/example_fits.R
 #' @examples
 #' ## Stack outputs ----
-#' tabs <- tidy_tam(model_list = fits)
+#' tabs <- tidy_tam(model_list = fits, process_residuals = FALSE)
 #'
 #' ## Trend plots ----
 #' plot_trend(N_dev$pop$biomass, ylab = "Biomass")

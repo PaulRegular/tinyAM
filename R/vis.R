@@ -96,21 +96,22 @@
 #' @return Used for its side effects: writes an HTML dashboard and optionally
 #'   opens it in the browser. Supply `output_file` to retain a known file path.
 #'
-#' @example inst/examples/example_fits.R
-#' @examples
-#' if (interactive()) {
-#'   ## Build dashboard ----
-#'   vis_tam(fits)
-#' }
+#' @eval paste(c("@examplesIf interactive()", readLines("inst/examples/example_fits.R"),
+#'               "vis_tam(fits)"), collapse = "\n")
 #'
 #' @importFrom utils browseURL
-#' @importFrom knitr knit_expand
+#' @importFrom xfun embed_file
 #' @importFrom flexdashboard flex_dashboard
+#' @importFrom rmarkdown pandoc_available render
 #'
 #' @export
 vis_tam <- function(..., model_list = NULL, interval = 0.95, output_file = NULL,
                     open_file = TRUE, background = NULL, render_args = list(), model = NULL,
                     process_seed = 123456L, residual_seed = NULL) {
+  # Check before the retrospective method combines the text with its own notes.
+  if (!is.null(background) && (!is.character(background) || !length(background) || anyNA(background))) {
+    cli::cli_abort("{.arg background} must be NULL or Markdown text.")
+  }
   first <- if (length(list(...))) list(...)[[1L]] else NULL
   UseMethod("vis_tam", first)
 }
@@ -164,7 +165,7 @@ vis_tam.default <- function(..., model_list = NULL, interval = 0.95, output_file
   origins <- stats::setNames(diagnostics$fold[keep], labels)
   omitted <- diagnostics[!keep, , drop = FALSE]
   background <- c("### Retrospective comparison", "",
-    paste0("Model: **", model, "**. Traces show the full-data reference and successful peels."),
+    paste0("Model: **", .dashboard_label(model), "**. Traces show the full-data reference and successful peels."),
     paste0("Omitted attempts: **", nrow(omitted), "**."))
   if (!any(diagnostics$is_reference & keep)) background <- c(background, "The full-data reference is unavailable.")
   if (any(diagnostics$is_reference & keep)) background <- c(background,
@@ -206,21 +207,22 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
 .render_vis_tam <- function(fits, interval, output_file, open_file, background,
                             render_args, retro_origins = NULL, process_seed = 123456L,
                             residual_seed = NULL) {
+  .validate_interval(interval)
   process_seed <- .validate_process_seed(process_seed)
-  pkg <- c("knitr", "rmarkdown", "flexdashboard")
-  missing <- pkg[!vapply(pkg, requireNamespace, logical(1), quietly = TRUE)]
-  if (length(missing)) {
-    install_call <- sprintf(
-      "install.packages(c(%s))",
-      paste(sprintf("'%s'", missing), collapse = ", ")
-    )
-
-    cli::cli_abort(c(
-      "Required package(s) not installed: {paste(missing, collapse = ', ')}.",
-      "i" = "Install with: {.code {install_call}}"
-    ))
+  if (!is.null(residual_seed)) residual_seed <- .observation_residual_seed(residual_seed)
+  if (!is.logical(open_file) || length(open_file) != 1L || is.na(open_file)) {
+    cli::cli_abort("{.arg open_file} must be TRUE or FALSE.")
   }
-  if (!rmarkdown::pandoc_available()) {
+  if (!is.null(output_file) && (!is.character(output_file) || length(output_file) != 1L ||
+      is.na(output_file) || !nzchar(trimws(output_file)) || dir.exists(output_file))) {
+    cli::cli_abort("{.arg output_file} must be NULL or one file path.")
+  }
+  .validate_named_list(render_args, arg = "render_args", allow_empty = TRUE)
+  reserved <- intersect(names(render_args), c("input", "output_file", "output_dir", "envir"))
+  if (length(reserved)) {
+    cli::cli_abort("{.fn vis_tam} supplies {.arg {reserved}}. Remove {?it/them} from {.arg render_args}.")
+  }
+  if (!pandoc_available()) {
     cli::cli_abort(c(
       "Pandoc is required to render a dashboard.",
       "i" = "RStudio includes Pandoc. Otherwise install it from https://pandoc.org/installing.html and make it available on PATH."
@@ -228,22 +230,23 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
   }
 
   if (!is.null(background)) {
-    if (!is.character(background) || !length(background) || anyNA(background)) {
-      cli::cli_abort("{.arg background} must be NULL or Markdown text.")
-    }
     unmarked_utf8 <- Encoding(background) == "unknown" & validUTF8(background)
     Encoding(background)[unmarked_utf8] <- "UTF-8"
     background <- paste(enc2utf8(background), collapse = "\n")
     if (!nzchar(trimws(background))) background <- NULL
   }
 
-  render_args <- .validate_named_list(render_args,
-    arg = "render_args", allow_empty = TRUE,
-    require_unique = FALSE
-  )
-
-  rmd_file <- system.file("rmd", "vis_tam.Rmd", package = "tinyAM")
-  rmd_env <- new.env(parent = globalenv())
+  # Knitr writes intermediates beside its input and resolves child files there.
+  templates <- system.file("rmd", package = "tinyAM", mustWork = TRUE)
+  render_dir <- tempfile("tinyAM-dashboard-")
+  if (!dir.create(render_dir)) cli::cli_abort("Cannot create the temporary dashboard directory.")
+  on.exit(unlink(render_dir, recursive = TRUE), add = TRUE)
+  if (!file.copy(templates, render_dir, recursive = TRUE, copy.mode = FALSE)) {
+    cli::cli_abort("Cannot copy the dashboard templates to the temporary directory.")
+  }
+  rmd_file <- file.path(render_dir, "rmd", "vis_tam.Rmd")
+  # Resolve plotting functions through tinyAM without attaching packages.
+  rmd_env <- new.env(parent = environment(vis_tam))
   rmd_env$fits <- fits
   rmd_env$interval <- interval
   rmd_env$process_seed <- process_seed
@@ -254,7 +257,7 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
   if (is.null(output_file)) {
     output_file <- tempfile(pattern = "vis_tam_", fileext = ".html")
   }
-  output_dir <- normalizePath(dirname(output_file))
+  output_dir <- normalizePath(dirname(output_file), mustWork = FALSE)
   output_name <- basename(output_file)
   render_call <- c(
     list(
@@ -265,9 +268,30 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
     ),
     render_args
   )
-  do.call(rmarkdown::render, render_call)
+  do.call(render, render_call)
 
   if (open_file) utils::browseURL(output_file)
+}
+
+# Escape literal text only where Pandoc reads Markdown. Plots and CSVs use the original data.
+.dashboard_label <- function(x) {
+  x <- gsub("[\r\n]+", " ", x)
+  x <- gsub("([[:punct:]])", r"(\\\1)", x, perl = TRUE)
+  # Backslash escapes for brackets and parentheses start math in Pandoc.
+  # A literal pipe would split a Markdown table cell.
+  for (mark in c("(", ")", "[", "]", "|")) {
+    x <- gsub(paste0("\\", mark), sprintf("&#%d;", utf8ToInt(mark)), x, fixed = TRUE)
+  }
+  x
+}
+
+.dashboard_table <- function(x, ...) {
+  for (name in names(x)) {
+    if (is.character(x[[name]]) || is.factor(x[[name]])) {
+      x[[name]] <- .dashboard_label(x[[name]])
+    }
+  }
+  knitr::kable(x, ...)
 }
 
 # Navigation and reported-yield preparation; plots remain public plot functions.

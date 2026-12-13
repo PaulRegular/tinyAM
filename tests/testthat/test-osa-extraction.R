@@ -23,7 +23,7 @@ test_that("OSA requests reuse caches, align rows and never refit", {
     expect_identical(method,"oneStepGaussianOffMode")
     expect_false(trace)
     data.frame(residual=seq_len(sum(f$dat$is_observed))/10)
-  },.package="RTMB")
+  })
   local_mocked_bindings(fit_tam=function(...)stop("Must not refit"))
   f$obs_pred$catch$osa_res<-.7
   f$obs_pred$index<-f$obs_pred$index[rev(seq_len(nrow(f$obs_pred$index))),]
@@ -59,7 +59,7 @@ test_that("actual OSA computation preserves objective values and missing masks",
   expect_identical(f$obj$env$last.par,stored)
   expect_equal(f$obj$fn(outer),objective,tolerance=1e-10)
   expect_false("osa_res" %in% names(f$obs_pred$catch))
-  local_mocked_bindings(oneStepPredict=function(...)stop("OSA probe failed"),.package="RTMB")
+  local_mocked_bindings(oneStepPredict=function(...)stop("OSA probe failed"))
   expect_error(residuals(f,type="osa"),"Could not calculate OSA residuals.*OSA probe failed")
   expect_identical(f$parameter_values,before)
 })
@@ -71,14 +71,14 @@ test_that("partial OSA results retain requested order and original row identitie
   local_mocked_bindings(oneStepPredict = function(obj, subset, ...) {
     expect_identical(subset, selected)
     data.frame(residual = c(.4, -.7))
-  }, .package = "RTMB")
+  })
   tables <- tidy_obs_pred(f, add_osa_res = TRUE, subset = selected, trace = FALSE)
   actual <- c(tables$catch$osa_res, tables$index$osa_res)[f$dat$is_observed]
   expected <- rep(NA_real_, n); expected[selected] <- c(.4, -.7)
   expect_equal(actual, expected)
   local_mocked_bindings(oneStepPredict = function(obj, conditional, ...) {
     data.frame(residual = rep(.3, n - length(conditional)))
-  }, .package = "RTMB")
+  })
   tables <- tidy_obs_pred(f, add_osa_res = TRUE, conditional = seq_len(n - 1L), trace = FALSE)
   actual <- c(tables$catch$osa_res, tables$index$osa_res)[f$dat$is_observed]
   expect_true(all(is.na(actual[-n])))
@@ -94,7 +94,7 @@ test_that("OSA methods and numerical controls are forwarded once", {
     expect_false("reverse" %in% names(controls))
     calls[[length(calls) + 1L]] <<- list(method = method, controls = controls)
     data.frame(residual = rep(.2, length(f$dat$observed)))
-  }, .package = "RTMB")
+  })
   methods <- c("oneStepGaussianOffMode", "oneStepGaussian", "oneStepGeneric", "fullGaussian", "cdf")
   for (method in methods) {
     out <- residuals(f, type = "osa", method = method, trace = FALSE)
@@ -121,7 +121,7 @@ test_that("cached OSA extraction is cheap but explicit requests refresh both tab
   local_mocked_bindings(oneStepPredict = function(obj, method, ...) {
     calls <<- calls + 1L
     data.frame(residual = rep(-.2, length(f$dat$observed)))
-  }, .package = "RTMB")
+  })
   cached <- residuals(f, type = "osa")
   expect_identical(calls, 0L)
   expect_true(all(is.na(cached$osa_method)))
@@ -145,7 +145,7 @@ test_that("explicit upstream numerical controls are retained", {
     expect_identical(range, c(-10, 10))
     expect_false(splineApprox)
     data.frame(residual = rep(.2, length(f$dat$observed)))
-  }, .package = "RTMB")
+  })
   out <- add_osa_residuals(f, method = "oneStepGeneric", discrete = TRUE,
     reverse = TRUE, range = c(-10, 10), splineApprox = FALSE)
   expect_identical(out$osa$requested_settings$reverse, TRUE)
@@ -168,7 +168,7 @@ test_that("retaining OSA results preserves custom tables, intervals and fitted s
   best <- f$obj$env$last.par.best
   local_mocked_bindings(oneStepPredict = function(obj, ...) {
     data.frame(residual = seq_along(f$dat$observed) / 10)
-  }, .package = "RTMB")
+  })
   local_mocked_bindings(fit_tam = function(...) stop("Must not refit"))
   out <- add_osa_residuals(f, method = "oneStepGeneric", trace = FALSE)
   expect_s3_class(out, "tam_fit")
@@ -193,7 +193,7 @@ test_that("retaining OSA results preserves custom tables, intervals and fitted s
     paste(raw$year[raw$type == "index"], raw$age[raw$type == "index"], raw$survey[raw$type == "index"]))
   expect_equal(out$obs_pred$index$osa_res,
     raw$observation[raw$type == "index"][rows] / 10)
-  local_mocked_bindings(oneStepPredict = function(...) stop("OSA failure"), .package = "RTMB")
+  local_mocked_bindings(oneStepPredict = function(...) stop("OSA failure"))
   expect_error(add_osa_residuals(f, method = "cdf"), "Could not calculate OSA residuals.*OSA failure")
   expect_identical(f$obs_pred, original)
   expect_false("osa" %in% names(f))
@@ -206,7 +206,7 @@ test_that("OSA coverage distinguishes conditioning, unrequested and failed obser
     expect_identical(subset, selected)
     expect_identical(conditional, 2L)
     data.frame(residual = c(.1, NA_real_, Inf))
-  }, .package = "RTMB")
+  })
   expect_warning(out <- add_osa_residuals(f, subset = selected, conditional = 2L, trace = FALSE),
     "unavailable residuals for 2 requested observations")
   expect_identical(out$osa$n_requested, 3L)
@@ -241,7 +241,7 @@ test_that("OSA retention rebuilds missing tables and handles empty requests", {
   f <- osa_fixture()
   f$obs_pred <- NULL
   f$pop <- structure(list(), interval = .8)
-  local_mocked_bindings(oneStepPredict = function(...) stop("No observations requested"), .package = "RTMB")
+  local_mocked_bindings(oneStepPredict = function(...) stop("No observations requested"))
   out <- add_osa_residuals(f, subset = integer())
   expect_identical(attr(out$obs_pred, "interval"), .8)
   expect_true(all(is.na(out$obs_pred$catch$osa_res)))

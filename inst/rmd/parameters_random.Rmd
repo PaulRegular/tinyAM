@@ -94,11 +94,11 @@ for (term in names(formula_effects$smooths)) {
   effect <- formula_effects$smooths[[term]]
   variables <- strsplit(unique(effect$variable), ",", fixed = TRUE)[[1L]]
   rendered <- knitr::knit_child(text = c(
-    paste("###", tinyAM:::.formula_effect_label(effect)), "", "```{r}",
+    '### `r .dashboard_label(.formula_effect_label(effect))`', "", "```{r}",
     'd <- plot_rows(effect, "est")',
     'if (length(variables) == 1L) {',
     '  d <- d[!duplicated(d[c("model", variables)]), ]',
-    '  plot_trend(d, x = reformulate(variables), xlab = tools::toTitleCase(variables),',
+    '  plot_trend(d, x = stats::reformulate(variables), xlab = tools::toTitleCase(variables),',
     '    ylab = unique(d$unit), color = ~model, legendgroup = ~model, colors = cols)',
     '} else {',
     '  plot_age_year(d, ylab = unique(d$unit), color = ~model, legendgroup = ~model, colors = cols)',

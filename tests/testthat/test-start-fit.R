@@ -43,7 +43,7 @@ test_that("catch projection innovations are random without supplying historical 
   local_mocked_bindings(MakeADFun = function(func, parameters, random, map, ...) {
     setup <<- list(parameters = parameters, random = random, map = map)
     cli::cli_abort("Parameter setup complete.")
-  }, .package = "RTMB")
+  })
   for (process in c("rw", "ar1")) {
     expect_error(fit_tam(cod_obs, years = 1983:1984, ages = 2:3,
       N_settings = list(process = process), R_settings = list(process = "off", mu_form = ~ 1),

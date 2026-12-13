@@ -61,7 +61,7 @@ test_that("q support counts exclude missing, zero, projected and zero-multiplier
 test_that("fitting emits the sparse logit IID caution before constructing the objective", {
   data <- cod_obs
   data$index$q_row <- seq_len(nrow(data$index))
-  local_mocked_bindings(MakeADFun = function(...) stop("stop before objective"), .package = "RTMB")
+  local_mocked_bindings(MakeADFun = function(...) stop("stop before objective"))
   expect_warning(expect_error(fit_tam(data = data, years = 1983:1995, ages = 2:6,
     index_settings = list(q_form = ~ iid(q_row), q_link = "logit",
       sd_form = ~ 1, sd_supplied = NULL),

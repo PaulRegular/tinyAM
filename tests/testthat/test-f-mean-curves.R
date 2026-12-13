@@ -128,42 +128,16 @@ test_that("F curve simulation and projection use the same mean surface", {
 })
 
 test_that("F curve fits retain tidy scales, uncertainty and update paths", {
-  grid <- expand.grid(year = 2000:2019, age = 1:8)
-  data <- list(
-    catch = transform(grid, obs = 1, relative_sd = .08),
-    index = transform(grid, obs = 1, survey = "survey", samp_time = .5, relative_sd = .08),
-    weight = transform(grid, obs = .2 * age^1.5), maturity = transform(grid, obs = plogis(age - 4))
-  )
-  settings <- list(
-    N_settings = list(process = "off"),
-    F_settings = list(process = "iid", mu_form = ~ mono(age)),
-    catch_settings = list(sd_form = ~ 0, sd_supplied = ~ relative_sd),
-    index_settings = list(q_form = ~ 1, sd_form = ~ 0, sd_supplied = ~ relative_sd))
-  d <- do.call(prepare_tam, c(list(data = data), settings))
-  p <- make_par(d)
-  p$log_r0 <- log(1e6)
-  p$log_sd_r <- log(.2)
-  p$log_sd_f <- log(.15)
-  p$log_mu_f[] <- log(.1)
-  p$dmu_f[] <- c(.6, .4, .2, 0, 0, 0, 0)
-  p$log_q[] <- log(.7)
-  set.seed(552)
-  sim <- nll_fun(p, d, simulate = TRUE)
-  values <- split(exp(sim$log_obs), d$obs_map$type)
-  data$catch$obs <- values$catch
-  data$index$obs <- values$index
-  fit <- do.call(fit_tam, c(list(
-    data = data, silent = TRUE,
-    start_par = list(log_r0 = log(8e5))
-  ), settings))
+  fit <- curve_fit
   expect_true(fit$is_converged)
   expect_equal(fit$bounds$lower[names(fit$opt$par) == "dmu_f"], rep(0, 7))
   steps <- subset(tidy_par(fit)$fixed, par == "dmu_f")
   expect_true(all(steps$est >= 0 & is.finite(steps$se)))
   expect_equal(steps$se, as.numeric(as.list(fit$sdrep, "Std. Error")$dmu_f))
   expect_true(all(steps$se_scale == "reported"))
-  expect_true(all(is.finite(tidy_pop(fit)$mu_F$se)))
-  expect_equal(nrow(tidy_pop(fit)$mu_F), 20 * 8)
+  mean_F <- tidy_pop(fit)$mu_F
+  expect_true(all(is.finite(mean_F$se)))
+  expect_equal(nrow(mean_F), 20 * 8)
   before <- fit$refit_args
   call <- update(fit, F_settings = list(process = "ar1"), evaluate = FALSE)
   expect_identical(call$F_settings$mu_form, before$F_settings$mu_form)
@@ -172,61 +146,11 @@ test_that("F curve fits retain tidy scales, uncertainty and update paths", {
     proj_settings = list(n_proj = 1), silent = TRUE,
     start_par = as.list(fit$sdrep, "Estimate")
   )
-  expect_equal(projected$dat$F_mono_steps, d$F_mono_steps)
+  expect_equal(projected$dat$F_mono_steps, fit$dat$F_mono_steps)
   expect_true(all(is.finite(sim_tam(projected, n = 1, par_uncertainty = "none", progress = FALSE)$F$est)))
   retro <- fit_retro(fit, folds = 1, start_from_fit = TRUE, progress = FALSE)
   expect_true(all(vapply(retro$fits[[1]], inherits, logical(1), "tam_fit")))
   expect_equal(nrow(retro$fits[[1]][[1]]$rep$F), 19L)
   hindcast <- fit_hindcast(fit, folds = 1, start_from_fit = TRUE, progress = FALSE)
   expect_true(all(vapply(hindcast$fits[[1]], inherits, logical(1), "tam_fit")))
-  if (requireNamespace("rmarkdown", quietly = TRUE) && rmarkdown::pandoc_available()) {
-    path <- tempfile(fileext = ".html")
-    reference <- fit
-    class(reference) <- c("tam_ref", "list")
-    reference$pop$mu_F[, c("est", "lwr", "upr", "se")] <- NA_real_
-    reference$dat$F_mono_modmat <- NULL
-    reference$dat$F_terms <- list(list(type = NA_character_))
-    expect_no_error(vis_tam(
-      model_list = list(Reference = reference, tinyAM = fit),
-      output_file = path, open_file = FALSE,
-      render_args = list(quiet = TRUE)
-    ))
-    con <- file(path, "rb")
-    html <- paste(readLines(con, warn = FALSE), collapse = "\n")
-    close(con)
-    expect_false(grepl("<h3>Mean F</h3>", html, fixed = TRUE))
-    expect_match(html, "Annual trends", fixed = TRUE)
-    expect_match(html, "Age profiles", fixed = TRUE)
-    expect_match(html, "Mortality means", fixed = TRUE)
-    scripts <- regmatches(html, gregexpr(
-      '(?s)<script type="application/json"[^>]*>.*?</script>', html,
-      perl = TRUE
-    ))[[1L]]
-    widgets <- lapply(scripts, function(script) {
-      jsonlite::fromJSON(
-        sub("</script>$", "", sub("^<script[^>]*>", "", script)),
-        simplifyVector = FALSE
-      )
-    })
-    F_plots <- Filter(function(widget) any(sub("( |<br>)\\(.*\\)$", "",
-      unlist(widget$x$layout$yaxis$title)) == "F"), widgets)
-    expect_length(F_plots, 2L)
-    expect_setequal(vapply(
-      F_plots, function(widget) unlist(widget$x$layout$xaxis$title),
-      character(1)
-    ), c("Year", "Age"))
-    for (plot in F_plots) {
-      ribbons <- vapply(plot$x$data, function(trace) {
-        !is.null(trace$fill) && trace$fill %in% c("toself", "tonexty")
-      }, logical(1))
-      expect_true(any(ribbons))
-      mean_lines <- Filter(function(trace) {
-        !is.null(trace$hovertemplate) &&
-          any(grepl("Process mean:", trace$hovertemplate, fixed = TRUE))
-      }, plot$x$data)
-      expect_true(any(vapply(mean_lines, function(trace) {
-        any(is.finite(unlist(trace$y)))
-      }, logical(1))))
-    }
-  }
 })

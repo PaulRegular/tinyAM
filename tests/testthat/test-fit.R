@@ -87,24 +87,22 @@ test_that("update can add arguments absent from the original call", {
 ## fit_retro ----
 
 test_that("fit_retro runs peels and returns stacked outputs", {
-  fit <- default_fit
-  retros <- fit_retro(fit, folds = 1, progress = FALSE)
+  fit <- evaluation_fit
+  retros <- one_peel
   expect_true(is.list(retros))
   expect_true(all(c("obs_pred", "pop", "fits") %in% names(retros)))
-  # At least one retro fit kept (may drop if non-converged)
-  if (length(retros$fits[[1]]) > 0) {
-    rf <- retros$fits[[1]][[1]]
-    expect_true(is.list(rf$rep))
-    expect_s3_class(rf$sdrep, "sdreport")
-    expect_s3_class(rf, "tam_fit")
-    expect_identical(rf$refit_args$data, fit$refit_args$data)
-    expect_true(all(rf$dat$pop_data$year %in% rf$dat$years))
-    expect_true(all(names(fit$dat$pop_data) %in% names(rf$dat$pop_data)))
-  }
+  expect_true(all(retros$fold_diagnostics$is_converged))
+  rf <- retros$fits[[1]][["2023"]]
+  expect_s3_class(rf, "tam_fit")
+  expect_true(is.list(rf$rep))
+  expect_s3_class(rf$sdrep, "sdreport")
+  expect_identical(rf$refit_args$data, fit$refit_args$data)
+  expect_true(all(rf$dat$pop_data$year %in% rf$dat$years))
+  expect_true(all(names(fit$dat$pop_data) %in% names(rf$dat$pop_data)))
 })
 
 test_that("fit_retro retains diagnostics when no fits converge", {
-  fit <- default_fit
+  fit <- evaluation_fit
   out <- suppressWarnings(fit_retro(fit, folds = 1, progress = FALSE, grad_tol = 1e-16))
   expect_s3_class(out, "tam_retro")
   expect_false(any(out$fold_diagnostics$is_converged))
@@ -112,7 +110,7 @@ test_that("fit_retro retains diagnostics when no fits converge", {
 })
 
 test_that("fit_retro inherits grad_tol stored on the fit when omitted", {
-  fit <- default_fit
+  fit <- evaluation_fit
   fit$grad_tol <- 1e-16
   out <- suppressWarnings(fit_retro(fit, folds = 1, progress = FALSE))
   expect_false(any(out$fold_diagnostics$is_converged))
@@ -134,13 +132,10 @@ test_that("tam_fit summary and print methods provide structured output", {
 })
 
 
-test_that("fit_hindcasts runs peels with a one year projection", {
-  fit <- default_fit
-  hindcasts <- suppressWarnings(fit_hindcast(fit, folds = 4, progress = FALSE))
-  # At least one hindcast fit kept (may drop if non-converged)
-  if (length(hindcasts$fits[[1]]) > 1) {
-    hindcast_year <- as.numeric(names(hindcasts$fits[[1]][1]))
-    modeled_years <- hindcasts$fits[[1]][[1]]$dat$years
-    expect_equal(hindcast_year + 1, max(modeled_years))
-  }
+test_that("fit_hindcast projects one year beyond a successful peel", {
+  hind <- fit_hindcast(evaluation_fit, folds = if (extended_tests) 4 else 1, progress = FALSE)
+  peel <- hind$fits[[1]][["2023"]]
+  expect_true(peel$is_converged)
+  expect_equal(peel$dat$years[peel$dat$is_proj], 2024)
+  expect_equal(max(peel$dat$years[!peel$dat$is_proj]), 2023)
 })

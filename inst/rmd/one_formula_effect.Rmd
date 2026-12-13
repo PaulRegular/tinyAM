@@ -1,4 +1,4 @@
-### `r tinyAM:::.formula_effect_label(effect)`
+### `r .dashboard_label(.formula_effect_label(effect))`
 
 ```{r}
 frame <- if (length(unique(effect$group)) > 1L) ~group else NULL

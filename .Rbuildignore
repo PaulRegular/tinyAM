@@ -11,5 +11,6 @@
 ^pkgdown$
 ^docs$
 ^AGENTS\.md$
+^man/figures/logo_dev$
 ^vignettes/articles$
 ^\.git$

@@ -22,12 +22,13 @@ test_that("quantity getters select the maintained annual and age-specific tables
 })
 
 test_that("quantity getters retain labels, intervals and projections without diagnostics", {
+  # Build the forecast before disabling diagnostics for the getter itself.
+  original <- N_dev
   testthat::local_mocked_bindings(
     tidy_obs_pred = function(...) stop("Unexpected observation diagnostics"),
     tidy_par = function(...) stop("Unexpected parameter tidying"),
     tidy_recruitment = function(...) stop("Unexpected recruitment diagnostics"),
     .tidy_process_residuals = function(...) stop("Unexpected process diagnostics"))
-  original <- N_dev
   value <- get_ssb(Base = default_fit, Forecast = N_dev, interval = .8)
   expect_identical(names(value)[1L], "model")
   expect_identical(unique(value$model), c("Base", "Forecast"))

@@ -79,7 +79,7 @@ test_that("catch-only OSA tables retain numeric empty survey columns", {
   local_mocked_bindings(oneStepPredict = function(obj, method, subset = NULL, ...) {
     selected <- if (is.null(subset)) seq_along(f$dat$observed) else subset
     data.frame(residual = rep(.2, length(selected)))
-  }, .package = "RTMB")
+  })
   osa <- add_osa_residuals(f, subset = 1:2, trace = FALSE)
   expect_identical(nrow(osa$obs_pred$index), 0L)
   expect_type(osa$obs_pred$index$osa_res, "double")

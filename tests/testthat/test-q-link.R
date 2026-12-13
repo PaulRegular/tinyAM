@@ -82,16 +82,12 @@ test_that("simulation and tidied observations use the same logit catchability", 
     index_settings = list(q_form = ~q_block, sd_form = ~1, q_link = "logit"))
   par <- make_par(dat)
   par$logit_q[] <- seq_along(par$logit_q) / 10
-  calls <- list()
-  testthat::local_mocked_bindings(rnorm = function(n, mean = 0, sd = 1) {
-    calls[[length(calls) + 1L]] <<- mean
-    rep_len(mean, n)
-  }, .package = "stats")
-  sim <- nll_fun(par, dat, simulate = TRUE)
+  z <- local_observation_noise(dat)
+  sim <- withr::with_seed(624, nll_fun(par, dat, simulate = TRUE))
   par[intersect(names(par), names(sim))] <- sim[intersect(names(par), names(sim))]
   obj <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, silent = TRUE)
   report <- obj$report()
-  expect_equal(tail(calls, 1)[[1]], report$log_pred[dat$is_observed])
+  expect_equal(sim$log_obs, unname(report$log_pred + z * report$sd_obs))
   fit <- structure(list(dat = dat, rep = report), class = c("tam_fit", "list"))
   expect_equal(
     tidy_obs_pred(fit)$index$q,
@@ -130,13 +126,10 @@ test_that("fits, updates and parameter draws retain the selected q link", {
   draw$logit_q[] <- 5
   report <- RTMB::MakeADFun(function(p) nll_fun(p, fit$dat), draw, silent = TRUE)$report()
   expect_equal(unname(exp(report$log_q_obs)), rep(plogis(5), nrow(fit$dat$obs$index)))
-  testthat::local_mocked_bindings(rnorm = function(n, mean = 0, sd = 1) {
-    rep_len(mean, n)
-  }, .package = "stats")
+  z <- local_observation_noise(fit$dat)
   sims <- sim_tam(fit, n = 1, par_uncertainty = "none", redraw_random = FALSE,
                   progress = FALSE, seed = 812)
-  observed <- !is.na(fit$obs_pred$index$obs) & fit$obs_pred$index$obs > 0
-  expect_equal(sims$index$obs[observed],
-               unname(fit$obs_pred$index$pred[observed]), tolerance = 1e-6)
-  expect_true(all(is.na(sims$index$obs[!observed])))
+  index <- fit$obs_pred$index
+  noise <- z[fit$dat$obs_map$type == "index"]
+  expect_equal(sims$index$obs, unname(index$pred * exp(noise * index$sd)), tolerance = 1e-6)
 })

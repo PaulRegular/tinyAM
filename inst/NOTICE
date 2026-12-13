@@ -19,3 +19,62 @@ https://stat.ethz.ch/R-manual/R-devel/library/mgcv/html/smooth2random.html
 
 These adaptations are distributed with tinyAM under GPL >= 3, consistent
 with the source licenses. Standard GPL license texts are distributed with R.
+
+Sparse precision sampling
+
+The triangular solve and inverse permutation in .make_draw_joint() in R/sim.R
+follow the precision branch of rmvn.sparse() in sparseMVN, R/rmvn-sparse.R.
+Copyright (C) 2013-2017 Michael Braun
+The original code is available under the Mozilla Public License, version
+2.0 or later. tinyAM reuses one factorization across individual draws.
+https://CRAN.R-project.org/package=sparseMVN
+https://www.mozilla.org/MPL/2.0/
+
+Word reference document
+
+inst/docx/model-description.docx is based on the Pandoc reference document
+(data/docx, as distributed in Pandoc 3.10). Copyright (C) 2006-2024
+John MacFarlane, GPL version 2 or later. In 2026 tinyAM set one-inch
+page margins and half-inch header and footer distances.
+https://github.com/jgm/pandoc/blob/3.10/COPYRIGHT
+
+Northern cod data and artwork
+
+The cod_obs example uses a subset of the inputs to the 2026 Northern cod
+assessment by Fisheries and Oceans Canada. See the cod_obs help page for
+the data sources, transformations and assessment references.
+https://www.publications.gc.ca/site/eng/9.963381/publication.html
+
+The tinyAM logo repeats and recolours Alexandra Hahn's Atlantic cod
+(Gadus morhua) silhouette from PhyloPic (2025), released under CC0 1.0.
+https://www.phylopic.org/images/483fe84e-23fb-4098-8cbf-9ba2d7e6b779/gadus-morhua
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Development acknowledgements
+
+Documentation, tests, classes and methods were drafted with assistance
+from ChatGPT 5 and Codex (2025-10-25).
+
+Experimental lifecycle badge
+
+man/figures/lifecycle-experimental.svg is from lifecycle 1.0.4 (MIT).
+
+Copyright (c) 2023 lifecycle authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

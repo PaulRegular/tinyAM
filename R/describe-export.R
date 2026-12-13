@@ -22,7 +22,7 @@
     }
   }
   existing()
-  if (extension != "md" && !rmarkdown::pandoc_available()) {
+  if (extension != "md" && !pandoc_available()) {
     cli::cli_abort("Install Pandoc to export {.file {file}}. See {.url https://pandoc.org/installing.html}.")
   }
   if (extension == "pdf" && !nzchar(Sys.which("xelatex"))) {

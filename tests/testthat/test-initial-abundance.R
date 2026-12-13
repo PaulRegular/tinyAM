@@ -3,7 +3,8 @@ n0_report <- function(par, dat) {
 }
 
 test_that("recruitment has a fixed first-year anchor and subsequent RW states", {
-  dat <- make_test_dat(years = 2000:2005, N_settings = list(process = "off", init = "exp"))
+  dat <- make_test_dat(years = 2000:2005, N_settings = list(process = "off", init = "exp"),
+    F_settings = list(process = "off", mu_form = ~1))
   par <- make_par(dat)
   par$log_r0 <- log(200)
   increments <- c(0.2, -0.3, 0.1, 0.4, -0.1)
@@ -25,16 +26,9 @@ test_that("recruitment has a fixed first-year anchor and subsequent RW states", 
   constant$log_r0 <- constant$log_r0 + 10
   constant$log_r[] <- constant$log_r0
   expect_equal(nll_fun(constant, no_obs), nll_fun(par, no_obs) - sum(increments^2) / 2)
-  next_increment <- 0L
-  testthat::local_mocked_bindings(rnorm = function(n, mean = 0, sd = 1) {
-    if (n == 1L) {
-      next_increment <<- next_increment + 1L
-      return(mean + increments[next_increment])
-    }
-    rep_len(mean, n)
-  }, .package = "stats")
-  sim <- nll_fun(par, dat, simulate = TRUE)
-  expect_equal(sim$log_r, par$log_r)
+  sim <- withr::with_seed(407, nll_fun(par, dat, simulate = TRUE))
+  steps <- withr::with_seed(407, rnorm(length(par$log_r)))
+  expect_equal(unname(sim$log_r), par$log_r0 + cumsum(steps))
   expect_identical(names(sim$log_r), names(par$log_r))
 })
 
@@ -116,7 +110,8 @@ test_that("latent initial abundance is retained under process simulation", {
 
 
 test_that("N states represent only genuine cohort transitions with a plus group", {
-  dat <- make_test_dat(years = 2000:2003, N_settings = list(process = "iid", init = "exp"))
+  dat <- make_test_dat(years = 2000:2003, N_settings = list(process = "iid", init = "exp"),
+    F_settings = list(process = "off", mu_form = ~1))
   par <- make_par(dat)
   deterministic <- dat
   deterministic$N_settings$process <- "off"
@@ -128,11 +123,8 @@ test_that("N states represent only genuine cohort transitions with a plus group"
     nll_fun(par, dat) - nll_fun(par, deterministic),
     -length(par$log_n) * dnorm(0, 0, 0.3, log = TRUE)
   )
-  testthat::local_mocked_bindings(
-    rnorm = function(n, mean = 0, sd = 1) rep_len(mean, n) + 0.2,
-    .package = "stats"
-  )
-  sims <- nll_fun(par, dat, simulate = TRUE)
+  sims <- withr::with_seed(408, nll_fun(par, dat, simulate = TRUE))
+  innovations <- withr::with_seed(408, matrix(rnorm(length(par$log_n), sd = .3), nrow(par$log_n)))
   par[intersect(names(sims), names(par))] <- sims[intersect(names(sims), names(par))]
   rep <- n0_report(par, dat)
   expect_equal(unname(log(rep$N[-1, -1])), unname(sims$log_n))
@@ -140,7 +132,7 @@ test_that("N states represent only genuine cohort transitions with a plus group"
     survivors <- rep$N[y - 1, ] * exp(-rep$Z[y - 1, ])
     expected <- survivors[-length(survivors)]
     expected[length(expected)] <- tail(expected, 1) + tail(survivors, 1)
-    expect_equal(unname(log(rep$N[y, -1]) - log(expected)), rep(0.2, length(expected)))
+    expect_equal(unname(log(rep$N[y, -1]) - log(expected)), innovations[y - 1, ])
   }
 })
 

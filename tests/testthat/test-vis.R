@@ -1,50 +1,39 @@
 ## vis_tam ----
 
-dashboard_plots <- function(file) {
-  # Embedded Plotly code contains Ctrl-Z, which ends Windows text-mode reads.
-  con <- file(file, "rb")
-  on.exit(close(con))
-  html <- paste(readLines(con, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-  scripts <- strsplit(html, '<script type="application/json"', fixed = TRUE)[[1L]][-1L]
-  widgets <- lapply(scripts, function(script) {
-    start <- regexpr(">", script, fixed = TRUE)[1L] + 1L
-    end <- regexpr("</script>", script, fixed = TRUE)[1L] - 1L
-    json <- substr(script, start, end)
-    jsonlite::fromJSON(json, simplifyVector = FALSE)
-  })
-  lapply(Filter(function(widget) !is.null(widget$x$layout), widgets), function(widget) {
-    plot <- widget$x
-    for (hook in widget$jsHooks$render) {
-      if (identical(hook$data$viewLabel, "Residuals")) attr(plot, "residual_controls") <- hook$data
-    }
-    plot
-  })
-}
-
 dashboard_residuals <- function(plots) {
   Filter(function(plot) !is.null(attr(plot, "residual_controls", exact = TRUE)), plots)
 }
 
-dashboard_metric <- function(plot) {
-  sub("( |<br>)\\(.*\\)$", "", unname(unlist(plot$layout$yaxis$title)))
-}
-
 test_that("vis_tam renders cleanly and produces an HTML output", {
-  # --- Test: render to temporary file quietly ---
+  skip_if(!rmarkdown::pandoc_available())
+  original_search <- search()
   tmpfile <- tempfile(fileext = ".html")
+  on.exit(unlink(tmpfile), add = TRUE)
+  templates <- system.file("rmd", package = "tinyAM")
+  original_files <- list.files(templates)
+  names(fits) <- paste0("models$", names(fits))
+  fits[[1L]]$call$data <- quote(inputs$cod_obs)
 
   expect_no_error({
     vis_tam(fits,
       output_file = tmpfile, open_file = FALSE,
-      render_args = list(quiet = TRUE)
+      render_args = list(quiet = TRUE, clean = FALSE)
     )
   })
 
+  expect_identical(search(), original_search)
+  expect_identical(list.files(templates), original_files)
   expect_true(file.exists(tmpfile))
   expect_match(readLines(tmpfile, n = 1L), "<!DOCTYPE html>", fixed = TRUE)
-  con <- file(tmpfile, "rb")
-  html <- paste(readLines(con, warn = FALSE), collapse = "\n")
-  close(con)
+  html <- paste(dashboard_html(tmpfile), collapse = "\n")
+  calls <- regmatches(html, regexpr('(?s)<div id="function-calls".*?</table>', html, perl = TRUE))
+  expect_match(calls, "inputs$cod_obs", fixed = TRUE)
+  expect_false(grepl("<math", calls, fixed = TRUE))
+  for (model in names(fits)) {
+    expect_match(calls, model, fixed = TRUE)
+    expect_match(html, paste0("<h4>", model, "</h4>"), fixed = TRUE)
+  }
+  expect_match(html, 'download="catch.csv"', fixed = TRUE)
   expect_false(grepl('id="assessment-background"', html, fixed = TRUE))
   expect_match(regmatches(html, regexpr('<div id="[^"]+" class="section level1"', html)),
     'id="model-structure"', fixed = TRUE)
@@ -68,7 +57,7 @@ test_that("vis_tam renders cleanly and produces an HTML output", {
   expect_match(html, 'data-default-view="profile"', fixed = TRUE)
   expect_match(html, "<h3>Average F</h3>", fixed = TRUE)
   expect_false(grepl("<h3>Mean F</h3>", html, fixed = TRUE))
-  plots <- dashboard_plots(tmpfile)
+  plots <- dashboard_plots_html(html)
   age_year_plots <- Filter(
     function(p) any(dashboard_metric(p) %in% c("N", "F", "M", "Selectivity", "Catch", "Abundance index")),
     plots
@@ -155,30 +144,12 @@ test_that("vis_tam renders cleanly and produces an HTML output", {
   }
 })
 
-test_that("formula-effect dashboards show only signed trends and framed ribbons", {
-  process <- update(default_fit, silent = TRUE,
-    index_settings = list(q_form = ~ q_block + rw(year, by = age, sd = .1) +
-      ar1(year, by = q_block, sd = .1, phi = .6) + iid(age, sd = .1), sd_form = ~1), start_par = as.list(default_fit$sdrep, "Estimate"))
-  reference <- default_fit
-  reference$obs_pred$index$q <- NA_real_
-  class(reference) <- c("tam_ref", "list")
-  file <- tempfile(fileext = ".html")
-  expect_no_error(vis_tam(
-    model_list = list(
-      Official = reference, ordinary = default_fit,
-      process = process
-    ), output_file = file, open_file = FALSE,
-    render_args = list(quiet = TRUE)
-  ))
-  con <- file(file, "rb")
-  html <- paste(readLines(con, warn = FALSE), collapse = "\n")
-  close(con)
+expect_formula_effect_plots <- function(html, plots) {
   expect_match(html, "Catchability random walk (year by age)", fixed = TRUE)
   expect_match(html, "Catchability AR1 (year by q block)", fixed = TRUE)
   expect_match(html, "Catchability IID (age)", fixed = TRUE)
   expect_match(html, "<h4[^>]*>[[:space:]]*Reference series[[:space:]]*</h4>")
   expect_false(grepl("Changes between steps:|Effect after scaling by|Zero means no change", html))
-  plots <- dashboard_plots(file)
   effects <- Filter(function(p) any(grepl("Effect on catchability", unlist(p$layout$yaxis$title))), plots)
   expect_length(effects, 3L)
   for (p in effects) {
@@ -194,7 +165,7 @@ test_that("formula-effect dashboards show only signed trends and framed ribbons"
       function(trace) !is.null(trace$fill) && grepl("^to", trace$fill), logical(1)
     ))
   }, logical(1))))
-})
+}
 
 test_that("formula-effect labels describe the component and process plainly", {
   effect <- data.frame(component = "F", process = "rw", variable = "year", by = NA_character_)
@@ -236,6 +207,7 @@ test_that("fixed parameter groups isolate abundance and preserve every coefficie
 })
 
 test_that("render_args must be a named list", {
+  fits <- list(cod = evaluation_fit)
   expect_error(
     vis_tam(fits,
       output_file = tempfile(fileext = ".html"), open_file = FALSE,
@@ -254,8 +226,8 @@ test_that("render_args must be a named list", {
 })
 
 test_that("vis_tam rejects unnamed or duplicated model lists", {
-  unnamed <- list(N_dev, M_dev)
-  duped <- structure(list(N_dev, M_dev), names = c("N_dev", "N_dev"))
+  unnamed <- list(evaluation_fit, evaluation_fit)
+  duped <- structure(unnamed, names = c("cod", "cod"))
 
   expect_error(
     vis_tam(
@@ -276,8 +248,8 @@ test_that("vis_tam rejects unnamed or duplicated model lists", {
 
 test_that("vis_tam rejects mixed model inputs", {
   expect_error(
-    vis_tam(N_dev,
-      model_list = fits,
+    vis_tam(evaluation_fit,
+      model_list = list(cod = evaluation_fit),
       output_file = tempfile(fileext = ".html"), open_file = FALSE,
       render_args = list(quiet = TRUE)
     ),
@@ -299,6 +271,7 @@ test_that("vis_tam errors when supplied objects are not TAM fits", {
 
 
 test_that("reference-only dashboards permit missing yield comparisons", {
+  skip_if(!rmarkdown::pandoc_available())
   reference <- structure(list(dat = N_dev$dat, pop = N_dev$pop,
     obs_pred = N_dev$obs_pred, fixed_par = N_dev$fixed_par[0, ],
     random_par = list()), class = c("tam_ref", "list"))
@@ -309,6 +282,14 @@ test_that("reference-only dashboards permit missing yield comparisons", {
     }
     x
   })
+  labels <- c('Survey "A"', 'P\u00eache $B$ & C [RV]')
+  index <- reference$obs_pred$index[rep(1L, 8L), ]
+  index$survey <- factor(rep(labels, each = 4L), levels = rev(labels))
+  index$year <- rep(2010:2011, each = 2L, times = 2L)
+  index$age <- rep(2:3, 4L)
+  index$obs <- c(1:4, 10 * (1:4))
+  index$is_proj <- FALSE
+  reference$obs_pred$index <- index
   original <- reference
   file <- tempfile(fileext = ".html")
   on.exit(unlink(file), add = TRUE)
@@ -316,11 +297,20 @@ test_that("reference-only dashboards permit missing yield comparisons", {
     background = "Official outputs only; no tinyAM fit is available.",
     output_file = file, open_file = FALSE, render_args = list(quiet = TRUE)))
   expect_true(file.exists(file))
-  con <- file(file, "rb")
-  html <- paste(readLines(con, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-  close(con)
+  html <- paste(dashboard_html(file), collapse = "\n")
   expect_match(html, "Observed-predicted yield comparison is unavailable", fixed = TRUE)
   expect_match(html, "Official outputs only", fixed = TRUE)
+  survey_page <- '<div id="survey-[0-9]+" class="section level1" data-navmenu="Surveys">'
+  pages <- strsplit(html, survey_page)[[1L]][-1L]
+  expect_length(pages, 2L)
+  for (i in seq_along(labels)) {
+    page <- strsplit(pages[i], '<h3>Index-at-age</h3>', fixed = TRUE)[[1L]][1L]
+    heading <- htmltools::htmlEscape(labels[i], attribute = TRUE)
+    expect_match(page, paste0("<h1>", heading, "</h1>"), fixed = TRUE)
+    traces <- dashboard_plots_html(page)[[1L]]$data
+    observed <- Filter(function(trace) identical(trace$name, "Observed"), traces)
+    expect_equal(unlist(observed[[1L]]$y), c(3, 7) * c(1, 10)[i])
+  }
   expect_false(grepl('id="background-tabs"', html, fixed = TRUE))
   expect_match(html, "Model structure is unavailable for a reporting reference", fixed = TRUE)
   expect_null(reference$opt)
@@ -331,6 +321,7 @@ test_that("reference-only dashboards permit missing yield comparisons", {
 })
 
 test_that("reference-only dashboards retain supplied parameters with sparse data", {
+  skip_if(!rmarkdown::pandoc_available())
   years <- 2000:2002
   annual <- data.frame(year = years, est = c(100, 150, 120), se = NA_real_,
     se_scale = NA_character_, lwr = NA_real_, upr = NA_real_, unit = "tonnes", is_proj = FALSE)
@@ -344,7 +335,8 @@ test_that("reference-only dashboards retain supplied parameters with sparse data
     obs_pred = list(), fixed_par = data.frame(par = "q", coef = "supplied survey",
       est = .4, se = .1, se_scale = "reported", lwr = .2, upr = .6),
     random_par = list()), class = c("tam_ref", "list"))
-  for (kind in c("mortality", "none", "fleets")) {
+  # The fleet case also supplies mortality. Exercise mortality alone in extended runs.
+  for (kind in c("none", "fleets", if (extended_tests) "mortality")) {
     reference$pop$F <- if (kind == "none") NULL else surface
     reference$obs_pred <- list()
     reference$dat$obs <- NULL
@@ -364,9 +356,7 @@ test_that("reference-only dashboards retain supplied parameters with sparse data
       background = "Official outputs only; original observations are absent.",
       output_file = file, open_file = FALSE, render_args = list(quiet = TRUE)))
     expect_true(file.exists(file))
-    con <- file(file, "rb")
-    html <- paste(readLines(con, warn = FALSE, encoding = "UTF-8"), collapse = "\n")
-    close(con)
+    html <- paste(dashboard_html(file), collapse = "\n")
     expect_match(html, "Population patterns are unavailable", fixed = TRUE)
     if (kind == "none") expect_match(html, "Mortality patterns are unavailable", fixed = TRUE)
     if (kind == "fleets") {
@@ -380,7 +370,7 @@ test_that("reference-only dashboards retain supplied parameters with sparse data
       expect_false(grepl("Numbers-at-age|Residuals", aggregate_html))
     }
     expect_match(html, "Model structure is unavailable for a reporting reference", fixed = TRUE)
-    traces <- unlist(lapply(dashboard_plots(file), `[[`, "data"), recursive = FALSE)
+    traces <- unlist(lapply(dashboard_plots_html(html), `[[`, "data"), recursive = FALSE)
     parameter <- Filter(function(trace) identical(trace$mode, "markers") &&
       "q: supplied survey" %in% unlist(trace$y), traces)
     expect_length(parameter, 1L)
@@ -392,7 +382,7 @@ test_that("reference-only dashboards retain supplied parameters with sparse data
   }
 })
 
-test_that("tam_ref dashboards show level-three Background headings as tabs", {
+dashboard_reference <- function(N_dev) {
   blank_values <- function(x, keys) {
     for (name in setdiff(names(x), keys)) x[[name]][] <- NA
     x
@@ -437,7 +427,11 @@ test_that("tam_ref dashboards show level-three Background headings as tabs", {
   source$grad_tol <- NA_real_
   source$comparison_scales <- c(ssb = 1e-3, N = 1e-3, recruitment = 1e-3)
   class(source) <- c("tam_ref", "list")
+  source
+}
 
+test_that("dashboard references retain their units and align model comparisons", {
+  source <- dashboard_reference(N_dev)
   expect_equal(names(source$pop), names(N_dev$pop))
   expect_equal(names(source$rep), names(N_dev$rep))
   expect_equal(names(source$obs_pred), names(N_dev$obs_pred))
@@ -451,7 +445,7 @@ test_that("tam_ref dashboards show level-three Background headings as tabs", {
 
   tabs <- tidy_tam(model_list = list(Assessment = source, tinyAM = N_dev))
   expect_true(all(c("Assessment", "tinyAM") %in% tabs$pop$ssb$model))
-  expect_equal(tabs$pop$ssb$est[tabs$pop$ssb$model == "Assessment"], source_pop$ssb$est)
+  expect_equal(tabs$pop$ssb$est[tabs$pop$ssb$model == "Assessment"], source$pop$ssb$est)
   expect_equal(
     tabs$pop$ssb$est[tabs$pop$ssb$model == "tinyAM"],
     N_dev$pop$ssb$est * 1e-3
@@ -467,9 +461,18 @@ test_that("tam_ref dashboards show level-three Background headings as tabs", {
     ssb_traces
   )
   expect_length(accepted_ssb, 1L)
-  expect_equal(as.numeric(accepted_ssb[[1L]]$y), source_pop$ssb$est)
+  expect_equal(as.numeric(accepted_ssb[[1L]]$y), source$pop$ssb$est)
+})
 
+test_that("mixed dashboards show Background tabs, reference series and signed formula effects", {
+  skip_if(!rmarkdown::pandoc_available())
+  source <- dashboard_reference(N_dev)
+  process <- update(evaluation_fit, silent = TRUE,
+    index_settings = list(q_form = ~ q_block + rw(year, by = age, sd = .1) +
+      ar1(year, by = q_block, sd = .1, phi = .6) + iid(age, sd = .1), sd_form = ~1),
+    start_par = as.list(evaluation_fit$sdrep, "Estimate"))
   file <- tempfile(fileext = ".html")
+  on.exit(unlink(file), add = TRUE)
   background <- c(
     "Assessment overview.", "",
     "### Assessment assumptions", "",
@@ -482,15 +485,13 @@ test_that("tam_ref dashboards show level-three Background headings as tabs", {
     "### Source notes", "", "Reference notes are available."
   )
   Encoding(background) <- "unknown"
-  vis_tam(
-    model_list = list(Assessment = source, tinyAM = N_dev),
+  expect_no_error(vis_tam(
+    model_list = list(Assessment = source, tinyAM = N_dev, process = process),
     background = background,
     output_file = file, open_file = FALSE,
     render_args = list(quiet = TRUE)
-  )
-  con <- file(file, "rb")
-  html <- readLines(con, warn = FALSE, encoding = "UTF-8")
-  close(con)
+  ))
+  html <- dashboard_html(file)
   expect_true(any(grepl("Background", html, fixed = TRUE)))
   expect_true(any(grepl("Assessment assumptions", html, fixed = TRUE)))
   expect_true(any(grepl("ages are retained", html, fixed = TRUE)))
@@ -527,6 +528,8 @@ test_that("tam_ref dashboards show level-three Background headings as tabs", {
   expect_true(any(grepl("Recruitment ages 3", html, fixed = TRUE)))
   expect_false(any(grepl("Comparing SAM and tinyAM", html, fixed = TRUE)))
   visible_html <- paste(html, collapse = "\n")
+  plots <- dashboard_plots_html(visible_html)
+  expect_formula_effect_plots(visible_html, plots)
   visible_html <- gsub("(?is)<(script|style)\\b.*?</\\1>", "", visible_html,
     perl = TRUE
   )
@@ -571,7 +574,6 @@ test_that("tam_ref dashboards show level-three Background headings as tabs", {
   expect_true(grepl("fit_tam(", call_html, fixed = TRUE))
   expect_false(grepl("<td\\b[^>]*>\\s*Assessment\\s*</td>", call_html, perl = TRUE))
 
-  plots <- dashboard_plots(file)
   residuals <- dashboard_residuals(plots)
   expect_gt(length(residuals), 0L)
   for (plot in residuals) {

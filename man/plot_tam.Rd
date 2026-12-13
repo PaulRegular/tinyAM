@@ -144,30 +144,25 @@ a zero baseline.
 }
 \examples{
 
-## Fit two models ----
+## Compare two models on a subset of the cod data
 N_dev <- fit_tam(
-  cod_obs, years = 1983:2024, ages = 2:14,
+  cod_obs, years = 2005:2024, ages = 2:9,
   N_settings = list(process = "iid", init = "exp"),
   F_settings = list(process = "rw", mu_form = NULL),
   M_settings = list(process = "off", mu_supplied = ~ I(0.3)),
-  silent = TRUE
-)
-N_dev <- update(N_dev,
   proj_settings = list(n_proj = 3, n_mean = 3, F_mult = 1),
-  start_par = as.list(N_dev$sdrep, "Estimate")
+  silent = TRUE
 )
 M_dev <- update(
   N_dev,
   N_settings = list(process = "off", init = "exp"),
   M_settings = list(process = "ar1", mu_supplied = ~ I(0.3),
-                    age_breaks = c(3, 14))
+                    age_breaks = c(3, 9))
 )
-
-## Combine model objects into named list ----
-fits <- list("N_dev" = N_dev, "M_dev" = M_dev)
+fits <- list(N_dev = N_dev, M_dev = M_dev)
 
 ## Stack outputs ----
-tabs <- tidy_tam(model_list = fits)
+tabs <- tidy_tam(model_list = fits, process_residuals = FALSE)
 
 ## Trend plots ----
 plot_trend(N_dev$pop$biomass, ylab = "Biomass")

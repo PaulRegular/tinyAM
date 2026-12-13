@@ -923,16 +923,13 @@ prepare_tam <- function(
         any(!is.finite(dat$F_modmat)) || (!ncol(dat$F_modmat) && !length(dat$covariate_terms$F))) {
       cli::cli_abort("F_settings$mu_form must produce a finite, non-empty design for every modeled year and age.")
     }
-    historical <- dat$F_modmat[!dat$is_proj[match(dat$F_data$year, dat$years)] & .f_state_rows(dat), , drop = FALSE]
+    rows <- !dat$F_data$is_proj & .f_state_rows(dat)
+    historical <- dat$F_modmat[rows, , drop = FALSE]
     if (ncol(historical) && qr(historical)$rank < ncol(historical)) {
       cli::cli_abort("F_settings$mu_form has a rank-deficient historical design. Remove redundant terms.")
     }
     if (ncol(historical) && dat$F_settings$process %in% c("rw", "cor_rw")) {
-      n_historical <- sum(!dat$is_proj)
-      increments <- vapply(seq_len(ncol(historical)), function(j) {
-        surface <- matrix(historical[, j], n_historical, length(dat$F_settings$age_block_start))
-        as.vector(surface[-1, , drop = FALSE] - surface[-n_historical, , drop = FALSE])
-      }, numeric((n_historical - 1L) * length(dat$F_settings$age_block_start)))
+      increments <- .rw_mean_increments(historical, dat$F_data$year[rows])
       redundant <- colSums(abs(increments)) == 0
       if (any(redundant)) {
         dropped <- colnames(historical)[redundant]

@@ -1,16 +1,15 @@
 
 
 ```{r, results = "asis"}
-rmd <- sapply(
- unique(obs_pred$index$survey),
- function(nm) {
-   knitr::knit_expand("one_survey.Rmd", nm = nm)
-  }
- )
-rmd <- paste(rmd, collapse = "\n")
-rendered <- knitr::knit(text = rmd, quiet = TRUE)
-
-cat(rendered, sep = "\n")
+survey <- as.character(obs_pred$index$survey)
+surveys <- unique(survey[!is.na(survey) & nzchar(survey)])
+for (i in seq_along(surveys)) {
+  child <- new.env(parent = environment())
+  child$survey_name <- surveys[i]
+  child$survey_id <- paste0("survey-", i)
+  child$d <- obs_pred$index[which(survey == surveys[i]), , drop = FALSE]
+  cat(knitr::knit_child("one_survey.Rmd", envir = child, quiet = TRUE), sep = "\n")
+}
 ```
 
 

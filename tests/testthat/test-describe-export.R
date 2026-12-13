@@ -30,9 +30,8 @@ test_that("Word export uses one-inch margins and preserves editable equations", 
 })
 
 test_that("failed conversion preserves an existing export and cleans up staging", {
-  testthat::local_mocked_bindings(pandoc_available = function(...) TRUE,
-                                 .package = "rmarkdown")
   testthat::local_mocked_bindings(
+    pandoc_available = function() TRUE,
     .model_description_convert = function(markdown, output, ...) {
       writeLines("partial", output)
       stop("conversion failed")
@@ -47,12 +46,10 @@ test_that("failed conversion preserves an existing export and cleans up staging"
 
 test_that("exports give a clear message when the rendering tools are missing", {
   directory <- withr::local_tempdir()
-  testthat::local_mocked_bindings(pandoc_available = function(...) FALSE,
-                                 .package = "rmarkdown")
+  testthat::local_mocked_bindings(pandoc_available = function() FALSE)
   expect_error(.write_model_description("test", file.path(directory, "draft.docx"), FALSE),
                "Install Pandoc")
-  testthat::local_mocked_bindings(pandoc_available = function(...) TRUE,
-                                 .package = "rmarkdown")
+  testthat::local_mocked_bindings(pandoc_available = function() TRUE)
   withr::local_envvar(c(PATH = ""))
   expect_error(.write_model_description("test", file.path(directory, "draft.pdf"), FALSE),
                "Install XeLaTeX")

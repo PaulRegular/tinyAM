@@ -104,10 +104,7 @@ get_m <- function(..., model_list = NULL, interval = 0.95) {
 }
 
 .get_population_quantity <- function(quantity, dots, expressions, model_list, interval) {
-  if (!is.numeric(interval) || length(interval) != 1L || !is.finite(interval) ||
-      interval <= 0 || interval >= 1) {
-    cli::cli_abort("{.arg interval} must be one number strictly between zero and one.")
-  }
+  .validate_interval(interval)
   info <- .dots_or_list(dots, expressions, model_list, "model_list")
   named_list <- length(dots) == 1L && is.list(dots[[1L]]) &&
     !.is_reporting_fit(dots[[1L]])

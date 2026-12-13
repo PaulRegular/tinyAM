@@ -63,19 +63,22 @@ test_that("curve initialization anchors the configured spawning-time SSB", {
 })
 
 test_that("spawning timing survives updates and retrospective/hindcast folds", {
-  fit <- suppressWarnings(update(default_fit, data = timed_obs(.25), silent = TRUE))
+  fit <- update(evaluation_fit, data = timed_obs(.25), silent = TRUE)
   expect_true(all(fit$pop$ssb$spawn_time == .25))
   expect_true(all(is.finite(fit$pop$ssb$se)))
-  refit <- suppressWarnings(update(fit,
-    years = head(YEARS, -1), silent = TRUE,
+  refit <- update(fit,
+    years = head(fit$dat$years, -1), silent = TRUE,
     start_par = as.list(fit$sdrep, "Estimate"), proj_settings = list(n_proj = 1, n_mean = 1, F_mult = 1)
-  ))
+  )
   expect_identical(unique(as.vector(refit$dat$spawn_time)), .25)
   expect_true(all(refit$pop$ssb$spawn_time == .25))
   retro <- fit_retro(fit, folds = 1, start_from_fit = TRUE, progress = FALSE)
   hind <- fit_hindcast(fit, folds = 1, start_from_fit = TRUE, progress = FALSE)
-  expect_true(all(vapply(retro$fits[[1]], function(x) all(x$dat$spawn_time == .25), logical(1))))
-  expect_true(all(vapply(hind$fits, function(x) all(x$dat$spawn_time == .25), logical(1))))
+  for (result in list(retro, hind)) {
+    expect_true(all(result$fold_diagnostics$is_converged))
+    expect_length(result$fits[[1]], 2L)
+    for (fold in result$fits[[1]]) expect_identical(unique(as.vector(fold$dat$spawn_time)), .25)
+  }
 })
 
 test_that("default SSB timing preserves likelihood and population states", {

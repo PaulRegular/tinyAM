@@ -9,7 +9,8 @@
 #' models; they are not a reproduction of the full official assessment.
 #'
 #' @format
-#' A `tam_data` object containing five data frames:
+#' A `tam_data` object containing five data frames. The catch grid covers
+#' 1954-2025 and ages 0-20. Many examples use 1983-2025 and ages 2-14.
 #'
 #' - **`catch`**: Commercial catch numbers at age (`year`, `age`, `obs`), in
 #'   thousands of fish; observations can be missing. `F_y_block` and `F_a_block`
@@ -32,15 +33,12 @@
 #' likelihood even when the stock model has no covariate effect.
 #'
 #' @details
-#' **Assessment provenance.** The data originate from inputs to the Northern
-#' cod assessment model (NCAM), used in the extended framework (xteNCAM).
-#' The stock's 2026 assessment, based on observations available through 2025,
-#' is documented by Regular et al. (in press) and summarized in DFO (2026).
+#' **Assessment provenance.** The example uses a subset of the inputs to
+#' the extended Northern Cod Assessment Model (xteNCAM).
 #' The framework methods and additional data sources are documented by
-#' DFO (2024) and Regular et al. (2025a, 2025b). Only a subset of the assessment
-#' inputs is included here: for example, tagging observations, juvenile and
-#' Sentinel surveys, and the full Smith Sound likelihood are not supplied as
-#' separate observations. Differences between results from tinyAM and the
+#' DFO (2024) and Regular et al. (2025a, 2025b). The example omits tagging
+#' observations, juvenile and Sentinel surveys, and the full Smith Sound
+#' likelihood. Differences between results from tinyAM and the
 #' official assessment should therefore not be interpreted as discrepancies in
 #' the published stock assessment.
 #'
@@ -62,22 +60,20 @@
 #'
 #' **Mortality blocks.** `M_a_block` defines broad age groups that can be used
 #' to allow natural mortality responses to differ among younger and older fish.
-#' The fishing-mortality variables `F_y_block` and `F_a_block` provide analogous
-#' options for modelling fishing mortality. `F_y_block` divides the time series
-#' into periods broadly reflecting changes in the Northern cod fishery, including
-#' the 1992 moratorium, subsequent limited fishing and closures, the
-#' establishment of the stewardship fishery in 2006, and the return to
-#' commercial fishing in 2024. `F_a_block` distinguishes individual ages,
-#' allowing age-specific fishing mortality or selectivity to be modelled.
+#' For fishing mortality, `F_y_block` groups years into periods starting
+#' in 1954, 1992, 1998, 2002, 2006 and 2023. `F_a_block` groups ages in
+#' pairs from 0-1 through 16-17, with a final group for ages 18-20.
 #' These groupings are illustrative model-design variables, not observations
 #' or assumptions imposed by the accepted assessment. They have no effect
 #' unless explicitly included in the corresponding model settings, and
 #' alternative groupings may be defined to explore competing hypotheses.
 #'
 #' @source
-#' Derived from `NCAM::inputs`, with covariate preparation in
-#' `data-raw/cod_obs.R`. See the cited assessment and framework publications
-#' for the underlying surveys, fishery data, model structure, and provenance.
+#' Adapted from `NCAM::inputs` for the 2026 Northern cod assessment using
+#' observations through 2025. The Fisheries Science Advisory Report (DFO 2026)
+#' summarizes the assessment. Regular et al. (in press) describe the data
+#' and methods in detail. See `data-raw/cod_obs.R` in the tinyAM repository
+#' for the preparation steps.
 #'
 #' @references
 #' DFO. 2024. Northern (2J3KL) Atlantic Cod Assessment Framework.
@@ -87,7 +83,7 @@
 #' DFO. 2026. NAFO Divisions 2J3KL Northern Cod
 #' (*Gadus morhua*) Stock Assessment to 2026.
 #' DFO Can. Sci. Advis. Sec. Sci. Advis. Rep. 2026/030.
-#' \url{https://csas-scas.dfo-mpo.gc.ca/publications-publications/f7f156a8-b0ef-4840-b2e0-4573fb325faa}
+#' \url{https://www.publications.gc.ca/site/eng/9.963381/publication.html}
 #'
 #' Regular, P.M., Robertson, G.J., Kumar, R., Varkey, D.A., Gregory, R.S.,
 #' Lewis, R.S., Skanes, K., Gullage, N., Koen-Alonso, M., and Dwyer, K.S.

@@ -127,7 +127,7 @@ test_that("tidy_obs_pred forwards OSA controls and maps included observations", 
     expect_false(reverse)
     expect_false(discrete)
     data.frame(residual = expected)
-  }, .package = "RTMB")
+  })
   out <- tidy_obs_pred(fit, add_osa_res = TRUE, trace = FALSE, parallel = TRUE, reverse = FALSE)
   expect_true("osa_res" %in% names(out$catch))
   expect_true("osa_res" %in% names(out$index))
@@ -426,12 +426,8 @@ test_that("stack_nested stacks all subtables across outer list", {
 
 ## tidy_tam ----
 
-# Convenience variants for tests
-suppressWarnings({
-  fit_2024 <- fit
-  fit_2023 <- update(fit, years = min(fit$dat$years):(max(fit$dat$years) - 1))
-  fit_2022 <- update(fit, years = min(fit$dat$years):(max(fit$dat$years) - 2))
-})
+fit_2024 <- evaluation_fit
+fit_2023 <- one_peel$fits[[1]][["2023"]]
 
 test_that("tidy_tam: single model via ... adds no label column", {
   out <- tidy_tam(fit) # default label = 'model'
@@ -442,7 +438,7 @@ test_that("tidy_tam: single model via ... adds no label column", {
   expect_false("model" %in% names(out$pop$ssb))
 })
 
-test_that("tidy_tam: multiple models via ... use object names as labels (and label is first column)", {
+test_that("tidy_tam labels each model and preserves rows over differing year ranges", {
   out <- tidy_tam(fit_2023, fit_2024) # label = 'model'
   expect_identical(attr(out, "label", exact = TRUE), "model")
   # obs_pred
@@ -453,6 +449,14 @@ test_that("tidy_tam: multiple models via ... use object names as labels (and lab
   expect_true("model" %in% names(out$pop$N))
   expect_identical(names(out$pop$N)[1], "model")
   expect_equal(sort(unique(out$pop$N$model)), c("fit_2023", "fit_2024"))
+  expect_true(all(vapply(out$obs_pred, is.data.frame, logical(1))))
+  expect_true(all(vapply(out$pop, is.data.frame, logical(1))))
+  for (name in c("fit_2023", "fit_2024")) {
+    source <- if (name == "fit_2023") fit_2023 else fit_2024
+    expect_equal(out$pop$ssb$year[out$pop$ssb$model == name], source$pop$ssb$year)
+    expect_equal(out$pop$ssb$est[out$pop$ssb$model == name], source$pop$ssb$est)
+    expect_equal(out$obs_pred$catch$obs[out$obs_pred$catch$model == name], source$obs_pred$catch$obs)
+  }
 })
 
 test_that("tidy_tam: model_list must be named; names are used as labels (even length 1) and numeric-like names are coerced", {
@@ -502,14 +506,9 @@ test_that("tidy_tam: outputs are lists of data.frames and preserve is_proj", {
   expect_type(out$pop$ssb$is_proj, "logical")
 })
 
-test_that("tidy_tam: interval argument is forwarded to tidy_pop (lwr/upr present)", {
-  out <- tidy_tam(fit_2024, interval = 0.80)
-  # sdreport-derived series like 'ssb' should have lwr/upr
-  expect_true(all(c("est", "lwr", "upr") %in% names(out$pop$ssb)))
-})
-
 test_that("tidy_tam recomputes cached tables when interval differs", {
   out <- tidy_tam(fit_2024, interval = 0.80)
+  expect_true(all(c("est", "lwr", "upr") %in% names(out$pop$ssb)))
 
   pop_80 <- tidy_pop(fit_2024, interval = 0.80)
   expect_equal(out$pop$ssb$lwr, pop_80$ssb$lwr)
@@ -540,13 +539,6 @@ test_that("tidy_tam informs when cached intervals differ across models", {
     tidy_tam(fit_a, fit_b, interval = 0.80),
     "tidy_tam detected cached summaries built with different intervals"
   )
-})
-
-test_that("tidy_tam: stacking uses intersection of components across models", {
-  # Just a smoke check that all returned subtables are data.frames even if models differ
-  out <- tidy_tam(fit_2022, fit_2023, fit_2024)
-  expect_true(all(vapply(out$obs_pred, is.data.frame, logical(1))))
-  expect_true(all(vapply(out$pop, is.data.frame, logical(1))))
 })
 
 test_that("tidy_tam: includes fixed_par and random_par with correct structure and labeling", {

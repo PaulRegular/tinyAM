@@ -51,9 +51,9 @@
 #' Their interfaces may change. This applies to both encounter links.
 #'
 #' Delta models describe the chance of recording a positive observation and
-#' the size of that observation ([Stefánsson 1996](https://doi.org/10.1006/jmsc.1996.0079)).
+#' the size of that observation (Stefánsson 1996, \doi{10.1006/jmsc.1996.0079}).
 #' The experimental delta families in tinyAM draw on the Poisson-link approach
-#' used in spatial survey models ([Thorson 2018](https://doi.org/10.1139/cjfas-2017-0266)
+#' used in spatial survey models (Thorson 2018, \doi{10.1139/cjfas-2017-0266}
 #' and the [sdmTMB guide](https://sdmtmb.github.io/sdmTMB/articles/poisson-link.html)).
 #'
 #' In the spatial formulation, separate predictors describe group density and
@@ -286,9 +286,13 @@ tweedie <- function(power = NULL) {
   structure(list(name = "tweedie", power = power), class = "tam_observation_family")
 }
 
+.tweedie_version <- function() {
+  if (requireNamespace("tweedie", quietly = TRUE)) getNamespaceVersion("tweedie")
+}
+
 .require_tweedie <- function() {
-  if (!requireNamespace("tweedie", quietly = TRUE) ||
-      package_version(getNamespaceVersion("tweedie")) < "3.2.0") {
+  version <- .tweedie_version()
+  if (is.null(version) || package_version(version) < "3.2.0") {
     cli::cli_abort(c(
       "Tweedie observation models require the {.pkg tweedie} package (version 3.2.0 or later).",
       "i" = "Install or update it with {.code install.packages('tweedie')}."

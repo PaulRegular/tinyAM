@@ -17,10 +17,10 @@ Install tinyAM from GitHub.
 pak::pak("PaulRegular/tinyAM")
 ```
 
-A tinyAM analysis has three steps ([workflow diagram](analysis/manuscript/tinyam-workflow.svg)). See also the [cheatsheet](https://paulregular.github.io/tinyAM/cheatsheet/tinyAM_cheatsheet.pdf).
+A tinyAM analysis has three steps ([workflow diagram](https://paulregular.github.io/tinyAM/analysis/manuscript/tinyam-workflow.svg)). See also the [cheatsheet](https://paulregular.github.io/tinyAM/cheatsheet/tinyAM_cheatsheet.pdf).
 
-1. **Set up data.** Supply catch numbers, survey indices, weights and maturity for each year and age. [Data inputs diagram](analysis/manuscript/tinyam-data-inputs.svg) · [`make_tam_data()` help](https://paulregular.github.io/tinyAM/reference/make_tam_data.html)
-2. **Fit models.** Explore assumptions about recruitment, mortality, selectivity or observation error. [Model specification diagram](analysis/manuscript/tinyam-specification.svg) · [`fit_tam()` help](https://paulregular.github.io/tinyAM/reference/fit_tam.html)
+1. **Set up data.** Supply catch numbers, survey indices, weights and maturity for each year and age. [Data inputs diagram](https://paulregular.github.io/tinyAM/analysis/manuscript/tinyam-data-inputs.svg) · [`make_tam_data()` help](https://paulregular.github.io/tinyAM/reference/make_tam_data.html)
+2. **Fit models.** Explore assumptions about recruitment, mortality, selectivity or observation error. [Model specification diagram](https://paulregular.github.io/tinyAM/analysis/manuscript/tinyam-specification.svg) · [`fit_tam()` help](https://paulregular.github.io/tinyAM/reference/fit_tam.html)
 3. **Compare fits.** Open the interactive dashboard to compare diagnostics and population estimates. [`vis_tam()` help](https://paulregular.github.io/tinyAM/reference/vis_tam.html) · [Sample Northern cod dashboard](https://paulregular.github.io/tinyAM/cheatsheet/)
 
 ## Worked example with Northern cod

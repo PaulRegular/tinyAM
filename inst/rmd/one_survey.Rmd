@@ -1,12 +1,6 @@
 
-{{nm}}  {data-navmenu="Surveys"}
+`r .dashboard_label(survey_name)` {#`r survey_id` data-navmenu="Surveys"}
 ================================================================================
-
-```{r}
-d <- subset(obs_pred$index, survey == "{{nm}}")
-```
-
-
 
 Row {.tabset}
 --------------------------------------------------------------------------------

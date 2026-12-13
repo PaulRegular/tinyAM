@@ -20,9 +20,23 @@ test_that("validation summaries count fleet and survey identities", {
   expect_silent(make_tam_data(d$catch, d$index, d$weight, d$maturity))
 })
 
+test_that("dashboard arguments are checked before Pandoc", {
+  local_mocked_bindings(pandoc_available = function() stop("Unexpected Pandoc lookup"))
+  expect_error(vis_tam(default_fit, background = NA_character_), "background")
+  expect_error(vis_tam(default_fit, interval = 1), "interval")
+  expect_error(vis_tam(default_fit, open_file = NA), "open_file")
+  expect_error(vis_tam(default_fit, output_file = tempdir()), "output_file")
+  expect_error(vis_tam(default_fit, process_seed = -1), "process_seed")
+  expect_error(vis_tam(default_fit, residual_seed = .5), "residual_seed")
+  expect_error(vis_tam(default_fit, render_args = list(quiet = TRUE, quiet = TRUE)), "unique")
+  expect_error(vis_tam(default_fit, render_args = list(envir = globalenv())), "envir")
+})
+
 test_that("dashboard rendering checks Pandoc before writing output", {
-  local_mocked_bindings(pandoc_available = function(...) FALSE, .package = "rmarkdown")
-  local_mocked_bindings(render = function(...) stop("Must not render"), .package = "rmarkdown")
+  local_mocked_bindings(
+    pandoc_available = function() FALSE,
+    render = function(...) stop("Must not render")
+  )
   file <- tempfile(fileext = ".html")
   expect_error(vis_tam(default_fit, output_file = file, open_file = FALSE),
     "Pandoc is required")
