@@ -360,3 +360,59 @@ test_that("retrospectives need common peels and each model's reference for rho",
   expect_equal(.retro_summary(reference_only)$requested_peels, 0)
   invisible(capture.output(expect_no_warning(print(reference_only))))
 })
+
+test_that("hindcast rho uses the same historical peels as a retrospective", {
+  local_mocked_bindings(update = mock_hindcast_update, tidy_tam = function(model_list, ...) {
+    result <- mock_hindcast_tidy(model_list, ...)
+    d <- result$pop$ssb
+    terminal <- !d$is_proj & d$year == d$fold
+    deviations <- c(`2001` = 0.8, `2002` = 0.1, `2003` = 0.3, `2004` = 0.6, `2005` = 0)
+    difference <- ifelse(terminal, deviations[as.character(d$fold)], 0)
+    with_estimates <- function(reference, multiplier) {
+      d$est <- ifelse(d$is_proj, 1e8, reference * (1 + multiplier * difference))
+      d
+    }
+    result$pop$ssb <- with_estimates(100, 1)
+    result$pop$recruitment <- with_estimates(200, -1)
+    result$pop$F_bar <- with_estimates(0.2, 2)
+    result
+  }, check_tam = function(fit, ...) {
+    list(is_converged = !.terminal_year(fit) %in% fit$fail_year)
+  })
+  future::plan(future::sequential)
+  f <- hindcast_fixture()
+  other <- f
+  f$fail_year <- 2001
+  other$fail_year <- 2004
+  other$obs_pred$index$unit <- "thousand fish"
+
+  hind <- suppressWarnings(fit_hindcast(f, other = other, folds = 4, progress = FALSE))
+  retro <- suppressWarnings(fit_retro(f, other = other, folds = 4, progress = FALSE))
+  summary <- .retro_summary(hind)
+  columns <- c("model", "rho_ssb", "rho_recruitment", "rho_F_bar")
+  expected <- .retro_summary(retro)$table[columns]
+  expect_equal(summary$common_peels, 2L)
+  expect_equal(summary$scored_peels, 0L)
+  expect_equal(summary$rho[columns], expected)
+  expect_equal(summary$rho$rho_ssb, rep(0.2, 2))
+  expect_equal(summary$rho$rho_recruitment, rep(-0.2, 2))
+  expect_equal(summary$rho$rho_F_bar, rep(0.4, 2))
+
+  headings <- capture.output(printed <- capture.output(suppressWarnings(print(hind))),
+    type = "message")
+  expect_lt(match(TRUE, grepl("Retrospectives", headings)),
+    match(TRUE, grepl("Survey index forecast skill", headings)))
+  expect_true(any(grepl("rho_ssb.*rho_recruitment.*rho_F_bar", printed)))
+  expect_true(any(grepl("RMSE", printed)))
+  expect_true(any(grepl("MASE", printed)))
+
+  # An unavailable reference affects only that model and quantity.
+  hind$pop$F_bar$is_proj[hind$pop$F_bar$model == "other" & hind$pop$F_bar$fold == 2005] <- TRUE
+  diagnostics <- hind$fold_diagnostics
+  diagnostics$is_converged[diagnostics$is_reference & diagnostics$model == "f"] <- FALSE
+  hind$fold_diagnostics <- diagnostics
+  rho <- .retro_summary(hind)$rho
+  expect_equal(rho$rho_ssb, c(NA_real_, 0.2))
+  expect_equal(rho$rho_recruitment, c(NA_real_, -0.2))
+  expect_true(all(is.na(rho$rho_F_bar)))
+})

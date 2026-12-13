@@ -100,9 +100,10 @@ and separate weights for its constituent ages are retained. The pooled
 counts alone cannot recover observed catch biomass for those ages.
 
 \strong{Printed summary.} The summary uses peels with the same terminal year that
-pass numerical checks for every model. Retrospective summaries show Mohn's rho
-for spawning stock biomass, recruitment and average fishing mortality. Each
-value uses the corresponding model's unpeeled reference.
+pass numerical checks for every model. Both summaries show Mohn's rho
+for spawning stock biomass, recruitment and average fishing mortality.
+Rho uses historical estimates and each model's unpeeled reference.
+It uses all common successful peels, even when survey forecasts are unavailable.
 
 Hindcast summaries compare survey indices at age on the original scale for
 each survey and forecast horizon. Match by peel, survey, year, age, units

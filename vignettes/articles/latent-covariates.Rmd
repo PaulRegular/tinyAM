@@ -189,25 +189,25 @@ To assess forecast skill by age, compare predicted means with held-out
 survey observations. Use the original units and include sampled zeros.
 The summary uses the same age and year observations for both models.
 
-```{r comparison}
-print(hind)
-```
-
 The root mean squared error (RMSE) combines squared errors across ages in
 thousands of fish. The mean absolute scaled error (MASE) compares absolute
 errors by age with those from carrying the observed index at the same age
 forward one year. A MASE below one indicates smaller errors than this
 benchmark. ([Kell et al. 2021](https://doi.org/10.1093/icesjms/fsab104))
 
-```{r capelin-score-context, include=FALSE}
+```{r capelin-forecast-scores, echo=FALSE}
 skill <- subset(tinyAM:::.retro_summary(hind)$table, horizon == 1)
-mase <- stats::setNames(skill$MASE, skill$model)
+model_labels <- c(null = "Null", ratio = "Capelin-to-cod ratio")
+knitr::kable(
+  data.frame(Model = unname(model_labels[skill$model]),
+    RMSE = formatC(skill$RMSE, digits = 0, format = "f", big.mark = ","),
+    MASE = sprintf("%.2f", skill$MASE)),
+  align = "lrr"
+)
 ```
 
-The pooled at-age MASE is `r sprintf("%.2f", mase["null"])` for the null model
-and `r sprintf("%.2f", mase["ratio"])` for the ratio model. Both forecasts
-beat persistence overall. The capelin-to-cod ratio reduces both pooled
-scores, with the comparison based on the
+Both models beat persistence overall. Adding the capelin-to-cod ratio
+reduces both pooled scores on the
 `r unique(skill$n)` observations at age available across
 `r unique(skill$scored_folds)` forecast years.
 [Explore both fits in the dashboard](../examples/northern-cod-capelin/index.html).

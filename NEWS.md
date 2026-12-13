@@ -8,6 +8,8 @@
   matching survey observations at age on the original scale, including sampled
   zeros. Survey-total and age-specific scores are available in `scores`. The
   summary warns when fewer than half the requested peels can be compared.
+* Hindcast summaries also report Mohn's rho for spawning stock biomass,
+  recruitment and average fishing mortality on common successful peels.
 * Use cohort innovations to compute abundance before solving fishing mortality
   in catch-controlled projections. This improves numerical stability and
   retains forecast uncertainty.

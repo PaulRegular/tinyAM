@@ -281,6 +281,21 @@
        benchmark = .bind_rows(lapply(scores, `[[`, "age_benchmark")))
 }
 
+.retro_rho_table <- function(pop, models, common, references) {
+  table <- data.frame(model = models)
+  for (metric in c("ssb", "recruitment", "F_bar")) {
+    d <- pop[[metric]]
+    table[[paste0("rho_", metric)]] <- vapply(models, function(model) {
+      ref <- references$fold[references$model == model]
+      if (!length(ref) || !length(common) || !NROW(d)) return(NA_real_)
+      historical <- d[d$model == model & d$fold %in% c(common, ref) & !d$is_proj, ]
+      if (!all(c(common, ref) %in% historical$fold)) return(NA_real_)
+      compute_mohns_rho(historical)
+    }, numeric(1))
+  }
+  table
+}
+
 .retro_summary <- function(x) {
   models <- names(x$fits)
   diagnostics <- x$fold_diagnostics
@@ -290,7 +305,9 @@
     peels$fold[peels$model == model & peels$is_converged %in% TRUE]
   })
   common <- Reduce(intersect, passed)
-  table <- data.frame(model = models)
+  references <- diagnostics[diagnostics$is_reference & diagnostics$is_converged %in% TRUE, ]
+  rho <- .retro_rho_table(x$pop, models, common, references)
+  table <- rho
   scored_peels <- 0L
   pairs <- data.frame()
   age_scores <- data.frame()
@@ -310,23 +327,14 @@
       table <- scores[order(match(scores$model, models), scores$survey, scores$horizon),
         c("model", "survey", "horizon", "unit", "RMSE", "MASE", "n", "n_benchmark")]
     } else {
+      table <- data.frame(model = models)
       table$survey <- NA_character_
       table$horizon <- NA_integer_
       table$unit <- NA_character_
-      table$RMSE <- table$MASE <- NA_real_
-      table$n <- table$n_benchmark <- 0L
-    }
-  } else {
-    references <- diagnostics[diagnostics$is_reference & diagnostics$is_converged %in% TRUE, ]
-    for (metric in c("ssb", "recruitment", "F_bar")) {
-      d <- x$pop[[metric]]
-      table[[paste0("rho_", metric)]] <- vapply(models, function(model) {
-        ref <- references$fold[references$model == model]
-        if (!length(ref) || !length(common) || !NROW(d)) return(NA_real_)
-        historical <- d[d$model == model & d$fold %in% c(common, ref) & !d$is_proj, ]
-        if (!all(c(common, ref) %in% historical$fold)) return(NA_real_)
-        compute_mohns_rho(historical)
-      }, numeric(1))
+      table$RMSE <- NA_real_
+      table$MASE <- NA_real_
+      table$n <- 0L
+      table$n_benchmark <- 0L
     }
   }
   table$scored_folds <- if (!nrow(pairs)) scored_peels else vapply(seq_len(nrow(table)), function(i) {
@@ -337,7 +345,7 @@
   table$failed_folds <- vapply(table$model, function(model) {
     sum(diagnostics$model == model & !diagnostics$is_converged)
   }, integer(1))
-  list(table = table, requested_peels = max(lengths(attempted)),
+  list(table = table, rho = rho, requested_peels = max(lengths(attempted)),
        common_peels = length(common), scored_peels = scored_peels,
        pairs = pairs, age_scores = age_scores)
 }
@@ -385,9 +393,10 @@
 #' counts alone cannot recover observed catch biomass for those ages.
 #'
 #' **Printed summary.** The summary uses peels with the same terminal year that
-#' pass numerical checks for every model. Retrospective summaries show Mohn's rho
-#' for spawning stock biomass, recruitment and average fishing mortality. Each
-#' value uses the corresponding model's unpeeled reference.
+#' pass numerical checks for every model. Both summaries show Mohn's rho
+#' for spawning stock biomass, recruitment and average fishing mortality.
+#' Rho uses historical estimates and each model's unpeeled reference.
+#' It uses all common successful peels, even when survey forecasts are unavailable.
 #'
 #' Hindcast summaries compare survey indices at age on the original scale for
 #' each survey and forecast horizon. Match by peel, survey, year, age, units
@@ -509,7 +518,11 @@ fit_hindcast <- function(fit, ..., folds = 2, start_from_fit = FALSE, hindcast =
 #' @export
 print.tam_retro <- function(x, ...) {
   summary <- .retro_summary(x)
-  cli::cli_h1(if (x$hindcast) "Survey index forecast skill" else "Retrospectives")
+  cli::cli_h1("Retrospectives")
+  if (x$hindcast) {
+    print(summary$rho, row.names = FALSE, digits = 4)
+    cli::cli_h1("Survey index forecast skill")
+  }
   print(summary$table, row.names = FALSE, digits = 4)
   requested <- summary$requested_peels
   common <- summary$common_peels
