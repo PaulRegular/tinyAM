@@ -1,5 +1,8 @@
 # tinyAM 0.1.1.9002
 
+* `fit_retro()` and `fit_hindcast()` now start each peel from the supplied
+  fit by default. This can speed up refits and may change which solution the
+  optimizer finds. Use `start_from_fit = FALSE` for the previous behaviour.
 * Generate a fitted-model methods draft with `describe_model()` and export it to
   Markdown, Word, or PDF. The diagram cards and dashboard Description tab use
   the same equations.

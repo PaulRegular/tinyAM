@@ -159,6 +159,9 @@ Values near zero indicate small average shifts
 
 Like a retrospective analysis, a hindcast removes recent observations and
 refits the model. It then forecasts the observations left out of each fit.
+Both functions start each refit from the full-data estimates by default.
+Use `start_from_fit = FALSE` to check sensitivity to starting values.
+
 The case study runs `r n_folds` one-year hindcasts for each model. By default,
 tinyAM uses the observed catch biomass for the held-out year and scales the
 last fitted fishing mortality pattern to meet that target.
@@ -231,18 +234,16 @@ the observed age mix.
 
 ### Plot historical estimates from the hindcasts
 
-Use the historical part of the NCAM-inspired hindcast fits to see how recent
-refits shift SSB estimates. The lines show the full-data fit and the successful
-fits among the five most recent peels. Each label is the last year used to fit
-the model.
+Use `hind$pop$ssb` to compare the full NCAM-inspired fit with the five most
+recent peels. This table includes only fits that passed the numerical checks.
+Exclude projections with `!is_proj` and colour each line by the last year used
+to fit the model (`fold`).
 
 ```{r retrospective-ssb}
-recent <- Filter(function(fit) isTRUE(fit$is_converged), tail(hind$fits$ncam, 6L))
-ssb_retro <- subset(get_ssb(model_list = recent), !is_proj)
-ssb_retro$model <- factor(ssb_retro$model)
-plot_trend(ssb_retro, color = ~model,
-  colors = tam_pal(length(recent)), add_intervals = FALSE,
-  ylab = "SSB (tonnes)")
+ssb_retro <- subset(hind$pop$ssb,
+  model == "ncam" & !is_proj & fold >= max(fold) - 5)
+plot_trend(ssb_retro, color = ~factor(fold), colors = tam_pal(6),
+  add_intervals = FALSE, ylab = "SSB (tonnes)")
 ```
 
 Open one model's hindcast dashboard to inspect its fits and forecasts.

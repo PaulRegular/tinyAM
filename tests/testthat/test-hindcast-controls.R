@@ -15,8 +15,9 @@ hindcast_fixture <- function() {
   classed
 }
 
-mock_hindcast_update <- function(object, years, proj_settings, ...) {
+mock_hindcast_update <- function(object, years, proj_settings, start_par, ...) {
   r <- object
+  r$used_start <- start_par
   future <- if (is.null(proj_settings)) numeric() else max(years) + seq_len(proj_settings$n_proj)
   r$dat$years <- c(years, future)
   r$dat$is_proj <- c(rep(FALSE, length(years)), rep(TRUE, length(future)))
@@ -67,6 +68,7 @@ test_that("single and multiple model hindcasts retain forecasts and diagnostics"
   h <- fit_hindcast(f, folds = 2, progress = FALSE)
   expect_s3_class(h, "tam_retro")
   expect_identical(f, before)
+  expect_identical(h$fits$f[["2003"]]$used_start, f)
   overall <- subset(h$scores, type == "index" & level == "overall" & is.na(horizon))
   expect_equal(overall$RMSE, log(1.1))
   expect_equal(overall$MASE, log(1.1))
@@ -75,8 +77,9 @@ test_that("single and multiple model hindcasts retain forecasts and diagnostics"
   expect_null(h$fits$f[["2005"]]$used_projection)
   expect_equal(h$fits$f[["2003"]]$used_projection, list(n_proj = 1, n_mean = 1, catch = 18))
   expect_output(print(h), "RMSE")
-  multi <- fit_hindcast(f, same = f, folds = 2, progress = FALSE,
+  multi <- fit_hindcast(f, same = f, folds = 2, progress = FALSE, start_from_fit = FALSE,
     proj_settings = list(n_proj = 3, n_mean = 3, F_mult = .8))
+  expect_null(multi$fits$f[["2003"]]$used_start)
   expect_equal(names(multi$fits), c("f", "same"))
   expect_true(multi$comparable)
   expect_equal(multi$fold_diagnostics$available_n_proj, rep(c(2, 1, 0), 2))
@@ -86,6 +89,7 @@ test_that("single and multiple model hindcasts retain forecasts and diagnostics"
   expect_true(all(c("model", "fold", "horizon") %in% names(multi$pop$ssb)))
   expect_true(all(multi$forecast_pairs$index$baseline_year <= multi$forecast_pairs$index$fold))
   retro <- fit_retro(f, folds = 1, progress = FALSE)
+  expect_identical(retro$fits$f[["2004"]]$used_start, f)
   expect_true(all(vapply(retro$fits$f, function(x) !any(x$dat$is_proj), logical(1))))
   expect_equal(nrow(retro$scores), 0L)
   expect_equal(fit_hindcast(f,hindcast=FALSE,folds=1,progress=FALSE),retro)

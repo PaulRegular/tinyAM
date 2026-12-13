@@ -358,7 +358,10 @@
 #' @param fit,... One or more `tam_fit` objects. Name additional models for distinct
 #'   labels. All other controls must be named.
 #' @param folds Number of peels, leaving at least two historical years per fit.
-#' @param start_from_fit Use each supplied fit to initialize its peels?
+#' @param start_from_fit By default, each peel starts from the matching
+#'   parameter estimates in the supplied fit. tinyAM refits the model using
+#'   the retained years. To check sensitivity to starting values, set this
+#'   to `FALSE` to start each peel from the model's defaults.
 #' @param hindcast Project peeled fits? Defaults to `FALSE` for `fit_retro()`
 #'   and `TRUE` for `fit_hindcast()`.
 #' @param proj_settings Hindcast settings: `n_proj` (default 1), `n_mean` (default 1),
@@ -495,7 +498,7 @@
 #' @importFrom progressr with_progress progressor
 #' @importFrom stats update
 #' @export
-fit_retro <- function(fit, ..., folds = 2, start_from_fit = FALSE, hindcast = FALSE,
+fit_retro <- function(fit, ..., folds = 2, start_from_fit = TRUE, hindcast = FALSE,
                       proj_settings = NULL, grad_tol = NULL, progress = TRUE, globals = NULL) {
   models <- list(fit, ...)
   names(models) <- .retro_labels(models, as.list(substitute(list(fit, ...)))[-1])
@@ -504,7 +507,7 @@ fit_retro <- function(fit, ..., folds = 2, start_from_fit = FALSE, hindcast = FA
 
 #' @rdname fit_retro
 #' @export
-fit_hindcast <- function(fit, ..., folds = 2, start_from_fit = FALSE, hindcast = TRUE,
+fit_hindcast <- function(fit, ..., folds = 2, start_from_fit = TRUE, hindcast = TRUE,
                          proj_settings = list(n_proj = 1, n_mean = 1, catch = "observed"),
                          grad_tol = NULL, progress = TRUE, globals = NULL) {
   if (identical(hindcast, FALSE) && missing(proj_settings)) proj_settings <- NULL

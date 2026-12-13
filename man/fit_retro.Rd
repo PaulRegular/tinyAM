@@ -10,7 +10,7 @@ fit_retro(
   fit,
   ...,
   folds = 2,
-  start_from_fit = FALSE,
+  start_from_fit = TRUE,
   hindcast = FALSE,
   proj_settings = NULL,
   grad_tol = NULL,
@@ -22,7 +22,7 @@ fit_hindcast(
   fit,
   ...,
   folds = 2,
-  start_from_fit = FALSE,
+  start_from_fit = TRUE,
   hindcast = TRUE,
   proj_settings = list(n_proj = 1, n_mean = 1, catch = "observed"),
   grad_tol = NULL,
@@ -38,7 +38,10 @@ labels. All other controls must be named.}
 
 \item{folds}{Number of peels, leaving at least two historical years per fit.}
 
-\item{start_from_fit}{Use each supplied fit to initialize its peels?}
+\item{start_from_fit}{By default, each peel starts from the matching
+parameter estimates in the supplied fit. tinyAM refits the model using
+the retained years. To check sensitivity to starting values, set this
+to \code{FALSE} to start each peel from the model's defaults.}
 
 \item{hindcast}{Project peeled fits? Defaults to \code{FALSE} for \code{fit_retro()}
 and \code{TRUE} for \code{fit_hindcast()}.}
