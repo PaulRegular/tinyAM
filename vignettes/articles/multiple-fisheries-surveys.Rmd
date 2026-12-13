@@ -268,7 +268,7 @@ of annual SSB.
 ## Inspect fleets, surveys and the common population
 
 ```{r dashboard, eval=FALSE}
-vis_tam(MultiFleet = multifleet, Aggregate = aggregate_fit, open_file = FALSE)
+vis_tam(MultiFleet = multifleet, Aggregate = aggregate_fit)
 ```
 
 Open the [simulated-cod dashboard](../examples/simulated-cod/index.html)

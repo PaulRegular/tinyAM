@@ -27,7 +27,7 @@ A tinyAM analysis has three steps ([workflow diagram](analysis/manuscript/tinyam
 
 This example uses `cod_obs`, the Northern cod dataset included with tinyAM.
 
-Start with a statistical catch-at-age (SCAA) model with fixed natural mortality. Use `update()` to fit two alternatives inspired by the state-space assessment model (SAM) and the Northern Cod Assessment Model (NCAM). The SAM example adds cohort survival deviations. The NCAM example lets natural mortality vary by age group and year.
+Start with a model inspired by statistical catch-at-age (SCAA) assessments. This example applies deterministic cohort survival and holds natural mortality fixed. Use `update()` to fit two alternatives inspired by the state-space assessment model (SAM) and the Northern Cod Assessment Model (NCAM). The SAM example adds cohort survival deviations. The NCAM example lets natural mortality vary by age group and year.
 
 <!-- northern-cod-example:start -->
 ```r
@@ -65,4 +65,4 @@ The interactive dashboard shows how the assumptions affect survey fits and spawn
 vis_tam(scaa, sam, ncam)
 ```
 
-Use the [cheatsheet](https://paulregular.github.io/tinyAM/cheatsheet/tinyAM_cheatsheet.pdf) and [comparison guide](https://paulregular.github.io/tinyAM/articles/compare-assessments.html) to fit alternatives. Explore the [Northern cod dashboard](https://paulregular.github.io/tinyAM/cheatsheet/) to see the three example fits side by side.
+Explore the [Northern cod dashboard](https://paulregular.github.io/tinyAM/cheatsheet/) to see the three fits side by side. See the [cheatsheet](https://paulregular.github.io/tinyAM/cheatsheet/tinyAM_cheatsheet.pdf) and [comparison guide](https://paulregular.github.io/tinyAM/articles/compare-assessments.html) for more detail on how to fit and compare the models.

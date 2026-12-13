@@ -193,7 +193,7 @@ The root mean squared error (RMSE) combines squared errors across ages in
 thousands of fish. The mean absolute scaled error (MASE) compares absolute
 errors by age with those from carrying the observed index at the same age
 forward one year. A MASE below one indicates smaller errors than this
-benchmark. ([Kell et al. 2021](https://doi.org/10.1093/icesjms/fsab104))
+benchmark ([Kell et al. 2021](https://doi.org/10.1093/icesjms/fsab104)).
 
 ```{r capelin-forecast-scores, echo=FALSE}
 skill <- subset(tinyAM:::.retro_summary(hind)$table, horizon == 1)
