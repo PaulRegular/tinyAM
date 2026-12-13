@@ -10,7 +10,7 @@
 \alias{plot_trend}
 \alias{plot_obs_pred}
 \alias{add_plot_buttons}
-\title{Plot utilities for \code{tidy_tam()} outputs}
+\title{Plot model estimates, observations and residuals}
 \usage{
 plot_heatmap(data, zlab = "Estimate", title = "", ...)
 
@@ -101,8 +101,8 @@ applicable, Show CI / Hide CI.}
 A Plotly object.
 }
 \description{
-These functions provide minimal, Plotly-based visualizations for outputs
-from \code{\link[=tidy_tam]{tidy_tam()}} and related TAM model objects:
+Explore tables from \code{\link[=tidy_tam]{tidy_tam()}} and related tinyAM outputs with interactive
+Plotly figures:
 }
 \details{
 \itemize{
@@ -119,7 +119,8 @@ These functions display the supplied tables without refitting the model or
 recalculating uncertainty. Trend ribbons use \code{lwr} and \code{upr} confidence limits;
 they are not prediction intervals for future observations. Catch and survey
 predictions from \code{\link[=tidy_obs_pred]{tidy_obs_pred()}} are medians for default lognormal
-observations and means including zeros for delta and Tweedie families.
+observations. They are arithmetic means for Gamma and generalized gamma,
+and means including zeros for delta and Tweedie families.
 Subset to a single survey or supply a grouping aesthetic when combining surveys
 so distinct series are not connected. A log axis requires positive values.
 Both trend and observed/predicted plots accept an \code{x} formula and \code{xlab};

@@ -77,6 +77,12 @@
       cli::cli_abort("Starting fit has no stored parameter estimates.")
     }
     start <- source$obj$env$parList(par = source$parameter_values)
+    start$eta_n_proj <- NULL
+    if (!is.null(start$log_n) && dat$N_settings$process != "off" &&
+        any(dat$is_proj) && is.numeric(dat$proj_settings$catch)) {
+      years <- intersect(source$dat$years[!source$dat$is_proj], dat$years[!dat$is_proj][-1L])
+      start$log_n <- start$log_n[rownames(start$log_n) %in% as.character(years), , drop = FALSE]
+    }
     for (name in intersect(names(source$dat$covariates), names(dat$covariates))) {
       old <- source$dat$covariates[[name]]
       new <- dat$covariates[[name]]
@@ -229,8 +235,9 @@
 #' optimizes the remaining fixed effects. [mono()] increments `dq` and `dmu_f` have a zero
 #' lower bound, as do initial-abundance decrements `d_n0`. Their SEs remain on the increment scale, but symmetric Wald
 #' intervals are only local approximations at a boundary.
-#' Random-effect blocks are chosen from the active processes and Gaussian
-#' formula effects. Initial abundance and recruitment boundaries are integrated
+#' Random-effect blocks include active population and measured-covariate states,
+#' Gaussian formula effects and penalized smooth coefficients.
+#' Initial abundance and recruitment boundaries are integrated
 #' only when their respective `init` setting is `"latent"`; see [tinyAM-model]
 #' and [recruitment_formulas]. [make_par()] describes the parameter layout.
 #'
@@ -405,6 +412,7 @@ fit_tam <- function(
   if (dat$N_settings$process != "off") {
     ran <- c(ran, "log_n")
   }
+  if (!is.null(par$eta_n_proj)) ran <- c(ran, "eta_n_proj")
   if (dat$M_settings$process != "off") {
     ran <- c(ran, "log_m")
   }
@@ -463,13 +471,11 @@ fit_tam <- function(
       "x" = paste(structural$check[structural$status == "fail"], collapse = ", ")
     ))
   }
-  obj <- RTMB::MakeADFun(
-    make_nll_fun(nll_fun, dat),
-    par,
-    random = ran,
-    map = map,
-    silent = silent
-  )
+  objective <- make_nll_fun(nll_fun, dat)
+  make_object <- function(parameters) {
+    RTMB::MakeADFun(objective, parameters, random = ran, map = map, silent = silent)
+  }
+  obj <- make_object(par)
 
   lower <- rep(-Inf, length(obj$par))
   upper <- rep(Inf, length(obj$par))
@@ -485,11 +491,17 @@ fit_tam <- function(
   parameter_values <- obj$env$last.par
   rep <- obj$report(parameter_values)
   sdreport_error <- NULL
-  sdrep <- tryCatch(
+  sdrep <- tryCatch({
+    if (!is.null(par[["eta_n_proj"]])) {
+      # Catch roots in the reporting tape can depend on earlier roots.
+      # Record them at the feasible fitted trajectory after the optimizer.
+      obj <- make_object(obj$env$parList(par = parameter_values))
+    }
     RTMB::sdreport(obj,
       par.fixed = opt$par,
       getJointPrecision = TRUE, getReportCovariance = FALSE
-    ),
+    )
+  },
     error = function(e) {
       sdreport_error <<- conditionMessage(e)
       NULL

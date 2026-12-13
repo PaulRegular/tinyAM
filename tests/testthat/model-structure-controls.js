@@ -15,6 +15,15 @@ function widget(width, feedback, options = {}) {
   const reference = {style: {display: 'none'}, getAttribute: () => '2'};
   const selector = {value: '1', addEventListener: (name, fun) => { selector[name] = fun; }};
   const svg = element(), graph = element(); graph.width = width;
+  const equation = {
+    open: true, style: {zoom: ''},
+    parentElement: {getBoundingClientRect: () => ({width: graph.width - 48})},
+    getBoundingClientRect() {
+      const visible = this.open && root.visible && pane.style.display !== 'none';
+      return {width: visible ? 570 * (Number(this.style.zoom) || 1) : 0};
+    }
+  };
+  root.addEventListener = (type, handler) => { root[type] = handler; };
   graph.attributes['data-feedback'] = String(feedback);
   const inputNames = options.inputs || ['survey', 'fishing'];
   const extraNodes = options.extraNodes || [];
@@ -60,7 +69,10 @@ function widget(width, feedback, options = {}) {
     '[data-component]': nodes, '[data-input-component]': inputs, '[data-from][data-to]': links
   })[query] || [];
   root.querySelector = () => selector;
-  root.querySelectorAll = query => query === '.tam-model-graph' ? [graph] : [pane, reference];
+  root.querySelectorAll = query => ({
+    '.tam-model-graph': [graph], '[data-model-pane]': [pane, reference],
+    '.tam-model-card math[display=block]': [equation]
+  })[query] || [];
   const observers = {};
   const window = {
     requestAnimationFrame: fun => queue.push(fun), addEventListener: (name, fun) => { window[name] = fun; },
@@ -101,7 +113,7 @@ function widget(width, feedback, options = {}) {
   }
   flush(); validate();
   assert(observations.includes(root) && observations.includes(graph));
-  return {root, graph, svg, selector, pane, reference, observers, flush, validate};
+  return {root, graph, svg, selector, pane, reference, equation, observers, flush, validate};
 }
 const a = widget(1000, true), b = widget(1000, false);
 a.graph.width = 640; a.observers.resize(); a.flush(); a.validate();
@@ -110,10 +122,18 @@ assert.equal(b.graph.attributes['data-layout'], 'wide');
 a.graph.width = 400; a.observers.resize(); a.flush(); a.validate();
 assert.equal(a.graph.attributes['data-layout'], 'stacked');
 assert(a.svg.attributes.viewBox.startsWith('0 0 400 '));
+assert(Number(a.equation.style.zoom) > 0 && Number(a.equation.style.zoom) < 1);
+assert(a.equation.getBoundingClientRect().width <= a.equation.parentElement.getBoundingClientRect().width);
+assert.equal(b.equation.style.zoom, '');
+a.equation.open = false;
+a.graph.width = 350; a.observers.resize(); a.flush();
+a.equation.open = true; a.root.toggle(); a.flush();
+assert(a.equation.getBoundingClientRect().width <= a.equation.parentElement.getBoundingClientRect().width);
 a.selector.value = '2'; a.selector.change(); a.flush();
 assert.equal(a.pane.style.display, 'none'); assert.equal(a.reference.style.display, '');
 assert.equal(b.pane.style.display, '');
 a.graph.width = 1000; a.selector.value = '1'; a.selector.change(); a.flush(); a.validate();
+assert.equal(a.equation.style.zoom, '');
 assert.equal(a.graph.attributes['data-layout'], 'wide');
 a.root.visible = false; a.graph.width = 640; a.observers.visibility(); a.flush();
 a.root.visible = true; a.observers.visibility(); a.flush(); a.validate();
@@ -139,4 +159,21 @@ for (const width of [800, 420]) {
   measured.graph.width = width;
   measured.observers.resize(); measured.flush(); measured.validate();
 }
+const descriptionPanes = ['1', '2'].map(value => ({
+  style: {display: value === '1' ? '' : 'none'}, getAttribute: () => value
+}));
+const descriptionSelector = {
+  value: '1', addEventListener: (name, fun) => { descriptionSelector[name] = fun; }
+};
+const description = {
+  querySelector: () => descriptionSelector,
+  querySelectorAll: query => query === '[data-model-pane]' ? descriptionPanes : []
+};
+// The Description tab only needs selection, so it has no layout observers.
+vm.runInNewContext(source, {document: {currentScript: {closest: () => description}}});
+descriptionSelector.value = '2';
+descriptionSelector.change();
+assert.deepEqual(descriptionPanes.map(pane => pane.style.display), ['none', '']);
+assert.equal(a.pane.style.display, '');
+
 console.log('Responsive model structure controls passed');

@@ -1,5 +1,20 @@
 # tinyAM 0.1.1.9002
 
+* Generate a fitted-model methods draft with `describe_model()` and export it to
+  Markdown, Word, or PDF. The diagram cards and dashboard Description tab use
+  the same equations.
+* Compare AIC and conditional AIC under **Tables → Information criteria** in
+  dashboards with multiple fitted models. Comparisons use matching observations.
+* Retrospective and hindcast summaries compare peels that pass numerical checks
+  for all models. The hindcast summary reports RMSE and pooled MASE for
+  matching survey observations at age on the original scale, including sampled
+  zeros. Survey-total and age-specific scores are available in `scores`. The
+  summary warns when fewer than half the requested peels can be compared.
+* Hindcast summaries also report Mohn's rho for spawning stock biomass,
+  recruitment and average fishing mortality on common successful peels.
+* Use cohort innovations to compute abundance before solving fishing mortality
+  in catch-controlled projections. This improves numerical stability and
+  retains forecast uncertainty.
 * Use `s()` with observed covariates in the mean formulas for cohort survival,
   natural mortality and recruitment. Inspect fitted curves and intervals in
   `tidy_tam()`.

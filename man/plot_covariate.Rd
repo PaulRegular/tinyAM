@@ -18,8 +18,9 @@ element of \code{\link[=tidy_tam]{tidy_tam()}}.}
 
 \item{covariate}{Name of the annual series to show.}
 
-\item{view}{Plot the estimated trajectory and measurements, standardized
-measurement residuals, or standardized process innovations.}
+\item{view}{Choose \code{"trajectory"} for estimated states and measurements,
+\code{"residuals"} for standardized measurement residuals, or \code{"innovations"}
+for standardized process innovations.}
 
 \item{ylab}{Optional y-axis label, such as a covariate name and its units.}
 

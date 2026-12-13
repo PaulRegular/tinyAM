@@ -330,7 +330,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' @param ages Consecutive model ages (at least two).
 #'   Inferred from observed data (non-projection) if `NULL`. If the ages in
 #'   the data extend beyond `max(ages)`, the `"obs"` column is summed for `catch`
-#'   and `index` data within each year (and survey for indices). Older-age
+#'   and `index` data within each year and fleet or survey. Older-age
 #'   weight and maturity are retained for abundance-based aggregation inside
 #'   [nll_fun()], preserving biomass and mature biomass in the plus group.
 #' @param N_settings A list with elements:
@@ -492,6 +492,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' @param catch_settings A list with elements:
 #' - `family`: [Observation family][observation_families] for all catch data or
 #'   a named list by fleet. The default lognormal fits positive observations.
+#'   The delta families are experimental.
 #' - `sd_form`: formula for log dispersion. The [observation family][observation_families]
 #'   determines whether dispersion is a log-SD, coefficient of variation,
 #'   Prentice scale, or square root of Tweedie dispersion. Supported families allow ordinary terms, Gaussian
@@ -508,7 +509,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   `"Fishery"`.
 #' @param index_settings A list with elements:
 #' - `family`: [Observation family][observation_families] for all index data or
-#'   a named list by survey.
+#'   a named list by survey. The delta families are experimental.
 #' - `sd_form`, `sd_supplied`: as for catch. For example, for lognormal series
 #'   `~ survey + s(age, k = 5, by = survey)` gives each survey its own age curve.
 #' - `cor_str`: as for catch, with names taken from the `survey` column.
@@ -559,11 +560,16 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   slope for the same trajectory. Unused series retain their process and
 #'   measurement likelihood. See [density_dependent()] for mortality feedback
 #'   from the fitted population.
+#'   Registered covariate states extend through projection years under their
+#'   process. They are not held at the last observed measurement.
 #' @param proj_settings Optional list with elements:
 #' - `n_proj`: number of years to project (default `NULL` disables projections).
 #' - `n_mean`: number of recent historical years (default `3`) used to average each weight type and
 #'   maturity by age. Catch/index observations in projection years are missing.
-#'   Other columns are copied from the last available year in each table.
+#'   Ordinary supplied columns are copied from the last available year in each
+#'   table; registered latent covariates follow their process. Numeric-year
+#'   recruitment trends continue and annual-factor recruitment uses the terminal
+#'   fitted coefficient; see [recruitment_formulas].
 #' - `F_mult`: multiplier of terminal historical F (default `1`, status quo).
 #'   Can be a value of length 1 or
 #'   length = `n_proj`. When it is a vector of length one, that multiplier is recycled across all
@@ -645,9 +651,9 @@ prepare_tam <- function(
   dat <- mget(setdiff(names(formals(prepare_tam)), "data"))
   dat$obs <- obs
 
-  dat$N_settings$process <- match.arg(dat$N_settings$process, c("off", "iid", "rw", "ar1"))
-  dat$F_settings$process <- match.arg(dat$F_settings$process, c("off", "iid", "rw", "cor_rw", "ar1"))
-  dat$M_settings$process <- match.arg(dat$M_settings$process, c("off", "iid", "rw", "ar1"))
+  dat$N_settings$process <- match.arg(dat$N_settings$process, .model_feature_choices$N_process)
+  dat$F_settings$process <- match.arg(dat$F_settings$process, .model_feature_choices$F_process)
+  dat$M_settings$process <- match.arg(dat$M_settings$process, .model_feature_choices$M_process)
 
   if (!dat$F_settings$process %in% c("rw", "cor_rw") && is.null(dat$F_settings$mu_form)) {
     cli::cli_abort(c(
@@ -748,7 +754,7 @@ prepare_tam <- function(
   dat <- .prepare_f_blocks(dat)
   dat <- .prepare_f_cor(dat)
 
-  dat$N_settings$init <- match.arg(dat$N_settings$init, c("exp", "free", "latent", "mono", "capped"))
+  dat$N_settings$init <- match.arg(dat$N_settings$init, .model_feature_choices$N_init)
   if (length(dat$ages) < 2L) {
     cli::cli_abort("N0 initialization requires at least two modeled ages.")
   }
@@ -839,7 +845,7 @@ prepare_tam <- function(
   if (!is.character(dat$index_settings$q_link) ||
       length(dat$index_settings$q_link) != 1L ||
       is.na(dat$index_settings$q_link) ||
-      !dat$index_settings$q_link %in% c("log", "logit")) {
+      !dat$index_settings$q_link %in% .model_feature_choices$q_link) {
     cli::cli_abort("index_settings$q_link must be either {.val log} or {.val logit}.")
   }
 

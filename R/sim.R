@@ -151,10 +151,10 @@
 }
 
 
-#' Simulate from a fitted TAM
+#' Simulate from a fitted tinyAM model
 #'
 #' @description
-#' Generates possible catch and survey observations from a fitted model, with
+#' Generate possible catch and survey observations from a fitted model, with
 #' options to include parameter uncertainty and new population histories.
 #' Use these draws to explore uncertainty or test whether simulated data resemble
 #' the observations. Results are tidy data frames with a `sim = 1..n` column.
@@ -174,20 +174,20 @@
 #' Missing years retain a state. A process redraw uses one trajectory for every
 #' population or survey formula that refers to that covariate.
 #'
-#' For [mono()] effects, negative `dq` or `dmu_f` values from Gaussian parameter draws
-#' are clipped to zero before generating predictions or observations. This
-#' projects the normal approximation onto the feasible increments and adds
-#' probability at zero; it is not a boundary-corrected posterior sampler.
-#' This can put probability at the asymptotic or Gaussian endpoint; normal
-#' uncertainty approximations near either boundary require particular care.
+#' Gaussian parameter draws can cross the lower bounds on [mono()] increments
+#' (`dq`, `dmu_f`) and initial-abundance decrements (`d_n0`). These values
+#' are clipped to zero before calculating predictions or observations.
+#' Clipping adds probability at the boundary. It does not correct the Gaussian
+#' approximation near a boundary or produce exact posterior samples.
 #'
-#' The simulation has two orthogonal controls:
+#' Two separate controls determine what changes between simulations:
 #'
 #' - **Parameter uncertainty** via `par_uncertainty`:
-#'   - `"none"`  — use point estimates `(û, θ̂)`.
-#'   - `"fixed"` — sample **fixed effects** `θ ~ MVN(sdrep$par.fixed, sdrep$cov.fixed)`.
-#'   - `"joint"` — sample **(random + fixed)** jointly from the Laplace
-#'     Gaussian approximation using the **joint precision** (sparse Cholesky).
+#'   - `"none"` uses the fitted parameter values.
+#'   - `"fixed"` draws fixed effects from their multivariate Normal
+#'     approximation, with mean `sdrep$par.fixed` and covariance `sdrep$cov.fixed`.
+#'   - `"joint"` draws random and fixed effects together from the Laplace
+#'     Gaussian approximation, using the sparse joint precision matrix.
 #'     When no random effects are integrated, this is the same as `"fixed"`.
 #'
 #' - **Random-effect handling** via `redraw_random`:
@@ -211,7 +211,7 @@
 #' Parallel execution is supported via [furrr::future_map()]. Call
 #' `future::plan()` beforehand if you want parallel workers.
 #'
-#' @param fit A fitted TAM object returned by [fit_tam()].
+#' @param fit A fitted `tam_fit` object returned by [fit_tam()].
 #' @param n Integer; number of simulations (default `10`).
 #' @param par_uncertainty Character; one of `"joint"`, `"fixed"`, `"none"`.
 #'   Controls how the parameter list is sampled before each simulation (see Details).

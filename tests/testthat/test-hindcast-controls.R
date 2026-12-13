@@ -5,6 +5,8 @@ hindcast_fixture <- function() {
   index <- d[d$age <= 3, ]; index$survey <- "Survey"
   index$obs <- exp(index$year - 2000 + index$age)
   index$pred <- index$obs; index$is_proj <- FALSE
+  index$sd <- 0.2
+  index$unit <- "fish"
   classed <- list(dat = list(years = 2000:2005, ages = 2:3, plus_ages = 3:4,
     is_proj = rep(FALSE, 6)), grad_tol = .01,
     refit_args = list(data = list(catch = d, weight = w)),
@@ -72,7 +74,7 @@ test_that("single and multiple model hindcasts retain forecasts and diagnostics"
   expect_equal(h$projection_controls$target, c(18, 18))
   expect_null(h$fits$f[["2005"]]$used_projection)
   expect_equal(h$fits$f[["2003"]]$used_projection, list(n_proj = 1, n_mean = 1, catch = 18))
-  expect_output(print(h), "log_RMSE")
+  expect_output(print(h), "RMSE")
   multi <- fit_hindcast(f, same = f, folds = 2, progress = FALSE,
     proj_settings = list(n_proj = 3, n_mean = 3, F_mult = .8))
   expect_equal(names(multi$fits), c("f", "same"))
@@ -162,4 +164,255 @@ test_that("hindcasts report delta occurrence alongside positive index scores", {
   expect_equal(occurrence$n_zero, 1L)
   expect_equal(occurrence$Brier, mean(c(.25^2, .75^2)))
   expect_equal(nrow(h$forecast_pairs$occurrence), 2L)
+})
+
+test_that("the main summary uses common passing peels and matched forecast cases", {
+  local_mocked_bindings(update = function(object, years, ...) {
+    r <- mock_hindcast_update(object, years, ...)
+    d <- r$obs_pred$index
+    projected <- d$is_proj
+    if (max(years) %in% c(2001, 2004)) {
+      d$pred[projected] <- d$pred[projected] * 10
+    } else if (isTRUE(object$alternative)) {
+      d$pred[projected] <- d$pred[projected] * 2 / 1.1
+      if (max(years) == 2002) d$pred[projected & d$age == 3] <- NA_real_
+    }
+    r$obs_pred$index <- d
+    r
+  }, tidy_tam = function(model_list, ...) {
+    result <- mock_hindcast_tidy(model_list, ...)
+    d <- result$pop$ssb
+    terminal <- !d$is_proj & d$year == d$fold & d$fold < 2005
+    terminal_ssb <- c(`2001` = 150, `2002` = 110, `2003` = 130, `2004` = 170)
+    d$est[terminal] <- terminal_ssb[as.character(d$fold[terminal])]
+    result$pop$ssb <- d
+    result
+  }, check_tam = function(fit, ...) {
+    list(is_converged = !.terminal_year(fit) %in% fit$fail_year)
+  })
+  future::plan(future::sequential)
+  f <- hindcast_fixture()
+  f$fail_year <- 2001
+  other <- f
+  other$alternative <- TRUE
+  other$fail_year <- 2004
+
+  hind <- suppressWarnings(fit_hindcast(f, other = other, folds = 4, progress = FALSE))
+  summary <- .retro_summary(hind)
+  expect_equal(summary$requested_peels, 4)
+  expect_equal(summary$common_peels, 2)
+  expect_equal(summary$scored_peels, 2)
+  d <- f$obs_pred$index
+  cases <- subset(d, year == 2004 | (year == 2003 & age == 2))
+  by_age <- split(cases$obs, cases$age)
+  base_mae <- vapply(split(d$obs, d$age), function(y) mean(abs(diff(y))), numeric(1))
+  relative_error <- c(1.1, 2) * exp(0.2^2 / 2) - 1
+  sum_mae <- sum(vapply(by_age, mean, numeric(1)))
+  pooled_rmse <- sqrt(mean(vapply(by_age, function(y) mean(y^2), numeric(1))))
+  expect_equal(summary$table$RMSE, pooled_rmse * relative_error)
+  expect_equal(summary$table$MASE, sum_mae * relative_error / sum(base_mae))
+  expect_equal(summary$table$n, c(3, 3))
+  expect_equal(summary$table$n_benchmark, c(10, 10))
+  expect_equal(summary$table$scored_folds, c(2, 2))
+  expect_equal(summary$table$failed_folds, c(1, 1))
+  expect_false("log_RMSE" %in% names(summary$table))
+  first <- subset(summary$pairs, model == "f")
+  expect_setequal(paste(first$year, first$age), c("2003 2", "2004 2", "2004 3"))
+  expect_equal(nrow(summary$age_scores), 4L)
+  expect_false(hind$comparable)
+  full <- subset(hind$scores, model == "f" & type == "index" &
+    level == "overall" & is.na(horizon))
+  expect_equal(full$n, 6)
+  expect_gt(full$RMSE, log(1.1))
+  printed <- capture.output(expect_no_warning(
+    expect_message(print(hind), "matching.*survey")))
+  expect_true(any(grepl("RMSE", printed)))
+
+  # Older saved results still have the raw forecasts and reference fits.
+  saved <- hind
+  saved$forecast_pairs$index_age <- NULL
+  saved$survey_age_benchmark <- NULL
+  saved_summary <- .retro_summary(saved)
+  expect_equal(saved_summary$table, summary$table)
+  expect_equal(saved_summary$age_scores, summary$age_scores)
+
+  other$dat$plus_ages <- 3L
+  different_plus <- suppressWarnings(fit_hindcast(f, other = other, folds = 4, progress = FALSE))
+  expect_equal(.retro_summary(different_plus)$scored_peels, 0)
+  other$dat$plus_ages <- f$dat$plus_ages
+
+  # Equal totals can come from different observed age records.
+  index <- other$obs_pred$index
+  changed <- index$year == 2004
+  index$obs[changed] <- index$obs[changed] + ifelse(index$age[changed] == 2, 1, -1)
+  other$obs_pred$index <- index
+  hind <- suppressWarnings(fit_hindcast(f, other = other, folds = 4, progress = FALSE))
+  summary <- .retro_summary(hind)
+  expect_equal(summary$common_peels, 2)
+  expect_equal(summary$scored_peels, 1)
+  expect_equal(summary$table$n, c(1, 1))
+  expect_equal(summary$pairs$year, rep(2003, 2))
+  expect_equal(summary$pairs$age, rep(2, 2))
+  invisible(capture.output(expect_warning(
+    expect_message(print(hind), "matching.*survey"), "half|50%")))
+
+  other$obs_pred$index <- f$obs_pred$index
+  other$obs_pred$index$unit <- "thousand fish"
+  hind <- suppressWarnings(fit_hindcast(f, other = other, folds = 4, progress = FALSE))
+  expect_equal(.retro_summary(hind)$scored_peels, 0)
+  invisible(capture.output(expect_warning(
+    expect_message(print(hind), "No matching.*survey"), "half|50%")))
+})
+
+test_that("at-age scores retain sampled zeros and use exact observed calendar lags", {
+  local_mocked_bindings(update = function(object, ...) {
+    r <- mock_hindcast_update(object, ...)
+    d <- r$obs_pred$index
+    d$pred[d$is_proj] <- 1
+    if (isTRUE(object$zero_aware)) d$pred_mean[d$is_proj] <- 3
+    r$obs_pred$index <- d
+    r
+  }, tidy_tam = mock_hindcast_tidy, check_tam = function(...) list(is_converged = TRUE))
+  future::plan(future::sequential)
+  f <- hindcast_fixture()
+  d <- f$obs_pred$index
+  d$obs[d$age == 2] <- c(1, 2, 0, 1, 8, 6)
+  d$obs[d$age == 3] <- c(1, 4, 0, NA_real_, 0, 6)
+  f$obs_pred$index <- d
+  delta <- f
+  delta$zero_aware <- TRUE
+  delta$obs_pred$index$family <- "delta_lognormal"
+  delta$obs_pred$index$pred_mean <- 3
+
+  hind <- fit_hindcast(f, delta = delta, folds = 4, progress = FALSE,
+    proj_settings = list(n_proj = 2))
+  summary <- .retro_summary(hind)
+  ordinary <- subset(summary$table, model == "f")
+  ordinary <- ordinary[order(ordinary$horizon), ]
+  zero_aware <- subset(summary$table, model == "delta")
+  zero_aware <- zero_aware[order(zero_aware$horizon), ]
+  expect_equal(ordinary$horizon, c(1, 2))
+  expect_equal(ordinary$unit, rep("fish", 2))
+  expect_equal(ordinary$n, c(7, 5))
+  expect_equal(ordinary$n_benchmark, c(8, 6))
+  observed <- list(list(c(0, 1, 8, 6), c(0, 0, 6)),
+    list(c(1, 8, 6), c(0, 6)))
+  benchmark <- c(13 / 5 + 13 / 3, 15 / 4 + 1 / 2)
+  for (s in list(ordinary, zero_aware)) {
+    forecast <- if (s$model[1] == "f") exp(0.2^2 / 2) else 3
+    errors <- lapply(observed, function(h) lapply(h, function(y) y - forecast))
+    sum_mae <- vapply(errors, function(h) {
+      sum(vapply(h, function(e) mean(abs(e)), numeric(1)))
+    }, numeric(1))
+    pooled_rmse <- vapply(errors, function(h) {
+      sqrt(mean(vapply(h, function(e) mean(e^2), numeric(1))))
+    }, numeric(1))
+    expect_equal(s$RMSE, pooled_rmse)
+    expect_equal(s$MASE, sum_mae / benchmark)
+    expect_equal(s$n, ordinary$n)
+    expect_equal(s$n_benchmark, ordinary$n_benchmark)
+  }
+  age_three <- subset(summary$age_scores, model == "f" & age == 3)
+  age_three <- age_three[order(age_three$horizon), ]
+  expect_equal(age_three$n, c(3, 2))
+  expect_equal(age_three$n_benchmark, c(3, 2))
+  expect_true(any(summary$pairs$year == 2003 & summary$pairs$age == 2))
+  expect_false(any(summary$pairs$year == 2003 & summary$pairs$age == 3))
+
+  totals <- hind$forecast_pairs$aggregate_index
+  expect_equal(sort(unique(totals$year)), c(2002, 2004, 2005))
+  expect_equal(totals$obs[totals$year == 2002], c(0, 0))
+  total_scores <- subset(hind$scores, type == "index" & level == "aggregate" & model == "f")
+  total_scores <- total_scores[order(total_scores$horizon), ]
+  expect_equal(total_scores$n, c(3, 2))
+  expect_equal(total_scores$n_benchmark, c(3, 2))
+  total_error <- c(mean(abs(c(0, 8, 12) - 2 * exp(0.2^2 / 2))),
+    mean(abs(c(8, 12) - 2 * exp(0.2^2 / 2))))
+  expect_equal(total_scores$MAE, total_error)
+  expect_equal(total_scores$MASE, total_error / c(14 / 3, 5))
+  expect_true(any(hind$scores$type == "index" & hind$scores$level == "age" &
+    hind$scores$scale == "log"))
+})
+
+test_that("retrospectives need common peels and each model's reference for rho", {
+  local_mocked_bindings(update = mock_hindcast_update, tidy_tam = mock_hindcast_tidy,
+    check_tam = function(fit, ...) {
+      list(is_converged = !.terminal_year(fit) %in% fit$fail_year)
+    })
+  future::plan(future::sequential)
+  f <- hindcast_fixture()
+  other <- f
+  other$fail_year <- 2005
+  retro <- suppressWarnings(fit_retro(f, other = other, folds = 1, progress = FALSE))
+  summary <- .retro_summary(retro)
+  expect_equal(summary$common_peels, 1)
+  expect_equal(summary$table$rho_ssb, c(0, NA_real_))
+  invisible(capture.output(expect_no_warning(print(retro))))
+
+  other$fail_year <- 2004
+  retro <- suppressWarnings(fit_retro(f, other = other, folds = 1, progress = FALSE))
+  summary <- .retro_summary(retro)
+  expect_equal(summary$common_peels, 0)
+  expect_true(all(is.na(summary$table$rho_ssb)))
+  invisible(capture.output(expect_warning(print(retro), "half|50%")))
+
+  reference_only <- fit_retro(f, other = f, folds = 0, progress = FALSE)
+  expect_equal(.retro_summary(reference_only)$requested_peels, 0)
+  invisible(capture.output(expect_no_warning(print(reference_only))))
+})
+
+test_that("hindcast rho uses the same historical peels as a retrospective", {
+  local_mocked_bindings(update = mock_hindcast_update, tidy_tam = function(model_list, ...) {
+    result <- mock_hindcast_tidy(model_list, ...)
+    d <- result$pop$ssb
+    terminal <- !d$is_proj & d$year == d$fold
+    deviations <- c(`2001` = 0.8, `2002` = 0.1, `2003` = 0.3, `2004` = 0.6, `2005` = 0)
+    difference <- ifelse(terminal, deviations[as.character(d$fold)], 0)
+    with_estimates <- function(reference, multiplier) {
+      d$est <- ifelse(d$is_proj, 1e8, reference * (1 + multiplier * difference))
+      d
+    }
+    result$pop$ssb <- with_estimates(100, 1)
+    result$pop$recruitment <- with_estimates(200, -1)
+    result$pop$F_bar <- with_estimates(0.2, 2)
+    result
+  }, check_tam = function(fit, ...) {
+    list(is_converged = !.terminal_year(fit) %in% fit$fail_year)
+  })
+  future::plan(future::sequential)
+  f <- hindcast_fixture()
+  other <- f
+  f$fail_year <- 2001
+  other$fail_year <- 2004
+  other$obs_pred$index$unit <- "thousand fish"
+
+  hind <- suppressWarnings(fit_hindcast(f, other = other, folds = 4, progress = FALSE))
+  retro <- suppressWarnings(fit_retro(f, other = other, folds = 4, progress = FALSE))
+  summary <- .retro_summary(hind)
+  columns <- c("model", "rho_ssb", "rho_recruitment", "rho_F_bar")
+  expected <- .retro_summary(retro)$table[columns]
+  expect_equal(summary$common_peels, 2L)
+  expect_equal(summary$scored_peels, 0L)
+  expect_equal(summary$rho[columns], expected)
+  expect_equal(summary$rho$rho_ssb, rep(0.2, 2))
+  expect_equal(summary$rho$rho_recruitment, rep(-0.2, 2))
+  expect_equal(summary$rho$rho_F_bar, rep(0.4, 2))
+
+  headings <- capture.output(printed <- capture.output(suppressWarnings(print(hind))),
+    type = "message")
+  expect_lt(match(TRUE, grepl("Retrospectives", headings)),
+    match(TRUE, grepl("Survey index forecast skill", headings)))
+  expect_true(any(grepl("rho_ssb.*rho_recruitment.*rho_F_bar", printed)))
+  expect_true(any(grepl("RMSE", printed)))
+  expect_true(any(grepl("MASE", printed)))
+
+  # An unavailable reference affects only that model and quantity.
+  hind$pop$F_bar$is_proj[hind$pop$F_bar$model == "other" & hind$pop$F_bar$fold == 2005] <- TRUE
+  diagnostics <- hind$fold_diagnostics
+  diagnostics$is_converged[diagnostics$is_reference & diagnostics$model == "f"] <- FALSE
+  hind$fold_diagnostics <- diagnostics
+  rho <- .retro_summary(hind)$rho
+  expect_equal(rho$rho_ssb, c(NA_real_, 0.2))
+  expect_equal(rho$rho_recruitment, c(NA_real_, -0.2))
+  expect_true(all(is.na(rho$rho_F_bar)))
 })

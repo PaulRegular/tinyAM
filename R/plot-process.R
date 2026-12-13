@@ -1,8 +1,8 @@
 #' Explore fitted process deviations and joint-sample residuals
 #'
-#' These plots consume a single [tidy_tam()] result. They never
-#' refit a model or draw another sample. Recruitment uses signed line plots;
-#' N/F/M use selectable matrices or diagnostic bubbles.
+#' Plot one [tidy_tam()] result without refitting the model or drawing another
+#' sample. Recruitment uses signed line plots. N/F/M use selectable matrices
+#' or diagnostic bubbles.
 #'
 #' @param out A result from [tidy_tam()].
 #' @param component Either `"NFM"` for selectable N/F/M matrices or bubbles,
@@ -13,8 +13,10 @@
 #' recruitment intervals describe fitted deviations, not diagnostic draws.
 #'
 #' Joint-sample residuals are standardized innovations, evaluated at the fitted
-#' mode and perturbed using the AD Jacobian and one draw from the joint Gaussian
-#' parameter uncertainty. This is a local Gaussian diagnostic approximation,
+#' mode and perturbed using the automatic-differentiation Jacobian and one draw
+#' from the joint Gaussian parameter uncertainty. The Jacobian contains the
+#' derivatives of the innovations with respect to the fitted parameters.
+#' This is a local Gaussian diagnostic approximation,
 #' not a posterior simulation or an independent draw for each process. Zero
 #' and +/-2 lines aid interpretation; no confidence ribbons are attached to
 #' diagnostic draws. Missing/invalid joint uncertainty is reported explicitly.

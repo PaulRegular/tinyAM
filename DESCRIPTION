@@ -37,6 +37,7 @@ Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
 LazyData: true
 Suggests: 
+    lifecycle,
     pkgload,
     jsonlite,
     testthat (>= 3.0.0),

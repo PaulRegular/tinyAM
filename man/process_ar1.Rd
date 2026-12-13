@@ -16,8 +16,8 @@ for \code{\link[=dprocess_ar1]{dprocess_ar1()}}.}
 \item{phi}{Length-2 numeric vector \code{c(phi_age, phi_year)} with
 values in \eqn{(-1, 1)} for AR(1); zero gives independence.}
 
-\item{sd}{Positive innovation-scale SD \eqn{\sigma}; the marginal SD is
-\eqn{\sigma/\sqrt{(1-\phi_\text{age}^2)(1-\phi_\text{year}^2)}}.}
+\item{sd}{Positive innovation-scale SD \eqn{\sigma_\eta}; the marginal SD is
+\eqn{\sigma_\eta/\sqrt{(1-\phi_a^2)(1-\phi_y^2)}}.}
 
 \item{ny, na}{Positive integers: numbers of years and ages for
 \code{\link[=rprocess_ar1]{rprocess_ar1()}}.}
@@ -29,29 +29,31 @@ values in \eqn{(-1, 1)} for AR(1); zero gives independence.}
 }
 }
 \description{
-Helpers for a two-dimensional (2D) AR1 process, with separable correlation
-across years and ages. TAM uses these helpers only for \code{process = "ar1"};
+Describe process deviations that are correlated across both years and ages.
+Separable correlation means that the age and year correlations multiply.
+tinyAM uses these helpers only for \code{process = "ar1"};
 IID processes use Normal densities and draws directly.
 \itemize{
 \item \code{\link[=dprocess_ar1]{dprocess_ar1()}} returns the log-density contribution for a given matrix \code{x}.
-\item \code{\link[=rprocess_ar1]{rprocess_ar1()}} generates a matrix draw with the requested dependence structure.
+\item \code{\link[=rprocess_ar1]{rprocess_ar1()}} draws a matrix with the requested correlations.
 }
 }
 \details{
 Separable AR1 process: density and simulation
 
-Let \eqn{X \in \mathbb{R}^{n_y \times n_a}} denote the process on
-year (\eqn{y}) and age (\eqn{a}) indices.
+Let \eqn{\boldsymbol\eta \in \mathbb{R}^{n_y \times n_a}} store process
+deviations \eqn{\eta_{a,y}}, with years in rows and ages in columns.
 It follows a stationary separable AR(1) in both dimensions with correlations
-\eqn{\phi_\text{age}} (columns) and \eqn{\phi_\text{year}} (rows), satisfying \eqn{|\phi|<1}.
+\eqn{\phi_a} (columns) and \eqn{\phi_y} (rows), each strictly between -1 and 1.
 
 The implied covariance is
-\deqn{\mathrm{Cov}\{\mathrm{vec}(X)\} =
-      \frac{\sigma^2}{(1-\phi_\text{age}^2)(1-\phi_\text{year}^2)}
-      \; \Sigma_\text{age} \otimes \Sigma_\text{year},}
+\deqn{\operatorname{Cov}\{\operatorname{vec}(\boldsymbol\eta)\} =
+      \frac{\sigma_\eta^2}{(1-\phi_a^2)(1-\phi_y^2)}
+      (C_a \otimes C_y),}
 
-where \eqn{\Sigma_\cdot} are AR(1) correlation matrices with entries
-\eqn{\phi^{|i-j|}}.
+where \eqn{\operatorname{vec}} stacks matrix columns. The correlation
+matrices have entries \eqn{(C_a)_{ij}=\phi_a^{|i-j|}} and
+\eqn{(C_y)_{ij}=\phi_y^{|i-j|}}. Distances use row and column positions.
 }
 \examples{
 # Simulate then calculate log-density

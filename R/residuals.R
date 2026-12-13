@@ -1,56 +1,70 @@
 #' Extract observation residuals
 #'
-#' Return keyed catch and survey rows for plotting or further checks. This is a
-#' convenience extractor. Standardized residuals use fitted states and marginal
-#' observation SDs. Shrinkage affects these residuals, and standardization
-#' leaves any across-age correlation in place.
+#' Return catch and survey residuals with their year, age and series labels.
+#' Use these rows for plots or further checks. Standardized residuals condition
+#' on the fitted population states. Estimating those states from the same data
+#' can reduce residual spread. Across-age observation correlation remains.
 #' @param object A fitted `tam_fit`.
 #' @param type `"standardized"` (default), `"log"` (log observation minus log
-#'   median), `"response"` (observation minus prediction), `"quantile"`, or
+#'   positive median), `"response"` (observation minus prediction), `"quantile"`, or
 #'   `"osa"`.
 #' @param method For `type = "quantile"`, use `"mle-mvn"` for a Gaussian draw of
 #'   the random effects, `"mle-eb"` for the fitted states, or `"auto"` to choose
 #'   by model. With `NULL`, use the retained method or the automatic choice.
 #'   For `type = "osa"`, select an algorithm from [add_osa_residuals()].
 #'   Supplying a method explicitly requests a fresh calculation.
-#' @param ... Computation controls passed to [RTMB::oneStepPredict()], such as
+#' @param ... For `type = "osa"`, controls passed to [RTMB::oneStepPredict()], such as
 #'   `trace = FALSE` or `parallel = FALSE`.
 #'   `subset` and `conditional` index included observations in likelihood order;
 #'   unrequested rows retain missing residuals.
 #'   Explicit controls request a fresh calculation; other residual types reject them.
 #' @param residual_seed Optional nonnegative integer for `type = "quantile"`.
 #'   Controls the Gaussian state draw and randomization of recorded zeros.
-#'   Defaults to the stored seed, or 123456. Supplying a seed requests a fresh calculation.
-#' @details `type = "osa"` reuses cached OSA columns when no computation controls
-#' or method are supplied. Otherwise both catch and index residuals are calculated
-#' together, using one algorithm at fitted parameter values. It can be expensive,
-#' but does not rerun [fit_tam()] or re-estimate fixed parameters. Temporary
-#' objectives protect the fitted object's state. For Gamma and generalized gamma, standardized residuals
-#' use the mean and SD of the log of positive observations. Log residuals use
-#' the positive median. Delta lognormal standardized residuals also use the
-#' positive component. Tweedie standardized residuals are response-scale
-#' Pearson residuals. Delta and Tweedie response residuals use the mean
-#' including zeros.
+#'   Defaults to the stored seed, or 123456. Supplying a seed requests a fresh
+#'   calculation. The caller's random-number state is preserved.
+#' @details
+#' ## Residual scales
+#' For lognormal, Gamma and generalized gamma families, standardized residuals
+#' compare the log observation with its mean on the log scale, divided by its
+#' log-scale SD. Delta versions use only the positive component for this
+#' calculation; sampled zeros have missing standardized residuals.
+#' Tweedie uses response-scale Pearson residuals: the observation minus its mean,
+#' divided by its SD. These include sampled zeros.
+#' Log residuals compare positive observations with the positive median.
+#' Response residuals subtract `pred`, as defined by [tidy_obs_pred()].
+#' For delta and Tweedie families this prediction is the mean including zeros.
 #'
+#' ## Quantile residuals
+#' Transform each observation's cumulative probability to a standard Normal
+#' quantile. These residuals account for each family's distribution shape.
 #' For `"mle-mvn"`, fixed effects stay at their estimates and all fitted random
 #' effects are sampled together. The Gaussian approximation uses their
-#' conditional mode and precision. Catch and survey distributions are evaluated
-#' at this draw, using the approach described in the
+#' conditional mode and precision (inverse covariance). Evaluate the catch and
+#' survey distributions at this draw, using the approach described in the
 #' [sdmTMB residual documentation](https://sdmtmb.github.io/sdmTMB/reference/residuals.sdmTMB.html).
 #' The fitted-state method `"mle-eb"` evaluates the same distributions at the
-#' mode. For lognormal observations at the mode, quantile and standardized
+#' mode, the fitted states. For lognormal observations at the mode, quantile and standardized
 #' residuals agree. Both quantile methods randomize uniformly across the
-#' cumulative probability step at each sampled zero. Missing observations,
+#' cumulative probability step at each sampled zero. Positive continuous
+#' observations do not need this randomization. Missing observations,
 #' projections and structural zeros have missing quantile residuals.
-#' Marginal quantiles retain any across-age observation correlation.
+#' These are marginal quantiles: they retain across-age observation correlation
+#' rather than removing it.
 #'
 #' The automatic choice uses `"mle-mvn"` when there are fitted random effects and
 #' the conditional draw is usable. Otherwise it uses `"mle-eb"`. If a draw
 #' fails, the returned metadata records the reason. An explicit request for
 #' `"mle-mvn"` in that case gives an error.
-#' OSA is available for all-lognormal fits without measured latent covariates.
-#' The supplied fit is not modified.
-#' To retain results for later extraction and dashboard use, assign
+#'
+#' ## One-step-ahead residuals
+#' `type = "osa"` reuses retained residuals when no method or computation
+#' controls are supplied. Otherwise it recalculates catch and survey residuals
+#' together with one algorithm at fitted parameter values. This can be expensive,
+#' but does not refit the model or re-estimate fixed parameters. OSA is available
+#' for all-lognormal fits without measured latent covariates.
+#'
+#' The supplied fit is unchanged. To retain results for later extraction and
+#' dashboard use, use [add_residuals()] or assign
 #' `fit_osa <- add_osa_residuals(fit, method = "oneStepGeneric", trace = FALSE)`.
 #' @return A data frame with year, age, type (catch/index), survey, observations,
 #'   predictions, residuals, and available unit/fleet columns. OSA output also
@@ -151,10 +165,11 @@ residuals.tam_fit <- function(object, type = c("standardized", "log", "response"
 
 #' Calculate and retain observation residuals
 #'
-#' Store observation diagnostics in a returned copy of a fitted model for use
-#' with [residuals()] and [vis_tam()]. One-step-ahead residuals are available
+#' Store residuals in a returned copy of a fitted model for use with
+#' [residuals()] and [vis_tam()]. One-step-ahead residuals are available
 #' for all-lognormal fits without measured latent covariates. Standardized
-#' residuals are already in the fit.
+#' residuals are already in the fit. See [residuals.tam_fit()] for the methods
+#' and their interpretation.
 #'
 #' @param fit A fitted `tam_fit`.
 #' @param type `"quantile"` (default) or `"osa"`.

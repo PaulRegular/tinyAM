@@ -13,18 +13,23 @@ names(retros) <- names(models)
 
 saveRDS(retros, file = "analysis/comp_retro/outputs/002_retros.rds")
 
+# These hindcasts were run separately. Use one fit_hindcast() call for matched scores.
+for (nm in names(retros)) {
+  if (inherits(retros[[nm]], "tam_retro")) {
+    cat("\n", nm, "\n", sep = "")
+    print(retros[[nm]])
+  }
+}
+
 lapply(names(retros), function(nm) {
-  if (!inherits(retros[[nm]], "try-error")) {
+  if (inherits(retros[[nm]], "tam_retro")) {
     vis_tam(
-      retros[[nm]]$fits,
+      retros[[nm]],
       output_file = paste0("analysis/comp_retro/outputs/002_retro_", nm, ".html"),
       open_file = FALSE
     )
   }
 })
-
-sapply(names(retros), function(nm) retros[[nm]]$hindcast_rmse) |>
-  sort()
 
 sapply(names(retros), function(nm) abs((retros[[nm]]$mohns_rho |> subset(metric == "ssb"))$rho)) |>
   sort()

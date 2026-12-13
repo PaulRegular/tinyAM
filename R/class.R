@@ -274,10 +274,10 @@
 }
 
 
-#' Print and summarize a TAM fit
+#' Print and summarize a tinyAM fit
 #'
 #' Summarize parameter estimates, uncertainty, convergence information, and
-#' terminal population quantities from a fitted TAM model. Estimates and
+#' terminal population quantities from a fitted tinyAM model. Estimates and
 #' confidence limits are shown with their standard errors and the scale on
 #' which those standard errors are reported.
 #'
@@ -297,7 +297,7 @@
 #'
 #' Terminal summaries exclude projection years.
 #'
-#' @param x,object A fitted TAM object, or its summary for
+#' @param x,object A fitted `tam_fit` object, or its summary for
 #'   `print.summary_tam_fit()`.
 #' @param ... Additional arguments passed to printing functions; unused by
 #'   `summary()`.

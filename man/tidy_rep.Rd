@@ -7,7 +7,7 @@
 tidy_rep(fit)
 }
 \arguments{
-\item{fit}{A fitted TAM object as returned by \code{\link[=fit_tam]{fit_tam()}}.}
+\item{fit}{A fitted \code{tam_fit} object returned by \code{\link[=fit_tam]{fit_tam()}}.}
 }
 \value{
 A named list of data frames (e.g., \code{N}, \code{N_total}, \code{S_total}, \code{F}, \code{F_bar}),
@@ -15,7 +15,7 @@ where each data frame has one column per dimension (e.g., \code{year}, \code{age
 a value column \code{est}, and an \code{is_proj} column.
 }
 \description{
-Converts year and age x year objects in \code{fit$rep} to long (tidy) data frames.
+Convert annual series and year-by-age arrays in \code{fit$rep} to data frames.
 }
 \examples{
 fit <- fit_tam(

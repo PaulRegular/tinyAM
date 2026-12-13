@@ -7,7 +7,38 @@ Row {.tabset}
 ### Diagram
 
 ```{r}
-plot_model(model_list = fits)
+model_descriptions <- tinyAM:::.model_structure_sections(fits)
+knitr::asis_output(tinyAM:::.model_structure_diagram(fits, model_descriptions, markdown = TRUE))
+```
+
+### Description
+
+```{r}
+described <- vapply(fits, inherits, logical(1), "tam_fit")
+first <- if (any(described)) which(described)[1L] else 1L
+selector <- if (length(fits) > 1L) {
+  labels <- htmltools::tags$label("Model ",
+    htmltools::tags$select(`aria-label` = "Model for description", `data-model-selector` = "",
+      lapply(seq_along(fits), function(i) htmltools::tags$option(
+        value = as.character(i), selected = if (i == first) "selected" else NULL,
+        names(fits)[i]))))
+  paste("```{=html}", as.character(labels), "```", sep = "\n")
+}
+panes <- vapply(seq_along(fits), function(i) {
+  visibility <- if (i == first) "" else ' style="display:none"'
+  markdown <- if (described[i]) {
+    tinyAM:::.model_description_markdown(model_descriptions[[i]], heading = "####")
+  } else {
+    "A reporting reference has no fitted tinyAM model to describe."
+  }
+  paste(sprintf('::: {data-model-pane="%d"%s}', i, visibility),
+        markdown, ":::", sep = "\n\n")
+}, character(1))
+selector_script <- system.file("js", "model-structure.js", package = "tinyAM")
+script_tag <- htmltools::tags$script(htmltools::HTML(
+  paste(readLines(selector_script, warn = FALSE), collapse = "\n")))
+knitr::asis_output(paste(c(":::: {.tam-model-structure .tam-model-description}",
+  selector, panes, as.character(script_tag), "::::"), collapse = "\n\n"))
 ```
 
 ### Function calls

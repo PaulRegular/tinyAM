@@ -1,8 +1,9 @@
 #' Calculate and retain one-step-ahead residuals
 #'
-#' Calculate observation diagnostics at fitted parameter values and return a fit
-#' containing the results. Use the returned object in [vis_tam()] or [residuals()].
-#' No model is refitted, and the supplied fit is not modified.
+#' Calculate one-step-ahead (OSA) residuals and store them in a returned model.
+#' Each compares an observation with its predictive distribution given the
+#' observations retained at that step. Use the returned model in
+#' [vis_tam()] or [residuals()]. The supplied fit is unchanged; no model is refitted.
 #'
 #' @param fit A fitted `tam_fit`.
 #' @param method One algorithm supported by [RTMB::oneStepPredict()]:
@@ -14,10 +15,10 @@
 #' @param ... Named computation controls for [RTMB::oneStepPredict()], such as
 #'   `trace`, `parallel`, `subset`, `conditional`, or `splineApprox`.
 #'   `subset` and `conditional` index included log observations in likelihood
-#'   order. Their unrequested rows retain missing residuals.
+#'   order. Conditional and unrequested rows retain missing residuals.
 #' @details The algorithms use different predictive approximations and can
 #' differ numerically. `oneStepGeneric` uses numerical integration and can be
-#' expensive. The existing off-mode Gaussian calculation remains the default.
+#' expensive. The off-mode Gaussian calculation remains the default.
 #' Models with measured latent covariates use quantile residuals for fish
 #' observations. A joint one-step ordering across both data sources is unavailable.
 #' Log observations have a continuous Gaussian likelihood, so `discrete = FALSE`
@@ -28,10 +29,10 @@
 #' quantile residuals for fits with delta, Tweedie, Gamma or generalized
 #' gamma observations.
 #'
-#' Temporary RTMB objectives protect the fitted parameters, uncertainty and
-#' objective state. Only OSA columns and metadata are added to a copy of the
-#' existing observation tables; row order, confidence intervals, units and custom
-#' columns are preserved. Metadata in `fit$osa` records the method, requested and
+#' The calculation uses temporary RTMB objectives to preserve fitted parameters,
+#' uncertainty and objective state. The function adds only OSA columns and
+#' metadata to a copy of the observation tables. It preserves row order,
+#' confidence intervals, units and custom columns. Metadata in `fit$osa` records the method, requested and
 #' effective settings, and observation coverage. Failed requested calculations
 #' remain missing and are recorded separately from unrequested observations.
 #' A calculation error returns no partially updated fit.

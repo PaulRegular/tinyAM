@@ -2,7 +2,7 @@
 % Please edit documentation in R/stats.R
 \name{compute_hindcast_rmse}
 \alias{compute_hindcast_rmse}
-\title{Compute hindcast RMSE (observed vs projected)}
+\title{Measure hindcast prediction error}
 \usage{
 compute_hindcast_rmse(data, log = TRUE)
 }
@@ -16,8 +16,7 @@ compute_hindcast_rmse(data, log = TRUE)
 \item \strong{pred}: numeric projected value for the given \code{year} × \code{age}.
 \item \strong{fold}: integer or numeric label for the hindcast peel
 (typically the terminal year used in that run).
-\item \strong{is_proj}: logical; \code{TRUE} for projection rows (the one–step–ahead
-predictions), \code{FALSE} otherwise.
+\item \strong{is_proj}: logical; \code{TRUE} for projection rows, \code{FALSE} otherwise.
 }}
 
 \item{log}{Logical; if \code{TRUE} (default), compute RMSE on the log scale.
@@ -28,8 +27,8 @@ A single numeric RMSE. Returns \code{NaN} (a missing numeric value) if
 there are no non-missing matched forecast errors.
 }
 \description{
-Calculates the root–mean–squared error (RMSE) between observed values and
-one–step–ahead projections from a hindcast run (e.g., a data frame from
+Calculate the root mean squared error (RMSE) between held-out observations
+and hindcast predictions (for example, a data frame from
 \code{hindcasts$obs_pred$catch} or \code{hindcasts$obs_pred$index}).
 }
 \details{

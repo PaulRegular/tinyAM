@@ -113,7 +113,9 @@ vis_tam(hind)
 future::plan(future::sequential)
 ```
 
-The hindcast default conditions each forecast on actual aggregate catch, while holding out survey observations and catch composition. Catch-total agreement is therefore not forecast skill. `proj_settings = list(F_mult = 1)` is the status-quo-F alternative. Compare validation coverage before comparing scores; failed folds remain in `fold_diagnostics`. See `?fit_retro` for Mohn's rho, log-RMSE and MASE definitions and multi-model calls.
+By default, the forecast uses observed catch biomass and holds out survey observations and catch composition. Use `proj_settings = list(F_mult = 1)` for a forecast with status-quo fishing mortality.
+
+The printed summary pools forecast errors by age for each survey. Its root mean squared error (RMSE) uses the original survey units. A mean absolute scaled error (MASE) below one indicates smaller errors than carrying the observed index at each age forward by the forecast horizon. The scores include sampled zeros. Compare models in one `fit_hindcast()` call to score them on the same observations. See `hind$scores` for detailed at-age, survey-total, and catch composition scores, `hind$fold_diagnostics` for forecast coverage and failed fits, and `?fit_retro` for score definitions.
 
 ## Results and translation guidance
 

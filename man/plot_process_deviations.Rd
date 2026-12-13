@@ -19,9 +19,9 @@ or \code{"Recruitment"} for a recruitment line plot.}
 A Plotly htmlwidget, usable alone or in a flexdashboard chart.
 }
 \description{
-These plots consume a single \code{\link[=tidy_tam]{tidy_tam()}} result. They never
-refit a model or draw another sample. Recruitment uses signed line plots;
-N/F/M use selectable matrices or diagnostic bubbles.
+Plot one \code{\link[=tidy_tam]{tidy_tam()}} result without refitting the model or drawing another
+sample. Recruitment uses signed line plots. N/F/M use selectable matrices
+or diagnostic bubbles.
 }
 \details{
 Fitted deviations retain their original log scale: departures from
@@ -30,8 +30,10 @@ Recruitment retains the residual definition in \code{\link[=tidy_recruitment]{ti
 recruitment intervals describe fitted deviations, not diagnostic draws.
 
 Joint-sample residuals are standardized innovations, evaluated at the fitted
-mode and perturbed using the AD Jacobian and one draw from the joint Gaussian
-parameter uncertainty. This is a local Gaussian diagnostic approximation,
+mode and perturbed using the automatic-differentiation Jacobian and one draw
+from the joint Gaussian parameter uncertainty. The Jacobian contains the
+derivatives of the innovations with respect to the fitted parameters.
+This is a local Gaussian diagnostic approximation,
 not a posterior simulation or an independent draw for each process. Zero
 and +/-2 lines aid interpretation; no confidence ribbons are attached to
 diagnostic draws. Missing/invalid joint uncertainty is reported explicitly.

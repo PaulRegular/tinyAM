@@ -2,7 +2,7 @@
 % Please edit documentation in R/sim.R
 \name{sim_tam}
 \alias{sim_tam}
-\title{Simulate from a fitted TAM}
+\title{Simulate from a fitted tinyAM model}
 \usage{
 sim_tam(
   fit,
@@ -15,7 +15,7 @@ sim_tam(
 )
 }
 \arguments{
-\item{fit}{A fitted TAM object returned by \code{\link[=fit_tam]{fit_tam()}}.}
+\item{fit}{A fitted \code{tam_fit} object returned by \code{\link[=fit_tam]{fit_tam()}}.}
 
 \item{n}{Integer; number of simulations (default \code{10}).}
 
@@ -35,11 +35,12 @@ random effects and simulate observations only.}
 \item{seed}{Seed passed to \code{\link[furrr:furrr_options]{furrr::furrr_options()}} for reproducibility.}
 }
 \value{
-A \strong{named list of data frames} (e.g., \code{catch}, \code{index}, \code{N}, \code{F}, \code{M}, \code{Z}, \code{ssb}, …),
-each stacked across \code{n} simulations with a \code{sim} column.
+A \strong{named list of data frames}, each stacked across \code{n} simulations with a
+\code{sim} column. Population tables use model report names, including \code{N},
+\code{B} and \code{S} at age and \code{N_total}, \code{B_total} and \code{S_total} by year.
 }
 \description{
-Generates possible catch and survey observations from a fitted model, with
+Generate possible catch and survey observations from a fitted model, with
 options to include parameter uncertainty and new population histories.
 Use these draws to explore uncertainty or test whether simulated data resemble
 the observations. Results are tidy data frames with a \verb{sim = 1..n} column.
@@ -59,21 +60,21 @@ its SD, repeated across that year's rows for use in a refit.
 Missing years retain a state. A process redraw uses one trajectory for every
 population or survey formula that refers to that covariate.
 
-For \code{\link[=mono]{mono()}} effects, negative \code{dq} or \code{dmu_f} values from Gaussian parameter draws
-are clipped to zero before generating predictions or observations. This
-projects the normal approximation onto the feasible increments and adds
-probability at zero; it is not a boundary-corrected posterior sampler.
-This can put probability at the asymptotic or Gaussian endpoint; normal
-uncertainty approximations near either boundary require particular care.
+Gaussian parameter draws can cross the lower bounds on \code{\link[=mono]{mono()}} increments
+(\code{dq}, \code{dmu_f}) and initial-abundance decrements (\code{d_n0}). These values
+are clipped to zero before calculating predictions or observations.
+Clipping adds probability at the boundary. It does not correct the Gaussian
+approximation near a boundary or produce exact posterior samples.
 
-The simulation has two orthogonal controls:
+Two separate controls determine what changes between simulations:
 \itemize{
 \item \strong{Parameter uncertainty} via \code{par_uncertainty}:
 \itemize{
-\item \code{"none"}  — use point estimates \verb{(û, θ̂)}.
-\item \code{"fixed"} — sample \strong{fixed effects} \verb{θ ~ MVN(sdrep$par.fixed, sdrep$cov.fixed)}.
-\item \code{"joint"} — sample \strong{(random + fixed)} jointly from the Laplace
-Gaussian approximation using the \strong{joint precision} (sparse Cholesky).
+\item \code{"none"} uses the fitted parameter values.
+\item \code{"fixed"} draws fixed effects from their multivariate Normal
+approximation, with mean \code{sdrep$par.fixed} and covariance \code{sdrep$cov.fixed}.
+\item \code{"joint"} draws random and fixed effects together from the Laplace
+Gaussian approximation, using the sparse joint precision matrix.
 When no random effects are integrated, this is the same as \code{"fixed"}.
 }
 \item \strong{Random-effect handling} via \code{redraw_random}:

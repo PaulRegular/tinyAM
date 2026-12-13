@@ -3,6 +3,8 @@ title: "Tiny Assessment Model Dashboard"
 output:
   flexdashboard::flex_dashboard:
     self_contained: true
+    mathjax: null
+    pandoc_args: [--mathml]
     theme:
       version: 4
       bg: "#FFFFFF"   
@@ -197,5 +199,8 @@ if (length(tabs$covariates) && nrow(tabs$covariates) > 0L) {
 ```
 
 ```{r tables, child = "tables.Rmd"}
+```
+
+```{r information-criteria, child = if (length(check_models) > 1L && is.null(retro_origins)) "information-criteria.Rmd" else NULL}
 ```
 
