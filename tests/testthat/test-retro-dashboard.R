@@ -14,6 +14,7 @@ test_that("retrospective and hindcast objects render without changing their fits
   expect_lt(regexpr('<div id="assessment-background" class="section level1"', html, fixed = TRUE)[1L],
     regexpr('<div id="model-structure" class="section level1"', html, fixed = TRUE)[1L])
   expect_match(html, "Retrospective comparison", fixed = TRUE)
+  expect_false(grepl('id="information-criteria"', html, fixed = TRUE))
   expect_match(html, "<h3[^>]*>Retrospective comparison</h3>")
   expect_match(html, "User background retained.", fixed = TRUE)
   expect_match(html, "Full-data[[:space:]]+reference year:")

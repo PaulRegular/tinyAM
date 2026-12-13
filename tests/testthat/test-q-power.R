@@ -145,6 +145,7 @@ test_that("q_power fits report effective q with uncertainty and align starts", {
     expect_true(file.exists(file))
     con <- file(file, "rb"); html <- paste(readLines(con, warn = FALSE), collapse = "\n"); close(con)
     expect_match(html, "<h3>Initial recruitment</h3>", fixed = TRUE)
+    expect_false(grepl('id="information-criteria"', html, fixed = TRUE))
     expect_match(html, "q_power", fixed = TRUE)
   }
 })

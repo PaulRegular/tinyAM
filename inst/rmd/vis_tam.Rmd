@@ -201,3 +201,6 @@ if (length(tabs$covariates) && nrow(tabs$covariates) > 0L) {
 ```{r tables, child = "tables.Rmd"}
 ```
 
+```{r information-criteria, child = if (length(check_models) > 1L && is.null(retro_origins)) "information-criteria.Rmd" else NULL}
+```
+

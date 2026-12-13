@@ -3,6 +3,8 @@
 * Generate a fitted-model methods draft with `describe_model()` and export it to
   Markdown, Word, or PDF. The diagram cards and dashboard Description tab use
   the same equations.
+* Compare AIC and conditional AIC under **Tables → Information criteria** in
+  dashboards with multiple fitted models. Comparisons use matching observations.
 * Retrospective and hindcast summaries compare peels that pass numerical checks
   for all models. The hindcast summary reports RMSE and pooled MASE for
   matching survey observations at age on the original scale, including sampled

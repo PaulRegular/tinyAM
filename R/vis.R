@@ -80,6 +80,13 @@
 #' observations, fitted trajectories, measurement residuals and process
 #' innovations for each declared series.
 #'
+#' ### Information criteria
+#' Dashboards with two or more fitted models add Information criteria to the
+#' Tables menu. Each comparison table uses models with identical observations
+#' in their likelihoods. It gives marginal AIC, conditional AIC (cAIC), and
+#' notes on availability and interpretation. Reference series and fits with
+#' unique observation sets appear separately. See [information_criteria].
+#'
 #' ### Retrospectives and hindcasts
 #' A `tam_retro` dashboard compares one model's successful peels with its
 #' unpeeled reference. Background lists failed or missing attempts.
