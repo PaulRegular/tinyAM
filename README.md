@@ -17,11 +17,11 @@ Install tinyAM from GitHub.
 pak::pak("PaulRegular/tinyAM")
 ```
 
-![Prepare data, fit models, and compare the results.](analysis/manuscript/tinyam-workflow.svg)
+A tinyAM analysis has three steps ([workflow diagram](analysis/manuscript/tinyam-workflow.svg)). See also the [cheatsheet](https://paulregular.github.io/tinyAM/cheatsheet/tinyAM_cheatsheet.pdf).
 
-1. Assemble catch numbers at age, survey indices at age, stock weights, and maturity with `make_tam_data()`. [Input diagram](analysis/manuscript/tinyam-data-inputs.svg) · [Input help](https://paulregular.github.io/tinyAM/reference/make_tam_data.html)
-2. Fit an assessment with `fit_tam()`, which checks the fit automatically.
-3. Explore estimates and diagnostics in the interactive dashboard with `vis_tam()`. Dashboard rendering uses Pandoc, which comes with RStudio. [Install Pandoc](https://pandoc.org/installing.html)
+1. **Set up data.** Supply catch numbers, survey indices, weights and maturity for each year and age. [Data inputs diagram](analysis/manuscript/tinyam-data-inputs.svg) · [`make_tam_data()` help](https://paulregular.github.io/tinyAM/reference/make_tam_data.html)
+2. **Fit models.** Explore assumptions about recruitment, mortality, selectivity or observation error. [Model specification diagram](analysis/manuscript/tinyam-specification.svg) · [`fit_tam()` help](https://paulregular.github.io/tinyAM/reference/fit_tam.html)
+3. **Compare fits.** Open the interactive dashboard to compare diagnostics and population estimates. [`vis_tam()` help](https://paulregular.github.io/tinyAM/reference/vis_tam.html) · [Sample Northern cod dashboard](https://paulregular.github.io/tinyAM/cheatsheet/)
 
 ## Worked example with Northern cod
 
