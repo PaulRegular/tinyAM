@@ -40,7 +40,8 @@ test_that("catch-only preparation creates no unused survey parameters", {
   expect_equal(f$obj$gr(f$obj$par), explicit$obj$gr(explicit$obj$par), tolerance = 1e-12)
   # Unused survey formulas do not create coefficients, effects or correlations.
   scoped <- catch_only_fixture(index_settings = list(q_form = ~0 + for_survey("RV", ~s(age,k=4)),
-    sd_form = ~iid(age), sd_supplied = ~I(.2)))
+    sd_form = ~iid(age), sd_supplied = ~ missing_survey_sd))
+  expect_identical(scoped$dat$log_sd_index_supplied, numeric())
   expect_identical(f$obj$par, scoped$obj$par)
   expect_equal(f$opt$objective, scoped$opt$objective)
   expect_identical(x, before)

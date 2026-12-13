@@ -54,6 +54,19 @@ test_that("fixed formulas and supplied SD offsets preserve their scale", {
   )), "Dropping intercept")
 })
 
+test_that("supplied survey SDs retain row offsets and local formula settings", {
+  sigma <- .3
+  form <- ~ iid(age, sd = sigma)
+  expect_warning(
+    dat <- sd_test_dat(index_settings = list(sd_form = form, sd_supplied = ~ I(.1 + age / 100))),
+    "Dropping intercept term in index sd_form"
+  )
+  expect_identical(environment(dat$index_settings$sd_form), environment(form))
+  expect_equal(ncol(dat$sd_index_modmat), 0L)
+  expect_equal(dat$sd_index_terms[[1]]$sd, sigma)
+  expect_equal(as.numeric(dat$log_sd_index_supplied), log(.1 + dat$obs$index$age / 100))
+})
+
 test_that("random SD changes spread and its density, not the observation mean", {
   dat <- sd_test_dat()
   p <- make_par(dat)

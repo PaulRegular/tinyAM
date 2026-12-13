@@ -76,6 +76,16 @@ test_that("forecast metadata are public plot defaults and mixed origins omit bou
     expect_match(paste(unlist(lapply(p$x$data, `[[`, "text")), collapse = " "), "Forecast; horizon: 1")
     p <- plotly::plotly_build(plot(d[d$model == "a", ], add_buttons = FALSE))
     expect_equal(p$x$layout$shapes[[1]]$x0, 2021)
+    # With only forecast rows, the separator needs an explicit origin.
+    future <- d[d$model == "a" & d$is_proj, ]
+    p <- plotly::plotly_build(plot(future, add_buttons = FALSE))
+    expect_equal(p$x$layout$shapes[[1]]$x0, 2021)
+    future$fold <- NULL
+    p <- plotly::plotly_build(plot(future, add_buttons = FALSE))
+    expect_length(p$x$layout$shapes, 0)
+    future$is_proj <- NA
+    p <- plotly::plotly_build(plot(future, add_buttons = FALSE))
+    expect_length(p$x$layout$shapes, 0)
     p <- plotly::plotly_build(plot(d, text = "custom", hovertemplate = "%{text}", add_buttons = FALSE))
     expect_false(any(grepl("Origin", unlist(lapply(p$x$data, `[[`, "text")))))
   }

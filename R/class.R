@@ -167,41 +167,6 @@
 }
 
 
-.format_numbers <- function(x, digits, big_mark = NULL) {
-  n <- length(x)
-  if (!n) {
-    return(character())
-  }
-
-  digits <- rep_len(as.integer(digits), n)
-
-  if (is.null(big_mark)) {
-    big_mark <- rep_len("", n)
-  } else {
-    big_mark <- rep_len(as.character(big_mark), n)
-    big_mark[is.na(big_mark)] <- ""
-  }
-
-  out <- rep(NA_character_, n)
-  is_na <- is.na(x)
-  is_inf <- !is_na & !is.finite(x)
-  out[is_inf] <- as.character(x[is_inf])
-
-  keep_idx <- which(!is_na & !is_inf)
-  if (length(keep_idx)) {
-    out[keep_idx] <- mapply(
-      function(val, dig, mark) {
-        formatC(val, format = "f", digits = dig, big.mark = mark)
-      },
-      x[keep_idx], digits[keep_idx], big_mark[keep_idx],
-      USE.NAMES = FALSE
-    )
-  }
-
-  out
-}
-
-
 .print_formatted <- function(tab, ...) {
   dots <- list(...)
   if (!"quote" %in% names(dots)) {
@@ -212,65 +177,30 @@
 
 
 .format_terminal_display <- function(tab) {
-  if (!nrow(tab)) {
-    return(tab)
-  }
-
-  metric_digits0 <- c("abundance", "recruitment", "ssb")
-  row_names <- rownames(tab)
-  col_names <- colnames(tab)
-  numeric_cols <- col_names != "SE scale"
-  is_sd_col <- col_names[numeric_cols] == "Std. Error"
-
-  formatted <- matrix(NA_character_,
-    nrow = nrow(tab), ncol = ncol(tab),
-    dimnames = dimnames(tab)
-  )
-
-  for (i in seq_len(nrow(tab))) {
-    row_nm <- row_names[i]
-    row_key <- tolower(row_nm)
-    digits_base <- if (row_key %in% metric_digits0) 0L else 3L
-    big_mark <- if (digits_base == 0L) "," else NULL
-
-    digits <- ifelse(is_sd_col, 3L, digits_base)
-    big <- ifelse(is_sd_col, "", if (is.null(big_mark)) "" else big_mark)
-    formatted[i, numeric_cols] <- .format_numbers(unlist(tab[i, numeric_cols]), digits = digits, big_mark = big)
-  }
-  formatted[, "SE scale"] <- tab[, "SE scale"]
-
-  formatted
+  whole <- tolower(rownames(tab)) %in% c("abundance", "recruitment", "ssb")
+  .format_estimates(tab, whole)
 }
 
-
 .format_coef_display <- function(tab) {
-  if (!nrow(tab)) {
-    return(tab)
+  .format_estimates(tab, grepl("\\br0\\b", rownames(tab)))
+}
+
+.format_estimates <- function(tab, whole_rows) {
+  if (!nrow(tab)) return(tab)
+
+  out <- matrix(NA_character_, nrow(tab), ncol(tab), dimnames = dimnames(tab))
+  out[, "SE scale"] <- tab[["SE scale"]]
+  for (name in setdiff(names(tab), "SE scale")) {
+    x <- tab[[name]]
+    # Only estimates and confidence limits can be displayed as whole numbers.
+    whole <- whole_rows & name != "Std. Error"
+    counts <- is.finite(x) & whole
+    decimals <- is.finite(x) & !whole
+    out[counts, name] <- formatC(x[counts], format = "f", digits = 0, big.mark = ",")
+    out[decimals, name] <- formatC(x[decimals], format = "f", digits = 3)
+    out[is.infinite(x), name] <- as.character(x[is.infinite(x)])
   }
-
-  row_names <- rownames(tab)
-  col_names <- colnames(tab)
-  numeric_cols <- col_names != "SE scale"
-  is_sd_col <- col_names[numeric_cols] == "Std. Error"
-
-  formatted <- matrix(NA_character_,
-    nrow = nrow(tab), ncol = ncol(tab),
-    dimnames = dimnames(tab)
-  )
-
-  for (i in seq_len(nrow(tab))) {
-    row_nm <- row_names[i]
-    is_r0 <- grepl("\\br0\\b", row_nm)
-    digits_base <- if (is_r0) 0L else 3L
-    big_mark <- if (is_r0 && digits_base == 0L) "," else NULL
-
-    digits <- ifelse(is_sd_col, 3L, digits_base)
-    big <- ifelse(is_sd_col, "", if (is.null(big_mark)) "" else big_mark)
-    formatted[i, numeric_cols] <- .format_numbers(unlist(tab[i, numeric_cols]), digits = digits, big_mark = big)
-  }
-  formatted[, "SE scale"] <- tab[, "SE scale"]
-
-  formatted
+  out
 }
 
 

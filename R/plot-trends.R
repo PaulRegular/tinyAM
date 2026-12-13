@@ -198,25 +198,12 @@ plot_trend <- function(
     )
   }
 
-  shapes <- NULL
-  if (identical(all.vars(x), "year") && "is_proj" %in% names(data) && any(data$is_proj)) {
-    max_obs_year <- .projection_boundary(data)
-    if (is.finite(max_obs_year)) {
-      shapes <- list(list(
-        type = "line",
-        x0 = max_obs_year, x1 = max_obs_year,
-        y0 = 0, y1 = 1, yref = "paper",
-        line = list(dash = "dot", width = 1, color = "black")
-      ))
-    }
-  }
-
   p <- if (single_x) plotly::add_markers(p, data = data, y = y) else plotly::add_lines(p, data = data, y = y)
   p <- p |> plotly::layout(
       title = title,
       xaxis = list(title = xlab),
       yaxis = list(title = ylab, range = .trend_range(limits)),
-      shapes = shapes
+      shapes = .projection_shapes(data, x)
     )
 
   if (add_buttons) p <- add_plot_buttons(p)
@@ -275,22 +262,6 @@ plot_obs_pred <- function(
     data$pred[is.na(data$pred)] <- Inf
   }
 
-  shapes <- NULL
-  if (identical(all.vars(x), "year") && "is_proj" %in% names(data) && any(data$is_proj)) {
-    max_obs_year <- .projection_boundary(data)
-    if (is.finite(max_obs_year)) {
-      shapes <- list(list(
-        type  = "line",
-        x0    = max_obs_year,
-        x1    = max_obs_year,
-        y0    = 0,
-        y1    = 1,
-        yref  = "paper",
-        line  = list(dash = "dot", width = 1, color = "black")
-      ))
-    }
-  }
-
   p <- do.call(plot_ly, c(list(data = data, x = x), args))
 
   buttons <- if (add_buttons) .log_linear_buttons else NULL
@@ -303,7 +274,7 @@ plot_obs_pred <- function(
       xaxis = list(title = xlab),
       yaxis = list(title = ylab, range = c(0, max_y)),
       updatemenus = buttons,
-      shapes = shapes
+      shapes = .projection_shapes(data, x)
     )
 }
 

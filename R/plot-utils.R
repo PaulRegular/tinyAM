@@ -23,14 +23,23 @@
     ifelse(horizon > 0, paste0("Forecast; horizon: ", horizon), "Historical"))
 }
 
-.projection_boundary <- function(data) {
-  if (!"is_proj" %in% names(data) || !any(data$is_proj, na.rm = TRUE)) return(NA_real_)
+.projection_shapes <- function(data, x) {
+  if (!identical(all.vars(x), "year") || !any(data[["is_proj"]], na.rm = TRUE)) return(NULL)
+
+  # Retrospective fits can share a separator only when their forecast origins agree.
   if ("fold" %in% names(data)) {
     origins <- unique(data$fold[!is.na(data$fold)])
-    if (length(origins) != 1L) return(NA_real_)
-    return(as.numeric(origins))
+    if (length(origins) != 1L) return(NULL)
+    boundary <- as.numeric(origins)
+  } else {
+    boundary <- suppressWarnings(max(data$year[!data$is_proj], na.rm = TRUE))
   }
-  suppressWarnings(max(data$year[!data$is_proj], na.rm = TRUE))
+  if (!is.finite(boundary)) return(NULL)
+  list(list(
+    type = "line", x0 = boundary, x1 = boundary,
+    y0 = 0, y1 = 1, yref = "paper",
+    line = list(dash = "dot", width = 1, color = "black")
+  ))
 }
 
 .forecast_plot_args <- function(data, args) {
