@@ -183,7 +183,7 @@ compute_mohns_rho <- function(data) {
     pairs$baseline <- NA_real_
     return(pairs)
   }
-  series <- intersect(c("survey", "unit"), names(history))
+  series <- intersect(c("survey", "unit", "age"), names(history))
   lagged <- history[c(series, "year", "obs")]
   names(lagged) <- c(series, "baseline_year", "baseline")
   merge(pairs, lagged, by = c(series, "baseline_year"), all.x = TRUE, sort = FALSE)
@@ -207,9 +207,10 @@ compute_mohns_rho <- function(data) {
   is.finite(d$obs) & d$obs >= 0 & is.finite(d$pred) & d$pred >= 0
 }
 
-.score_aggregate_indices <- function(pairs, benchmark) {
+.score_index_series <- function(pairs, benchmark, level) {
   if (!nrow(pairs)) return(data.frame())
   groups <- intersect(c("model", "survey", "unit", "horizon"), names(pairs))
+  if (level == "age") groups <- c(groups, "age")
   cases <- split(pairs, lapply(pairs[groups], addNA, ifany = TRUE), drop = TRUE)
   .bind_rows(lapply(cases, function(d) {
     b <- benchmark
@@ -225,8 +226,9 @@ compute_mohns_rho <- function(data) {
     reason <- if (!length(error)) "No valid forecasts" else
       if (!length(lag_error)) "No observed persistence pairs" else
       if (benchmark_mae == 0) "Zero persistence error" else NA_character_
-    cbind(d[1, groups, drop = FALSE], data.frame(
-      level = "aggregate", age = NA_real_, scale = "natural",
+    key <- d[1, setdiff(groups, "age"), drop = FALSE]
+    cbind(key, data.frame(
+      level = level, age = if (level == "age") d$age[1L] else NA_real_, scale = "natural",
       RMSE = if (length(error)) sqrt(mean(error^2)) else NA_real_,
       MAE = mae, MASE = if (is.na(reason)) mae / benchmark_mae else NA_real_,
       n = length(error), n_mase = if (is.na(reason)) length(error) else 0L,
@@ -234,12 +236,43 @@ compute_mohns_rho <- function(data) {
   }))
 }
 
+.score_aggregate_indices <- function(pairs, benchmark) {
+  .score_index_series(pairs, benchmark, "aggregate")
+}
+
+.score_index_ages <- function(pairs, benchmark) {
+  age <- .score_index_series(pairs, benchmark, "age")
+  if (!nrow(age)) return(list(age = age, pooled = data.frame()))
+  groups <- intersect(c("model", "survey", "unit", "horizon"), names(age))
+  cases <- split(age, lapply(age[groups], addNA, ifany = TRUE), drop = TRUE)
+  pooled <- .bind_rows(lapply(cases, function(a) {
+    # Average forecast errors over ages. Use ages with both forecast and
+    # persistence errors for the MASE ratio.
+    eligible <- is.finite(a$MAE) & a$n_benchmark > 0L
+    benchmark_mae <- if (any(eligible)) mean(a$benchmark_MAE[eligible]) else NA_real_
+    reason <- if (!any(eligible)) "No observed persistence pairs" else
+      if (benchmark_mae == 0) "Zero persistence error" else NA_character_
+    cbind(a[1, groups, drop = FALSE], data.frame(
+      level = "pooled_age", age = NA_real_, scale = "natural",
+      RMSE = sqrt(mean(a$RMSE^2)), MAE = mean(a$MAE),
+      MASE = if (is.na(reason)) mean(a$MAE[eligible]) / benchmark_mae else NA_real_,
+      n = sum(a$n), n_mase = if (is.na(reason)) sum(a$n[eligible]) else 0L,
+      n_benchmark = sum(a$n_benchmark[eligible]), benchmark_MAE = benchmark_mae,
+      mase_reason = reason))
+  }))
+  list(age = age, pooled = pooled)
+}
+
 .index_score_tables <- function(pairs, observations = NULL, windows = NULL) {
   if (!nrow(pairs)) {
     return(list(pairs = pairs, aggregate = data.frame(), scores = data.frame(),
-                benchmark = data.frame()))
+                benchmark = data.frame(), age_pairs = data.frame(), age_benchmark = data.frame()))
   }
-  aggregate <- benchmark <- data.frame()
+  aggregate <- benchmark <- age_benchmark <- data.frame()
+  age_pairs <- pairs
+  age_pairs$pred <- .forecast_index_mean(age_pairs)
+  age_pairs <- age_pairs[.valid_aggregate_index(age_pairs), , drop = FALSE]
+  age_pairs$baseline <- age_pairs$baseline_year <- age_pairs$baseline_gap <- NULL
   if (!is.null(observations)) {
     supports <- lapply(split(observations$age, observations$survey), function(x) sort(unique(x)))
     history <- .aggregate_indices(observations[!observations$is_proj, ], supports)
@@ -251,6 +284,11 @@ compute_mohns_rho <- function(data) {
       }))
     }
     benchmark <- .index_benchmarks(history, windows)
+    age_history <- unique(observations[!observations$is_proj & is.finite(observations$obs) &
+      observations$obs >= 0, intersect(c("year", "survey", "unit", "age", "obs"), names(observations)),
+      drop = FALSE])
+    age_pairs <- .add_index_lag(age_pairs, age_history)
+    age_benchmark <- .index_benchmarks(age_history, windows)
   }
   tables <- list()
   for (h in c(0, sort(unique(pairs$horizon)))) {
@@ -275,8 +313,10 @@ compute_mohns_rho <- function(data) {
     scores <- rbind(scores, cbind(data.frame(level = "overall", survey = NA_character_, age = NA_real_,
                                              horizon = if (h == 0) NA_real_ else h, scale = "log"), score))
   }
-  scores <- .bind_rows(list(scores, .score_aggregate_indices(aggregate, benchmark)))
-  list(pairs = pairs, aggregate = aggregate, scores = scores, benchmark = benchmark)
+  age_scores <- .score_index_ages(age_pairs, age_benchmark)
+  scores <- .bind_rows(c(list(scores, .score_aggregate_indices(aggregate, benchmark)), age_scores))
+  list(pairs = pairs, aggregate = aggregate, scores = scores, benchmark = benchmark,
+       age_pairs = age_pairs, age_benchmark = age_benchmark)
 }
 
 .occurrence_forecasts <- function(pairs) {
@@ -440,8 +480,8 @@ compute_hindcast_rmse <- function(data, log = TRUE) {
 #' origin constant. Values below one indicate smaller absolute errors than
 #' persistence. This uses the evaluation-period convention of Carvalho et al.,
 #' rather than a training-period scaling denominator.
-#' The survey-total score in [fit_hindcast()] uses the calendar-lag benchmark
-#' from Kell et al. (2021) with its own set of observed index pairs.
+#' The natural-scale survey scores in [fit_hindcast()] use the calendar-lag
+#' benchmark from Kell et al. (2021) with their own set of observed index pairs.
 #' @param data Matched forecast rows containing `obs`, `pred` and `baseline`.
 #'   The baseline must use observations available at the forecast origin.
 #' @param log Use log-scale errors (default); observations and baselines must

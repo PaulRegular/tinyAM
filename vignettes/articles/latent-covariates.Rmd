@@ -185,25 +185,32 @@ target year.
 hind <- fit_hindcast(null, ratio, folds = 20, start_from_fit = TRUE)
 ```
 
-To assess forecast skill for the survey total, sum the observed indices
-and predicted means across ages on the original scale. Sampled zeros
-count toward the total. Compare years with complete observations and
-successful forecasts from both models.
+To assess forecast skill by age, compare predicted means with held-out
+survey observations. Use the original units and include sampled zeros.
+The summary uses the same age and year observations for both models.
 
 ```{r comparison}
 print(hind)
 ```
 
-Mean absolute error (MAE) uses the original survey units, thousands of fish.
-Mean absolute scaled error (MASE) divides MAE by the mean absolute
-year-to-year change in the observed survey totals. That benchmark uses
-available pairs of consecutive years. A MASE below one indicates lower
-error than the benchmark ([Kell et al. 2021](https://doi.org/10.1093/icesjms/fsab104)).
+The root mean squared error (RMSE) combines squared errors across ages in
+thousands of fish. The mean absolute scaled error (MASE) compares absolute
+errors by age with those from carrying the observed index at the same age
+forward one year. A MASE below one indicates smaller errors than this
+benchmark. ([Kell et al. 2021](https://doi.org/10.1093/icesjms/fsab104))
 
-The ratio model lowered mean absolute forecast error by 19%. It came close
-to matching the benchmark, with a MASE of 1.04 compared with 1.29 for the
-null model. Its absolute error was smaller in 10 of the 18 years with
-matched forecasts. [Explore both fits in the dashboard](../examples/northern-cod-capelin/index.html).
+```{r capelin-score-context, include=FALSE}
+skill <- subset(tinyAM:::.retro_summary(hind)$table, horizon == 1)
+mase <- stats::setNames(skill$MASE, skill$model)
+```
+
+The pooled at-age MASE is `r sprintf("%.2f", mase["null"])` for the null model
+and `r sprintf("%.2f", mase["ratio"])` for the ratio model. Both forecasts
+beat persistence overall. The capelin-to-cod ratio reduces both pooled
+scores, with the comparison based on the
+`r unique(skill$n)` observations at age available across
+`r unique(skill$scored_folds)` forecast years.
+[Explore both fits in the dashboard](../examples/northern-cod-capelin/index.html).
 
 ```{r dashboard-export, include=FALSE}
 path <- Sys.getenv("TINYAM_CAPELIN_GUIDE_FITS")

@@ -471,8 +471,9 @@ if (n_failed) {
 
 To test how well each model predicts the size of a positive observation,
 score the same positive survey observations at age across all four models.
-These scores compare predicted medians on the log scale. The survey-total
-summary from `print(hind)` uses expected totals and includes sampled zeros.
+These scores compare predicted medians on the log scale. The at-age
+summary from `print(hind)` uses predicted means on the original scale and
+includes sampled zeros.
 
 Root mean squared log error (log-RMSE) gives larger errors more weight.
 Mean absolute scaled error (MASE) on the log scale compares absolute log

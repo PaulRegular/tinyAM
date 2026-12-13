@@ -63,10 +63,11 @@ numeric catch and F controls; see \code{\link[=prepare_tam]{prepare_tam()}}.}
 \value{
 A \code{tam_retro} list with \code{fits} nested by model and terminal year;
 stacked \code{pop} and \code{obs_pred} with model, fold and horizon (zero historically);
-\code{mohns_rho}; detailed \code{scores}; matched \code{forecast_pairs}; \code{fold_diagnostics};
-and resolved \code{projection_controls}. Survey-total forecasts are in
-\code{forecast_pairs$aggregate_index}, with observed lag pairs in
-\code{survey_benchmark}. Failed references make rho unavailable.
+\code{mohns_rho}; detailed \code{scores}; \code{forecast_pairs}; \code{fold_diagnostics};
+and resolved \code{projection_controls}. Original-scale forecasts at age are
+in \code{forecast_pairs$index_age}, with observed lag pairs in
+\code{survey_age_benchmark}. Survey totals are in \code{forecast_pairs$aggregate_index}
+and \code{survey_benchmark}. Failed references make rho unavailable.
 When there are eligible forecasts from delta or Tweedie models, also returns
 \code{occurrence_scores}, \code{occurrence_comparable} and
 \code{forecast_pairs$occurrence} with the individual cases.
@@ -103,44 +104,48 @@ pass numerical checks for every model. Retrospective summaries show Mohn's rho
 for spawning stock biomass, recruitment and average fishing mortality. Each
 value uses the corresponding model's unpeeled reference.
 
-Hindcast summaries score the total index for each survey and forecast horizon
-(\href{https://doi.org/10.1093/icesjms/fsab104}{Kell et al. 2021}, Eq. 5). For
-each year, sum the observed values and the predicted arithmetic means over
-the same modeled ages. Include sampled zeros in the sum. A missing age
-makes the total unavailable. For lognormal observations, the forecast mean
-is the fitted median times \eqn{\exp(\sigma^2/2)}, where \eqn{\sigma} is the
-forecast log SD. The comparison requires the same survey, units, age and
-plus-group definitions, and observed values at each age.
+Hindcast summaries compare survey indices at age on the original scale for
+each survey and forecast horizon. Match by peel, survey, year, age, units
+and observed value, using the same modeled ages and plus-group definition.
+Include sampled zeros. Missing observations at other ages do not exclude
+a valid observation. For lognormal indices, the forecast arithmetic mean is
+the fitted median times \eqn{\exp(\sigma^2/2)}, where \eqn{\sigma} is the
+forecast log SD.
 
-Mean absolute error (MAE) uses the survey's original units. For horizon
-\eqn{h}, mean absolute scaled error (MASE) compares it with a persistence
-forecast that uses the survey total exactly \eqn{h} years earlier.
-Let \eqn{I_t} be the survey total and \eqn{\widehat{I}_{t|t-h}} its forecast.
-The calculation is
-\deqn{\mathrm{MASE} =
-  \frac{\mathrm{mean}_{t\in\mathcal{F}}|I_t-\widehat{I}_{t|t-h}|}
-       {\mathrm{mean}_{t\in\mathcal{B}}|I_t-I_{t-h}|}.}
-The forecast set \eqn{\mathcal{F}} contains matching, successful forecast
-cases. The benchmark set \eqn{\mathcal{B}} starts \eqn{h} years before the
+Calculate mean squared error within each age. The pooled root mean squared
+error (RMSE) is the square root of the mean of those errors across ages.
+Mean absolute scaled error (MASE) uses the exact calendar lag of
+\href{https://doi.org/10.1093/icesjms/fsab104}{Kell et al. (2021)}, Eq. 5. For age
+\eqn{a} at horizon \eqn{h}, compare the mean absolute forecast error
+\eqn{E_a = \mathrm{mean}_{t\in\mathcal{F}_a}|I_{a,t}-\widehat{I}_{a,t|t-h}|}
+with persistence error
+\eqn{B_a = \mathrm{mean}_{t\in\mathcal{B}_a}|I_{a,t}-I_{a,t-h}|}.
+The pooled score is \eqn{\sum_a E_a/\sum_a B_a}, using ages with both errors
+available. Taking absolute errors within ages keeps overestimates and
+underestimates at different ages from cancelling.
+The forecast set \eqn{\mathcal{F}_a} contains matching successful forecasts.
+The benchmark set \eqn{\mathcal{B}_a} starts \eqn{h} years before the
 first requested target year and ends at the last target year. It uses
-complete observed pairs with the same values and units across the models
-compared. Skip a benchmark pair if either year lacks a complete total.
+observed pairs at the same age and in the same units across models.
+Skip a benchmark pair if either observation is missing.
 MASE below one indicates lower average error than the persistence benchmark.
-An empty benchmark or zero benchmark MAE makes MASE unavailable.
+MASE is unavailable if the benchmark is empty or its summed error is zero.
 
-In the printed table, \code{n} counts forecast totals and \code{n_benchmark} counts
-observed pairs in the benchmark. \code{scored_folds} counts peels contributing
-forecasts. \code{failed_folds} counts failed attempts, including a failed reference.
+In the printed table, \code{n} counts forecast age-year cases and \code{n_benchmark}
+counts observed age-year pairs in the benchmark. \code{scored_folds} counts peels
+contributing forecasts. \code{failed_folds} counts failed attempts, including a failed reference.
 The summary warns when fewer than half of the requested peels can be
 compared across models. Inspect \code{fold_diagnostics} for failed peels.
 
 The detailed \code{scores} and \code{mohns_rho} tables use each model's own eligible
-peels. Age-specific and pooled at-age scores use positive observations
-on the log scale. For Gamma, generalized gamma, delta and Tweedie fits,
-these scores use the conditional median for positive observations.
-Age-specific MASE compares log errors with those from carrying forward
-the last positive observation at that age. The overall at-age MASE
-averages ages within survey, surveys within horizon, then horizons.
+peels. For original-scale survey scores (\code{scale = "natural"}), select
+\code{level = "age"}, \code{"pooled_age"} or \code{"aggregate"}. The aggregate score compares
+survey totals summed across ages. A missing age makes that year's total
+unavailable. Log-scale scores use positive observations. The log-scale
+persistence baseline carries forward the last positive observation at each
+age. The overall log-scale MASE averages ages within survey, surveys within
+horizon and then horizons. For Gamma, generalized gamma, delta and Tweedie
+fits, these log scores use the conditional median of positive observations.
 
 Quotas can constrain catch biomass, while the ages caught depend on cohort
 abundance and fishing selectivity. Composition scores assess how well

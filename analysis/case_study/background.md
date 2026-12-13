@@ -11,4 +11,4 @@ The three models illustrate how assessment assumptions affect estimates and diag
 
 ### Compare predictions
 
-The case study tests one-year forecasts of the survey total. The scores use the same held-out observations for all three models and include sampled zeros. Each forecast uses the observed catch biomass in the held-out year. The [hindcast help](https://paulregular.github.io/tinyAM/reference/fit_retro.html) explains the scores.
+The case study tests one-year forecasts of survey indices at age. The scores use the same held-out observations for all three models and include sampled zeros. Each forecast uses the observed catch biomass in the held-out year. The [hindcast help](https://paulregular.github.io/tinyAM/reference/fit_retro.html) explains the scores.

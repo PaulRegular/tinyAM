@@ -104,7 +104,7 @@
   # Identical age labels can describe different biological ages in the plus group.
   age_definition <- paste(paste(fit$dat$ages, collapse = ","),
     paste(fit$dat$plus_ages, collapse = ","), sep = "/")
-  for (type in c("aggregate", "benchmark")) {
+  for (type in c("aggregate", "benchmark", "age_pairs", "age_benchmark")) {
     if (nrow(scored[[type]])) scored[[type]]$age_definition <- age_definition
   }
   scored
@@ -137,8 +137,10 @@
   }, enable = progress)
   out <- list(fits = list(), pop = list(), obs_pred = list(), fold_diagnostics = data.frame(),
     projection_controls = data.frame(), mohns_rho = data.frame(), scores = data.frame(),
-    forecast_pairs = list(index = data.frame(), aggregate_index = data.frame(), catch = data.frame(), mean_age = data.frame()),
-    hindcast = hindcast, proj_settings = settings, survey_benchmark = data.frame())
+    forecast_pairs = list(index = data.frame(), index_age = data.frame(), aggregate_index = data.frame(),
+      catch = data.frame(), mean_age = data.frame()),
+    hindcast = hindcast, proj_settings = settings, survey_benchmark = data.frame(),
+    survey_age_benchmark = data.frame())
   stacks <- list(pop = list(), obs_pred = list()); signatures <- list()
   occurrence_pairs <- list(); occurrence_scores <- list(); occurrence_signatures <- list()
   for (i in seq_along(models)) {
@@ -172,8 +174,8 @@
         rho = if (as.character(.terminal_year(fit)) %in% names(retained)) compute_mohns_rho(x) else NA_real_))
       out$mohns_rho <- .bind_rows(c(list(out$mohns_rho), rows))
     }
-    pairs <- list(index = data.frame(), aggregate_index = data.frame(), catch = data.frame(), mean_age = data.frame())
-    survey_benchmark <- data.frame()
+    pairs <- lapply(out$forecast_pairs, function(x) data.frame())
+    benchmarks <- list(survey_benchmark = data.frame(), survey_age_benchmark = data.frame())
     if (hindcast && length(retained)) for (type in c("index", "catch")) {
       p <- tidy$obs_pred[[type]]
       if (is.null(p) || !nrow(p)) next
@@ -193,12 +195,10 @@
       }
       if (type == "index") {
         scored <- .hindcast_survey_scores(matched, fit, diagnostics)
+        pairs$index_age <- scored$age_pairs
         pairs$aggregate_index <- scored$aggregate
-        survey_benchmark <- scored$benchmark
-        if (nrow(survey_benchmark)) {
-          survey_benchmark$model <- label
-          out$survey_benchmark <- .bind_rows(list(out$survey_benchmark, survey_benchmark))
-        }
+        benchmarks$survey_benchmark <- scored$benchmark
+        benchmarks$survey_age_benchmark <- scored$age_benchmark
       } else {
         scored <- .catch_compositions(matched, fit$obs_pred$catch, fit$dat$ages)
         pairs$mean_age <- scored$mean_age
@@ -212,13 +212,21 @@
       if (nrow(d)) d$model <- label
       out$forecast_pairs[[type]] <- .bind_rows(list(out$forecast_pairs[[type]], d))
     }
-    evaluations <- c(pairs, list(survey_benchmark = survey_benchmark))
+    for (kind in names(benchmarks)) {
+      d <- benchmarks[[kind]]
+      if (nrow(d)) {
+        d$model <- label
+        benchmarks[[kind]] <- d
+        out[[kind]] <- .bind_rows(list(out[[kind]], d))
+      }
+    }
+    evaluations <- c(pairs, benchmarks)
     signatures[[label]] <- Map(function(d, type) {
       if (!nrow(d)) return(data.frame())
       valid <- switch(type,
         index = .forecast_log_cases(d),
-        aggregate_index = .valid_aggregate_index(d),
         survey_benchmark = rep(TRUE, nrow(d)),
+        survey_age_benchmark = rep(TRUE, nrow(d)),
         is.finite(d$obs) & is.finite(d$pred))
       fields <- intersect(c("fold", "horizon", "year", "age", "survey", "fleet",
         "obs", "baseline", "baseline_year", "unit", "age_definition"), names(d))
@@ -255,30 +263,9 @@
   merge(rows, shared, by = keys, sort = FALSE)
 }
 
-.common_aggregate_index_pairs <- function(pairs, age_pairs, models, peels) {
-  if (!nrow(pairs)) return(pairs)
-  pairs <- pairs[pairs$fold %in% peels & .valid_aggregate_index(pairs), , drop = FALSE]
-  if (length(models) == 1L || !nrow(pairs)) return(pairs)
-  if (!nrow(age_pairs)) return(pairs[FALSE, , drop = FALSE])
-  age_pairs <- age_pairs[age_pairs$fold %in% peels, , drop = FALSE]
-
-  # Compare the complete set of observations, including sampled zeros.
-  keys <- c("fold", "horizon", "year", "survey")
-  sampled <- age_pairs[is.finite(age_pairs$obs) & age_pairs$obs >= 0, , drop = FALSE]
-  shared_ages <- .shared_survey_cases(sampled, models, c(keys, "age", "obs", "unit"))
-  if (!nrow(shared_ages)) return(pairs[FALSE, , drop = FALSE])
-  by_model <- c("model", keys)
-  count_ages <- function(d) stats::aggregate(d["age"], d[by_model], length)
-  counts <- merge(count_ages(age_pairs), count_ages(shared_ages), by = by_model,
-                  suffixes = c("_all", "_shared"))
-  complete <- counts[counts$age_all == counts$age_shared, by_model, drop = FALSE]
-  pairs <- merge(pairs, complete, by = by_model, sort = FALSE)
-  .shared_survey_cases(pairs, models, c(keys, "obs", "unit", "age_definition"))
-}
-
-.saved_hindcast_survey_totals <- function(x) {
+.saved_hindcast_survey_ages <- function(x) {
   all_pairs <- x$forecast_pairs$index
-  if (!NROW(all_pairs)) return(list(aggregate = data.frame(), benchmark = data.frame()))
+  if (!NROW(all_pairs)) return(list(pairs = data.frame(), benchmark = data.frame()))
   scores <- lapply(names(x$fits), function(model) {
     diagnostic <- x$fold_diagnostics[x$fold_diagnostics$model == model, , drop = FALSE]
     reference <- diagnostic$fold[diagnostic$is_reference]
@@ -287,11 +274,11 @@
     if (!inherits(fit, "tam_fit")) return(NULL)
     pairs <- all_pairs[all_pairs$model == model, , drop = FALSE]
     scored <- .hindcast_survey_scores(pairs, fit, diagnostic)
-    if (nrow(scored$benchmark)) scored$benchmark$model <- model
+    if (nrow(scored$age_benchmark)) scored$age_benchmark$model <- model
     scored
   })
-  list(aggregate = .bind_rows(lapply(scores, `[[`, "aggregate")),
-       benchmark = .bind_rows(lapply(scores, `[[`, "benchmark")))
+  list(pairs = .bind_rows(lapply(scores, `[[`, "age_pairs")),
+       benchmark = .bind_rows(lapply(scores, `[[`, "age_benchmark")))
 }
 
 .retro_summary <- function(x) {
@@ -306,23 +293,27 @@
   table <- data.frame(model = models)
   scored_peels <- 0L
   pairs <- data.frame()
+  age_scores <- data.frame()
   if (x$hindcast) {
-    totals <- if (is.null(x$survey_benchmark)) .saved_hindcast_survey_totals(x) else
-      list(aggregate = x$forecast_pairs$aggregate_index, benchmark = x$survey_benchmark)
-    pairs <- .common_aggregate_index_pairs(totals$aggregate, x$forecast_pairs$index, models, common)
+    ages <- if (is.null(x$survey_age_benchmark)) .saved_hindcast_survey_ages(x) else
+      list(pairs = x$forecast_pairs$index_age, benchmark = x$survey_age_benchmark)
+    pairs <- ages$pairs[ages$pairs$fold %in% common, , drop = FALSE]
+    keys <- c("horizon", "year", "survey", "age", "unit", "obs", "age_definition")
+    pairs <- .shared_survey_cases(pairs, models, c("fold", keys))
     scored_peels <- length(unique(pairs$fold))
-    benchmark <- .shared_survey_cases(totals$benchmark, models,
-      c("horizon", "year", "survey", "unit", "obs", "baseline_year", "baseline", "age_definition"))
-    scores <- .score_aggregate_indices(pairs, benchmark)
+    benchmark <- .shared_survey_cases(ages$benchmark, models, c(keys, "baseline_year", "baseline"))
+    scored <- .score_index_ages(pairs, benchmark)
+    age_scores <- scored$age
+    scores <- scored$pooled
     if (nrow(scores)) {
       if (is.null(scores$unit)) scores$unit <- NA_character_
       table <- scores[order(match(scores$model, models), scores$survey, scores$horizon),
-        c("model", "survey", "horizon", "unit", "MAE", "MASE", "n", "n_benchmark")]
+        c("model", "survey", "horizon", "unit", "RMSE", "MASE", "n", "n_benchmark")]
     } else {
       table$survey <- NA_character_
       table$horizon <- NA_integer_
       table$unit <- NA_character_
-      table$MAE <- table$MASE <- NA_real_
+      table$RMSE <- table$MASE <- NA_real_
       table$n <- table$n_benchmark <- 0L
     }
   } else {
@@ -348,7 +339,7 @@
   }, integer(1))
   list(table = table, requested_peels = max(lengths(attempted)),
        common_peels = length(common), scored_peels = scored_peels,
-       age_summed = nrow(pairs) > 0L, pairs = pairs)
+       pairs = pairs, age_scores = age_scores)
 }
 
 #' Retrospective fits and observation hindcasts
@@ -398,44 +389,48 @@
 #' for spawning stock biomass, recruitment and average fishing mortality. Each
 #' value uses the corresponding model's unpeeled reference.
 #'
-#' Hindcast summaries score the total index for each survey and forecast horizon
-#' ([Kell et al. 2021](https://doi.org/10.1093/icesjms/fsab104), Eq. 5). For
-#' each year, sum the observed values and the predicted arithmetic means over
-#' the same modeled ages. Include sampled zeros in the sum. A missing age
-#' makes the total unavailable. For lognormal observations, the forecast mean
-#' is the fitted median times \eqn{\exp(\sigma^2/2)}, where \eqn{\sigma} is the
-#' forecast log SD. The comparison requires the same survey, units, age and
-#' plus-group definitions, and observed values at each age.
+#' Hindcast summaries compare survey indices at age on the original scale for
+#' each survey and forecast horizon. Match by peel, survey, year, age, units
+#' and observed value, using the same modeled ages and plus-group definition.
+#' Include sampled zeros. Missing observations at other ages do not exclude
+#' a valid observation. For lognormal indices, the forecast arithmetic mean is
+#' the fitted median times \eqn{\exp(\sigma^2/2)}, where \eqn{\sigma} is the
+#' forecast log SD.
 #'
-#' Mean absolute error (MAE) uses the survey's original units. For horizon
-#' \eqn{h}, mean absolute scaled error (MASE) compares it with a persistence
-#' forecast that uses the survey total exactly \eqn{h} years earlier.
-#' Let \eqn{I_t} be the survey total and \eqn{\widehat{I}_{t|t-h}} its forecast.
-#' The calculation is
-#' \deqn{\mathrm{MASE} =
-#'   \frac{\mathrm{mean}_{t\in\mathcal{F}}|I_t-\widehat{I}_{t|t-h}|}
-#'        {\mathrm{mean}_{t\in\mathcal{B}}|I_t-I_{t-h}|}.}
-#' The forecast set \eqn{\mathcal{F}} contains matching, successful forecast
-#' cases. The benchmark set \eqn{\mathcal{B}} starts \eqn{h} years before the
+#' Calculate mean squared error within each age. The pooled root mean squared
+#' error (RMSE) is the square root of the mean of those errors across ages.
+#' Mean absolute scaled error (MASE) uses the exact calendar lag of
+#' [Kell et al. (2021)](https://doi.org/10.1093/icesjms/fsab104), Eq. 5. For age
+#' \eqn{a} at horizon \eqn{h}, compare the mean absolute forecast error
+#' \eqn{E_a = \mathrm{mean}_{t\in\mathcal{F}_a}|I_{a,t}-\widehat{I}_{a,t|t-h}|}
+#' with persistence error
+#' \eqn{B_a = \mathrm{mean}_{t\in\mathcal{B}_a}|I_{a,t}-I_{a,t-h}|}.
+#' The pooled score is \eqn{\sum_a E_a/\sum_a B_a}, using ages with both errors
+#' available. Taking absolute errors within ages keeps overestimates and
+#' underestimates at different ages from cancelling.
+#' The forecast set \eqn{\mathcal{F}_a} contains matching successful forecasts.
+#' The benchmark set \eqn{\mathcal{B}_a} starts \eqn{h} years before the
 #' first requested target year and ends at the last target year. It uses
-#' complete observed pairs with the same values and units across the models
-#' compared. Skip a benchmark pair if either year lacks a complete total.
+#' observed pairs at the same age and in the same units across models.
+#' Skip a benchmark pair if either observation is missing.
 #' MASE below one indicates lower average error than the persistence benchmark.
-#' An empty benchmark or zero benchmark MAE makes MASE unavailable.
+#' MASE is unavailable if the benchmark is empty or its summed error is zero.
 #'
-#' In the printed table, `n` counts forecast totals and `n_benchmark` counts
-#' observed pairs in the benchmark. `scored_folds` counts peels contributing
-#' forecasts. `failed_folds` counts failed attempts, including a failed reference.
+#' In the printed table, `n` counts forecast age-year cases and `n_benchmark`
+#' counts observed age-year pairs in the benchmark. `scored_folds` counts peels
+#' contributing forecasts. `failed_folds` counts failed attempts, including a failed reference.
 #' The summary warns when fewer than half of the requested peels can be
 #' compared across models. Inspect `fold_diagnostics` for failed peels.
 #'
 #' The detailed `scores` and `mohns_rho` tables use each model's own eligible
-#' peels. Age-specific and pooled at-age scores use positive observations
-#' on the log scale. For Gamma, generalized gamma, delta and Tweedie fits,
-#' these scores use the conditional median for positive observations.
-#' Age-specific MASE compares log errors with those from carrying forward
-#' the last positive observation at that age. The overall at-age MASE
-#' averages ages within survey, surveys within horizon, then horizons.
+#' peels. For original-scale survey scores (`scale = "natural"`), select
+#' `level = "age"`, `"pooled_age"` or `"aggregate"`. The aggregate score compares
+#' survey totals summed across ages. A missing age makes that year's total
+#' unavailable. Log-scale scores use positive observations. The log-scale
+#' persistence baseline carries forward the last positive observation at each
+#' age. The overall log-scale MASE averages ages within survey, surveys within
+#' horizon and then horizons. For Gamma, generalized gamma, delta and Tweedie
+#' fits, these log scores use the conditional median of positive observations.
 #'
 #' Quotas can constrain catch biomass, while the ages caught depend on cohort
 #' abundance and fishing selectivity. Composition scores assess how well
@@ -464,10 +459,11 @@
 #' Use `future::plan(future::sequential)` afterwards to shut down the workers.
 #' @return A `tam_retro` list with `fits` nested by model and terminal year;
 #'   stacked `pop` and `obs_pred` with model, fold and horizon (zero historically);
-#'   `mohns_rho`; detailed `scores`; matched `forecast_pairs`; `fold_diagnostics`;
-#'   and resolved `projection_controls`. Survey-total forecasts are in
-#'   `forecast_pairs$aggregate_index`, with observed lag pairs in
-#'   `survey_benchmark`. Failed references make rho unavailable.
+#'   `mohns_rho`; detailed `scores`; `forecast_pairs`; `fold_diagnostics`;
+#'   and resolved `projection_controls`. Original-scale forecasts at age are
+#'   in `forecast_pairs$index_age`, with observed lag pairs in
+#'   `survey_age_benchmark`. Survey totals are in `forecast_pairs$aggregate_index`
+#'   and `survey_benchmark`. Failed references make rho unavailable.
 #'   When there are eligible forecasts from delta or Tweedie models, also returns
 #'   `occurrence_scores`, `occurrence_comparable` and
 #'   `forecast_pairs$occurrence` with the individual cases.
@@ -522,9 +518,9 @@ print.tam_retro <- function(x, ...) {
   if (multiple) cli::cli_inform("All models passed in {common} of {requested} requested peel{?s}.")
   if (x$hindcast) {
     if (scored) {
-      cli::cli_inform("Scores use matching age-summed survey indices from {scored} peel{?s}.")
+      cli::cli_inform("Scores use matching survey observations at age from {scored} peel{?s}.")
     } else {
-      cli::cli_inform("No matching age-summed survey forecasts are available. See {.field scores} for the detailed results.")
+      cli::cli_inform("No matching survey forecasts at age are available. See {.field scores} for the detailed results.")
     }
   }
   comparable <- if (x$hindcast) scored else common

@@ -38,15 +38,52 @@ test_that("survey aggregates sum arithmetic means, including sampled zeros", {
   expect_equal(score$MAE, 11)
   expect_equal(score$MASE, 1)
   expect_equal(score$scale, "natural")
-  expect_equal(sum(subset(result$scores, level == "age" & horizon == 1)$n), 1)
+  expect_equal(sum(subset(result$scores, level == "age" & horizon == 1 & scale == "log")$n), 1)
+  age <- subset(result$scores, level == "age" & scale == "natural")
+  expect_equal(age$n, c(2L, 2L))
+  expect_equal(age$MAE, c(3, 8))
+  expect_equal(age$MASE, c(1, 1))
+  pooled <- subset(result$scores, level == "pooled_age")
+  expect_equal(pooled$RMSE, 7)
+  expect_equal(pooled$MAE, 5.5)
+  expect_equal(pooled$n, 4L)
+  expect_equal(pooled$n_benchmark, 4L)
+  expect_equal(pooled$MASE, 1)
 
   partial <- subset(p, age == 1)
   result <- .index_score_tables(.forecast_pairs(partial, actual), actual)
   expect_equal(nrow(result$aggregate), 0L)
-  expect_true(any(result$scores$level == "age"))
+  expect_equal(subset(result$scores, level == "pooled_age")$n, 2L)
   actual$obs[actual$year == 2002 & actual$age == 1] <- NA_real_
   result <- .index_score_tables(.forecast_pairs(subset(p, year == 2002), actual), actual)
   expect_equal(nrow(result$aggregate), 0L)
+  expect_equal(result$age_pairs$age, 2L)
+})
+
+test_that("pooled survey scores weight ages equally and scale by same-age benchmarks", {
+  forecasts <- data.frame(model = "sam", survey = "S", unit = "fish", horizon = 1,
+    age = c(1, 1, 2, 3), obs = c(0, 4, 5, 7), pred = c(1, 7, 9, 1))
+  benchmark <- data.frame(survey = "S", unit = "fish", horizon = 1,
+    age = c(1, 1, 2, 4), obs = c(4, 12, 5, 50), baseline = c(0, 4, 5, 1))
+  result <- .score_index_ages(forecasts, benchmark)
+  expect_equal(result$age$MAE, c(2, 4, 6))
+  expect_equal(result$age$benchmark_MAE, c(6, 0, NA_real_))
+  expect_equal(result$age$MASE, c(1/3, NA_real_, NA_real_))
+  pooled <- result$pooled
+  expect_equal(pooled$model, "sam")
+  expect_equal(pooled$RMSE, sqrt((5 + 16 + 36) / 3))
+  expect_equal(pooled$MAE, 4)
+  expect_equal(pooled$benchmark_MAE, 3)
+  expect_equal(pooled$MASE, 1)
+  expect_equal(pooled$n, 4L)
+  expect_equal(pooled$n_mase, 3L)
+  expect_equal(pooled$n_benchmark, 3L)
+  none <- .score_index_ages(forecasts, subset(benchmark, age == 4))$pooled
+  expect_true(is.na(none$MASE))
+  expect_equal(none$mase_reason, "No observed persistence pairs")
+  zero <- .score_index_ages(forecasts, subset(benchmark, age == 2))$pooled
+  expect_true(is.na(zero$MASE))
+  expect_equal(zero$mase_reason, "Zero persistence error")
 })
 
 test_that("index means respect family-specific response scales", {
@@ -75,6 +112,11 @@ test_that("survey-total MASE uses separate exact-year benchmarks by horizon", {
   expect_equal(subset(result$benchmark, horizon == 2)$year, c(2000L, 2002L, 2005L))
   expect_equal(subset(result$benchmark, horizon == 2)$baseline, c(1, 5, 0))
   expect_true(is.na(subset(result$aggregate, year == 2003)$baseline))
+  expect_equal(subset(result$age_benchmark, horizon == 2)$year, c(2000L, 2002L, 2005L))
+  expect_equal(subset(result$age_benchmark, horizon == 2)$baseline, c(1, 5, 0))
+  expect_true(is.na(subset(result$age_pairs, year == 2003)$baseline))
+  pool <- subset(result$scores, level == "pooled_age")
+  expect_equal(pool$MASE, score$MASE)
 
   none <- .score_aggregate_indices(result$aggregate, data.frame())
   expect_true(all(is.na(none$MASE)))

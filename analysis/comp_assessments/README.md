@@ -115,7 +115,7 @@ future::plan(future::sequential)
 
 By default, the forecast uses observed catch biomass and holds out survey observations and catch composition. Use `proj_settings = list(F_mult = 1)` for a forecast with status-quo fishing mortality.
 
-The printed summary reports mean absolute error (MAE) and mean absolute scaled error (MASE) for complete survey totals on the original scale. The totals include sampled zeros. A MASE below one means lower average error than a benchmark that carries the observed total forward by the forecast horizon. Compare models in one `fit_hindcast()` call to score them on the same observations. See `hind$scores` for age-specific and catch composition scores, `hind$fold_diagnostics` for coverage and failed fits, and `?fit_retro` for score definitions.
+The printed summary pools forecast errors by age for each survey. Its root mean squared error (RMSE) uses the original survey units. A mean absolute scaled error (MASE) below one indicates smaller errors than carrying the observed index at each age forward by the forecast horizon. The scores include sampled zeros. Compare models in one `fit_hindcast()` call to score them on the same observations. See `hind$scores` for detailed at-age, survey-total, and catch composition scores, `hind$fold_diagnostics` for forecast coverage and failed fits, and `?fit_retro` for score definitions.
 
 ## Results and translation guidance
 
