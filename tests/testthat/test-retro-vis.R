@@ -12,8 +12,8 @@ test_that("S3 dispatch preserves fit, reference and list labels", {
 
 test_that("dashboard dispatch retains reproducible process controls", {
   testthat::local_mocked_bindings(.render_vis_tam = function(fits, ...,
-    process_seed = 123456L, retro_origins = NULL) {
-      list(seed = process_seed, origins = retro_origins)
+    process_seed = 123456L, retro_view = NULL) {
+      list(seed = process_seed, origins = retro_view$origins)
     }, .package = "tinyAM")
   r <- structure(list(fits = list(base = list(`2024` = default_fit)),
     fold_diagnostics = data.frame(model = "base", fold = 2024L,
@@ -34,16 +34,21 @@ test_that("retrospective model selection, omissions and ordering are explicit", 
       is_converged = c(TRUE, FALSE, TRUE), error = c(NA, "failed fold", NA))), class = "tam_retro")
   original <- r
   view <- tinyAM:::.retro_dashboard(r)
-  expect_identical(view$background[1], "### Retrospective comparison")
+  background <- dashboard_helpers$.retro_background(view)
+  expect_true(startsWith(background, "### Retrospective comparison\n"))
   expect_identical(names(view$fits), c("2024", "2022"))
-  expect_match(paste(view$background, collapse = " "), "Full-data reference year: \\*\\*2024")
-  expect_match(paste(view$background, collapse = " "), "2023: failed fold")
+  expect_match(background, "Full-data reference year: **2024", fixed = TRUE)
+  expect_match(background, "2023: failed fold", fixed = TRUE)
+  view$model <- "Model $a [1]"
+  notes <- dashboard_helpers$.retro_background(view, "Keep **my Markdown**.")
+  expect_match(notes, "Model \\$a &#91;1&#93;", fixed = TRUE)
+  expect_true(endsWith(notes, "Keep **my Markdown**."))
   expect_identical(r, original)
   missing_reference <- r
   missing_reference$fits$base$`2024` <- NULL
   without_reference <- tinyAM:::.retro_dashboard(missing_reference)
   expect_identical(names(without_reference$fits), "2022")
-  expect_match(paste(without_reference$background, collapse = " "), "reference is unavailable")
+  expect_match(dashboard_helpers$.retro_background(without_reference), "reference is unavailable")
   r$fits$alternative <- r$fits$base
   expect_error(tinyAM:::.retro_dashboard(r, is_interactive = FALSE), "base, alternative")
   expect_null(suppressMessages(tinyAM:::.retro_dashboard(r, is_interactive = TRUE,

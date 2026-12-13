@@ -1,14 +1,3 @@
-dashboard_helpers <- local({
-  lines <- readLines(system.file("rmd", "vis_tam.Rmd", package = "tinyAM"))
-  first <- match("```{r helpers, include = FALSE}", lines) + 1L
-  last <- first + match("```", lines[first:length(lines)]) - 2L
-  env <- new.env()
-  # Evaluate helper definitions without fitting or rendering a dashboard.
-  env$fits <- list()
-  eval(parse(text = lines[first:last]), envir = env)
-  env
-})
-
 age_year_data <- function() {
   d <- expand.grid(year = 2000:2002, age = 1:3, model = c("A", "B"))
   d$est <- d$year - 1999 + d$age

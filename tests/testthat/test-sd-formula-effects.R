@@ -131,7 +131,7 @@ test_that("grouping, warm starts, forecasts and uncertainty retain SD semantics"
   expect_equal(tab$est, unname(p[[term$parameter]]))
   expect_true(all(is.na(tab$se)))
   expect_true(any(tab$is_proj))
-  expect_match(tinyAM:::.formula_effect_label(tab), "Survey SD AR1")
+  expect_match(dashboard_helpers$.formula_effect_label(tab), "Survey SD AR1")
   # Future states have proper densities, so their integral is one.
   objective <- function(d) {
     pp <- make_par(d)[term$parameter]

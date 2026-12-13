@@ -1,3 +1,16 @@
+# Give the template only the public functions used by these tests. Inheriting
+# the test environment would expose private functions and package imports.
+dashboard_helpers <- local({
+  lines <- readLines(system.file("rmd", "vis_tam.Rmd", package = "tinyAM"))
+  first <- match("```{r helpers, include = FALSE}", lines) + 1L
+  last <- first + match("```", lines[first:length(lines)]) - 2L
+  env <- list2env(list(fits = list(), tam_pal = tinyAM::tam_pal,
+    plot_trend = tinyAM::plot_trend, add_plot_buttons = tinyAM::add_plot_buttons),
+    parent = baseenv())
+  eval(parse(text = lines[first:last]), envir = env)
+  env
+})
+
 dashboard_html <- function(file) {
   # Embedded Plotly code contains Ctrl-Z, which ends Windows text-mode reads.
   con <- file(file, "rb")

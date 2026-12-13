@@ -100,6 +100,7 @@
 #'               "vis_tam(fits)"), collapse = "\n")
 #'
 #' @importFrom utils browseURL
+#' @importFrom knitr kable
 #' @importFrom xfun embed_file
 #' @importFrom flexdashboard flex_dashboard
 #' @importFrom rmarkdown pandoc_available render
@@ -108,7 +109,6 @@
 vis_tam <- function(..., model_list = NULL, interval = 0.95, output_file = NULL,
                     open_file = TRUE, background = NULL, render_args = list(), model = NULL,
                     process_seed = 123456L, residual_seed = NULL) {
-  # Check before the retrospective method combines the text with its own notes.
   if (!is.null(background) && (!is.character(background) || !length(background) || anyNA(background))) {
     cli::cli_abort("{.arg background} must be NULL or Markdown text.")
   }
@@ -163,19 +163,9 @@ vis_tam.default <- function(..., model_list = NULL, interval = 0.95, output_file
   labels <- as.character(diagnostics$fold[keep])
   fits <- stats::setNames(candidates[keep], labels)
   origins <- stats::setNames(diagnostics$fold[keep], labels)
-  omitted <- diagnostics[!keep, , drop = FALSE]
-  background <- c("### Retrospective comparison", "",
-    paste0("Model: **", .dashboard_label(model), "**. Traces show the full-data reference and successful peels."),
-    paste0("Omitted attempts: **", nrow(omitted), "**."))
-  if (!any(diagnostics$is_reference & keep)) background <- c(background, "The full-data reference is unavailable.")
-  if (any(diagnostics$is_reference & keep)) background <- c(background,
-    paste0("Full-data reference year: **", diagnostics$fold[diagnostics$is_reference & keep], "**."))
-  if (nrow(omitted)) {
-    reason <- omitted$error
-    reason[is.na(reason) | !nzchar(reason)] <- "Missing fit or failed numerical checks; see fold_diagnostics."
-    background <- c(background, "", paste0("- ", omitted$fold, ": ", gsub("[\r\n]+", " ", reason)))
-  }
-  list(fits = fits, origins = origins, background = background)
+  list(fits = fits, origins = origins, model = model,
+    reference_year = diagnostics$fold[diagnostics$is_reference & keep],
+    omitted = diagnostics[!keep, , drop = FALSE])
 }
 
 #' @rdname vis_tam
@@ -189,9 +179,8 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
   }
   view <- .retro_dashboard(dots[[1L]], model)
   if (is.null(view)) return(invisible(NULL))
-  .render_vis_tam(view$fits, interval, output_file, open_file,
-    c(view$background, "", background), render_args, retro_origins = view$origins,
-    process_seed = process_seed, residual_seed = residual_seed)
+  .render_vis_tam(view$fits, interval, output_file, open_file, background, render_args,
+    retro_view = view, process_seed = process_seed, residual_seed = residual_seed)
 }
 
 .retro_plot_metadata <- function(x, origins) {
@@ -205,7 +194,7 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
 }
 
 .render_vis_tam <- function(fits, interval, output_file, open_file, background,
-                            render_args, retro_origins = NULL, process_seed = 123456L,
+                            render_args, retro_view = NULL, process_seed = 123456L,
                             residual_seed = NULL) {
   .validate_interval(interval)
   process_seed <- .validate_process_seed(process_seed)
@@ -252,7 +241,7 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
   rmd_env$process_seed <- process_seed
   rmd_env$residual_seed <- residual_seed
   rmd_env$background <- background
-  rmd_env$retro_origins <- retro_origins
+  rmd_env$retro_view <- retro_view
 
   if (is.null(output_file)) {
     output_file <- tempfile(pattern = "vis_tam_", fileext = ".html")
@@ -271,27 +260,6 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
   do.call(render, render_call)
 
   if (open_file) utils::browseURL(output_file)
-}
-
-# Escape literal text only where Pandoc reads Markdown. Plots and CSVs use the original data.
-.dashboard_label <- function(x) {
-  x <- gsub("[\r\n]+", " ", x)
-  x <- gsub("([[:punct:]])", r"(\\\1)", x, perl = TRUE)
-  # Backslash escapes for brackets and parentheses start math in Pandoc.
-  # A literal pipe would split a Markdown table cell.
-  for (mark in c("(", ")", "[", "]", "|")) {
-    x <- gsub(paste0("\\", mark), sprintf("&#%d;", utf8ToInt(mark)), x, fixed = TRUE)
-  }
-  x
-}
-
-.dashboard_table <- function(x, ...) {
-  for (name in names(x)) {
-    if (is.character(x[[name]]) || is.factor(x[[name]])) {
-      x[[name]] <- .dashboard_label(x[[name]])
-    }
-  }
-  knitr::kable(x, ...)
 }
 
 # Navigation and reported-yield preparation; plots remain public plot functions.
@@ -362,35 +330,4 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
     "Recruitment", "Initial abundance", "Initial steps", "Other"
   ))
   split(data, category, drop = TRUE)
-}
-
-.formula_effect_label <- function(effect) {
-  component <- unique(effect$component)
-  if (component == "q") component <- "Catchability"
-  if (component == "sd_catch") component <- "Catch SD"
-  if (component == "sd_index") component <- "Survey SD"
-  process <- switch(unique(effect$process),
-    rw = "random walk",
-    ar1 = "AR1",
-    iid = "IID",
-    smooth = "smooth"
-  )
-  variable <- unique(effect$variable)
-  by <- unique(effect$by)
-  if (!is.na(by)) variable <- paste(variable, "by", by)
-  label <- paste0(component, " ", process, " (", gsub("_", " ", variable, fixed = TRUE), ")")
-  scope <- intersect(if (any(effect$component %in% c("q","sd_index")))
-    c("survey","fleet") else c("fleet","survey"),names(effect))
-  if (length(scope)) {
-    values <- unique(effect[[scope[1L]]]); values <- values[!is.na(values)]
-    if (length(values) == 1L) label <- paste0(label," [",values,"]")
-  }
-  if (identical(process,"smooth")) {
-    group <- unique(effect$group)
-    shown <- unique(unlist(effect[scope],use.names=FALSE))
-    if (length(group) == 1L && !is.na(group) && group != "all" && !group %in% shown) {
-      label <- paste0(label," [",group,"]")
-    }
-  }
-  label
 }

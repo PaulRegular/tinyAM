@@ -98,7 +98,7 @@ test_that("Background opens first when present and Model structure groups its ta
   expect_true(any(grepl(".model_structure_diagram(fits, model_descriptions, markdown = TRUE)", structure, fixed = TRUE)))
   expect_lt(which(grepl('child = "model_structure.Rmd"', template, fixed = TRUE)),
     which(grepl('child = "fisheries.Rmd"', template, fixed = TRUE)))
-  expect_lt(which(grepl('child = if (is.null(background))', template, fixed = TRUE)),
+  expect_lt(which(grepl('child = if (is.null(background) && is.null(retro_view))', template, fixed = TRUE)),
     which(grepl('child = "model_structure.Rmd"', template, fixed = TRUE)))
   expect_true(any(grepl("Row {.tabset}", structure, fixed = TRUE)))
   expect_true(all(c("### Diagram", "### Function calls", "### Description") %in% structure))

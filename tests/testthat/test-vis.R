@@ -167,18 +167,30 @@ expect_formula_effect_plots <- function(html, plots) {
   }, logical(1))))
 }
 
+test_that("dashboard helpers work outside the package render environment", {
+  label <- "Survey $q [2|3]"
+  data <- data.frame(model = factor(label))
+  escaped <- dashboard_helpers$.dashboard_label(label)
+  expect_identical(escaped, "Survey \\$q &#91;2&#124;3&#93;")
+  table <- dashboard_helpers$.dashboard_table(data, format = "pipe")
+  expect_true(any(grepl(escaped, table, fixed = TRUE)))
+  expect_identical(as.character(data$model), label)
+  link <- dashboard_helpers$table_link(data, "survey")
+  expect_match(as.character(link), "survey.csv", fixed = TRUE)
+})
+
 test_that("formula-effect labels describe the component and process plainly", {
   effect <- data.frame(component = "F", process = "rw", variable = "year", by = NA_character_)
-  expect_identical(tinyAM:::.formula_effect_label(effect), "F random walk (year)")
+  expect_identical(dashboard_helpers$.formula_effect_label(effect), "F random walk (year)")
   effect$component <- "M"
   effect$process <- "ar1"
   effect$by <- "age_block"
-  expect_identical(tinyAM:::.formula_effect_label(effect), "M AR1 (year by age block)")
+  expect_identical(dashboard_helpers$.formula_effect_label(effect), "M AR1 (year by age block)")
   effect$component <- "q"
   effect$process <- "iid"
   effect$variable <- "age"
   effect$by <- "survey"
-  expect_identical(tinyAM:::.formula_effect_label(effect), "Catchability IID (age by survey)")
+  expect_identical(dashboard_helpers$.formula_effect_label(effect), "Catchability IID (age by survey)")
 })
 
 test_that("fixed parameter groups isolate abundance and preserve every coefficient", {

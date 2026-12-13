@@ -141,6 +141,12 @@ transparent, and consistent with existing package structure.
 - Dashboard chunks should primarily call exported plotting functions, so users
   can reproduce the displayed plots outside the dashboard. Keep small
   dashboard-specific overlays in the template, with styling visible there.
+- Define shared dashboard formatting helpers in the `helpers` chunk of
+  `inst/rmd/vis_tam.Rmd`. Keep statistical calculations in `R/`. Qualify
+  calls to private tinyAM functions and functions from other packages.
+  Check that the setup, data and helpers chunks and affected child chunks
+  run with `library(tinyAM)` and a named list of fits. Development tools
+  can hide missing imports by exposing private functions.
 - Avoid deep nesting.
 - Use descriptive object names consistent with existing model notation.
 - Do not introduce a new dependency just for code style or convenience.

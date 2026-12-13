@@ -325,7 +325,7 @@ test_that("scoped F and q smooths report complete functions and signed null-spac
     expect_equal(length(unique(if (unique(tab$component) == "F") tab$fleet else tab$survey)),1L)
     expect_true(all(is.finite(tab$est)))
     expect_true(all(is.na(tab$se)))
-    expect_true(is.character(.formula_effect_label(tab)))
+    expect_true(is.character(dashboard_helpers$.formula_effect_label(tab)))
   }
   fixed <- tidy_par(fit)$fixed
   expect_true(all(fixed$est[fixed$par == "mu_F_smooth"] == .3))
