@@ -2,26 +2,175 @@
 % Please edit documentation in R/data.R
 \name{make_tam_data}
 \alias{make_tam_data}
-\title{Construct tinyAM input data from tables}
+\alias{as_tam_data}
+\alias{check_tam_data}
+\alias{print.tam_data}
+\title{Prepare and check tinyAM input data}
 \usage{
 make_tam_data(catch, index, weight, maturity, pop_covariates = NULL)
+
+as_tam_data(data)
+
+check_tam_data(data, quiet = FALSE)
+
+\method{print}{tam_data}(x, n = 5, ...)
 }
 \arguments{
-\item{catch, index, weight, maturity}{Required input tables; see \code{\link[=check_tam_data]{check_tam_data()}}.}
+\item{catch, index, weight, maturity}{Required data frames described below.}
 
 \item{pop_covariates}{Optional year-by-age population covariates.}
+
+\item{data}{A named list of the required tables and, optionally, \code{pop_covariates}.}
+
+\item{quiet}{Logical. Suppress the validation summary and advisory
+composition warning? Defaults to \code{FALSE}. Errors are always reported.}
+
+\item{x}{A \code{tam_data} object.}
+
+\item{n}{Number of first and last rows to show per table (default five).}
+
+\item{...}{Arguments passed to table printing.}
 }
 \value{
-A validated \code{tam_data} list, with table values and attributes unchanged.
+\code{make_tam_data()} and \code{as_tam_data()} return a validated \code{tam_data}
+list. Table values, types and attributes are unchanged.
+\code{check_tam_data()} returns \code{TRUE} invisibly when validation passes.
+The print method returns its input \code{x} invisibly.
 }
 \description{
-Assemble prepared input tables and validate them. The returned \code{tam_data}
-list prints compact table previews. Plain lists remain valid model inputs;
-use \code{\link[=check_tam_data]{check_tam_data()}} to validate them or \code{\link[=as_tam_data]{as_tam_data()}} to add the class.
+Assemble input tables with \code{make_tam_data()}, or add the \code{tam_data} class to
+an existing list with \code{as_tam_data()}. Both validate the inputs quietly.
+Printing a \code{tam_data} object shows compact table previews.
+Use \code{check_tam_data()} to check inputs after edits and print a short summary.
+Plain lists are also valid inputs to \code{\link[=prepare_tam]{prepare_tam()}} and \code{\link[=fit_tam]{fit_tam()}}.
 }
+\section{Input tables}{
+
+Every required table has numeric \code{year}, \code{age} and \code{obs} columns. Years and
+ages must be finite whole numbers, without missing values. Keys must be unique.\tabular{lll}{
+   Table \tab Key columns \tab Values in \code{obs} \cr
+   \code{catch} \tab \code{year}, \code{age}; add optional \code{fleet} \tab Estimated catch numbers at age. \cr
+   \code{index} \tab \code{year}, \code{age}, required \code{survey} \tab Survey abundance index at age, in the survey's units. \cr
+   \code{weight} \tab \code{year}, \code{age}; add optional \code{type} and catch-weight \code{fleet} \tab Average individual weight, conventionally kg. \cr
+   \code{maturity} \tab \code{year}, \code{age} \tab Proportion mature, from 0 to 1. \cr
+}
+
+
+\code{index$survey} identifies the survey and is required even for one survey.
+Required \code{index$samp_time} gives sampling time as a fraction of the year,
+from 0 to 1, without missing values. Optional \code{maturity$spawn_time} gives the
+spawning fraction on the same scale; if absent, spawning is at the start of
+the year. See \code{\link[=prepare_tam]{prepare_tam()}} for how timing enters the calculations.
+
+The input range spans the smallest to largest year and age across the four
+required tables. Catch and maturity must cover every year-age pair in this
+range, with a complete catch grid per fleet when \code{fleet} is supplied. Weight
+needs the same grid for each type and catch-weight fleet supplied. Include
+retained biological ages beyond a modeled plus age. Surveys may omit
+year-age combinations. Use \code{NA} for missing catch or index observations;
+missing observations are not zeros. Weight and maturity cannot contain
+missing values. Non-missing \code{obs} values must be finite and non-negative,
+and maturity cannot exceed one. Sampled zeros are allowed; lognormal
+observations exclude them, while delta and Tweedie families can use them.
+See \link{observation_families}.
+
+For a catch-only model, supply a zero-row \code{index} table with all its required
+columns. It adds no catchability or survey-dispersion parameters. The
+remaining model still needs suitable assumptions to separate its effects.
+
+Supply catch numbers and survey indices at age, rather than totals or
+compositions. tinyAM does not fit annual catch totals in numbers or biomass,
+total survey indices, age or length compositions, or totals and compositions
+jointly. If a total in numbers and age proportions describe the same fishery
+or survey, sampling period and population, multiply the total by each age's
+proportion before fitting. Converting biomass totals to numbers also requires
+matching weights at age and a compatible composition basis. Reconstructed
+ages share information from the total; their likelihood differs from fitting that
+total and its composition as separate components.
+}
+
+\section{Stock and catch weights}{
+
+Optional \code{weight$type} contains \code{"stock"} or \code{"catch"}. Stock weights are
+required and determine biomass and spawning stock biomass (SSB). Catch
+weights determine yield and catch targets. Without a \code{type} column, or with
+stock weights alone, the supplied stock weights serve both purposes.
+Each supplied type must cover the complete same grid. Missing catch-weight
+cells do not fall back individually to stock weights.
+
+Optional \code{weight$fleet} applies only to catch weights; stock rows use \code{NA}.
+Supply shared catch weights without fleet labels, or complete catch-weight
+grids for every fleet named in \code{catch$fleet}. Shared and fleet-specific rows
+cannot mix. To reshape a table with \code{stock} and \code{catch} columns:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{tidyr::pivot_longer(wide, c(stock, catch),
+  names_to = "type", values_to = "obs")
+}\if{html}{\out{</div>}}
+}
+
+\section{Covariates}{
+
+Keep F mean, process-SD and correlation-group covariates in \code{catch}, including
+rows with missing catch. The response \code{obs} cannot predict F. Keep q and
+survey-dispersion covariates in \code{index}, and catch-dispersion covariates in
+\code{catch}. Weight, maturity and spawning timing stay in the biological tables.
+
+Optional \code{pop_covariates} has one row per input year and age, with \code{year} and
+\code{age} keys and no required \code{obs}. It supplies recruitment and N/M mean and
+process-SD covariates, and supplied M assumptions. Population formulas read
+these columns and the model's \code{year} and \code{age}; they do not search other
+tables. Values may be missing where no formula uses them. Recruitment
+covariates are read at the youngest modeled age. Population process-SD
+designs must be constant across years and within shared M age blocks.
+For a model plus group, use the covariate row at its terminal age; covariates
+are not summed or averaged. Projections carry ordinary supplied covariates
+forward by age. Registered measured covariates follow their fitted processes;
+see \code{\link[=prepare_tam]{prepare_tam()}}. SSB is calculated inside the model.
+}
+
+\section{Units}{
+
+Optional character \code{unit} columns label catch numbers, individual weights and
+survey indices. Use one nonempty label throughout catch, one throughout
+weight, and one per survey. Units never convert input values during fitting.
+For example, \code{"thousand fish"} catch and \code{"kg"} weight give abundance in
+thousands and biomass/SSB in tonnes. Unknown units leave derived quantities
+unlabeled; descriptive survey units such as \code{"fish per tow"} are retained.
+Reported tables and default plots carry these units. Explicit plot labels
+take precedence. Matrix views convert recognized abundance/mass units to
+fish/kg for comparisons, independently of aggregate comparison scales;
+missing reference units remain unavailable.
+}
+
+\section{Validation}{
+
+\code{check_tam_data()} checks a list without adding a class. Inputs are checked
+again during model preparation. On failure, validation aborts with a \code{cli}
+error. On success, it prints the year and age range and fleet/survey counts.
+\code{quiet = TRUE} suppresses this summary and the advisory composition warning.
+Constructors use this quiet mode; errors are always reported.
+
+Explicit composition unit labels such as \code{"proportion_at_age"} in catch or
+index produce an error. Without a recognized count or count-rate unit, the
+check warns if values across ages sum to within 0.005 of one in every
+comparable year. This requires at least three complete years with at least
+two positive ages each. The warning asks you to check the observation scale.
+}
+
 \examples{
-dat <- make_tam_data(cod_obs$catch, cod_obs$index,
-                     cod_obs$weight, cod_obs$maturity,
-                     cod_obs$pop_covariates)
+dat <- make_tam_data(
+  catch = cod_obs$catch, index = cod_obs$index,
+  weight = cod_obs$weight, maturity = cod_obs$maturity,
+  pop_covariates = cod_obs$pop_covariates
+)
+print(dat, n = 2)
+
+# An existing list can be used directly or given compact printing.
+dat <- as_tam_data(unclass(dat))
+dat$pop_covariates$age_group <- factor(dat$pop_covariates$age)
 check_tam_data(dat)
+check_tam_data(dat, quiet = TRUE)
+}
+\seealso{
+\link{cod_obs}, \link{sim_cod_obs}, \code{\link[=prepare_tam]{prepare_tam()}}, \code{\link[=fit_tam]{fit_tam()}}
 }
