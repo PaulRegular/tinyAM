@@ -50,10 +50,20 @@
 #' `delta_gamma()`, and `delta_gengamma()` options are experimental in tinyAM.
 #' Their interfaces may change. This applies to both encounter links.
 #'
-#' Delta models describe whether a sample records any fish and how much it
-#' records when fish are observed (Stefánsson, 1996). In tinyAM, both parts use
-#' the same predicted catch or survey index, \eqn{\widetilde{Y}_i}. This
-#' prediction is the arithmetic mean across zeros and positives.
+#' Delta models describe the chance of recording a positive observation and
+#' the size of that observation ([Stefánsson 1996](https://doi.org/10.1006/jmsc.1996.0079)).
+#' The experimental delta families in tinyAM draw on the Poisson-link approach
+#' used in spatial survey models ([Thorson 2018](https://doi.org/10.1139/cjfas-2017-0266)
+#' and the [sdmTMB guide](https://sdmtmb.github.io/sdmTMB/articles/poisson-link.html)).
+#'
+#' In the spatial formulation, separate predictors describe group density and
+#' weight per group. Group density affects both the chance of an encounter and
+#' the size of positive catches. In tinyAM, the assessment supplies one
+#' predicted catch or survey index, \eqn{\widetilde{Y}_i}, which is the
+#' arithmetic mean across zeros and positives. That prediction and the soft
+#' detection scale determine the probability of zero. Settings such as survey
+#' catchability affect the encounter probability through their effect on the
+#' predicted index.
 #'
 #' Each fleet or survey has a soft detection scale, \eqn{\widetilde{Y}_{50,j}},
 #' in the same units as the prediction. It is the predicted level at which
@@ -71,8 +81,7 @@
 #' p_{+,i}=\frac{r_i}{1+r_i}.}
 #'
 #' With `type = "poisson-link"`, a positive represents at least one event
-#' under a Poisson model with rate \eqn{\lambda_i}. This adapts the encounter
-#' model of Thorson (2018).
+#' under a Poisson model with rate \eqn{\lambda_i}.
 #' \deqn{\lambda_i=\log(2)\,r_i,\qquad p_{+,i}=1-e^{-\lambda_i}.}
 #' This is equivalent to a complementary log-log (cloglog) link.
 #'

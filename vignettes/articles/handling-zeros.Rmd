@@ -44,11 +44,20 @@ multiplies abundance at the time of sampling by catchability.
 `delta_gengamma()` options may change in future releases. This applies to
 both the logit and Poisson encounter links.
 
-A delta model describes the chance of recording any fish of a given age
-and the size of a positive catch or index
-([Stefánsson 1996](https://doi.org/10.1006/jmsc.1996.0079)). In tinyAM,
-the same prediction, \(\widetilde{Y}_i\), enters both parts. It represents
-the arithmetic mean across zeros and positives.
+Delta models describe the chance of recording a positive observation and the
+size of that observation ([Stefánsson 1996](https://doi.org/10.1006/jmsc.1996.0079)).
+The experimental delta families in tinyAM draw on the Poisson-link approach
+used in spatial survey models ([Thorson 2018](https://doi.org/10.1139/cjfas-2017-0266)
+and the [sdmTMB guide](https://sdmtmb.github.io/sdmTMB/articles/poisson-link.html)).
+In the spatial formulation, separate predictors describe group density and
+weight per group. Group density affects both the chance of an encounter and
+the size of positive catches. In tinyAM, the assessment supplies one predicted
+catch or index. That prediction and the soft detection scale determine the
+probability of zero. Settings such as survey catchability therefore affect
+the encounter probability through their effect on the predicted index.
+
+The assessment prediction, \(\widetilde{Y}_i\), represents the arithmetic
+mean across zeros and positives.
 
 Each fleet or survey \(j\) has a soft detection scale, \(\widetilde{Y}_{50,j}\).
 At this predicted catch or index, half the samples are expected to record
@@ -58,7 +67,7 @@ is relative to that scale.
 
 The logit link makes \(r_i\) the odds of recording a positive. The
 Poisson link gives the chance of at least one event under a Poisson model
-with encounter rate \(\lambda_i=\log(2)\,r_i\) ([Thorson 2018](https://doi.org/10.1139/cjfas-2017-0266)).
+with encounter rate \(\lambda_i=\log(2)\,r_i\).
 
 \[
 p_{+,i}=\Pr(Y_i>0)=
@@ -71,9 +80,7 @@ p_{+,i}=\Pr(Y_i>0)=
 The Poisson-link case is equivalent to a complementary log-log (cloglog)
 link. The probability of zero is \(p_{0,i}=\Pr(Y_i=0)=1-p_{+,i}\). At
 twice the soft detection scale, it is one-third with the logit link and
-one-quarter with the Poisson link. See also the
-[sdmTMB model description](https://sdmtmb.github.io/sdmTMB/articles/model-description.html#delta-models)
-for delta models with two predictors.
+one-quarter with the Poisson link.
 
 ```{r encounter-curves, echo=FALSE}
 relative <- seq(0, 4, length.out = 161)
@@ -432,7 +439,7 @@ the fitted population dynamics. Shading marks the low-stock years, 1992–2010.
 ```{r trajectories, echo=FALSE}
 terminal <- stack_list(lapply(fits, function(fit) subset(fit$pop$N, age == 20)),
   label = "model")
-ssb <- do.call(get_ssb, fits)
+ssb <- get_ssb(model_list = fits)
 low_stock <- list(type = "rect", xref = "x", yref = "paper",
   x0 = 1992, x1 = 2010, y0 = 0, y1 = 1, layer = "below",
   fillcolor = "rgba(170,205,222,0.3)", line = list(width = 0))
@@ -452,12 +459,14 @@ trajectories in the [Northern cod dashboard](../examples/northern-cod-zeros/inde
 ## Forecast held-out observations
 
 For each target year from 2006 to 2025, fit each model through the
-preceding year. Forecast one year ahead using the final fitted fishing
-mortality (F). This gives each model the same 20 hindcast attempts.
+preceding year. Forecast one year ahead using the observed catch biomass
+for the target year. tinyAM scales the last fitted fishing mortality
+pattern to meet the catch target. This gives each model the same 20
+hindcast attempts.
 
 ```{r hindcasts, cache=TRUE, dependson="fits", warning=FALSE}
 hind <- fit_hindcast(ncam, ncam_delta, ncam_poisson, ncam_tweedie,
-  folds = 20, proj_settings = list(F_mult = 1))
+  folds = 20)
 ```
 
 ```{r hindcast-coverage, echo=FALSE, results="asis"}
@@ -504,8 +513,9 @@ knitr::kable(scores, digits = 2, row.names = FALSE)
 ```
 
 The true stock history is unknown, so these scores compare one-year
-forecasts of observed survey indices. On the matched positive records,
-Poisson-link delta had the lowest log-RMSE and MASE.
+forecasts of observed survey indices. On the matched positive records, all
+four models beat persistence by MASE. Poisson-link delta had the lowest
+log-RMSE and MASE.
 
 The Brier score evaluates the forecast probability of zero for each
 held-out catch or survey observation. Assign an outcome of one to a zero
@@ -513,6 +523,8 @@ and zero to a positive. Average the squared differences between forecast
 probabilities and outcomes. Lower is better. A score of zero means every
 forecast assigned probability one to the observed outcome. The three
 families that allow zeros use the same held-out records.
+Catch scores evaluate the chance of a zero at each age given the observed
+total catch biomass for that year.
 
 ```{r hindcast-zero-scores, echo=FALSE}
 occurrence <- hind$forecast_pairs$occurrence
@@ -537,10 +549,10 @@ if (NROW(occurrence)) {
 }
 ```
 
-Poisson-link delta had the lowest catch Brier score. Its survey score
-matched Tweedie's at the precision shown. These scores describe individual
-observations. The [annual zero counts](#number-of-zeros) show how closely
-the expected and recorded totals agree.
+Poisson-link delta had the lowest catch Brier score. Poisson-link delta and
+Tweedie both scored 0.063 for the survey at the precision shown. These scores
+describe individual observations. The [annual zero counts](#number-of-zeros)
+show how closely the expected and recorded totals agree.
 
 ## Compare information criteria
 
