@@ -131,18 +131,9 @@
   force(code)
 }
 
-# Q = P' L L' P and the covariance of P' L'^(-1) z is Q^(-1).
-.precision_perturbation <- function(precision) {
-  # Factor a copy because Matrix can cache the Cholesky factor in its input.
-  precision <- methods::as(Matrix::forceSymmetric(precision * 1), "CsparseMatrix")
-  factor <- withCallingHandlers(Matrix::Cholesky(precision, LDL = FALSE, super = FALSE),
-    warning = function(w) invokeRestart("muffleWarning"))
-  z <- stats::rnorm(nrow(precision))
-  as.numeric(Matrix::solve(factor, Matrix::solve(factor, z, system = "Lt"), system = "Pt"))
-}
-
 .process_perturbation <- function(precision, seed) {
-  .with_diagnostic_seed(seed, .precision_perturbation(precision))
+  factor <- .precision_factor(precision)
+  .with_diagnostic_seed(seed, .precision_perturbation(factor))
 }
 
 .diagnostic_joint_precision <- function(fit) {

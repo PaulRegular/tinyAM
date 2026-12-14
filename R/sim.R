@@ -26,17 +26,22 @@
   fit$obj$env$parList(x = fixed, par = par)
 }
 
-#' Create a fast joint (random + fixed) drawer using the Laplace joint precision
-#'
-#' @details Pre-computes a sparse Cholesky of the joint precision. The returned function
-#' draws `par_full ~ N(last.par.best, Q^{-1})` with one sparse triangular solve
-#' followed by the inverse permutation. This follows `sparseMVN::rmvn.sparse()`
-#' by Michael Braun (see inst/COPYRIGHTS).
-#'
-#' @return A function `function(fit) -> par_list` that generates a joint draw.
-#' @keywords internal
-#' @noRd
-#' @importFrom Matrix Cholesky expand solve
+# Factor a copy so Matrix cannot cache a factor in the fitted object.
+.precision_factor <- function(precision) {
+  precision <- methods::as(Matrix::forceSymmetric(precision * 1), "CsparseMatrix")
+  withCallingHandlers(Matrix::Cholesky(precision, LDL = FALSE, super = FALSE),
+    warning = function(w) invokeRestart("muffleWarning"))
+}
+
+# For Q = P' L L' P, the perturbation P' L'^(-1) z has covariance Q^(-1).
+#' @importFrom Matrix solve
+.precision_perturbation <- function(factor) {
+  z <- stats::rnorm(nrow(factor))
+  u <- Matrix::solve(factor, z, system = "Lt")
+  as.numeric(Matrix::solve(factor, u, system = "Pt"))
+}
+
+# Reuse one factorization for all joint draws in a simulation.
 .make_draw_joint <- function(fit) {
   .require_tam_uncertainty(fit)
   if (!any(fit$obj$env$lrandom())) return(.draw_fixed)
@@ -44,18 +49,10 @@
   if (is.null(sdr$jointPrecision)) {
     sdr <- RTMB::sdreport(fit$obj, getJointPrecision = TRUE)
   }
-  Q <- sdr$jointPrecision
+  factor <- .precision_factor(sdr$jointPrecision)
   mu <- fit$obj$env$last.par.best
-
-  CH <- Matrix::Cholesky(Q, LDL = FALSE)
-  A <- Matrix::expand(CH) # contains $L and permutation matrix $P
-
   function(fit) {
-    z <- rnorm(nrow(Q))
-    y <- Matrix::solve(Matrix::t(A$L), z) # L' y = z
-    y <- Matrix::crossprod(A$P, y) # P' y
-    par_full <- as.numeric(mu + y) # N(mu, Q^{-1})
-    fit$obj$env$parList(par = par_full)
+    fit$obj$env$parList(par = as.numeric(mu + .precision_perturbation(factor)))
   }
 }
 

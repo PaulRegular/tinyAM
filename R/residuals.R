@@ -228,7 +228,8 @@ add_residuals <- function(fit, type = c("quantile", "osa"), ..., residual_seed =
     zero <- which(map$is_observed & .is_zero_family(map$family) & fit$dat$obs_values == 0)
     uniforms <- stats::runif(length(zero))
     # At fixed MLEs the random/random block of the joint precision is conditional.
-    mode[random] <- mode[random] + .precision_perturbation(precision[random, random, drop = FALSE])
+    factor <- .precision_factor(precision[random, random, drop = FALSE])
+    mode[random] <- mode[random] + .precision_perturbation(factor)
     if (any(!is.finite(mode[random]))) cli::cli_abort("The sampled random effects are non-finite.")
     sampled <- list(dat = fit$dat, rep = fit$obj$report(mode))
     tables <- .add_quantile_residuals(.tidy_obs_predictions(sampled, positive_medians = FALSE),

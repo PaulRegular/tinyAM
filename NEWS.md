@@ -1,5 +1,9 @@
 # tinyAM 0.1.1.9002
 
+* Joint parameter draws in `sim_tam()` now use the same sparse Matrix solves
+  as process and quantile residuals. Simulations reuse one factorization
+  across draws without expanding it into separate matrices.
+
 * Aggregate yield and survey plots now show each hindcast's forecast origin
   and horizon. They omit the shared forecast line when origins differ.
 

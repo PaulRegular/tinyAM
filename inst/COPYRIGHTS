@@ -22,16 +22,6 @@ https://stat.ethz.ch/R-manual/R-devel/library/mgcv/html/smooth2random.html
 These adaptations are distributed with tinyAM under GPL >= 3, consistent
 with the source licenses. Standard GPL license texts are distributed with R.
 
-Sparse precision sampling
-
-The triangular solve and inverse permutation in .make_draw_joint() in R/sim.R
-follow the precision branch of rmvn.sparse() in sparseMVN, R/rmvn-sparse.R.
-Copyright (C) 2013-2017 Michael Braun
-The original code is available under the Mozilla Public License, version
-2.0 or later. tinyAM reuses one factorization across individual draws.
-https://CRAN.R-project.org/package=sparseMVN
-https://www.mozilla.org/MPL/2.0/
-
 Word reference document
 
 inst/docx/model-description.docx is based on the Pandoc reference document

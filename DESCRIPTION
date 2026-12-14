@@ -5,8 +5,6 @@ Authors@R: c(
     person("Paul", "Regular", , "Paul.Regular@dfo-mpo.gc.ca", role = c("aut", "cre")),
     person("Simon N.", "Wood", role = c("ctb", "cph"),
            comment = "Original smooth prediction example in mgcv"),
-    person("Michael", "Braun", role = c("ctb", "cph"),
-           comment = "Original precision sampler in sparseMVN"),
     person("John", "MacFarlane", role = "cph",
            comment = "Pandoc reference document"),
     person("lifecycle authors", role = "cph",

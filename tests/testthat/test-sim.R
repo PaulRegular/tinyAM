@@ -108,6 +108,19 @@ test_that("sim_tam: seed makes results deterministic for a given mode", {
   expect_identical(sims_b1$S_total$est, sims_b2$S_total$est)
 })
 
+test_that("joint simulations reuse the factor and preserve diagnostic parameter order", {
+  Q <- fit$sdrep$jointPrecision
+  before <- serialize(Q, NULL)
+  draw <- .make_draw_joint(fit)
+  delta <- .process_perturbation(Q, 721L)
+  expected <- fit$obj$env$parList(par = as.numeric(fit$obj$env$last.par.best + delta))
+
+  local_mocked_bindings(.precision_factor = function(...) stop("Unexpected refactorization"))
+  expect_equal(.with_diagnostic_seed(721L, draw(fit)), expected)
+  expect_false(identical(.with_diagnostic_seed(722L, draw(fit)), expected))
+  expect_identical(serialize(fit$sdrep$jointPrecision, NULL), before)
+})
+
 test_that("sim_tam: joint + keep behaves (posterior predictive)", {
   sims <- sim_tam(
     fit,
