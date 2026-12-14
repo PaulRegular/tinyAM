@@ -1,8 +1,8 @@
-#' TAM color palette helpers
+#' tinyAM colour palettes
 #'
 #' @description
-#' Provides the TAM package's primary color palette as a vector of
-#' hex codes and a convenience function for generating interpolated palettes.
+#' Get the package's main colours or interpolate between them to create a
+#' palette of the requested length.
 #'
 #' @return
 #' * `tam_cols()` returns a character vector of hex color codes.

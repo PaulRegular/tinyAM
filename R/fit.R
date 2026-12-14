@@ -77,6 +77,12 @@
       cli::cli_abort("Starting fit has no stored parameter estimates.")
     }
     start <- source$obj$env$parList(par = source$parameter_values)
+    start$eta_n_proj <- NULL
+    if (!is.null(start$log_n) && dat$N_settings$process != "off" &&
+        any(dat$is_proj) && is.numeric(dat$proj_settings$catch)) {
+      years <- intersect(source$dat$years[!source$dat$is_proj], dat$years[!dat$is_proj][-1L])
+      start$log_n <- start$log_n[rownames(start$log_n) %in% as.character(years), , drop = FALSE]
+    }
     for (name in intersect(names(source$dat$covariates), names(dat$covariates))) {
       old <- source$dat$covariates[[name]]
       new <- dat$covariates[[name]]
@@ -134,7 +140,7 @@
     for (type in c("catch", "index")) {
       dispersion <- function(d) {
         x <- d$obs_map[d$obs_map$type == type, , drop = FALSE]
-        kind <- if (is.null(x$family)) rep("lognormal", nrow(x)) else sub("^delta_", "", x$family)
+        kind <- if (is.null(x$family)) rep("lognormal", nrow(x)) else .positive_family(x$family)
         species <- .observation_series(x, type)
         vapply(split(kind, species), function(z) z[1L], character(1))
       }
@@ -229,13 +235,11 @@
 #' optimizes the remaining fixed effects. [mono()] increments `dq` and `dmu_f` have a zero
 #' lower bound, as do initial-abundance decrements `d_n0`. Their SEs remain on the increment scale, but symmetric Wald
 #' intervals are only local approximations at a boundary.
-#' Random-effect blocks are chosen from the active processes and Gaussian
-#' formula effects. Initial abundance and recruitment boundaries are integrated
+#' Random-effect blocks include active population and measured-covariate states,
+#' Gaussian formula effects and penalized smooth coefficients.
+#' Initial abundance and recruitment boundaries are integrated
 #' only when their respective `init` setting is `"latent"`; see [tinyAM-model]
 #' and [recruitment_formulas]. [make_par()] describes the parameter layout.
-#'
-#' A warning is issued if the number of random effects exceeds 1.5 times the
-#' number of observed data points (rough identifiability check).
 #'
 #' Parameters without likelihood support are removed or fixed: examples include
 #' constant mean directions canceled by RW increments, RW SDs with no increments,
@@ -405,6 +409,7 @@ fit_tam <- function(
   if (dat$N_settings$process != "off") {
     ran <- c(ran, "log_n")
   }
+  if (!is.null(par$eta_n_proj)) ran <- c(ran, "eta_n_proj")
   if (dat$M_settings$process != "off") {
     ran <- c(ran, "log_m")
   }
@@ -417,29 +422,23 @@ fit_tam <- function(
       design <- dat$process_sd[[toupper(process)]]
       map[[design$parameter]] <- factor(rep(NA, length(par[[design$parameter]])))
     }
-    if (process == "n") next
-    coef_name <- if (process == "f") "log_mu_f" else "mu_m"
-    if (is.null(par[[coef_name]])) next
-    design <- dat[[paste0(toupper(process), "_modmat")]]
+    # Preparation has already checked N and F increments. M can also act
+    # outside the ages and years with process deviations.
+    if (process != "m" || is.null(par$mu_m)) next
+    design <- dat$M_modmat
     fixed <- vapply(seq_len(ncol(design)), function(j) {
       surface <- matrix(design[, j], length(dat$years), length(dat$ages),
         dimnames = list(dat$years, dat$ages)
       )
-      if (process == "f") {
-        field <- .f_state_mean(surface[!dat$is_proj, , drop = FALSE], dat)
-      } else {
-        field <- surface[rownames(states), settings$age_block_start, drop = FALSE]
-        surface[rownames(states), names(settings$age_blocks)] <- 0
-        if (any(surface != 0)) {
-          return(FALSE)
-        } # Mean still controls M outside process states.
-      }
+      field <- surface[rownames(states), settings$age_block_start, drop = FALSE]
+      surface[rownames(states), names(settings$age_blocks)] <- 0
+      if (any(surface != 0)) return(FALSE)
       nrow(field) < 2L || all(field[-1, , drop = FALSE] == field[-nrow(field), , drop = FALSE])
     }, logical(1))
     if (any(fixed)) {
       indices <- seq_along(fixed)
       indices[fixed] <- NA_integer_
-      map[[coef_name]] <- factor(indices)
+      map$mu_m <- factor(indices)
     }
   }
   for (process in c("n", "f", "m")) {
@@ -463,18 +462,16 @@ fit_tam <- function(
       "x" = paste(structural$check[structural$status == "fail"], collapse = ", ")
     ))
   }
-  obj <- RTMB::MakeADFun(
-    make_nll_fun(nll_fun, dat),
-    par,
-    random = ran,
-    map = map,
-    silent = silent
-  )
+  objective <- make_nll_fun(nll_fun, dat)
+  make_object <- function(parameters) {
+    MakeADFun(objective, parameters, random = ran, map = map, silent = silent)
+  }
+  obj <- make_object(par)
 
   lower <- rep(-Inf, length(obj$par))
   upper <- rep(Inf, length(obj$par))
   lower[names(obj$par) %in% c("dq", "dmu_f", "d_n0")] <- 0
-  opt <- tryCatch(stats::nlminb(
+  opt <- tryCatch(nlminb(
     obj$par, obj$fn, obj$gr,
     lower = lower, upper = upper,
     control = list(eval.max = 1000, iter.max = 1000)
@@ -485,11 +482,17 @@ fit_tam <- function(
   parameter_values <- obj$env$last.par
   rep <- obj$report(parameter_values)
   sdreport_error <- NULL
-  sdrep <- tryCatch(
-    RTMB::sdreport(obj,
+  sdrep <- tryCatch({
+    if (!is.null(par[["eta_n_proj"]])) {
+      # Catch roots in the reporting tape can depend on earlier roots.
+      # Record them at the feasible fitted trajectory after the optimizer.
+      obj <- make_object(obj$env$parList(par = parameter_values))
+    }
+    sdreport(obj,
       par.fixed = opt$par,
       getJointPrecision = TRUE, getReportCovariance = FALSE
-    ),
+    )
+  },
     error = function(e) {
       sdreport_error <<- conditionMessage(e)
       NULL

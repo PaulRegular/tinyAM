@@ -6,12 +6,12 @@
     panels.forEach(function (panel) {
       if (panel.style.display === "none") return;
       const graph = panel.querySelector(".js-plotly-plot");
-      if (graph && graph._fullLayout && window.Plotly && panel.clientWidth) {
-        Plotly.Plots.resize(graph).catch(function (error) {
-          // A view may be hidden while Plotly's deferred resize is pending.
-          if (panel.clientWidth) console.warn(error);
-        });
-      }
+      if (!graph || !graph._fullLayout || !window.Plotly) return;
+      const width = graph.clientWidth, height = graph.clientHeight;
+      if (!width || !height) return;
+      if (width === graph._fullLayout.width && height === graph._fullLayout.height) return;
+      // flexdashboard sets explicit dimensions, which Plotly.Plots.resize skips.
+      Plotly.relayout(graph, {width, height}).catch(console.warn);
     });
   }
   function switchView(view) {

@@ -56,11 +56,13 @@ error are rejected. For sparse data, simpler formulas or supplied process SDs
 may be necessary. Passing design checks does not establish biological
 identifiability; inspect \code{\link[=check_tam]{check_tam()}}.
 With a logit link, fitting warns when observation-specific IID variation and
-observation SD are both estimated: the nonlinear link does not guarantee
-useful separation. Groups with fewer than five observed effect levels are
-also flagged when process SD or correlation is estimated. These are
-descriptive cautions, not additional model restrictions. Projection years,
-missing/zero observations and zero numeric multipliers do not supply support.
+observation SD are both estimated. Even with a nonlinear link, these sources
+of variation can be hard to separate. For catchability effects, fitting
+also flags groups with fewer than five observed levels when it estimates
+the process SD or correlation. A level counts if a historical observation
+enters the likelihood with a nonzero effect multiplier. Sampled zeros count
+for delta and Tweedie families. Missing observations, structural zeros and
+projection years do not count. These warnings are advisory.
 
 Forecast states follow the same normalized process density and are integrated
 out when there are no observations. At the fitted mode, new IID levels have
@@ -106,9 +108,9 @@ all agree within each M state block: \code{age_breaks} still pools actual M,
 not just its unexplained deviations. Use finer breaks for distinct age slopes.
 
 For example, \code{~ 0 + capelin + iid(M_age_group, by = capelin)} gives
-\deqn{\log M_{t,b} = \log M^{supplied}_{t,b}
-      + (\beta + u_{g(b)})x_{t,b} + \eta_{t,b},
-      \qquad u_g \sim N(0,\tau^2).}
+\deqn{\log M_{a,y} = \log M^{\mathrm{sup}}_{a,y}
+      + (\beta + u_{g(a)})x_{a,y} + \eta_{M,a,y},
+      \qquad u_g \sim N(0,\sigma_u^2).}
 The residual matrix \eqn{\eta} retains the existing stationary age/year AR1
 distribution and innovation-scale SD. Random slopes are independent of it.
 The ordinary covariate term estimates the common slope \eqn{\beta}; omit
@@ -128,25 +130,34 @@ the existing wide-SD and AR1-interval cautions to these M residual parameters.
 Other Gaussian means with AR1 residuals, multiple random-slope terms and the
 corresponding F extension remain unsupported.
 
-In observation SD formulas, Gaussian effects modify log SD:
-\eqn{\log \sigma_i = \log \sigma_{supplied,i} + X_i\beta + z_i}.
-A positive effect increases residual spread; it does not change the expected
-log observation. For example, \code{~ iid(age)} partially pools SDs across ages,
+In observation dispersion formulas, Gaussian effects modify a positive scale:
+\eqn{\log d_i = \log d_i^{\mathrm{sup}} +
+\mathbf X_i^{\mathsf T}\boldsymbol\beta + h_i}.
+The \link[=observation_families]{observation family} defines this scale: log-SD
+for lognormal positives, CV for Gamma positives, or square root of dispersion
+for Tweedie. A positive effect increases spread while retaining the family's
+interpretation of the population prediction. For example, \code{~ iid(age)}
+partially pools dispersion across ages,
 while \code{~ survey + rw(age, by = survey)} gives separate smooth age patterns.
-SD remains positive. Supplied SDs are offsets and remove the ordinary
-intercept, as for fixed SD formulas. The effect's process SD describes
-variation in log SD, not observation error itself. There is no requirement
-that the age curve rise at either tail; a quadratic fixed age term is also
-a useful simpler alternative when that pattern is expected.
-For penalized univariate \code{s()} or age-year \code{t2()} terms on log SD,
-see \link{smooth_formulas}.
+Dispersion remains positive. Supplied scales are offsets and remove the
+ordinary intercept, as for fixed dispersion formulas. The effect's process
+SD describes variation in log dispersion, not observation error itself.
+There is no requirement that the age curve rise at either tail; a quadratic
+fixed age term is also a useful simpler alternative when that pattern is expected.
+For penalized univariate \code{s()} or age-year \code{t2()} terms on log dispersion,
+see \link{smooth_formulas}. Generalized gamma uses one constant Prentice scale
+per series; random effects and smooths on that scale are not supported.
+Observation correlation is separate: \code{cor_str = "ar1"} applies only to
+ordinary lognormal series, including those in mixed-family fits.
 
-One RW/AR1 term is initially allowed per observation SD surface. \code{mono()}
-and the parametric \link{catchability_curves} apply to F or q. Replication across years at each
-age helps estimate residual spread; a few ages give little information about
+One RW/AR1 term is initially allowed per observation dispersion surface. \code{mono()}
+and the parametric \link{catchability_curves} apply to F or q. Replication across
+years at each age helps estimate residual spread; a few ages give little information about
 AR1 persistence. Fitting warns about levels with fewer than three observations
 and estimated processes with fewer than five observed levels per group.
-These descriptive cautions exclude missing/zero observations and projections.
+These descriptive cautions exclude missing observations and projections.
+They count only positive observations, except that Tweedie zeros also inform
+dispersion.
 Observation-specific random SDs are scale mixtures, not the same variance
 component as an additive Gaussian random mean; they are permitted with a
 sparse-support warning. SD effects are integrated using RTMB's Laplace

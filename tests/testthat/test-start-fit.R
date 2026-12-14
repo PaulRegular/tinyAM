@@ -14,3 +14,88 @@ test_that("fit starts use stored modes without requiring uncertainty", {
   expect_equal(starts$log_f, p$log_f)
   expect_error(.start_parameters(1, dat), "named parameter list")
 })
+
+test_that("catch projections separate historical N states and zero-start innovations", {
+  for (process in c("iid", "rw", "ar1")) {
+    args <- list(data = cod_obs, years = 1983:1985, ages = 2:4,
+      N_settings = list(process = process), index_settings = list(q_form = ~ 1))
+    catch <- do.call(prepare_tam, c(args,
+      list(proj_settings = list(n_proj = 2, catch = c(1, 2)))))
+    par <- make_par(catch)
+    expect_identical(rownames(par$log_n), as.character(1984:1985))
+    expect_identical(dimnames(par$eta_n_proj),
+      list(year = as.character(1986:1987), age = as.character(3:4)))
+    expect_true(all(par$eta_n_proj == 0))
+
+    fixed_F <- do.call(prepare_tam, c(args,
+      list(proj_settings = list(n_proj = 2, F_mult = 1))))
+    fixed_par <- make_par(fixed_F)
+    expect_identical(rownames(fixed_par$log_n), as.character(1984:1987))
+    expect_null(fixed_par$eta_n_proj)
+    historical <- make_par(do.call(prepare_tam, args))
+    expect_identical(rownames(historical$log_n), as.character(1984:1985))
+    expect_null(historical$eta_n_proj)
+  }
+})
+
+test_that("catch projection innovations are random without supplying historical process support", {
+  setup <- NULL
+  local_mocked_bindings(MakeADFun = function(func, parameters, random, map, ...) {
+    setup <<- list(parameters = parameters, random = random, map = map)
+    cli::cli_abort("Parameter setup complete.")
+  })
+  for (process in c("rw", "ar1")) {
+    expect_error(fit_tam(cod_obs, years = 1983:1984, ages = 2:3,
+      N_settings = list(process = process), R_settings = list(process = "off", mu_form = ~ 1),
+      F_settings = list(process = "off", mu_form = ~ 1), index_settings = list(q_form = ~ 1),
+      proj_settings = list(n_proj = 3, catch = 1), silent = TRUE), "Parameter setup complete")
+    expect_true(all(c("log_n", "eta_n_proj") %in% setup$random))
+    expect_identical(dim(setup$parameters$log_n), c(1L, 1L))
+    expect_identical(dim(setup$parameters$eta_n_proj), c(3L, 1L))
+    name <- if (process == "rw") "log_sd_n" else "logit_phi_n"
+    expect_true(all(is.na(setup$map[[name]])))
+  }
+})
+
+test_that("fit starts do not treat source forecasts as historical N states", {
+  prepare <- function(years, projection) prepare_tam(cod_obs,
+    years = years, ages = 2:4, N_settings = list(process = "iid"),
+    index_settings = list(q_form = ~ 1), proj_settings = projection)
+  target <- prepare(1983:1987, list(n_proj = 2, catch = 1))
+  for (control in c("F_mult", "old_catch", "catch")) {
+    source_dat <- prepare(1983:1985, if (control == "F_mult")
+      list(n_proj = 3, F_mult = 1) else list(n_proj = 3, catch = 1))
+    par <- make_par(source_dat)
+    if (control == "old_catch") {
+      par$log_n <- matrix(0, 5L, 2L,
+        dimnames = list(year = as.character(1984:1988), age = as.character(3:4)))
+      par$eta_n_proj <- NULL
+    }
+    par$log_n[] <- seq_along(par$log_n)
+    if (!is.null(par$eta_n_proj)) par$eta_n_proj[] <- 7
+    source_values <- par
+    source <- structure(list(dat = source_dat, parameter_values = 123,
+      obj = list(env = list(parList = function(par) {
+        expect_equal(par, 123)
+        source_values
+      }))), class = "tam_fit")
+    original <- source
+    starts <- .start_parameters(source, target)
+    expect_identical(rownames(starts$log_n), as.character(1984:1985))
+    expect_null(starts$eta_n_proj)
+    merged <- .merge_start_par(make_par(target), starts)
+    expect_equal(merged$log_n[as.character(1984:1985), ],
+      par$log_n[as.character(1984:1985), ])
+    expect_true(all(merged$log_n[as.character(1986:1987), ] == 0))
+    expect_true(all(merged$eta_n_proj == 0))
+    expect_identical(source, original)
+    if (control == "F_mult") {
+      expect_identical(.start_parameters(source, source_dat)$log_n, par$log_n)
+    }
+  }
+  manual <- make_par(target)
+  manual$eta_n_proj[] <- -.2
+  expect_identical(.start_parameters(manual, target), manual)
+  expect_identical(.merge_start_par(make_par(target), manual)$eta_n_proj,
+    manual$eta_n_proj)
+})

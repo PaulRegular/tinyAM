@@ -29,7 +29,7 @@ plot_trend(tabs$recruitment$prediction, color = ~model, colors = cols,
 
 ```{r, results='asis'}
 if (is.data.frame(tabs$recruitment$reference)) {
-  print(knitr::kable(tabs$recruitment$reference))
+  print(.dashboard_table(tabs$recruitment$reference))
 } else cat("This curve has no additional recruitment covariates.")
 ```
 

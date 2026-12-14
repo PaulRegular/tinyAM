@@ -1,0 +1,112 @@
+description_population_fixture <- function(...) {
+  args <- list(years = 2000:2006, ages = 2:6,
+    N_settings = list(process = "off", init = "exp"),
+    R_settings = list(process = "off", mu_form = ~ 1),
+    F_settings = list(process = "off", mu_form = ~ 1),
+    M_settings = list(process = "off", mu_supplied = ~ I(0.3)))
+  options <- list(...)
+  args[names(options)] <- options
+  do.call(make_test_dat, args)
+}
+
+description_population_text <- function(section) {
+  paste(c(section$prose, section$notation, section$equations), collapse = "\n")
+}
+
+test_that("population descriptions distinguish every supported process distribution", {
+  kinds <- c(off = "systematic prediction", iid = "mathcal N",
+             rw = "\\Delta", ar1 = "\\operatorname{Cov}")
+  rec_kinds <- c(off = "systematic prediction", iid = "mathcal N",
+                 rw = "Random-walk recruitment", ar1 = "stationary annual AR(1)")
+  for (kind in names(kinds)) {
+    form <- if (kind == "rw") NULL else ~ 1
+    d <- description_population_fixture(
+      N_settings = list(process = kind),
+      R_settings = list(process = kind, mu_form = form),
+      F_settings = list(process = kind, mu_form = form),
+      M_settings = list(process = kind, mu_supplied = ~ I(0.3), age_breaks = c(2, 4, 7))
+    )
+    sections <- .model_description_population(d)
+    for (component in c("population", "fishing", "natural")) {
+      expect_length(sections[[component]]$missing, 0L)
+      expect_match(description_population_text(sections[[component]]), kinds[[kind]], fixed = TRUE)
+    }
+    expect_length(sections$recruitment$missing, 0L)
+    expect_match(description_population_text(sections$recruitment), rec_kinds[[kind]], fixed = TRUE)
+  }
+  d <- description_population_fixture(F_settings = list(process = "cor_rw", mu_form = NULL))
+  fishing <- .model_description_population(d)$fishing
+  expect_length(fishing$missing, 0L)
+  expect_match(description_population_text(fishing), "correlated random walk", fixed = TRUE)
+  expect_match(description_population_text(fishing), "\\rho_{F}^{d(a,a')}", fixed = TRUE)
+})
+
+test_that("population descriptions identify all older-age and recruitment initializations", {
+  expected <- c(exp = "declines exponentially", free = "separate fixed parameter",
+                latent = "unpenalized latent state", mono = "nonincreasing curve",
+                capped = "its own decrement")
+  for (kind in names(expected)) {
+    d <- description_population_fixture(N_settings = list(process = "off", init = kind))
+    section <- .model_description_population(d)$initial
+    expect_length(section$missing, 0L)
+    expect_match(description_population_text(section), expected[[kind]], fixed = TRUE)
+    expect_match(description_population_text(section), "N_{a,y_0}", fixed = TRUE)
+  }
+  for (kind in c("free", "latent")) {
+    d <- description_population_fixture(R_settings = list(process = "off", init = kind, mu_form = ~ 1))
+    section <- .model_description_population(d)$recruitment
+    expect_match(description_population_text(section),
+                 if (kind == "free") "fixed parameters" else "latent states", fixed = TRUE)
+  }
+})
+
+test_that("stock-recruit descriptions show the fitted curve and fixed or estimated parameters", {
+  fixed <- description_population_fixture(R_settings = list(process = "ar1",
+    mu_form = ~ bh(ssb, lag = 3), sd = 0.3, phi = 0.4))
+  estimated <- description_population_fixture(R_settings = list(process = "ar1",
+    mu_form = ~ ricker(ssb, lag = 2)))
+  bh <- description_population_text(.model_description_population(fixed)$recruitment)
+  ricker <- description_population_text(.model_description_population(estimated)$recruitment)
+  expect_match(bh, "Boundary years 2000.2002")
+  expect_match(bh, "\\ell=3", fixed = TRUE)
+  expect_match(bh, "\\frac{\\alpha S}{1+\\beta S}", fixed = TRUE)
+  expect_match(bh, "process SD is fixed at 0.3", fixed = TRUE)
+  expect_match(bh, "correlation is fixed at 0.4", fixed = TRUE)
+  expect_match(ricker, "Boundary years 2000.2001")
+  expect_match(ricker, "\\ell=2", fixed = TRUE)
+  expect_match(ricker, "\\alpha S e^{-\\beta S}", fixed = TRUE)
+  expect_match(ricker, "estimates the recruitment process SD", fixed = TRUE)
+  expect_match(ricker, "estimates the annual recruitment correlation", fixed = TRUE)
+})
+
+test_that("mortality descriptions preserve fleet scopes, structural zeros and block support", {
+  obs <- cod_obs
+  trawl <- transform(obs$catch, fleet = "Trawl", obs = ifelse(age < 3, 0, obs * 0.6))
+  obs$catch <- rbind(trawl, transform(obs$catch, fleet = "Gillnet", obs = obs * 0.4))
+  d <- description_population_fixture(
+    data = obs,
+    F_settings = list(process = "ar1",
+      mu_form = ~ 0 + for_fleet("Trawl", ~ 1) + for_fleet("Gillnet", ~ age),
+      age_breaks = list(Trawl = c(3, 7), Gillnet = NULL),
+      cor_form = list(age = ~ fleet, year = ~ 1), sd_form = ~ fleet,
+      mean_ages = 3:6),
+    M_settings = list(process = "iid", mu_supplied = ~ I(0.3),
+                      first_dev_year = 2002, age_breaks = c(3, 5))
+  )
+  sections <- .model_description_population(d)
+  f <- description_population_text(sections$fishing)
+  m <- description_population_text(sections$natural)
+  expect_length(sections$fishing$missing, 0L)
+  expect_match(f, "F_{a,y}=\\sum_f F_{a,y,f}", fixed = TRUE)
+  expect_match(f, "Scoped formulas", fixed = TRUE)
+  expect_match(f, "Fleet \x60Trawl\x60 .* have structural zero fishing mortality")
+  expect_match(f, "age correlation is zero.*Trawl")
+  expect_match(f, "sharing an estimated year correlation")
+  expect_match(f, "average .* uses ages 3.6 in both sums")
+  expect_match(f, "\\sum_a N_{a,y}F_{a,y}", fixed = TRUE)
+  expect_match(m, "\\sum_a N_{a,y}M_{a,y}", fixed = TRUE)
+  expect_length(sections$natural$missing, 0L)
+  expect_match(m, "Ages 2, 6 retain their systematic natural mortality.", fixed = TRUE)
+  expect_match(m, "Deviations begin in 2002.", fixed = TRUE)
+  expect_match(m, "\\eta_{M,b(a),y}", fixed = TRUE)
+})

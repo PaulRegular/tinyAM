@@ -1,7 +1,7 @@
 #' Compare fitted models using information criteria
 #'
-#' Compare models fitted to the same catch, survey and covariate observations. Smaller
-#' values indicate a better balance between fit and model complexity.
+#' Compare models fitted to the same catch, survey and covariate observations.
+#' Smaller values indicate a better balance between fit and model complexity.
 #' Marginal AIC assesses the model after integrating over its random effects.
 #' Conditional AIC (cAIC) assesses new observations sharing the fitted population
 #' and other random effects. Neither replaces hindcast evaluation of forecasting
@@ -23,7 +23,7 @@
 #' use the same log-observation scale. Delta and Tweedie likelihoods include
 #' the probability of zero and evaluate the positive component on log
 #' observations. Both criteria can compare different families when they use
-#' the same included catch and survey records, values, and units. A positive-only
+#' the same included catch and survey records, values, sampling times and units. A positive-only
 #' fit that omits recorded zeros uses different observations from a delta or
 #' Tweedie fit that includes them. Use [fit_hindcast()] to compare predictions
 #' on common held-out observations in that case.
@@ -54,8 +54,9 @@
 #'
 #' `edf_random` equals \eqn{q-\mathrm{tr}(H_j^{-1}H_r)} and `EDF` equals
 #' `edf_fixed + edf_random`. Random EDF is partitioned by fitted coordinates:
-#' recruitment (`log_r`), N (`log_n`), F (`log_f`), M (`log_m`), and other
-#' coordinates, including latent initial abundance and Gaussian formula effects.
+#' recruitment (`log_r`), N (`log_n` and `eta_n_proj`), F (`log_f`), M (`log_m`),
+#' and other coordinates, including latent initial abundance, Gaussian formula
+#' effects, penalized smooth coefficients and measured-covariate states.
 #' These contributions sum to `edf_random`. Their allocation depends on the
 #' parameterization; they are accounting contributions rather than independent
 #' measures of support. Unusual contributions are warned about, not truncated.
@@ -274,7 +275,7 @@ AIC.tam_fit <- function(object, ..., k = 2) {
   } else {
     negative_edf <- numeric()
   }
-  categories <- c(log_r = "rec", log_n = "N", log_f = "F", log_m = "M")
+  categories <- c(log_r = "rec", log_n = "N", eta_n_proj = "N", log_f = "F", log_m = "M")
   group <- unname(categories[names(mode)[random]])
   group[is.na(group)] <- "other"
   edf <- vapply(c("rec", "N", "F", "M", "other"), function(x) {
@@ -307,4 +308,71 @@ cAIC <- function(object, ..., details = FALSE) {
   if (details) return(results)
   if (length(models) == 1L) return(results$cAIC)
   results[, c("EDF", "cAIC", "delta"), drop = FALSE]
+}
+
+.dashboard_criteria_fit <- function(fit, model, observations) {
+  fixed <- fit$opt$par
+  mode <- fit$parameter_values
+  # The stored joint mode contains active outer and random coordinates.
+  random <- if (is.numeric(mode) && is.numeric(fixed) && length(mode) >= length(fixed) &&
+    all(is.finite(mode)) && all(is.finite(fixed))) length(mode) - length(fixed) else NA_integer_
+  row <- data.frame(model = model, observations = observations,
+    marginal_nll = NA_real_, conditional_nll = NA_real_,
+    fixed = length(fixed), random = random, edf = NA_real_,
+    AIC = NA_real_, cAIC = NA_real_)
+  if (!isTRUE(fit$is_converged)) {
+    return(list(row = row, notes = "Numerical convergence checks did not pass. Information criteria are unavailable."))
+  }
+
+  notes <- character()
+  collect <- function(expr, criterion) {
+    tryCatch(withCallingHandlers(expr, warning = function(w) {
+      notes <<- c(notes, conditionMessage(w))
+      invokeRestart("muffleWarning")
+    }), error = function(e) {
+      notes <<- c(notes, paste(criterion, "unavailable.", conditionMessage(e)))
+      NULL
+    })
+  }
+  marginal <- collect(stats::logLik(fit), "AIC")
+  if (!is.null(marginal)) {
+    row$marginal_nll <- -as.numeric(marginal)
+    row$AIC <- 2 * (row$marginal_nll + attr(marginal, "df"))
+  }
+  conditional <- collect(cAIC(fit, details = TRUE), "cAIC")
+  if (!is.null(conditional)) {
+    row$conditional_nll <- -conditional$logLik
+    row$random <- conditional$n_random
+    row$edf <- conditional$EDF
+    row$cAIC <- conditional$cAIC
+  }
+  list(row = row, notes = unique(notes))
+}
+
+.dashboard_information_criteria <- function(fits) {
+  fitted <- vapply(fits, inherits, logical(1), "tam_fit")
+  models <- fits[fitted]
+  signatures <- lapply(models, function(fit) {
+    list(observations = .aic_observations(fit), covariates = .aic_covariates(fit$dat))
+  })
+  group <- vapply(signatures, function(signature) {
+    match(TRUE, vapply(signatures, identical, logical(1), signature))
+  }, integer(1))
+  groups <- split(names(models), group)
+  comparable <- groups[lengths(groups) >= 2L]
+  criteria <- lapply(comparable, function(labels) {
+    comparisons <- lapply(labels, function(label) {
+      signature <- signatures[[label]]
+      n <- NROW(signature$observations) + NROW(signature$covariates)
+      .dashboard_criteria_fit(models[[label]], label, n)
+    })
+    table <- do.call(rbind, lapply(comparisons, `[[`, "row"))
+    scored <- is.finite(table$cAIC)
+    table$delta_cAIC <- NA_real_
+    if (sum(scored) >= 2L) table$delta_cAIC[scored] <- table$cAIC[scored] - min(table$cAIC[scored])
+    list(table = table[order(table$cAIC, na.last = TRUE), , drop = FALSE],
+      notes = stats::setNames(lapply(comparisons, `[[`, "notes"), labels))
+  })
+  list(groups = criteria, unmatched = unlist(groups[lengths(groups) == 1L], use.names = FALSE),
+    references = names(fits)[!fitted])
 }

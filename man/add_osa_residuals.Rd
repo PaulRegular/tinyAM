@@ -19,21 +19,22 @@ normal density.}
 \item{...}{Named computation controls for \code{\link[RTMB:OSA-residuals]{RTMB::oneStepPredict()}}, such as
 \code{trace}, \code{parallel}, \code{subset}, \code{conditional}, or \code{splineApprox}.
 \code{subset} and \code{conditional} index included log observations in likelihood
-order. Their unrequested rows retain missing residuals.}
+order. Conditional and unrequested rows retain missing residuals.}
 }
 \value{
 A \code{tam_fit} with \code{osa_res} and \code{osa_method} columns in \verb{$obs_pred},
 and calculation metadata in \verb{$osa} and the observation-table attributes.
 }
 \description{
-Calculate observation diagnostics at fitted parameter values and return a fit
-containing the results. Use the returned object in \code{\link[=vis_tam]{vis_tam()}} or \code{\link[=residuals]{residuals()}}.
-No model is refitted, and the supplied fit is not modified.
+Calculate one-step-ahead (OSA) residuals and store them in a returned model.
+Each compares an observation with its predictive distribution given the
+observations retained at that step. Use the returned model in
+\code{\link[=vis_tam]{vis_tam()}} or \code{\link[=residuals]{residuals()}}. The supplied fit is unchanged; no model is refitted.
 }
 \details{
 The algorithms use different predictive approximations and can
 differ numerically. \code{oneStepGeneric} uses numerical integration and can be
-expensive. The existing off-mode Gaussian calculation remains the default.
+expensive. The off-mode Gaussian calculation remains the default.
 Models with measured latent covariates use quantile residuals for fish
 observations. A joint one-step ordering across both data sources is unavailable.
 Log observations have a continuous Gaussian likelihood, so \code{discrete = FALSE}
@@ -44,10 +45,10 @@ OSA requires all observations to use the default lognormal family. Use
 quantile residuals for fits with delta, Tweedie, Gamma or generalized
 gamma observations.
 
-Temporary RTMB objectives protect the fitted parameters, uncertainty and
-objective state. Only OSA columns and metadata are added to a copy of the
-existing observation tables; row order, confidence intervals, units and custom
-columns are preserved. Metadata in \code{fit$osa} records the method, requested and
+The calculation uses temporary RTMB objectives to preserve fitted parameters,
+uncertainty and objective state. The function adds only OSA columns and
+metadata to a copy of the observation tables. It preserves row order,
+confidence intervals, units and custom columns. Metadata in \code{fit$osa} records the method, requested and
 effective settings, and observation coverage. Failed requested calculations
 remain missing and are recorded separately from unrequested observations.
 A calculation error returns no partially updated fit.

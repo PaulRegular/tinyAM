@@ -17,16 +17,10 @@
 #' their deviations are `eta_log_f = log_f - log_mu_F` and
 #' `eta_log_m = log_m - log_mu_M` on the corresponding years and age blocks.
 #'
-#' For nonconstant process-SD formulas, `sd_beta_n`, `sd_beta_f`, and
-#' `sd_beta_m` are ordinary coefficients of log SD. They are reported on their
-#' coefficient scale, while derived `sd_N`, `sd_F`, and `sd_M` report actual
-#' process SDs by age with uncertainty. Default `~ 1` retains `log_sd_*`.
-#'
-#' The function inspects `dat` to decide which parameters are required and what
-#' their dimensions should be. For example, if `dat$F_settings$process == "ar1"`
-#' it initializes a 2-vector `logit_phi_f`; if `dat$F_settings$mu_form` is not
-#' `NULL` it creates a coefficient vector `log_mu_f` of length
-#' `ncol(dat$F_modmat)`, and so on.
+#' For each active N, F or M process, the default `sd_form = ~ 1` gives one
+#' `log_sd_*` parameter. Other SD designs replace it with a vector of
+#' `sd_beta_*` coefficients on the log-SD scale. The corresponding `sd_N`,
+#' `sd_F` or `sd_M` profile reports process SDs by age or block with uncertainty.
 #'
 #' Most numeric parameters start at `0`. Monotonic increments `dq` and `dmu_f`
 #' start at `0.05`; `d_n0` starts at 0.2 per age step for `mono`, or cumulative
@@ -34,8 +28,7 @@
 #' and F curve states start at their log means so initial process residuals
 #' are zero. Stock-recruit parameters use the anchor and initial SSB;
 #' their recruitment states start on the expected path with zero deviations.
-#' These are starting values, not priors. Matrices are created
-#' with appropriate `dimnames` (`year × age` or `year × age_block`).
+#' These values initialize the optimizer. Matrices have named rows and columns.
 #'
 #' **Created elements (when applicable) include:**
 #'
@@ -69,33 +62,50 @@
 #'
 #' - **Abundance states and process variability (N)**
 #'   - `mu_n`: signed log-cohort mean coefficients when `N_settings$mu_form` is supplied.
-#'   - `log_sd_n` (if `dat$N_settings$process != "off"`)
+#'   - `log_sd_n` or `sd_beta_n` for an active N process, depending on `sd_form`.
 #'   - `logit_phi_n` length 2 (if `process == "ar1"`)
-#'   - `log_n` matrix (`year[-1]` × `age[-1]`) if `process != "off"`
+#'   - `log_n` matrix (`year[-1]` × `age[-1]`) if `process != "off"`.
+#'     Catch-controlled projections retain only historical years here.
+#'   - `eta_n_proj`: zero-start log-abundance innovations for projected years
+#'     and `age[-1]` under catch control. Historical `log_n` remains absolute.
 #'
 #' - **Fishing mortality (F)**
-#'   - `log_sd_f` (only when the F process is active)
-#'   - With `F_settings$age_breaks`, `log_f` has one column per active F
-#'     block, indexed by `age_block`. Unfished ages have no latent F entries.
-#'     A single active block has no age-correlation parameter; AR1 retains
-#'     only its temporal correlation.
-#'   - `logit_phi_f` length 2 (if `process == "ar1"`)
-#'   - `atanh_rho_f`: signed age correlation of annual F increments
-#'     (if `process == "cor_rw"`), reported as `rho_f` through `tanh()`.
+#'   - `log_sd_f` or `sd_beta_f` for an active F process, depending on `sd_form`.
+#'   - `log_f` for an active F process has one row per historical year and
+#'     one column per active age or age block in each fleet. Unfished ages
+#'     have no latent F entries.
+#'   - For `"ar1"`, `logit_phi_f` has one entry per active age correlation group
+#'     followed by one per active year correlation group. `F_settings$cor_form`
+#'     controls sharing across fleets. A fleet with a single active age or
+#'     block needs only a year correlation.
+#'   - For `"cor_rw"`, `atanh_rho_f` has one entry per active age correlation
+#'     group. The signed age correlation of annual F increments is reported as
+#'     `rho_f` through `tanh()`.
 #'   - `log_mu_f` coefficients (length `ncol(dat$F_modmat)`) if a mean structure was supplied
 #'   - `dmu_f`: directly fitted non-negative log-mean-F increments for [mono()]
 #'   - `F_a50_*`, `log_F_slope_*`: midpoint and log positive slope for [logistic()]
 #'     mean curves. [normal()] uses `F_peak_*` and `log_F_scale_*` for peak
 #'     location and log width. F states start at their complete mean curve,
 #'     giving zero residuals.
-#'   - `log_f` matrix (only with an active F process; historical `year` × `age`; no projection rows)
 #'
 #' - **Natural mortality (M)**
-#'   - `log_sd_m` (if `dat$M_settings$process != "off"`)
+#'   - `log_sd_m` or `sd_beta_m` for an active M process, depending on `sd_form`.
 #'   - `logit_phi_m` length 2 (if `process == "ar1"`)
 #'   - `mu_m` coefficients (length `ncol(dat$M_modmat)`) if a mean structure was supplied; these act on log-\eqn{M} but are named without the `log_` prefix because they may be positive or negative
 #'   - `log_m` matrix (`M_settings$years` × `age_block`) if `process != "off"`, with
 #'     `age_block = levels(dat$M_settings$age_blocks)`
+#'
+#' - **Measured annual covariates**
+#'   - `cov_state_<name>`: annual states on the chosen identity or log process
+#'     scale, including projection years. A RW stores its first state separately
+#'     in `cov_mean_<name>`; IID/AR1 store all annual states here.
+#'   - `cov_mean_<name>`: the estimated initial RW level or IID/AR1 mean,
+#'     omitted when the latter is supplied in `covariate_settings`.
+#'   - `log_cov_sd_<name>` and `atanh_cov_phi_<name>`: estimated innovation
+#'     SD and signed AR1 correlation, omitted when supplied.
+#'   - `beta_cov`: fixed slopes for registered covariates and population-density
+#'     effects. Different model components can use the same annual trajectory
+#'     with separate slopes. See [prepare_tam()] and [density_dependent()].
 #'
 #' - **Observation model**
 #'   - `log_sd_catch` (length `ncol(dat$sd_catch_modmat)`) adjusting any supplied SDs
@@ -109,11 +119,13 @@
 #'     to stay strictly between 1 and 2.
 #'   - `logit_rho_obs`: adjacent-age log-error correlations for AR1 catch fleets
 #'     and surveys, named by observation series and initialized at correlation 0.5.
-#'   - Gaussian observation-SD terms add signed `eta_sd_catch_*` or
-#'     `eta_sd_index_*` log-SD effects, initially zero, with process SD parameters
+#'   - Gaussian observation-dispersion terms add signed `eta_sd_catch_*` or
+#'     `eta_sd_index_*` log-dispersion effects, initially zero, with process SD
+#'     parameters
 #'     `log_sd_catch_*`/`log_sd_index_*` initially `log(0.1)` unless supplied.
 #'     Estimated AR1 correlations start at 0.5. These process SDs measure
-#'     variation in log observation SD, not observation SD itself.
+#'     variation in log observation dispersion, not observation error itself.
+#'     The family defines the dispersion scale; see [observation_families].
 #'   - `log_q` for `q_link = "log"`, or `logit_q` for `q_link = "logit"`
 #'     (length `ncol(dat$q_modmat)`). Zero coefficients start q at 1 or 0.5,
 #'     respectively, before any [mono()] increments.
@@ -136,9 +148,14 @@
 #'     [double_logistic()] has ascending/descending midpoints and log
 #'     positive scales. There is no midpoint ordering or peak normalization.
 #'
-#' All scalar SD parameters are on the log scale, and AR(1) parameters are on
-#' the logit scale (later transformed by `plogis()` in the likelihood).
-#' Temporal RW processes have no correlation parameters. Their first process
+#' Estimated positive SD and dispersion scales use log parameters. Regression
+#' coefficients that describe log scales remain signed coefficients.
+#' Positive population, Gaussian-formula and ordinary lognormal observation
+#' AR1 correlations use logit parameters, transformed by `plogis()`.
+#' Correlated F RW increments and
+#' measured-covariate AR1 processes instead use signed correlations transformed
+#' by `tanh()` from `atanh_rho_f` and `atanh_cov_phi_<name>`, respectively.
+#' Independent random walks have no correlation parameters. Their first process
 #' row supplies a conditional starting state during simulation and has no
 #' increment penalty. See [fit_tam()] for mean coefficients or SDs held fixed
 #' when they have no effect on the RW likelihood.
@@ -151,11 +168,8 @@
 #'   `M_settings$age_blocks`).
 #'
 #' @return
-#' A named list of initialized parameters suitable to pass to the TAM objective
-#' function, with elements as described in **Details**. All numeric entries are
-#' start as described in **Details**, with zero initial process deviations where
-#' mean initialization applies. Matrices have
-#' informative `dimnames`.
+#' A named list of starting values for [nll_fun()]. **Details** describes
+#' which parameters are present and how they are initialized.
 #'
 #' @example inst/examples/example_dat_default.R
 #' @examples
@@ -254,9 +268,17 @@ make_par <- function(dat) {
     par$log_sr_alpha <- par$log_sr_beta <- 0
   }
   if (dat$N_settings$process != "off") {
+    state_years <- dat$years[-1L]
+    if (any(dat$is_proj) && is.numeric(dat$proj_settings$catch)) {
+      state_years <- dat$years[!dat$is_proj][-1L]
+      par$eta_n_proj <- matrix(0,
+        nrow = sum(dat$is_proj), ncol = length(dat$ages) - 1L,
+        dimnames = list(year = dat$years[dat$is_proj], age = dat$ages[-1L])
+      )
+    }
     par$log_n <- matrix(0,
-      nrow = length(dat$years) - 1L, ncol = length(dat$ages) - 1,
-      dimnames = list(year = dat$years[-1], age = dat$ages[-1])
+      nrow = length(state_years), ncol = length(dat$ages) - 1,
+      dimnames = list(year = state_years, age = dat$ages[-1])
     )
   }
   if (dat$M_settings$process != "off") {

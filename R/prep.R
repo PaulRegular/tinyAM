@@ -283,11 +283,12 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' @details
 #' **Settings lists**
 #'
-#' Supply only the entries to change from the defaults shown in Usage. Formulas
-#' and vectors replace an entire entry. Optional `NULL` entries clear a formula,
-#' offset or age selection; `sd_form = NULL` restores `~ 1`.
-#' Required entries cannot be `NULL`.
-#' [update()] retains unspecified entries from the original fit instead.
+#' Supply only the entries you want to change. Omitted entries use the defaults
+#' shown in Usage. [update()] keeps omitted entries from the original fit.
+#' Formulas and vectors replace whole entries. Set optional formulas, offsets
+#' or age selections to `NULL` to clear them. In N, F and M settings,
+#' `sd_form = NULL` restores `~ 1`. In `catch_settings` and `index_settings`,
+#' use `sd_form = ~ 1` explicitly. Required entries cannot be `NULL`.
 #'
 #' **Inputs and preparation**
 #'
@@ -318,9 +319,10 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' **Projections**
 #'
 #' `proj_settings` appends future years and marks them with `is_proj` in the
-#' prepared grid and tables. Stock/catch weights and maturity use recent-year
-#' averages by biological age; covariates and spawning timing retain terminal
-#' historical values. See [tinyAM-model] for forecasting and initial-state
+#' prepared grid and tables. Stock and catch weights and maturity use recent
+#' averages by biological age. Spawning time and unregistered covariates retain
+#' their terminal historical values. Registered latent covariates follow their
+#' fitted processes. See [tinyAM-model] for forecasting and initial-state
 #' equations, and [fit_hindcast()] for held-out-data evaluation.
 #'
 #' @param data A list of tidy observation data.frames: `catch`, `index`,
@@ -330,7 +332,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' @param ages Consecutive model ages (at least two).
 #'   Inferred from observed data (non-projection) if `NULL`. If the ages in
 #'   the data extend beyond `max(ages)`, the `"obs"` column is summed for `catch`
-#'   and `index` data within each year (and survey for indices). Older-age
+#'   and `index` data within each year and fleet or survey. Older-age
 #'   weight and maturity are retained for abundance-based aggregation inside
 #'   [nll_fun()], preserving biomass and mature biomass in the plus group.
 #' @param N_settings A list with elements:
@@ -410,7 +412,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' - `mu_form`: an optional formula for mean-\eqn{F} (coefficients estimated as
 #'   **log-scale** parameters `log_mu_f`), evaluated on `data$catch`. Required for `"off"`, `"iid"` and `"ar1"`;
 #'   use `~ 1` for one estimated mean level or `~ factor(age)` for age-specific
-#'   means. For `"rw"`, `NULL` is allowed. Mean columns constant through time
+#'   means. Both `"rw"` and `"cor_rw"` allow `NULL`. Time-invariant mean columns
 #'   cancel from RW increments and are removed with a warning. Remaining
 #'   columns must be identifiable from historical year-to-year differences.
 #'   Ordinary F mean designs use historical support only; projection rows carry
@@ -492,6 +494,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' @param catch_settings A list with elements:
 #' - `family`: [Observation family][observation_families] for all catch data or
 #'   a named list by fleet. The default lognormal fits positive observations.
+#'   The delta families are experimental.
 #' - `sd_form`: formula for log dispersion. The [observation family][observation_families]
 #'   determines whether dispersion is a log-SD, coefficient of variation,
 #'   Prentice scale, or square root of Tweedie dispersion. Supported families allow ordinary terms, Gaussian
@@ -508,7 +511,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   `"Fishery"`.
 #' @param index_settings A list with elements:
 #' - `family`: [Observation family][observation_families] for all index data or
-#'   a named list by survey.
+#'   a named list by survey. The delta families are experimental.
 #' - `sd_form`, `sd_supplied`: as for catch. For example, for lognormal series
 #'   `~ survey + s(age, k = 5, by = survey)` gives each survey its own age curve.
 #' - `cor_str`: as for catch, with names taken from the `survey` column.
@@ -559,11 +562,17 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   slope for the same trajectory. Unused series retain their process and
 #'   measurement likelihood. See [density_dependent()] for mortality feedback
 #'   from the fitted population.
-#' @param proj_settings Optional list with elements:
-#' - `n_proj`: number of years to project (default `NULL` disables projections).
+#'   Registered covariate states extend through projection years under their
+#'   process. They are not held at the last observed measurement.
+#' @param proj_settings Set `proj_settings = NULL` (the default) to disable
+#'   projections. To project, supply a list with the following entries.
+#' - `n_proj`: required number of years to project (a non-negative integer).
 #' - `n_mean`: number of recent historical years (default `3`) used to average each weight type and
 #'   maturity by age. Catch/index observations in projection years are missing.
-#'   Other columns are copied from the last available year in each table.
+#'   Ordinary supplied columns are copied from the last available year in each
+#'   table; registered latent covariates follow their process. Numeric-year
+#'   recruitment trends continue and annual-factor recruitment uses the terminal
+#'   fitted coefficient; see [recruitment_formulas].
 #' - `F_mult`: multiplier of terminal historical F (default `1`, status quo).
 #'   Can be a value of length 1 or
 #'   length = `n_proj`. When it is a vector of length one, that multiplier is recycled across all
@@ -645,9 +654,9 @@ prepare_tam <- function(
   dat <- mget(setdiff(names(formals(prepare_tam)), "data"))
   dat$obs <- obs
 
-  dat$N_settings$process <- match.arg(dat$N_settings$process, c("off", "iid", "rw", "ar1"))
-  dat$F_settings$process <- match.arg(dat$F_settings$process, c("off", "iid", "rw", "cor_rw", "ar1"))
-  dat$M_settings$process <- match.arg(dat$M_settings$process, c("off", "iid", "rw", "ar1"))
+  dat$N_settings$process <- match.arg(dat$N_settings$process, .model_feature_choices$N_process)
+  dat$F_settings$process <- match.arg(dat$F_settings$process, .model_feature_choices$F_process)
+  dat$M_settings$process <- match.arg(dat$M_settings$process, .model_feature_choices$M_process)
 
   if (!dat$F_settings$process %in% c("rw", "cor_rw") && is.null(dat$F_settings$mu_form)) {
     cli::cli_abort(c(
@@ -748,7 +757,7 @@ prepare_tam <- function(
   dat <- .prepare_f_blocks(dat)
   dat <- .prepare_f_cor(dat)
 
-  dat$N_settings$init <- match.arg(dat$N_settings$init, c("exp", "free", "latent", "mono", "capped"))
+  dat$N_settings$init <- match.arg(dat$N_settings$init, .model_feature_choices$N_init)
   if (length(dat$ages) < 2L) {
     cli::cli_abort("N0 initialization requires at least two modeled ages.")
   }
@@ -839,7 +848,7 @@ prepare_tam <- function(
   if (!is.character(dat$index_settings$q_link) ||
       length(dat$index_settings$q_link) != 1L ||
       is.na(dat$index_settings$q_link) ||
-      !dat$index_settings$q_link %in% c("log", "logit")) {
+      !dat$index_settings$q_link %in% .model_feature_choices$q_link) {
     cli::cli_abort("index_settings$q_link must be either {.val log} or {.val logit}.")
   }
 
@@ -848,51 +857,15 @@ prepare_tam <- function(
   dat <- .prepare_covariate_forms(dat)
   dat$obs_correlation <- .prepare_obs_correlation(dat, series$index)
 
-  catch_sd_data <- dat$obs$catch
-  attr(catch_sd_data, "observation_support") <- .obs_dispersion_support(dat, "catch")
-  sd_design <- .parse_sd_formula(dat$catch_settings$sd_form, catch_sd_data, "catch")
-  if (!is.null(dat$catch_settings$sd_supplied)) {
-    if ("(Intercept)" %in% colnames(sd_design$matrix)) {
-      dat$catch_settings$sd_form <- update(dat$catch_settings$sd_form, ~ 0 + .)
-      sd_design <- .parse_sd_formula(dat$catch_settings$sd_form, catch_sd_data, "catch")
-      cli::cli_warn("Dropping intercept term in catch sd_form since supplied SDs are provided. Set sd_supplied to NULL to estimate the intercept.")
-    }
-    dat$log_sd_catch_supplied <- .log_supplied(dat$catch_settings$sd_supplied, dat$obs$catch, "catch sd_supplied")
-  } else {
-    dat$log_sd_catch_supplied <- rep(0, nrow(dat$obs$catch))
-  }
-
-  dat$sd_catch_modmat <- sd_design$matrix
-  dat$sd_catch_terms <- sd_design$terms
-
-  has_index <- nrow(dat$obs$index) > 0L
-  index_sd_data <- dat$obs$index
-  attr(index_sd_data, "observation_support") <- .obs_dispersion_support(dat, "index")
-  # An absent survey contributes neither catchability nor observation-SD
-  # parameters. Avoid evaluating factor/scoped formulas on an empty table.
-  sd_design <- if (has_index) .parse_sd_formula(dat$index_settings$sd_form, index_sd_data, "index") else
-    list(matrix = matrix(numeric(), 0L, 0L), terms = list())
-  if (has_index && !is.null(dat$index_settings$sd_supplied)) {
-    if ("(Intercept)" %in% colnames(sd_design$matrix)) {
-      dat$index_settings$sd_form <- update(dat$index_settings$sd_form, ~ 0 + .)
-      sd_design <- .parse_sd_formula(dat$index_settings$sd_form, index_sd_data, "index")
-      cli::cli_warn("Dropping intercept term in index sd_form since supplied SDs are provided. Set sd_supplied to NULL to estimate the intercept.")
-    }
-    dat$log_sd_index_supplied <- .log_supplied(dat$index_settings$sd_supplied, dat$obs$index, "index sd_supplied")
-  } else {
-    dat$log_sd_index_supplied <- rep(0, nrow(dat$obs$index))
-  }
-
-  dat$sd_index_modmat <- sd_design$matrix
-  dat$sd_index_terms <- sd_design$terms
-
+  dat <- .prepare_observation_sd(dat, "catch")
+  dat <- .prepare_observation_sd(dat, "index")
   for (type in c("catch", "index")) {
     dat <- .prepare_family_dispersion(dat, type)
     .check_sd_terms(dat, type)
   }
   q_data <- dat$obs$index
   attr(q_data, "observation_support") <- dat$is_observed[dat$obs_map$type == "index"]
-  q_design <- if (has_index) .parse_q_formula(dat$index_settings$q_form, q_data, scope="survey") else
+  q_design <- if (nrow(q_data)) .parse_q_formula(dat$index_settings$q_form, q_data, scope = "survey") else
     list(q_modmat = matrix(numeric(), 0L, 0L), q_terms = list())
   dat[names(q_design)] <- q_design
   if (!is.null(dat$q_power) && dat$index_settings$q_link != "log") {
@@ -917,16 +890,13 @@ prepare_tam <- function(
         any(!is.finite(dat$F_modmat)) || (!ncol(dat$F_modmat) && !length(dat$covariate_terms$F))) {
       cli::cli_abort("F_settings$mu_form must produce a finite, non-empty design for every modeled year and age.")
     }
-    historical <- dat$F_modmat[!dat$is_proj[match(dat$F_data$year, dat$years)] & .f_state_rows(dat), , drop = FALSE]
+    rows <- !dat$F_data$is_proj & .f_state_rows(dat)
+    historical <- dat$F_modmat[rows, , drop = FALSE]
     if (ncol(historical) && qr(historical)$rank < ncol(historical)) {
       cli::cli_abort("F_settings$mu_form has a rank-deficient historical design. Remove redundant terms.")
     }
     if (ncol(historical) && dat$F_settings$process %in% c("rw", "cor_rw")) {
-      n_historical <- sum(!dat$is_proj)
-      increments <- vapply(seq_len(ncol(historical)), function(j) {
-        surface <- matrix(historical[, j], n_historical, length(dat$F_settings$age_block_start))
-        as.vector(surface[-1, , drop = FALSE] - surface[-n_historical, , drop = FALSE])
-      }, numeric((n_historical - 1L) * length(dat$F_settings$age_block_start)))
+      increments <- .rw_mean_increments(historical, dat$F_data$year[rows])
       redundant <- colSums(abs(increments)) == 0
       if (any(redundant)) {
         dropped <- colnames(historical)[redundant]
@@ -1018,6 +988,36 @@ prepare_tam <- function(
   }
 
   .finish_covariate_forms(.parse_recruitment(dat))
+}
+
+.prepare_observation_sd <- function(dat, type) {
+  settings <- paste0(type, "_settings")
+  form <- dat[[settings]]$sd_form
+  supplied <- dat[[settings]]$sd_supplied
+  data <- dat$obs[[type]]
+  offset <- numeric(nrow(data))
+
+  # A catch-only fit must not evaluate unused survey formulas.
+  if (type == "index" && !nrow(data)) {
+    design <- list(matrix = matrix(numeric(), 0L, 0L), terms = list())
+  } else {
+    attr(data, "observation_support") <- .obs_dispersion_support(dat, type)
+    design <- .parse_sd_formula(form, data, type)
+    if (!is.null(supplied) && "(Intercept)" %in% colnames(design$matrix)) {
+      form <- update(form, ~ 0 + .)
+      dat[[settings]]$sd_form <- form
+      design <- .parse_sd_formula(form, data, type)
+      cli::cli_warn("Dropping intercept term in {type} sd_form since supplied SDs are provided. Set sd_supplied to NULL to estimate the intercept.")
+    }
+    if (!is.null(supplied)) {
+      offset <- .log_supplied(supplied, dat$obs[[type]], paste(type, "sd_supplied"))
+    }
+  }
+
+  dat[[paste0("log_sd_", type, "_supplied")]] <- offset
+  dat[[paste0("sd_", type, "_modmat")]] <- design$matrix
+  dat[[paste0("sd_", type, "_terms")]] <- design$terms
+  dat
 }
 
 # Evaluate positive offsets without silently dropping missing observation rows.

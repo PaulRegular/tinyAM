@@ -54,8 +54,7 @@ estimates, uncertainty and units used in \code{\link[=tidy_tam]{tidy_tam()}} and
 ages. \code{get_biomass()} returns annual total stock biomass at the start of
 each year. \code{get_ssb()} returns annual spawning stock biomass at the
 specified spawning time. \code{get_recruitment()} returns annual recruitment.
-\code{get_fbar()}
-and \code{get_mbar()} return the model's abundance-weighted means over the ages
+\code{get_fbar()} and \code{get_mbar()} return abundance-weighted means over the ages
 chosen by \code{F_settings$mean_ages} and \code{M_settings$mean_ages}, respectively.
 \code{get_f()} and \code{get_m()} return year-by-age surfaces; F is total fishing
 mortality, summed over fleets. They do not return process deviations.

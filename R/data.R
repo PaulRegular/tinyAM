@@ -9,7 +9,8 @@
 #' models; they are not a reproduction of the full official assessment.
 #'
 #' @format
-#' A `tam_data` object containing five data frames:
+#' A `tam_data` object containing five data frames. The catch grid covers
+#' 1954-2025 and ages 0-20. Many examples use 1983-2025 and ages 2-14.
 #'
 #' - **`catch`**: Commercial catch numbers at age (`year`, `age`, `obs`), in
 #'   thousands of fish; observations can be missing. `F_y_block` and `F_a_block`
@@ -32,15 +33,12 @@
 #' likelihood even when the stock model has no covariate effect.
 #'
 #' @details
-#' **Assessment provenance.** The data originate from inputs to the Northern
-#' cod assessment model (NCAM), used in the extended framework (xteNCAM).
-#' The stock's 2026 assessment, based on observations available through 2025,
-#' is documented by Regular et al. (in press) and summarized in DFO (2026).
+#' **Assessment provenance.** The example uses a subset of the inputs to
+#' the extended Northern Cod Assessment Model (xteNCAM).
 #' The framework methods and additional data sources are documented by
-#' DFO (2024) and Regular et al. (2025a, 2025b). Only a subset of the assessment
-#' inputs is included here: for example, tagging observations, juvenile and
-#' Sentinel surveys, and the full Smith Sound likelihood are not supplied as
-#' separate observations. Differences between results from tinyAM and the
+#' DFO (2024) and Regular et al. (2025a, 2025b). The example omits tagging
+#' observations, juvenile and Sentinel surveys, and the full Smith Sound
+#' likelihood. Differences between results from tinyAM and the
 #' official assessment should therefore not be interpreted as discrepancies in
 #' the published stock assessment.
 #'
@@ -62,22 +60,20 @@
 #'
 #' **Mortality blocks.** `M_a_block` defines broad age groups that can be used
 #' to allow natural mortality responses to differ among younger and older fish.
-#' The fishing-mortality variables `F_y_block` and `F_a_block` provide analogous
-#' options for modelling fishing mortality. `F_y_block` divides the time series
-#' into periods broadly reflecting changes in the Northern cod fishery, including
-#' the 1992 moratorium, subsequent limited fishing and closures, the
-#' establishment of the stewardship fishery in 2006, and the return to
-#' commercial fishing in 2024. `F_a_block` distinguishes individual ages,
-#' allowing age-specific fishing mortality or selectivity to be modelled.
+#' For fishing mortality, `F_y_block` groups years into periods starting
+#' in 1954, 1992, 1998, 2002, 2006 and 2023. `F_a_block` groups ages in
+#' pairs from 0-1 through 16-17, with a final group for ages 18-20.
 #' These groupings are illustrative model-design variables, not observations
 #' or assumptions imposed by the accepted assessment. They have no effect
 #' unless explicitly included in the corresponding model settings, and
 #' alternative groupings may be defined to explore competing hypotheses.
 #'
 #' @source
-#' Derived from `NCAM::inputs`, with covariate preparation in
-#' `data-raw/cod_obs.R`. See the cited assessment and framework publications
-#' for the underlying surveys, fishery data, model structure, and provenance.
+#' Adapted from `NCAM::inputs` for the 2026 Northern cod assessment using
+#' observations through 2025. The Fisheries Science Advisory Report (DFO 2026)
+#' summarizes the assessment. Regular et al. (in press) describe the data
+#' and methods in detail. See `data-raw/cod_obs.R` in the tinyAM repository
+#' for the preparation steps.
 #'
 #' @references
 #' DFO. 2024. Northern (2J3KL) Atlantic Cod Assessment Framework.
@@ -87,7 +83,7 @@
 #' DFO. 2026. NAFO Divisions 2J3KL Northern Cod
 #' (*Gadus morhua*) Stock Assessment to 2026.
 #' DFO Can. Sci. Advis. Sec. Sci. Advis. Rep. 2026/030.
-#' \url{https://csas-scas.dfo-mpo.gc.ca/publications-publications/f7f156a8-b0ef-4840-b2e0-4573fb325faa}
+#' \url{https://www.publications.gc.ca/site/eng/9.963381/publication.html}
 #'
 #' Regular, P.M., Robertson, G.J., Kumar, R., Varkey, D.A., Gregory, R.S.,
 #' Lewis, R.S., Skanes, K., Gullage, N., Koen-Alonso, M., and Dwyer, K.S.
@@ -126,90 +122,8 @@
 
 
 
-#' Organize tinyAM input data
-#'
-#' @description
-#' Add the optional `tam_data` class to a list of tinyAM input tables. Printing
-#' shows a compact preview of each table; table values and types are unchanged.
-#' Plain lists can also be passed directly to [prepare_tam()] and [fit_tam()].
-#'
-#' @details
-#' The required tables are `catch`, `index`, `weight` and `maturity`.
-#' Supply estimated catch numbers for each year and age in `data$catch$obs`,
-#' with separate rows for each fleet when applicable. tinyAM does not support
-#' fitting annual catch totals in numbers or biomass, fitting age or length
-#' compositions, or fitting totals and compositions jointly. If your source
-#' provides matching annual totals in numbers and age proportions by number,
-#' convert them to estimated catch numbers at age before fitting. Converting
-#' biomass totals requires appropriate catch weights at age.
-#'
-#' Supply an abundance index for each survey, year and age in `data$index$obs`,
-#' in the survey's units (for example, fish per tow). tinyAM does not fit a
-#' total survey index, survey age or length compositions, or the two jointly.
-#' If a total index in numbers and age proportions by number describe the
-#' same survey, sampling period and population in a year, multiply the total
-#' by each age's proportion before fitting. A biomass index requires matching
-#' weights at age and a compatible composition basis for conversion to numbers.
-#' Reconstructed observations share information from the same total. They use
-#' the index-at-age likelihood, which differs from fitting a total index and its
-#' composition as separate likelihood components.
-#'
-#' For a catch-only model, keep `index` as a zero-row table with its required
-#' columns. Catchability and survey observation-SD settings then contribute no
-#' parameters. Model identification still depends on the remaining assumptions.
-#' An optional `pop_covariates` table supplies columns used by N and M
-#' formulas, including recruitment covariates and supplied M assumptions.
-#' It has one row per input year and age, with `year` and `age` keys and no
-#' required `obs` column. Values may be missing where a formula does not use
-#' them. Recruitment covariates are read at the youngest modeled age.
-#'
-#' Population formulas use these columns and intrinsic `year` and `age`, never
-#' search other tables. Process-SD designs must remain constant across years
-#' and within shared M age blocks. For a model plus group, the supplied row at
-#' its terminal age is used; covariates are not averaged or summed. Projections
-#' carry terminal covariates forward by age. Modeled SSB is calculated internally.
-#'
-#' Catch/index observation-SD covariates and survey catchability covariates stay
-#' in their respective observation tables. Weight, maturity and spawning timing
-#' stay in the biological tables. Validation does not add the class, and inputs
-#' are checked again during preparation after any edits.
-#' F mean, process-SD and correlation-group covariates belong in `catch`,
-#' including rows with missing catch. The response `obs` cannot predict F.
-#' Optional `catch$fleet` identifies separate fisheries on a shared population;
-#' each fleet requires a complete year-age grid, using `NA` for missing catches.
-#'
-#' The optional `weight$type` key distinguishes `"stock"` and `"catch"`
-#' average individual weights. Stock weights are required and determine biomass
-#' and SSB. Catch weights determine yield and catch targets; if absent, stock
-#' weights serve both purposes. Each supplied type needs the complete same
-#' year-age grid, including retained biological ages beyond a modeled plus age.
-#' Missing catch-weight cells never fall back individually to stock weights.
-#' Optional `weight$fleet` applies only to catch weights: stock rows use `NA`.
-#' Supply either shared catch weights (no fleet labels), or complete catch-weight
-#' grids for every declared catch fleet. Shared and fleet-specific rows cannot mix.
-#' For a prepared wide table with `stock` and `catch` columns, the tidy form is:
-#' ```r
-#' tidyr::pivot_longer(wide, c(stock, catch),
-#'   names_to = "type", values_to = "obs")
-#' ```
-#'
-#' Optional `unit` columns label catch numbers, average individual weight and each
-#' survey index. Use one unit throughout catch and weight, and one per survey.
-#' Values are never converted during fitting. For example, `"thousand fish"`
-#' catch and `"kg"` weight give abundance in thousands and biomass/SSB in
-#' tonnes. Unknown units are left unlabeled; descriptive index units such as
-#' `"fish per tow"` are retained. Reported tables and default plot labels carry
-#' these units. Explicit plot labels take precedence. Matrix views convert
-#' recognized abundance/mass units to fish/kg for comparisons, independently
-#' of aggregate comparison scales; missing reference units remain unavailable.
-#'
-#' @param data A named list of input data.frames; see [check_tam_data()].
-#' @return The same list with class `tam_data` added.
-#' @examples
-#' data <- as_tam_data(cod_obs)
-#' data
-#' data$pop_covariates$age_group <- factor(data$pop_covariates$age)
-#' check_tam_data(data)
+#' @rdname make_tam_data
+#' @order 2
 #' @export
 as_tam_data <- function(data) {
   check_tam_data(data, quiet = TRUE)
@@ -217,20 +131,143 @@ as_tam_data <- function(data) {
   data
 }
 
-#' Construct tinyAM input data from tables
+#' Prepare and check tinyAM input data
 #'
-#' Assemble prepared input tables and validate them. The returned `tam_data`
-#' list prints compact table previews. Plain lists remain valid model inputs;
-#' use [check_tam_data()] to validate them or [as_tam_data()] to add the class.
+#' @order 1
+#' @description
+#' Assemble input tables with `make_tam_data()`, or add the `tam_data` class to
+#' an existing list with `as_tam_data()`. Both validate the inputs quietly.
+#' Printing a `tam_data` object shows compact table previews.
+#' Use `check_tam_data()` to check inputs after edits and print a short summary.
+#' Plain lists are also valid inputs to [prepare_tam()] and [fit_tam()].
 #'
-#' @param catch,index,weight,maturity Required input tables; see [check_tam_data()].
+#' @param catch,index,weight,maturity Required data frames described below.
 #' @param pop_covariates Optional year-by-age population covariates.
-#' @return A validated `tam_data` list, with table values and attributes unchanged.
+#' @param data A named list of the required tables and, optionally, `pop_covariates`.
+#' @param quiet Logical. Suppress the validation summary and advisory
+#'   composition warning? Defaults to `FALSE`. Errors are always reported.
+#'
+#' @section Input tables:
+#' Every required table has numeric `year`, `age` and `obs` columns. Years and
+#' ages must be finite whole numbers, without missing values. Keys must be unique.
+#'
+#' | Table | Key columns | Values in `obs` |
+#' |:------|:------------|:----------------|
+#' | `catch` | `year`, `age`; add optional `fleet` | Estimated catch numbers at age. |
+#' | `index` | `year`, `age`, required `survey` | Survey abundance index at age, in the survey's units. |
+#' | `weight` | `year`, `age`; add optional `type` and catch-weight `fleet` | Average individual weight, conventionally kg. |
+#' | `maturity` | `year`, `age` | Proportion mature, from 0 to 1. |
+#'
+#' `index$survey` identifies the survey and is required even for one survey.
+#' Required `index$samp_time` gives sampling time as a fraction of the year,
+#' from 0 to 1, without missing values. Optional `maturity$spawn_time` gives the
+#' spawning fraction on the same scale; if absent, spawning is at the start of
+#' the year. See [prepare_tam()] for how timing enters the calculations.
+#'
+#' The input range spans the smallest to largest year and age across the four
+#' required tables. Catch and maturity must cover every year-age pair in this
+#' range, with a complete catch grid per fleet when `fleet` is supplied. Weight
+#' needs the same grid for each type and catch-weight fleet supplied. Include
+#' retained biological ages beyond a modeled plus age. Surveys may omit
+#' year-age combinations. Use `NA` for missing catch or index observations;
+#' missing observations are not zeros. Weight and maturity cannot contain
+#' missing values. Non-missing `obs` values must be finite and non-negative,
+#' and maturity cannot exceed one. Sampled zeros are allowed; lognormal
+#' observations exclude them, while delta and Tweedie families can use them.
+#' See [observation_families].
+#'
+#' For a catch-only model, supply a zero-row `index` table with all its required
+#' columns. It adds no catchability or survey-dispersion parameters. The
+#' remaining model still needs suitable assumptions to separate its effects.
+#'
+#' Supply catch numbers and survey indices at age, rather than totals or
+#' compositions. tinyAM does not fit annual catch totals in numbers or biomass,
+#' total survey indices, age or length compositions, or totals and compositions
+#' jointly. If a total in numbers and age proportions describe the same fishery
+#' or survey, sampling period and population, multiply the total by each age's
+#' proportion before fitting. Converting biomass totals to numbers also requires
+#' matching weights at age and a compatible composition basis. Reconstructed
+#' ages share information from the total; their likelihood differs from fitting that
+#' total and its composition as separate components.
+#'
+#' @section Stock and catch weights:
+#' Optional `weight$type` contains `"stock"` or `"catch"`. Stock weights are
+#' required and determine biomass and spawning stock biomass (SSB). Catch
+#' weights determine yield and catch targets. Without a `type` column, or with
+#' stock weights alone, the supplied stock weights serve both purposes.
+#' Each supplied type must cover the complete same grid. Missing catch-weight
+#' cells do not fall back individually to stock weights.
+#'
+#' Optional `weight$fleet` applies only to catch weights; stock rows use `NA`.
+#' Supply shared catch weights without fleet labels, or complete catch-weight
+#' grids for every fleet named in `catch$fleet`. Shared and fleet-specific rows
+#' cannot mix. To reshape a table with `stock` and `catch` columns:
+#' ```r
+#' tidyr::pivot_longer(wide, c(stock, catch),
+#'   names_to = "type", values_to = "obs")
+#' ```
+#'
+#' @section Covariates:
+#' Keep F mean, process-SD and correlation-group covariates in `catch`, including
+#' rows with missing catch. The response `obs` cannot predict F. Keep q and
+#' survey-dispersion covariates in `index`, and catch-dispersion covariates in
+#' `catch`. Weight, maturity and spawning timing stay in the biological tables.
+#'
+#' Optional `pop_covariates` has one row per input year and age, with `year` and
+#' `age` keys and no required `obs`. It supplies recruitment and N/M mean and
+#' process-SD covariates, and supplied M assumptions. Population formulas read
+#' these columns and the model's `year` and `age`; they do not search other
+#' tables. Values may be missing where no formula uses them. Recruitment
+#' covariates are read at the youngest modeled age. Population process-SD
+#' designs must be constant across years and within shared M age blocks.
+#' For a model plus group, use the covariate row at its terminal age; covariates
+#' are not summed or averaged. Projections carry ordinary supplied covariates
+#' forward by age. Registered measured covariates follow their fitted processes;
+#' see [prepare_tam()]. SSB is calculated inside the model.
+#'
+#' @section Units:
+#' Optional character `unit` columns label catch numbers, individual weights and
+#' survey indices. Use one nonempty label throughout catch, one throughout
+#' weight, and one per survey. Units never convert input values during fitting.
+#' For example, `"thousand fish"` catch and `"kg"` weight give abundance in
+#' thousands and biomass/SSB in tonnes. Unknown units leave derived quantities
+#' unlabeled; descriptive survey units such as `"fish per tow"` are retained.
+#' Reported tables and default plots carry these units. Explicit plot labels
+#' take precedence. Matrix views convert recognized abundance/mass units to
+#' fish/kg for comparisons, independently of aggregate comparison scales;
+#' missing reference units remain unavailable.
+#'
+#' @section Validation:
+#' `check_tam_data()` checks a list without adding a class. Inputs are checked
+#' again during model preparation. On failure, validation aborts with a `cli`
+#' error. On success, it prints the year and age range and fleet/survey counts.
+#' `quiet = TRUE` suppresses this summary and the advisory composition warning.
+#' Constructors use this quiet mode; errors are always reported.
+#'
+#' Explicit composition unit labels such as `"proportion_at_age"` in catch or
+#' index produce an error. Without a recognized count or count-rate unit, the
+#' check warns if values across ages sum to within 0.005 of one in every
+#' comparable year. This requires at least three complete years with at least
+#' two positive ages each. The warning asks you to check the observation scale.
+#'
+#' @return `make_tam_data()` and `as_tam_data()` return a validated `tam_data`
+#'   list. Table values, types and attributes are unchanged.
+#'   `check_tam_data()` returns `TRUE` invisibly when validation passes.
+#'   The print method returns its input `x` invisibly.
 #' @examples
-#' dat <- make_tam_data(cod_obs$catch, cod_obs$index,
-#'                      cod_obs$weight, cod_obs$maturity,
-#'                      cod_obs$pop_covariates)
+#' dat <- make_tam_data(
+#'   catch = cod_obs$catch, index = cod_obs$index,
+#'   weight = cod_obs$weight, maturity = cod_obs$maturity,
+#'   pop_covariates = cod_obs$pop_covariates
+#' )
+#' print(dat, n = 2)
+#'
+#' # An existing list can be used directly or given compact printing.
+#' dat <- as_tam_data(unclass(dat))
+#' dat$pop_covariates$age_group <- factor(dat$pop_covariates$age)
 #' check_tam_data(dat)
+#' check_tam_data(dat, quiet = TRUE)
+#' @seealso [cod_obs], [sim_cod_obs], [prepare_tam()], [fit_tam()]
 #' @export
 make_tam_data <- function(catch, index, weight, maturity, pop_covariates = NULL) {
   data <- list(catch = catch, index = index, weight = weight, maturity = maturity)
@@ -238,11 +275,11 @@ make_tam_data <- function(catch, index, weight, maturity, pop_covariates = NULL)
   as_tam_data(data)
 }
 
-#' @rdname as_tam_data
+#' @rdname make_tam_data
+#' @order 4
 #' @param x A `tam_data` object.
 #' @param n Number of first and last rows to show per table (default five).
 #' @param ... Arguments passed to table printing.
-#' @return The print method returns `x` invisibly.
 #' @export
 print.tam_data <- function(x, n = 5, ...) {
   if (!is.numeric(n) || length(n) != 1L || !is.finite(n) || n < 1 || n != floor(n)) {
@@ -289,67 +326,8 @@ print.tam_data <- function(x, n = 5, ...) {
   d
 }
 
-#' Check tinyAM input data
-#'
-#' @description
-#' Validates the minimal structure required by [prepare_tam()] and [fit_tam()].
-#' `data` must be a list containing data.frames `catch`, `index`,
-#' `weight`, and `maturity`. Each table must include columns `year`, `age`,
-#' and `obs`. Types must be numeric (integerish allowed) for `year` and `age`,
-#' and numeric for `obs`. Supply catch numbers at age in `catch$obs` and
-#' survey indices at age in `index$obs`. Total catch, total survey indices,
-#' and age or length compositions are unsupported fitting inputs, separately
-#' or jointly. See [as_tam_data()] for input preparation.
-#'
-#' Additional requirements:
-#' - `index$samp_time` is **required**, numeric in **\[0, 1\]**, and **no NA**.
-#' - `weight$obs` and `maturity$obs` must not contain `NA`.
-#' - Optional `maturity$spawn_time` must contain finite numeric fractions in
-#'   `[0, 1]` for every year and age. Absence means zero; see [prepare_tam()].
-#' - Non-missing observations must be finite and non-negative; maturity must
-#'   be a proportion in `[0, 1]`. Zero catch and index values are allowed.
-#'   The default lognormal likelihood excludes zeros. Delta and Tweedie
-#'   families can fit sampled zeros. See [observation_families].
-#' - `catch` and `maturity` must contain exactly one row for **every**
-#'   `(year, age)` combination over the global modeled range
-#'   (from min to max year and age across all tables).
-#'   Weight requires the same grid within each supplied type.
-#' - Survey tables may omit year-age combinations.
-#' - Optional `weight$type` contains `"stock"` or `"catch"`. Stock weights
-#'   are required. With types, the unique key is `(year, age, type)` and every
-#'   supplied type must cover the complete same grid. Without types, or with
-#'   stock alone, stock weights also supply yield and catch targets.
-#' - Optional `catch$fleet` adds fleet to its unique key and requires a complete
-#'   year-age grid within every fleet. `weight$fleet` can identify complete
-#'   fleet-specific catch weights; stock weights remain unlabelled (`NA`).
-#' - Optional character `unit` columns must be consistent throughout catch and
-#'   weight, and within each survey. Missing columns are valid; a supplied column
-#'   requires nonempty labels on every row. Units never change input values.
-#'   See [as_tam_data()] for units of derived quantities.
-#'
-#' Explicit age-composition unit labels such as `"proportion_at_age"` in catch
-#' or index data produce an error. For a fleet or survey without a recognizable
-#' count or count-rate unit, the check warns if observations across ages sum
-#' to within 0.005 of one in every comparable year. This requires at least
-#' three years with all ages in the series observed and at least two positive
-#' ages in each of those years. The warning asks you to verify the scale.
-#'
-#' On failure the function aborts with a `cli` error. On success, it prints a
-#' concise summary and returns `TRUE` invisibly. Use `quiet = TRUE` to suppress
-#' the summary and the advisory composition warning. Validation errors are
-#' always reported.
-#'
-#' @param data A named list expected to contain data.frames `catch`, `index`,
-#'   `weight`, and `maturity` with the columns described above.
-#' @param quiet Logical. Suppress the success summary and advisory composition
-#'   warning? Defaults to `FALSE`.
-#'
-#' @return `TRUE` (invisibly) if validation passes; otherwise aborts.
-#' @examples
-#' data(cod_obs)
-#' check_tam_data(cod_obs)
-#' check_tam_data(cod_obs, quiet = TRUE)
-#'
+#' @rdname make_tam_data
+#' @order 3
 #' @importFrom cli cli_abort cli_warn
 #' @export
 check_tam_data <- function(data, quiet = FALSE) {

@@ -15,7 +15,7 @@ tidy_obs_pred(
 )
 }
 \arguments{
-\item{fit}{A fitted TAM object as returned by \code{\link[=fit_tam]{fit_tam()}}.}
+\item{fit}{A fitted \code{tam_fit} object returned by \code{\link[=fit_tam]{fit_tam()}}.}
 
 \item{add_osa_res}{Logical; calculate one-step-ahead residuals?}
 
@@ -50,19 +50,25 @@ for \code{q_power(N)} or \code{density_dependent(N)}.
 }
 }
 \description{
-Extracts observations, predictions, and observation SDs for \code{catch} and \code{index}
-from a fitted TAM object, and adds standardized residuals on the log scale.
+Collect catch and survey observations, predictions, dispersion scales and
+residuals from a fitted model. Residual calculations follow the selected
+\link[=observation_families]{observation family}.
 }
 \details{
 For lognormal observations, \code{pred} is the median and \code{sd} is the marginal
 SD of log observations. For Gamma and generalized gamma, \code{pred} is the
 arithmetic mean. For delta and Tweedie families, \code{pred} is the arithmetic
 mean including zeros. For delta families \code{sd} describes the positive
-component. The \code{sd_scale} column identifies a log SD, CV, Prentice scale or
-square-root Tweedie dispersion.
-Fits using these families also report the \code{family}, the scale of \code{pred} in
-\code{pred_scale}, the arithmetic mean in \code{pred_mean}, the positive-component
-mean and median. Delta and Tweedie rows include zero and positive
+component.
+
+If any observation family in the fit is non-lognormal, both tables include
+additional columns. \code{family} identifies the observation family and
+\code{sd_scale} identifies a log SD, CV, Prentice scale or square root of Tweedie
+dispersion. \code{pred_scale} identifies the scale of \code{pred}. \code{pred_mean} gives
+the arithmetic mean. \code{pred_positive_mean} and \code{pred_positive_median} give
+the mean and median of the positive component.
+
+Delta and Tweedie rows include zero and positive
 probabilities (\code{p_zero}, \code{p_positive} and their logs). Delta rows identify
 \code{delta_type}. Generalized gamma rows include the signed \code{gengamma_Q}.
 Tweedie rows report \code{tweedie_power} and \code{tweedie_phi} and use response-scale
@@ -74,8 +80,10 @@ and usable precision are available. All-lognormal fits without random effects
 use standardized residuals in the default plots. The \code{quantile_method} and
 \code{quantile_status} columns identify the calculation and any fallback. Both
 residual types use the marginal distribution of correlated observations.
-One-step-ahead residuals use a different predictive calculation and are
-available for all-lognormal fits. See \link{tinyAM-model} for the equations.
+Marginal residuals do not remove this correlation. One-step-ahead (OSA)
+residuals use a different predictive calculation. They are available for
+all-lognormal fits without measured latent covariates. See \link{tinyAM-model}
+for the equations and \code{\link[=residuals.tam_fit]{residuals.tam_fit()}} for residual methods.
 OSA calculation rebuilds a temporary objective at stored fitted parameters;
 it does not refit fixed parameters or modify the fitted objective.
 With \code{add_osa_res = TRUE}, it computes the requested method afresh and records
@@ -88,8 +96,8 @@ upstream TMB parallel helper cannot select between SAM and RTMB libraries.
 \examples{
 fit <- fit_tam(
   cod_obs,
-  years = 1983:2024,
-  ages = 2:14,
+  years = 2005:2024,
+  ages = 2:9,
   N_settings = list(process = "iid", init = "exp"),
   F_settings = list(process = "rw", mu_form = NULL),
   M_settings = list(process = "off", mu_supplied = ~ I(0.3)),

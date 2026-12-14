@@ -8,15 +8,20 @@ prepare_tam(
   data,
   years = NULL,
   ages = NULL,
-  N_settings = list(process = "iid", init = "exp", mu_form = NULL, sd_form = ~1),
-  R_settings = list(process = "rw", init = "free", mu_form = NULL, sd = NULL, phi = NULL),
-  F_settings = list(process = "rw", mu_form = NULL, sd_form = ~1, age_breaks = NULL, cor_form = ~1,
-        mean_ages = NULL),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~I(0.2), sd_form = ~1,
-        age_breaks = NULL, first_dev_year = NULL, mean_ages = NULL),
-  catch_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal()),
-  index_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal(),
-        q_form = ~q_block, q_link = "log"),
+  N_settings = list(process = "iid", init = "exp", mu_form = NULL,
+    sd_form = ~1),
+  R_settings = list(process = "rw", init = "free", mu_form = NULL,
+    sd = NULL, phi = NULL),
+  F_settings = list(process = "rw", mu_form = NULL, sd_form = ~1,
+    age_breaks = NULL, cor_form = ~1, mean_ages = NULL),
+  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~I(0.2),
+    sd_form = ~1, age_breaks = NULL, first_dev_year = NULL,
+    mean_ages = NULL),
+  catch_settings = list(sd_form = ~1, sd_supplied = NULL,
+    cor_str = "independent", family = lognormal()),
+  index_settings = list(sd_form = ~1, sd_supplied = NULL,
+    cor_str = "independent", family = lognormal(),
+    q_form = ~q_block, q_link = "log"),
   proj_settings = NULL,
   covariate_settings = list()
 )
@@ -34,7 +39,7 @@ Inferred from observed data (non-projection) if \code{NULL}.}
 \item{ages}{Consecutive model ages (at least two).
 Inferred from observed data (non-projection) if \code{NULL}. If the ages in
 the data extend beyond \code{max(ages)}, the \code{"obs"} column is summed for \code{catch}
-and \code{index} data within each year (and survey for indices). Older-age
+and \code{index} data within each year and fleet or survey. Older-age
 weight and maturity are retained for abundance-based aggregation inside
 \code{\link[=nll_fun]{nll_fun()}}, preserving biomass and mature biomass in the plus group.}
 
@@ -122,7 +127,7 @@ never correlates innovations between fleets. Unused groups are omitted.
 \item \code{mu_form}: an optional formula for mean-\eqn{F} (coefficients estimated as
 \strong{log-scale} parameters \code{log_mu_f}), evaluated on \code{data$catch}. Required for \code{"off"}, \code{"iid"} and \code{"ar1"};
 use \code{~ 1} for one estimated mean level or \code{~ factor(age)} for age-specific
-means. For \code{"rw"}, \code{NULL} is allowed. Mean columns constant through time
+means. Both \code{"rw"} and \code{"cor_rw"} allow \code{NULL}. Time-invariant mean columns
 cancel from RW increments and are removed with a warning. Remaining
 columns must be identifiable from historical year-to-year differences.
 Ordinary F mean designs use historical support only; projection rows carry
@@ -209,6 +214,7 @@ average M (\code{M_bar}) calculations. All ages used if absent.
 \itemize{
 \item \code{family}: \link[=observation_families]{Observation family} for all catch data or
 a named list by fleet. The default lognormal fits positive observations.
+The delta families are experimental.
 \item \code{sd_form}: formula for log dispersion. The \link[=observation_families]{observation family}
 determines whether dispersion is a log-SD, coefficient of variation,
 Prentice scale, or square root of Tweedie dispersion. Supported families allow ordinary terms, Gaussian
@@ -228,7 +234,7 @@ stay independent. A catch table without fleet labels has one series named
 \item{index_settings}{A list with elements:
 \itemize{
 \item \code{family}: \link[=observation_families]{Observation family} for all index data or
-a named list by survey.
+a named list by survey. The delta families are experimental.
 \item \code{sd_form}, \code{sd_supplied}: as for catch. For example, for lognormal series
 \code{~ survey + s(age, k = 5, by = survey)} gives each survey its own age curve.
 \item \code{cor_str}: as for catch, with names taken from the \code{survey} column.
@@ -264,12 +270,16 @@ multipliers of q. This is a restriction, not a prior favouring a value
 near one. q can approach a boundary with large coefficients and SEs.
 }}
 
-\item{proj_settings}{Optional list with elements:
+\item{proj_settings}{Set \code{proj_settings = NULL} (the default) to disable
+projections. To project, supply a list with the following entries.
 \itemize{
-\item \code{n_proj}: number of years to project (default \code{NULL} disables projections).
+\item \code{n_proj}: required number of years to project (a non-negative integer).
 \item \code{n_mean}: number of recent historical years (default \code{3}) used to average each weight type and
 maturity by age. Catch/index observations in projection years are missing.
-Other columns are copied from the last available year in each table.
+Ordinary supplied columns are copied from the last available year in each
+table; registered latent covariates follow their process. Numeric-year
+recruitment trends continue and annual-factor recruitment uses the terminal
+fitted coefficient; see \link{recruitment_formulas}.
 \item \code{F_mult}: multiplier of terminal historical F (default \code{1}, status quo).
 Can be a value of length 1 or
 length = \code{n_proj}. When it is a vector of length one, that multiplier is recycled across all
@@ -297,7 +307,9 @@ Add a bare name or \code{log(name)} (log-scale processes) to N, R, F or M
 mean formulas or survey catchability. Each formula estimates its own
 slope for the same trajectory. Unused series retain their process and
 measurement likelihood. See \code{\link[=density_dependent]{density_dependent()}} for mortality feedback
-from the fitted population.}
+from the fitted population.
+Registered covariate states extend through projection years under their
+process. They are not held at the last observed measurement.}
 }
 \value{
 A named list \code{dat} containing:
@@ -337,11 +349,12 @@ function automatically; call it directly to inspect a model specification.
 \details{
 \strong{Settings lists}
 
-Supply only the entries to change from the defaults shown in Usage. Formulas
-and vectors replace an entire entry. Optional \code{NULL} entries clear a formula,
-offset or age selection; \code{sd_form = NULL} restores \code{~ 1}.
-Required entries cannot be \code{NULL}.
-\code{\link[=update]{update()}} retains unspecified entries from the original fit instead.
+Supply only the entries you want to change. Omitted entries use the defaults
+shown in Usage. \code{\link[=update]{update()}} keeps omitted entries from the original fit.
+Formulas and vectors replace whole entries. Set optional formulas, offsets
+or age selections to \code{NULL} to clear them. In N, F and M settings,
+\code{sd_form = NULL} restores \code{~ 1}. In \code{catch_settings} and \code{index_settings},
+use \code{sd_form = ~ 1} explicitly. Required entries cannot be \code{NULL}.
 
 \strong{Inputs and preparation}
 
@@ -372,9 +385,10 @@ available terms, restrictions and data sources.
 \strong{Projections}
 
 \code{proj_settings} appends future years and marks them with \code{is_proj} in the
-prepared grid and tables. Stock/catch weights and maturity use recent-year
-averages by biological age; covariates and spawning timing retain terminal
-historical values. See \link{tinyAM-model} for forecasting and initial-state
+prepared grid and tables. Stock and catch weights and maturity use recent
+averages by biological age. Spawning time and unregistered covariates retain
+their terminal historical values. Registered latent covariates follow their
+fitted processes. See \link{tinyAM-model} for forecasting and initial-state
 equations, and \code{\link[=fit_hindcast]{fit_hindcast()}} for held-out-data evaluation.
 }
 \examples{

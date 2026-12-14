@@ -100,6 +100,7 @@ test_that("Usage shows every supported settings entry and optional projections",
     index_settings = c("sd_form", "sd_supplied", "cor_str", "family", "q_form", "q_link"))
   for (fun in c("fit_tam", "prepare_tam")) {
     usage <- tinyAM:::.settings_usage(fun)
+    expect_lte(max(nchar(strsplit(usage, "\n")[[1L]], type = "width")), 78L)
     call <- parse(text = sub("^@usage\n", "", usage))[[1L]]
     for (name in names(expected)) {
       entries <- eval(call[[name]], envir = asNamespace("tinyAM"))

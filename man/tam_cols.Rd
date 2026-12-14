@@ -3,7 +3,7 @@
 \name{tam_cols}
 \alias{tam_cols}
 \alias{tam_pal}
-\title{TAM color palette helpers}
+\title{tinyAM colour palettes}
 \usage{
 tam_cols()
 
@@ -20,8 +20,8 @@ interpolating between the base palette colors.
 }
 }
 \description{
-Provides the TAM package's primary color palette as a vector of
-hex codes and a convenience function for generating interpolated palettes.
+Get the package's main colours or interpolate between them to create a
+palette of the requested length.
 }
 \examples{
 tam_cols()

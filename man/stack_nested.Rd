@@ -11,9 +11,8 @@ stack_nested(
 )
 }
 \arguments{
-\item{x}{A named list of results (e.g. sims or models), each containing
-a named list of data.frames (e.g. "ssb", "N", "recruitment", ...).
-Shape: list(\if{html}{\out{<id>}} = list(\if{html}{\out{<subtable>}} = data.frame, ...), ...)}
+\item{x}{A named list of models or simulations. Each element contains a
+named list of data frames, such as \code{list(sim1 = list(ssb = ssb_table))}.}
 
 \item{label}{Name of the column to add with the outer id. Default "model".
 Set to NULL to omit the id column.}

@@ -21,8 +21,8 @@ quantities are available through the resulting object's \code{report()} method;
 selected log population summaries also receive uncertainty via \code{sdreport()}.
 With \code{TRUE}, a list containing \code{log_r}, \code{log_obs}, \code{log_f} when its process
 is active, and applicable
-\code{log_n0}, \code{log_n}, and \code{log_m} values. Missing observations remain \code{NA};
-predictions and population states are calculated for the full model grid.
+\code{log_n0}, \code{log_n}, \code{eta_n_proj}, and \code{log_m} values. Missing observations
+remain \code{NA}. Predictions and population states cover the full model grid.
 }
 \description{
 Evaluates the population and observation equations for a parameter list.
@@ -39,15 +39,21 @@ represent absolute latent quantities on the log scale. Full model surfaces
 are \code{log_N}, \code{log_F}, and \code{log_M}. Process deviations are separate quantities:
 recruitment uses its formula's conditional predictions (\code{eta_R}), N uses cohort predictions
 (\code{eta_log_N}), and F/M use their mean log surfaces (\code{eta_log_f}, \code{eta_log_m}).
+Catch-controlled forecasts reconstruct older-age abundance with
+\code{eta_n_proj}, the innovations in the projected cohort deviations.
 In particular, \code{log_f = log_mu_F + eta_log_f} and
 \code{log_m = log_mu_M + eta_log_m} on their represented years and ages/blocks.
 The mean is not added again when constructing mortality from the latent state.
 
 With \code{simulate = FALSE}, the result is the joint negative log-likelihood.
-It includes recruitment, active N/F/M processes, random initial abundance,
-and observation densities for the selected \link[=observation_families]{observation families}. Random
+It includes recruitment, active N/F/M processes, Gaussian formula effects,
+smooth penalties, registered covariate processes and measurements, and
+observation densities for the selected \link[=observation_families]{observation families}.
+Free or integrated boundary states have no separate initial density.
+Random
 effects are integrated out by \code{\link[=fit_tam]{fit_tam()}}, not by this function itself.
-Positive densities are evaluated on log observations. Predictions on the
+Positive densities are evaluated on log observations; sampled zeros contribute
+probability mass under delta and Tweedie families. Predictions on the
 natural scale are conditional medians for ordinary lognormal series and
 arithmetic means for Gamma, generalized gamma, delta and Tweedie series.
 Delta and Tweedie means include zeros and positives.

@@ -14,30 +14,52 @@ test_that("RW density contains only independent temporal increments", {
   expect_equal(as.numeric(obj$gr(obj$par)[c(1, 4)]), -increments[1, ] / .4^2)
 })
 
+test_that("one informative cell or increment retains its design dimensions", {
+  drift <- ~ 0 + I(year - 2000)
+  d <- make_test_dat(years = 2000:2001, ages = 2:3,
+    F_settings = list(process = "rw", mu_form = drift, age_breaks = c(2, 4)),
+    N_settings = list(process = "iid", mu_form = ~ 1),
+    M_settings = list(age_breaks = c(2, 4)),
+    proj_settings = list(n_proj = 2, F_mult = 1))
+  checks <- .check_tam_structure(d)
+  expect_identical(checks$status[match(c("F_modmat", "N_modmat"), checks$check)], c("pass", "pass"))
+
+  d <- make_test_dat(years = 2000:2002, ages = 2:3,
+    N_settings = list(process = "rw", mu_form = drift), M_settings = list(age_breaks = c(2, 4)))
+  checks <- .check_tam_structure(d)
+  expect_identical(checks$status[checks$check == "N_modmat"], "pass")
+  expect_error(make_test_dat(years = 2000:2001, ages = 2:6,
+    F_settings = list(process = "rw", age_breaks = c(2, 7),
+      mu_form = ~ 0 + I(year - 2000) + I(year - 1999))),
+    "not identifiable from RW increments")
+})
+
 test_that("RW N and M fits support warm starts, projections and shorter year ranges", {
+  base <- evaluation_fit
+  shorter <- head(base$dat$years, -1)
   for (process in c("N", "M")) {
-    fit <- update(default_fit,
+    fit <- update(base,
       silent = TRUE,
       N_settings = list(process = if (process == "N") "rw" else "off", init = "exp"),
       F_settings = list(process = "rw", mu_form = NULL),
       M_settings = list(
         process = if (process == "M") "rw" else "off",
-        mu_supplied = ~ I(.3), age_breaks = c(3, 14)
+        mu_supplied = ~ I(.3), age_breaks = c(3, max(base$dat$ages))
       ),
-      start_par = as.list(default_fit$sdrep, "Estimate")
+      start_par = as.list(base$sdrep, "Estimate")
     )
     expect_true(is.finite(fit$opt$objective))
     expect_true(all(is.finite(fit$rep$N)))
     expect_false("log_mu_f" %in% names(fit$obj$par))
     expect_false(any(grepl("logit_phi", names(fit$obj$par))))
     projected <- update(fit,
-      years = head(YEARS, -1),
+      years = shorter,
       proj_settings = list(n_proj = 2, n_mean = 1, F_mult = 1),
       start_par = as.list(fit$sdrep, "Estimate"), silent = TRUE
     )
     states <- as.list(projected$sdrep, "Estimate")
     expect_true(is.finite(projected$opt$objective))
-    expect_equal(rownames(states$log_f), as.character(head(YEARS, -1)))
+    expect_equal(rownames(states$log_f), as.character(shorter))
     if (process == "N") expect_equal(rownames(states$log_n), as.character(projected$dat$years[-1]))
     if (process == "M") expect_equal(rownames(states$log_m), as.character(projected$dat$M_settings$years))
     set.seed(271)
@@ -93,12 +115,6 @@ test_that("likelihood and simulation use RW residuals and preserve model boundar
   density <- dprocess_rw
   simulator <- rprocess_rw
   densities <- draws <- list()
-  normal <- stats::rnorm
-  normal_calls <- list()
-  local_mocked_bindings(rnorm = function(n, mean = 0, sd = 1) {
-    normal_calls[[length(normal_calls) + 1L]] <<- list(mean = mean, sd = sd)
-    normal(n, mean, sd)
-  }, .package = "stats")
   local_mocked_bindings(
     dprocess_rw = function(x, sd = 1) {
       densities[[length(densities) + 1L]] <<- x
@@ -129,8 +145,8 @@ test_that("likelihood and simulation use RW residuals and preserve model boundar
   par$log_sd_f <- par$log_sd_m <- par$log_sd_n <- log(.1)
   expect_true(is.finite(nll_fun(par, dat)))
   expect_equal(lapply(densities, dim), list(dim(par$log_n), dim(par$log_m), dim(par$log_f)))
-  set.seed(744)
-  sims <- nll_fun(par, dat, simulate = TRUE)
+  z <- local_observation_noise(dat)
+  sims <- withr::with_seed(744, nll_fun(par, dat, simulate = TRUE))
   expect_equal(sims$log_f[1, ], par$log_f[1, ])
   expect_equal(sims$log_m[1, ], par$log_m[1, ])
   expect_equal(sims$log_n[1, ], par$log_n[1, ])
@@ -139,7 +155,6 @@ test_that("likelihood and simulation use RW residuals and preserve model boundar
   expect_equal(unname(simulated_densities[[1]]), unname(draws[[3]]$result))
   expect_equal(unname(simulated_densities[[2]]), unname(draws[[2]]$result))
   expect_equal(unname(simulated_densities[[3]]), unname(draws[[1]]$result))
-  observation_calls <- tail(normal_calls, 1)
   shared <- intersect(names(par), names(sims))
   par[shared] <- sims[shared]
   rep <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, silent = TRUE)$report()
@@ -149,7 +164,5 @@ test_that("likelihood and simulation use RW residuals and preserve model boundar
   )
   expect_equal(rep$M[as.character(2000:2001), ], rep$mu_M[as.character(2000:2001), ])
   expect_equal(rep$M[, "2"], rep$mu_M[, "2"])
-  expect_equal(observation_calls[[1]]$mean, rep$log_pred[dat$is_observed])
-  expect_equal(observation_calls[[1]]$sd, rep$sd_obs[dat$is_observed])
-  expect_true(all(is.na(sims$log_obs[dat$is_missing])))
+  expect_equal(sims$log_obs, unname(rep$log_pred + z * rep$sd_obs))
 })

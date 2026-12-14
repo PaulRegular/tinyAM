@@ -1,8 +1,8 @@
 #' Explore fitted process deviations and joint-sample residuals
 #'
-#' These plots consume a single [tidy_tam()] result. They never
-#' refit a model or draw another sample. Recruitment uses signed line plots;
-#' N/F/M use selectable matrices or diagnostic bubbles.
+#' Plot one [tidy_tam()] result without refitting the model or drawing another
+#' sample. Recruitment uses signed line plots. N/F/M use selectable matrices
+#' or diagnostic bubbles.
 #'
 #' @param out A result from [tidy_tam()].
 #' @param component Either `"NFM"` for selectable N/F/M matrices or bubbles,
@@ -13,8 +13,10 @@
 #' recruitment intervals describe fitted deviations, not diagnostic draws.
 #'
 #' Joint-sample residuals are standardized innovations, evaluated at the fitted
-#' mode and perturbed using the AD Jacobian and one draw from the joint Gaussian
-#' parameter uncertainty. This is a local Gaussian diagnostic approximation,
+#' mode and perturbed using the automatic-differentiation Jacobian and one draw
+#' from the joint Gaussian parameter uncertainty. The Jacobian contains the
+#' derivatives of the innovations with respect to the fitted parameters.
+#' This is a local Gaussian diagnostic approximation,
 #' not a posterior simulation or an independent draw for each process. Zero
 #' and +/-2 lines aid interpretation; no confidence ribbons are attached to
 #' diagnostic draws. Missing/invalid joint uncertainty is reported explicitly.
@@ -89,7 +91,7 @@ plot_process_residuals <- function(out, component = c("NFM", "Recruitment")) {
     z <- z[order(z$year), , drop = FALSE]
     if (!residuals && all(c("lwr", "upr") %in% names(z)) && any(is.finite(z$lwr) & is.finite(z$upr))) {
       p <- plotly::add_trace(p, x = c(z$year, rev(z$year)), y = c(z$upr, rev(z$lwr)),
-        type = "scatter", mode = "lines", fill = "toself", fillcolor = .process_alpha(cols[i]),
+        type = "scatter", mode = "lines", fill = "toself", fillcolor = plotly::toRGB(cols[i], alpha = .15),
         line = list(color = "transparent"), showlegend = FALSE, hoverinfo = "skip", legendgroup = models[i])
     }
     p <- plotly::add_trace(p, x = z$year, y = z$est, type = "scatter", mode = "lines+markers",
@@ -102,11 +104,6 @@ plot_process_residuals <- function(out, component = c("NFM", "Recruitment")) {
     shapes = lapply(refs, function(y) list(type = "line", xref = "paper", x0 = 0, x1 = 1,
       y0 = y, y1 = y, line = list(color = "#888888", width = 1, dash = if (y == 0) "solid" else "dot"))),
     margin = list(l = 65, r = 20, t = 20, b = 50))
-}
-
-.process_alpha <- function(col) {
-  rgb <- grDevices::col2rgb(col)
-  sprintf("rgba(%d,%d,%d,0.15)", rgb[1L], rgb[2L], rgb[3L])
 }
 
 .process_nfm <- function(tables, out, models) {

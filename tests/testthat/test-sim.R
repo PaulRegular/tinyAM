@@ -53,38 +53,16 @@ test_that("sim_tam: schema is same for redraw_random = TRUE, and values look sen
   expect_true(any(is.finite(sims$F$est)))
 })
 
-test_that("sim_tam: n controls the number of stacked simulations", {
-  sims5 <- sim_tam(
-    fit,
-    n = 5,
-    par_uncertainty = "fixed",
-    redraw_random = FALSE,
-    progress = FALSE, seed = 1
-  )
-  expect_equal(sort(unique(sims5$catch$sim)), 1:5)
-  expect_equal(sort(unique(sims5$S_total$sim)), 1:5)
-})
-
-test_that("sim_tam works when projecting (is_proj propagated)", {
-  ## N process
-  proj_sim <- sim_tam(
-    N_dev,
-    n = 5,
-    par_uncertainty = "fixed",
-    redraw_random = FALSE,
-    progress = FALSE, seed = 1
-  )
-  expect_true(any(proj_sim$index$is_proj))
-
-  ## Also check that it works with an active M process
-  proj_sim <- sim_tam(
-    M_dev,
-    n = 5,
-    par_uncertainty = "fixed",
-    redraw_random = FALSE,
-    progress = FALSE, seed = 1
-  )
-  expect_true(any(proj_sim$index$is_proj))
+test_that("sim_tam stacks every draw and retains projection years for N and M processes", {
+  for (model in list(N_dev, M_dev)) {
+    sims <- sim_tam(model, n = 5, par_uncertainty = "fixed", redraw_random = FALSE,
+                    progress = FALSE, seed = 1)
+    expect_equal(sort(unique(sims$catch$sim)), 1:5)
+    expect_equal(sort(unique(sims$S_total$sim)), 1:5)
+    projected <- subset(sims$index, is_proj)
+    expect_equal(sort(unique(projected$sim)), 1:5)
+    expect_equal(sort(unique(projected$year)), 2025:2027)
+  }
 })
 
 test_that("sim_tam: seed makes results deterministic for a given mode", {
@@ -128,6 +106,19 @@ test_that("sim_tam: seed makes results deterministic for a given mode", {
   expect_identical(sims_b1$catch$obs, sims_b2$catch$obs)
   expect_identical(sims_b1$index$obs, sims_b2$index$obs)
   expect_identical(sims_b1$S_total$est, sims_b2$S_total$est)
+})
+
+test_that("joint simulations reuse the factor and preserve diagnostic parameter order", {
+  Q <- fit$sdrep$jointPrecision
+  before <- serialize(Q, NULL)
+  draw <- .make_draw_joint(fit)
+  delta <- .process_perturbation(Q, 721L)
+  expected <- fit$obj$env$parList(par = as.numeric(fit$obj$env$last.par.best + delta))
+
+  local_mocked_bindings(.precision_factor = function(...) stop("Unexpected refactorization"))
+  expect_equal(.with_diagnostic_seed(721L, draw(fit)), expected)
+  expect_false(identical(.with_diagnostic_seed(722L, draw(fit)), expected))
+  expect_identical(serialize(fit$sdrep$jointPrecision, NULL), before)
 })
 
 test_that("sim_tam: joint + keep behaves (posterior predictive)", {

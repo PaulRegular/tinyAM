@@ -22,17 +22,17 @@ A single numeric proportional difference. Returns \code{NaN} (a missing
 numeric value) if there are no non-missing comparisons.
 }
 \description{
-Calculates Mohn's rho (the average proportional retrospective bias)
-from a long-format data frame containing terminal and peeled estimates
-across retrospective runs.
+Measure how terminal estimates change when recent years are removed.
+Mohn's rho is the average proportional difference between each shorter
+fit and the reference fit in the same year.
 }
 \details{
 Projection rows are excluded. The largest retained \code{fold} is the reference
 assessment. Each earlier peel contributes its estimate at \code{year == fold},
 compared with the reference estimate for that same year:
 \deqn{\rho=\frac{1}{K}\sum_{k=1}^K
-\frac{\widehat X^{(k)}_{t_k}-\widehat X^{(ref)}_{t_k}}
-{\widehat X^{(ref)}_{t_k}}.}
+\frac{\widehat X^{(k)}_{y_k}-\widehat X^{(ref)}_{y_k}}
+{\widehat X^{(ref)}_{y_k}}.}
 Positive values mean the peeled fits tend to estimate higher values than
 the reference fit. Supply a single quantity and, for age-specific output,
 one age at a time. \code{fold} must already identify terminal historical years;

@@ -2,10 +2,11 @@
 #'
 #' The default lognormal family fits positive observations. Gamma and
 #' generalized gamma are also available for positive observations. Delta and
-#' Tweedie families also use sampled zeros. The observation family describes
+#' Tweedie families use sampled zeros. The observation family describes
 #' variation around the predicted catch or survey index.
 #'
-#' @param type Link for the chance of recording a positive observation.
+#' @param type Encounter link for the experimental delta families. It determines
+#'   the chance of recording a positive observation.
 #'   Choose `"logit-link"` (default) or `"poisson-link"`. Both use the assessment
 #'   prediction as the arithmetic mean across zeros and positives.
 #' @param y50 Optional positive soft detection scale in the observation's units:
@@ -38,12 +39,31 @@
 #' All probabilities, densities, means and medians below are conditional on
 #' the model states and parameters.
 #'
+#' For the ordinary lognormal family,
+#' \deqn{\log Y_i\sim N(\log\widetilde Y_i,\sigma_i^2).}
+#' Thus the prediction is the median. No arithmetic-mean correction is applied.
+#' Recorded zeros are excluded from this likelihood.
+#'
 #' ### Delta observations
 #'
-#' Delta models describe whether a sample records any fish and how much it
-#' records when fish are observed (Stefánsson, 1996). In tinyAM, both parts use
-#' the same predicted catch or survey index, \eqn{\widetilde{Y}_i}. This
-#' prediction is the arithmetic mean across zeros and positives.
+#' `r lifecycle::badge("experimental")` The `delta_lognormal()`,
+#' `delta_gamma()`, and `delta_gengamma()` options are experimental in tinyAM.
+#' Their interfaces may change. This applies to both encounter links.
+#'
+#' Delta models describe the chance of recording a positive observation and
+#' the size of that observation (Stefánsson 1996, \doi{10.1006/jmsc.1996.0079}).
+#' The experimental delta families in tinyAM draw on the Poisson-link approach
+#' used in spatial survey models (Thorson 2018, \doi{10.1139/cjfas-2017-0266}
+#' and the [sdmTMB guide](https://sdmtmb.github.io/sdmTMB/articles/poisson-link.html)).
+#'
+#' In the spatial formulation, separate predictors describe group density and
+#' weight per group. Group density affects both the chance of an encounter and
+#' the size of positive catches. In tinyAM, the assessment supplies one
+#' predicted catch or survey index, \eqn{\widetilde{Y}_i}, which is the
+#' arithmetic mean across zeros and positives. That prediction and the soft
+#' detection scale determine the probability of zero. Settings such as survey
+#' catchability affect the encounter probability through their effect on the
+#' predicted index.
 #'
 #' Each fleet or survey has a soft detection scale, \eqn{\widetilde{Y}_{50,j}},
 #' in the same units as the prediction. It is the predicted level at which
@@ -51,6 +71,9 @@
 #' \eqn{r_i=\widetilde{Y}_i/\widetilde{Y}_{50,j}} be the prediction relative to
 #' that scale, \eqn{p_{+,i}=\Pr(Y_i>0)} the probability of a positive, and
 #' \eqn{p_{0,i}=\Pr(Y_i=0)=1-p_{+,i}} the probability of zero.
+#' The indicator \eqn{\mathbb{1}(Y_i>0)} follows a Bernoulli distribution
+#' with success probability \eqn{p_{+,i}}. Its contribution records whether
+#' fish were observed; the positive density records how much was observed.
 #'
 #' With `type = "logit-link"`, the odds of recording a positive equal
 #' \eqn{r_i}.
@@ -58,8 +81,7 @@
 #' p_{+,i}=\frac{r_i}{1+r_i}.}
 #'
 #' With `type = "poisson-link"`, a positive represents at least one event
-#' under a Poisson model with rate \eqn{\lambda_i}. This adapts the encounter
-#' model of Thorson (2018).
+#' under a Poisson model with rate \eqn{\lambda_i}.
 #' \deqn{\lambda_i=\log(2)\,r_i,\qquad p_{+,i}=1-e^{-\lambda_i}.}
 #' This is equivalent to a complementary log-log (cloglog) link.
 #'
@@ -264,9 +286,13 @@ tweedie <- function(power = NULL) {
   structure(list(name = "tweedie", power = power), class = "tam_observation_family")
 }
 
+.tweedie_version <- function() {
+  if (requireNamespace("tweedie", quietly = TRUE)) getNamespaceVersion("tweedie")
+}
+
 .require_tweedie <- function() {
-  if (!requireNamespace("tweedie", quietly = TRUE) ||
-      package_version(getNamespaceVersion("tweedie")) < "3.2.0") {
+  version <- .tweedie_version()
+  if (is.null(version) || package_version(version) < "3.2.0") {
     cli::cli_abort(c(
       "Tweedie observation models require the {.pkg tweedie} package (version 3.2.0 or later).",
       "i" = "Install or update it with {.code install.packages('tweedie')}."
@@ -276,7 +302,7 @@ tweedie <- function(power = NULL) {
 
 .delta_family <- function(name, type, y50) {
   if (!is.character(type) || length(type) != 1L || is.na(type) ||
-      !type %in% c("logit-link", "poisson-link")) {
+      !type %in% .model_feature_choices$delta_link) {
     cli::cli_abort("{.arg type} must be 'logit-link' or 'poisson-link'.")
   }
   .validate_y50(y50)
@@ -295,7 +321,7 @@ tweedie <- function(power = NULL) {
   }
 }
 
-.is_delta_family <- function(family) family %in% c("delta_lognormal", "delta_gamma", "delta_gengamma")
+.is_delta_family <- function(family) family %in% .model_feature_choices$family[startsWith(.model_feature_choices$family, "delta_")]
 
 .is_zero_family <- function(family) .is_delta_family(family) | family %in% "tweedie"
 
@@ -311,6 +337,9 @@ tweedie <- function(power = NULL) {
   if (inherits(x, "tam_observation_family")) {
     if (!is.character(x$name) || length(x$name) != 1L || is.na(x$name)) {
       cli::cli_abort("{setting} has an invalid observation family name.")
+    }
+    if (!x$name %in% .model_feature_choices$family) {
+      cli::cli_abort("{setting} has an unsupported observation family.")
     }
     if (identical(x$name, "lognormal")) return(lognormal())
     if (identical(x$name, "gamma")) return(x)

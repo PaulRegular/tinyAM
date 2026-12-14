@@ -49,10 +49,10 @@
   if (length(unknown)) cli::cli_abort("Unknown {.arg {name}} setting(s): {paste(unknown, collapse = ', ')}.")
   if (is.null(base)) base <- .settings_defaults(name)
   if (name == "proj_settings") {
-    controls <- intersect(keys, c("catch", "F_mult"))
+    controls <- intersect(keys, .model_feature_choices$projection_control)
     active <- controls[!vapply(changes[controls], is.null, logical(1))]
     if (length(active) > 1L) cli::cli_abort("Specify catch or F_mult, not both, in proj_settings.")
-    if (length(active)) base[setdiff(c("catch", "F_mult"), active)] <- list(NULL)
+    if (length(active)) base[setdiff(.model_feature_choices$projection_control, active)] <- list(NULL)
   }
   base[keys] <- changes
   if (name == "proj_settings" && is.null(base$catch) && is.null(base$F_mult)) base$F_mult <- 1
@@ -96,8 +96,11 @@
     if (identical(defaults[[key]], quote(expr = ))) {
       return(key)
     }
-    value <- trimws(deparse(defaults[[key]], width.cutoff = 70L), which = "right")
-    paste0(key, " = ", paste(value, collapse = "\n    "))
+    # Allow for indentation and the last entry that deparse() finishes
+    # after reaching its cutoff within a 78-column usage line.
+    prefix <- paste0(key, " = ")
+    value <- deparse(defaults[[key]], width.cutoff = 53L - nchar(prefix))
+    paste0(prefix, paste(trimws(value, "right"), collapse = "\n"))
   }, character(1))
   paste(c(
     "@usage", paste0(name, "("),

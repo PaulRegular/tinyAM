@@ -41,21 +41,23 @@ test_that("fleet yield uses reported ages and preserves unavailable references",
   expect_identical(pop,before)
 })
 
-test_that("Fisheries renders full fleet diagnostics and an unlabeled aggregate", {
-  # Reporting-only fixture: split known outputs, with missing reference intervals.
-  # This tests presentation without fitting an additional scientific model.
-  ref <- default_fit[c("dat","pop","obs_pred","fixed_par","random_par","formula_effects")]
+test_that("Fisheries and Trends retain fleet diagnostics, aggregate catches and mean F overlays", {
+  skip_if(!rmarkdown::pandoc_available())
+  # Share the simulated fit with the F curve tests. Only the reporting reference
+  # splits the catches between fleets and lacks the aggregate process mean.
+  fit <- curve_fit
+  ref <- fit[c("dat","pop","obs_pred","fixed_par","random_par","formula_effects")]
   class(ref) <- c("tam_ref","list")
   ref$dat$has_fleet <- TRUE; ref$dat$fleets <- c('B "trawl"',"A / gillnet")
   fractions <- c(.6,.4)
   ref$obs_pred$catch <- do.call(rbind,lapply(seq_along(fractions),function(i) {
-    d <- default_fit$obs_pred$catch
+    d <- fit$obs_pred$catch
     d$fleet <- ref$dat$fleets[i]; d$obs <- d$obs*fractions[i]; d$pred <- d$pred*fractions[i]
     d$std_res <- NA_real_; d
   }))
   ref$dat$obs$catch <- ref$obs_pred$catch
   ref$pop$F_fleet <- do.call(rbind,lapply(seq_along(fractions),function(i) {
-    d <- default_fit$pop$F; d$fleet <- ref$dat$fleets[i]; d$est <- d$est*fractions[i]
+    d <- fit$pop$F; d$fleet <- ref$dat$fleets[i]; d$est <- d$est*fractions[i]
     d$lwr <- d$upr <- NA_real_; d
   }))
   # Available means retain their dotted overlay; other references can lack them.
@@ -66,15 +68,16 @@ test_that("Fisheries renders full fleet diagnostics and an unlabeled aggregate",
   ref$pop$yield_pred_by_fleet <- ref$pop$yield_by_fleet
   ref$pop$yield_pred_by_fleet$est <- ref$obs_pred$catch$pred
   ref$fixed_par$est <- NA_real_
-  parameters <- default_fit$parameter_values
+  ref$pop$mu_F[, c("est", "lwr", "upr", "se")] <- NA_real_
+  ref$dat$F_mono_modmat <- NULL
+  ref$dat$F_terms <- list(list(type = NA_character_))
+  parameters <- fit$parameter_values
   reference_before <- ref
   path <- tempfile(fileext=".html"); on.exit(unlink(path))
-  vis_tam(Fleet_reference=ref,Unlabeled=default_fit,output_file=path,
+  vis_tam(Fleet_reference=ref,Unlabeled=fit,output_file=path,
     open_file=FALSE,render_args=list(quiet=TRUE))
   expect_true(file.exists(path))
-  # Bundled Plotly contains a literal DOS EOF byte before the dashboard body.
-  html <- rawToChar(readBin(path, "raw", n = file.size(path)))
-  Encoding(html) <- "UTF-8"
+  html <- paste(dashboard_html(path), collapse = "\n")
   expect_match(html,'id="fishery-fleet-1"[^>]*data-navmenu="Fisheries"')
   expect_match(html,'id="fishery-fleet-2"[^>]*data-navmenu="Fisheries"')
   expect_match(html,'id="fishery-aggregate"[^>]*data-navmenu="Fisheries"')
@@ -91,7 +94,8 @@ test_that("Fisheries renders full fleet diagnostics and an unlabeled aggregate",
   expect_match(fleet_html,"(expected)",fixed=TRUE)
   expect_match(fleet_html,'"dash":"dot"',fixed=TRUE)
   expect_false(grepl('"name":"Unlabeled"',fleet_html,fixed=TRUE))
-  pages <- gregexpr('<div id="[^"]+" class="section level1"',html)[[1L]]
+  # Use character offsets, including when MathML adds non-ASCII text.
+  pages <- gregexpr('<div id="[^"]+" class="section level1"', html, perl = TRUE)[[1L]]
   aggregate_html <- substr(html,aggregate,min(pages[pages > aggregate])-1L)
   expect_match(aggregate_html,"Total yield",fixed=TRUE)
   details <- regexpr("Numbers-at-age",aggregate_html,fixed=TRUE)[1L]
@@ -103,6 +107,27 @@ test_that("Fisheries renders full fleet diagnostics and an unlabeled aggregate",
   expect_match(details_html,"Residuals (age, year)",fixed=TRUE)
   expect_match(details_html,'"name":"Unlabeled"',fixed=TRUE)
   expect_false(grepl('"name":"Fleet_reference"',details_html,fixed=TRUE))
-  expect_identical(default_fit$parameter_values,parameters)
+  # Fleet pages also have F charts. Check the aggregate F overlays on Trends.
+  expect_false(grepl("<h3>Mean F</h3>", html, fixed = TRUE))
+  expect_match(html, "Mortality means", fixed = TRUE)
+  trends <- regexpr('<div id="trends" class="section level1"', html, fixed = TRUE)[1L]
+  expect_gt(trends, 0L)
+  trends_html <- substr(html, trends, min(pages[pages > trends]) - 1L)
+  expect_match(trends_html, "Annual trends", fixed = TRUE)
+  expect_match(trends_html, "Age profiles", fixed = TRUE)
+  plots <- Filter(function(p) identical(dashboard_metric(p), "F"), dashboard_plots_html(trends_html))
+  expect_length(plots, 2L)
+  expect_setequal(vapply(plots, function(p) unlist(p$layout$xaxis$title), character(1)),
+    c("Year", "Age"))
+  for (plot in plots) {
+    expect_true(any(vapply(plot$data, function(trace) {
+      !is.null(trace$fill) && trace$fill %in% c("toself", "tonexty")
+    }, logical(1))))
+    expect_true(any(vapply(plot$data, function(trace) {
+      any(grepl("Process mean:", trace$hovertemplate, fixed = TRUE)) &&
+        any(is.finite(unlist(trace$y)))
+    }, logical(1))))
+  }
+  expect_identical(fit$parameter_values,parameters)
   expect_identical(ref,reference_before)
 })

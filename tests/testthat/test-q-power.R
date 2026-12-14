@@ -134,17 +134,26 @@ test_that("q_power fits report effective q with uncertainty and align starts", {
   testthat::local_mocked_bindings(oneStepPredict = function(obj, ...) {
     expect_equal(as.numeric(obj$fn(f$opt$par)), f$opt$objective, tolerance = 1e-6)
     list(residual = rep(0, sum(f$dat$is_observed)))
-  }, .package = "RTMB")
+  })
   osa <- residuals(f, type = "osa", trace = FALSE)
   expect_equal(sum(is.finite(osa$residual)), sum(f$dat$is_observed))
   expect_identical(f$obj$env$last.par, before)
-  if (requireNamespace("rmarkdown", quietly = TRUE) && rmarkdown::pandoc_available() &&
-      requireNamespace("flexdashboard", quietly = TRUE)) {
+  groups <- .fixed_parameter_groups(f$fixed_par)
+  expect_true("q_power" %in% groups$Catchability$par)
+  expect_true("log_r0" %in% names(f$random_par))
+  for (data in list(groups$Catchability, f$random_par$log_r0)) {
+    traces <- plotly::plotly_build(plot_par(data))$x$data
+    markers <- Filter(function(x) identical(x$mode, "markers"), traces)
+    expect_equal(sort(unlist(lapply(markers, `[[`, "x"), use.names = FALSE)), sort(data$est))
+  }
+  if (extended_tests && rmarkdown::pandoc_available()) {
     file <- tempfile(fileext = ".html")
+    on.exit(unlink(file))
     vis_tam(f, output_file = file, open_file = FALSE, render_args = list(quiet = TRUE))
     expect_true(file.exists(file))
     con <- file(file, "rb"); html <- paste(readLines(con, warn = FALSE), collapse = "\n"); close(con)
     expect_match(html, "<h3>Initial recruitment</h3>", fixed = TRUE)
+    expect_false(grepl('id="information-criteria"', html, fixed = TRUE))
     expect_match(html, "q_power", fixed = TRUE)
   }
 })

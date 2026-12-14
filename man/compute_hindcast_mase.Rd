@@ -22,6 +22,8 @@ Compare forecasts with holding the last observation available at the forecast
 origin constant. Values below one indicate smaller absolute errors than
 persistence. This uses the evaluation-period convention of Carvalho et al.,
 rather than a training-period scaling denominator.
+The natural-scale survey scores in \code{\link[=fit_hindcast]{fit_hindcast()}} use the calendar-lag
+benchmark from Kell et al. (2021) with their own set of observed index pairs.
 }
 \details{
 Numerator and denominator use the same forecast cases:
@@ -29,7 +31,7 @@ Numerator and denominator use the same forecast cases:
 For multiple horizons the baseline remains fixed at the origin. This is
 an extension of the paper's one-year calculation. Log MASE uses the same
 predictions as log RMSE, including the positive conditional median for
-Delta, Tweedie, Gamma and generalized gamma fits.
+delta, Tweedie, Gamma and generalized gamma fits.
 }
 \examples{
 compute_hindcast_mase(data.frame(obs = c(2, 4), pred = c(2.1, 3.8),

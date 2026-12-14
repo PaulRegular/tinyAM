@@ -19,6 +19,22 @@ test_that("process SD formulas align to ages and unique M states", {
   expect_true(all(is.finite(nll_fun(par, dat, simulate = TRUE)$log_f)))
 })
 
+test_that("M SD support counts only historical states or increments after a delayed start", {
+  support <- function(process, last, projections = 0L) {
+    dat <- make_test_dat(years = 2000:last, ages = 2:6,
+      M_settings = list(process = process, first_dev_year = 2002,
+        age_breaks = c(2, 4, 7), sd_form = ~ 0 + I(age > 3)),
+      proj_settings = if (projections) list(n_proj = projections, F_mult = 1))
+    .process_sd_advisories(dat)$issue
+  }
+  # Five historical states support five IID contributions but only four increments.
+  for (n in c(0L, 3L)) {
+    expect_identical(support("iid", 2005, n), "process_SD_support")
+    expect_length(support("iid", 2006, n), 0L)
+    expect_identical(support("rw", 2006, n), "process_SD_support")
+  }
+})
+
 test_that("scaled densities include the change-of-scale Jacobian", {
   x <- matrix(c(.1, .3, -.2, .4, .2, .8), 3, 2)
   sd <- c(.2, .7)

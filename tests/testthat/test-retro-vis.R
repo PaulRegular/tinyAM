@@ -12,8 +12,8 @@ test_that("S3 dispatch preserves fit, reference and list labels", {
 
 test_that("dashboard dispatch retains reproducible process controls", {
   testthat::local_mocked_bindings(.render_vis_tam = function(fits, ...,
-    process_seed = 123456L, retro_origins = NULL) {
-      list(seed = process_seed, origins = retro_origins)
+    process_seed = 123456L, retro_view = NULL) {
+      list(seed = process_seed, origins = retro_view$origins)
     }, .package = "tinyAM")
   r <- structure(list(fits = list(base = list(`2024` = default_fit)),
     fold_diagnostics = data.frame(model = "base", fold = 2024L,
@@ -24,6 +24,7 @@ test_that("dashboard dispatch retains reproducible process controls", {
   view <- vis_tam(r, process_seed = 44L)
   expect_identical(view$seed, 44L)
   expect_identical(view$origins, c(`2024` = 2024L))
+  expect_error(vis_tam(r, background = 42), "background")
 })
 
 test_that("retrospective model selection, omissions and ordering are explicit", {
@@ -33,16 +34,21 @@ test_that("retrospective model selection, omissions and ordering are explicit", 
       is_converged = c(TRUE, FALSE, TRUE), error = c(NA, "failed fold", NA))), class = "tam_retro")
   original <- r
   view <- tinyAM:::.retro_dashboard(r)
-  expect_identical(view$background[1], "### Retrospective comparison")
+  background <- dashboard_helpers$.retro_background(view)
+  expect_true(startsWith(background, "### Retrospective comparison\n"))
   expect_identical(names(view$fits), c("2024", "2022"))
-  expect_match(paste(view$background, collapse = " "), "Full-data reference year: \\*\\*2024")
-  expect_match(paste(view$background, collapse = " "), "2023: failed fold")
+  expect_match(background, "Full-data reference year: **2024", fixed = TRUE)
+  expect_match(background, "2023: failed fold", fixed = TRUE)
+  view$model <- "Model $a [1]"
+  notes <- dashboard_helpers$.retro_background(view, "Keep **my Markdown**.")
+  expect_match(notes, "Model \\$a &#91;1&#93;", fixed = TRUE)
+  expect_true(endsWith(notes, "Keep **my Markdown**."))
   expect_identical(r, original)
   missing_reference <- r
   missing_reference$fits$base$`2024` <- NULL
   without_reference <- tinyAM:::.retro_dashboard(missing_reference)
   expect_identical(names(without_reference$fits), "2022")
-  expect_match(paste(without_reference$background, collapse = " "), "reference is unavailable")
+  expect_match(dashboard_helpers$.retro_background(without_reference), "reference is unavailable")
   r$fits$alternative <- r$fits$base
   expect_error(tinyAM:::.retro_dashboard(r, is_interactive = FALSE), "base, alternative")
   expect_null(suppressMessages(tinyAM:::.retro_dashboard(r, is_interactive = TRUE,
@@ -70,10 +76,53 @@ test_that("forecast metadata are public plot defaults and mixed origins omit bou
     expect_match(paste(unlist(lapply(p$x$data, `[[`, "text")), collapse = " "), "Forecast; horizon: 1")
     p <- plotly::plotly_build(plot(d[d$model == "a", ], add_buttons = FALSE))
     expect_equal(p$x$layout$shapes[[1]]$x0, 2021)
+    # With only forecast rows, the separator needs an explicit origin.
+    future <- d[d$model == "a" & d$is_proj, ]
+    p <- plotly::plotly_build(plot(future, add_buttons = FALSE))
+    expect_equal(p$x$layout$shapes[[1]]$x0, 2021)
+    future$fold <- NULL
+    p <- plotly::plotly_build(plot(future, add_buttons = FALSE))
+    expect_length(p$x$layout$shapes, 0)
+    future$is_proj <- NA
+    p <- plotly::plotly_build(plot(future, add_buttons = FALSE))
+    expect_length(p$x$layout$shapes, 0)
     p <- plotly::plotly_build(plot(d, text = "custom", hovertemplate = "%{text}", add_buttons = FALSE))
     expect_false(any(grepl("Origin", unlist(lapply(p$x$data, `[[`, "text")))))
   }
   expect_identical(d, original)
   tabs <- tinyAM:::.retro_plot_metadata(list(N = d), c(a = 2021, b = 2022))
   expect_equal(tabs$N$fold, d$fold)
+})
+
+test_that("dashboard yield and survey totals preserve each forecast origin", {
+  build <- function(plot, n_missing) {
+    # Forecast years have predictions but no observed points.
+    withCallingHandlers(plotly::plotly_build(plot), warning = function(w) {
+      if (conditionMessage(w) == paste("Ignoring", n_missing, "observations")) {
+        invokeRestart("muffleWarning")
+      }
+    })
+  }
+  totals <- function(d) {
+    pop <- list(total_yield = d, total_yield_pred = d)
+    index <- transform(d, age = 2, obs = ifelse(is_proj, NA, est), pred = est)
+    index <- rbind(index, transform(index, age = 3))
+    list(dashboard_helpers$plot_total_yield(pop, tam_pal(2)),
+         dashboard_helpers$plot_aggregate_index(index, tam_pal(2)))
+  }
+  d <- data.frame(year = rep(2020:2023, 2), model = rep(c("a", "b"), each = 4), est = 1:8)
+  retro <- tinyAM:::.retro_plot_metadata(d, c(a = 2021, b = 2022))
+  retro$is_proj <- retro$horizon > 0
+  for (plot in totals(retro)) {
+    p <- build(plot, sum(retro$is_proj))
+    expect_length(p$x$layout$shapes, 0)
+    hover <- paste(unlist(lapply(p$x$data, `[[`, "text")), collapse = " ")
+    expect_match(hover, "Origin: 2021<br>Forecast; horizon: 2")
+    expect_match(hover, "Origin: 2022<br>Forecast; horizon: 1")
+  }
+  projected <- transform(d, is_proj = year > 2022)
+  for (plot in totals(projected)) {
+    p <- build(plot, sum(projected$is_proj))
+    expect_equal(p$x$layout$shapes[[1]]$x0, 2022)
+  }
 })

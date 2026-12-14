@@ -10,7 +10,7 @@
 \alias{plot_trend}
 \alias{plot_obs_pred}
 \alias{add_plot_buttons}
-\title{Plot utilities for \code{tidy_tam()} outputs}
+\title{Plot model estimates, observations and residuals}
 \usage{
 plot_heatmap(data, zlab = "Estimate", title = "", ...)
 
@@ -101,8 +101,8 @@ applicable, Show CI / Hide CI.}
 A Plotly object.
 }
 \description{
-These functions provide minimal, Plotly-based visualizations for outputs
-from \code{\link[=tidy_tam]{tidy_tam()}} and related TAM model objects:
+Explore tables from \code{\link[=tidy_tam]{tidy_tam()}} and related tinyAM outputs with interactive
+Plotly figures:
 }
 \details{
 \itemize{
@@ -119,7 +119,8 @@ These functions display the supplied tables without refitting the model or
 recalculating uncertainty. Trend ribbons use \code{lwr} and \code{upr} confidence limits;
 they are not prediction intervals for future observations. Catch and survey
 predictions from \code{\link[=tidy_obs_pred]{tidy_obs_pred()}} are medians for default lognormal
-observations and means including zeros for delta and Tweedie families.
+observations. They are arithmetic means for Gamma and generalized gamma,
+and means including zeros for delta and Tweedie families.
 Subset to a single survey or supply a grouping aesthetic when combining surveys
 so distinct series are not connected. A log axis requires positive values.
 Both trend and observed/predicted plots accept an \code{x} formula and \code{xlab};
@@ -143,30 +144,25 @@ a zero baseline.
 }
 \examples{
 
-## Fit two models ----
+## Compare two models on a subset of the cod data
 N_dev <- fit_tam(
-  cod_obs, years = 1983:2024, ages = 2:14,
+  cod_obs, years = 2005:2024, ages = 2:9,
   N_settings = list(process = "iid", init = "exp"),
   F_settings = list(process = "rw", mu_form = NULL),
   M_settings = list(process = "off", mu_supplied = ~ I(0.3)),
-  silent = TRUE
-)
-N_dev <- update(N_dev,
   proj_settings = list(n_proj = 3, n_mean = 3, F_mult = 1),
-  start_par = as.list(N_dev$sdrep, "Estimate")
+  silent = TRUE
 )
 M_dev <- update(
   N_dev,
   N_settings = list(process = "off", init = "exp"),
   M_settings = list(process = "ar1", mu_supplied = ~ I(0.3),
-                    age_breaks = c(3, 14))
+                    age_breaks = c(3, 9))
 )
-
-## Combine model objects into named list ----
-fits <- list("N_dev" = N_dev, "M_dev" = M_dev)
+fits <- list(N_dev = N_dev, M_dev = M_dev)
 
 ## Stack outputs ----
-tabs <- tidy_tam(model_list = fits)
+tabs <- tidy_tam(model_list = fits, process_residuals = FALSE)
 
 ## Trend plots ----
 plot_trend(N_dev$pop$biomass, ylab = "Biomass")

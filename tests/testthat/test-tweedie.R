@@ -51,8 +51,6 @@ tweedie_reference_case <- function() {
 }
 
 test_that("Tweedie preparation explains an unavailable or outdated optional package", {
-  require_namespace <- base::requireNamespace
-  namespace_version <- base::getNamespaceVersion
   family <- tweedie(power = 1.5)
   survey <- as.character(cod_obs$index$survey[1L])
   settings <- list(
@@ -61,7 +59,7 @@ test_that("Tweedie preparation explains an unavailable or outdated optional pack
     list(index_settings = list(family = family)),
     list(index_settings = list(family = stats::setNames(list(family), survey))))
   args <- list(data = cod_obs, years = 1983:1985, ages = 2:5)
-  for (available in c(FALSE, TRUE)) {
+  for (version in list(NULL, "3.1.0")) {
     testthat::with_mocked_bindings({
       expect_identical(tweedie(power = 1.5), family)
       default <- do.call(prepare_tam, args)
@@ -72,11 +70,7 @@ test_that("Tweedie preparation explains an unavailable or outdated optional pack
         expect_match(conditionMessage(error), "3[.]2[.]0")
         expect_match(conditionMessage(error), "install.packages\\('tweedie'\\)")
       }
-    }, requireNamespace = function(package, ...) {
-      if (identical(package, "tweedie")) available else require_namespace(package, ...)
-    }, getNamespaceVersion = function(ns) {
-      if (identical(ns, "tweedie")) "3.1.0" else namespace_version(ns)
-    }, .package = "base")
+    }, .tweedie_version = function() version)
   }
 })
 

@@ -2,12 +2,13 @@ Background {#assessment-background}
 ================================================================================
 
 ```{r, results='asis', echo=FALSE}
-if (grepl("(?m)^ {0,3}###[ \t]+\\S", background, perl = TRUE)) {
+background_text <- if (is.null(retro_view)) background else .retro_background(retro_view, background)
+if (grepl("(?m)^ {0,3}###[ \t]+\\S", background_text, perl = TRUE)) {
   knitr::asis_output(paste(
     "::: {#background-tabs .section .level2 .tabset}",
-    background, ":::", sep = "\n\n"
+    background_text, ":::", sep = "\n\n"
   ))
 } else {
-  knitr::asis_output(background)
+  knitr::asis_output(background_text)
 }
 ```

@@ -1,30 +1,36 @@
 #' Check numerical convergence and model diagnostics
 #'
 #' @description
-#' Reviews one or more fitted models' optimization, uncertainty, formula designs and
+#' Review one or more fitted models' optimization, uncertainty, formula designs and
 #' residual patterns. Numerical convergence, known structural problems and
 #' advisory findings are reported separately. A converged model can still have
 #' weakly estimated parameters or unsuitable biological assumptions.
 #'
 #' @details
+#' ### Numerical convergence
+#'
 #' Numerical checks require optimizer success, finite estimates and predictions,
 #' a sufficiently small gradient, and successful uncertainty calculation with a
 #' positive-definite Hessian. At an active parameter bound, the gradient is
 #' adjusted for the direction in which the parameter is allowed to move. Both
 #' raw and adjusted gradients are retained.
 #'
+#' ### Structure and advisory findings
+#'
 #' Structural checks look for redundant formula coefficients. Passing these
 #' checks does not prove that abundance, mortality and catchability are
 #' distinguishable from the available data. Advisory findings include strong
 #' parameter correlations, variance or correlation boundaries, sparse data and
 #' standardized residual patterns. These do not change numerical convergence.
-#' Residual summaries exclude projections and missing or zero observations.
-#' Standardized residuals depend on fitted states and their shrinkage; they are
-#' not independent tests of the assumed observation distribution.
+#' Residual summaries use historical observations with finite standardized
+#' residuals. Sampled zeros contribute to Tweedie summaries. In delta models,
+#' zeros inform the occurrence model, but only positive observations have
+#' standardized residuals. These residuals depend on fitted states and their
+#' shrinkage, so they do not independently test the observation distribution.
 #'
 #' By default the function uses information already available in the fit and
-#' does not refit the model. `detailed = TRUE` also examines the fixed-parameter
-#' covariance eigenvalues and weakly supported parameter combinations. Profiles,
+#' does not refit the model. `detailed = TRUE` also examines covariance
+#' eigenvalues to identify weakly estimated combinations of fixed parameters. Profiles,
 #' one-step residuals, simulations and retrospectives are separate investigations.
 #' Mortality-mean advisories highlight jointly estimated M mean/residual
 #' variation and F/M mean variation. Formula-effect advisories flag 95% AR1
@@ -274,25 +280,15 @@ check_tam <- function(fit, ..., grad_tol = NULL, detailed = FALSE, model_list = 
     } else if (nm %in% c("q_modmat", "sd_index_modmat", "sd_catch_modmat")) {
       historical <- historical & is.finite(d$obs) & d$obs > 0
     }
+    if (nm == "F_modmat") historical <- historical & .f_state_rows(dat)
+    if (nm == "N_modmat") historical <- historical & .n_state_rows(dat)
     x <- x[historical, , drop = FALSE]
     if (nm == "q_modmat" && !is.null(dat$q_mono_modmat)) {
       x <- cbind(x, dat$q_mono_modmat[historical, , drop = FALSE])
     }
-    if (nm == "F_modmat" && dat$F_settings$process %in% c("rw", "cor_rw") && ncol(x)) {
-      ny <- sum(!dat$is_proj)
-      n_states <- if (is.null(dat$F_settings$age_block_start)) length(dat$ages) else length(dat$F_settings$age_block_start)
-      x <- vapply(seq_len(ncol(x)), function(j) {
-        z <- .f_state_mean(matrix(x[, j], ny, nrow(dat$F_columns)), dat)
-        as.vector(z[-1, , drop = FALSE] - z[-ny, , drop = FALSE])
-      }, numeric((ny - 1L) * n_states))
-    }
-    if (nm == "N_modmat" && ncol(x)) {
-      ny <- sum(!dat$is_proj)
-      x <- vapply(seq_len(ncol(x)), function(j) {
-        z <- matrix(x[, j], ny, length(dat$ages))[-1L, -1L, drop = FALSE]
-        if (dat$N_settings$process == "rw") z <- z[-1L, , drop = FALSE] - z[-nrow(z), , drop = FALSE]
-        as.vector(z)
-      }, numeric((ny - 1L - (dat$N_settings$process == "rw")) * (length(dat$ages) - 1L)))
+    if (ncol(x) && ((nm == "F_modmat" && dat$F_settings$process %in% c("rw", "cor_rw")) ||
+                    (nm == "N_modmat" && dat$N_settings$process == "rw"))) {
+      x <- .rw_mean_increments(x, d$year[historical])
     }
     assessable <- nrow(x) > 0L && all(is.finite(x))
     rank <- if (!ncol(x)) {

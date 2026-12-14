@@ -26,17 +26,22 @@
   fit$obj$env$parList(x = fixed, par = par)
 }
 
-#' Create a fast joint (random + fixed) drawer using the Laplace joint precision
-#'
-#' @details Pre-computes a sparse Cholesky of the joint precision. The returned function
-#' draws `par_full ~ N(last.par.best, Q^{-1})` via two sparse triangular solves
-#' and applies the permutation from the factorization. Much of this code is based on
-#' the `sparseMVN::rmvn-sparse()` function.
-#'
-#' @return A function `function(fit) -> par_list` that generates a joint draw.
-#' @keywords internal
-#' @noRd
-#' @importFrom Matrix Cholesky expand solve
+# Factor a copy so Matrix cannot cache a factor in the fitted object.
+.precision_factor <- function(precision) {
+  precision <- methods::as(Matrix::forceSymmetric(precision * 1), "CsparseMatrix")
+  withCallingHandlers(Matrix::Cholesky(precision, LDL = FALSE, super = FALSE),
+    warning = function(w) invokeRestart("muffleWarning"))
+}
+
+# For Q = P' L L' P, the perturbation P' L'^(-1) z has covariance Q^(-1).
+#' @importFrom Matrix solve
+.precision_perturbation <- function(factor) {
+  z <- stats::rnorm(nrow(factor))
+  u <- Matrix::solve(factor, z, system = "Lt")
+  as.numeric(Matrix::solve(factor, u, system = "Pt"))
+}
+
+# Reuse one factorization for all joint draws in a simulation.
 .make_draw_joint <- function(fit) {
   .require_tam_uncertainty(fit)
   if (!any(fit$obj$env$lrandom())) return(.draw_fixed)
@@ -44,18 +49,10 @@
   if (is.null(sdr$jointPrecision)) {
     sdr <- RTMB::sdreport(fit$obj, getJointPrecision = TRUE)
   }
-  Q <- sdr$jointPrecision
+  factor <- .precision_factor(sdr$jointPrecision)
   mu <- fit$obj$env$last.par.best
-
-  CH <- Matrix::Cholesky(Q, LDL = FALSE)
-  A <- Matrix::expand(CH) # contains $L and permutation matrix $P
-
   function(fit) {
-    z <- rnorm(nrow(Q))
-    y <- Matrix::solve(Matrix::t(A$L), z) # L' y = z
-    y <- Matrix::crossprod(A$P, y) # P' y
-    par_full <- as.numeric(mu + y) # N(mu, Q^{-1})
-    fit$obj$env$parList(par = par_full)
+    fit$obj$env$parList(par = as.numeric(mu + .precision_perturbation(factor)))
   }
 }
 
@@ -151,10 +148,10 @@
 }
 
 
-#' Simulate from a fitted TAM
+#' Simulate from a fitted tinyAM model
 #'
 #' @description
-#' Generates possible catch and survey observations from a fitted model, with
+#' Generate possible catch and survey observations from a fitted model, with
 #' options to include parameter uncertainty and new population histories.
 #' Use these draws to explore uncertainty or test whether simulated data resemble
 #' the observations. Results are tidy data frames with a `sim = 1..n` column.
@@ -174,20 +171,20 @@
 #' Missing years retain a state. A process redraw uses one trajectory for every
 #' population or survey formula that refers to that covariate.
 #'
-#' For [mono()] effects, negative `dq` or `dmu_f` values from Gaussian parameter draws
-#' are clipped to zero before generating predictions or observations. This
-#' projects the normal approximation onto the feasible increments and adds
-#' probability at zero; it is not a boundary-corrected posterior sampler.
-#' This can put probability at the asymptotic or Gaussian endpoint; normal
-#' uncertainty approximations near either boundary require particular care.
+#' Gaussian parameter draws can cross the lower bounds on [mono()] increments
+#' (`dq`, `dmu_f`) and initial-abundance decrements (`d_n0`). These values
+#' are clipped to zero before calculating predictions or observations.
+#' Clipping adds probability at the boundary. It does not correct the Gaussian
+#' approximation near a boundary or produce exact posterior samples.
 #'
-#' The simulation has two orthogonal controls:
+#' Two separate controls determine what changes between simulations:
 #'
 #' - **Parameter uncertainty** via `par_uncertainty`:
-#'   - `"none"`  — use point estimates `(û, θ̂)`.
-#'   - `"fixed"` — sample **fixed effects** `θ ~ MVN(sdrep$par.fixed, sdrep$cov.fixed)`.
-#'   - `"joint"` — sample **(random + fixed)** jointly from the Laplace
-#'     Gaussian approximation using the **joint precision** (sparse Cholesky).
+#'   - `"none"` uses the fitted parameter values.
+#'   - `"fixed"` draws fixed effects from their multivariate Normal
+#'     approximation, with mean `sdrep$par.fixed` and covariance `sdrep$cov.fixed`.
+#'   - `"joint"` draws random and fixed effects together from the Laplace
+#'     Gaussian approximation, using the sparse joint precision matrix.
 #'     When no random effects are integrated, this is the same as `"fixed"`.
 #'
 #' - **Random-effect handling** via `redraw_random`:
@@ -211,7 +208,7 @@
 #' Parallel execution is supported via [furrr::future_map()]. Call
 #' `future::plan()` beforehand if you want parallel workers.
 #'
-#' @param fit A fitted TAM object returned by [fit_tam()].
+#' @param fit A fitted `tam_fit` object returned by [fit_tam()].
 #' @param n Integer; number of simulations (default `10`).
 #' @param par_uncertainty Character; one of `"joint"`, `"fixed"`, `"none"`.
 #'   Controls how the parameter list is sampled before each simulation (see Details).

@@ -1,7 +1,7 @@
-#' Plot utilities for `tidy_tam()` outputs
+#' Plot model estimates, observations and residuals
 #'
-#' These functions provide minimal, Plotly-based visualizations for outputs
-#' from [`tidy_tam()`] and related TAM model objects:
+#' Explore tables from [tidy_tam()] and related tinyAM outputs with interactive
+#' Plotly figures:
 #'
 #' - `plot_trend()`: time‐series trends with optional confidence ribbons.
 #' - `plot_heatmap()`: age × year heatmaps for matrix quantities (e.g., `F`, `M`, `N`).
@@ -16,7 +16,8 @@
 #' recalculating uncertainty. Trend ribbons use `lwr` and `upr` confidence limits;
 #' they are not prediction intervals for future observations. Catch and survey
 #' predictions from [tidy_obs_pred()] are medians for default lognormal
-#' observations and means including zeros for delta and Tweedie families.
+#' observations. They are arithmetic means for Gamma and generalized gamma,
+#' and means including zeros for delta and Tweedie families.
 #' Subset to a single survey or supply a grouping aesthetic when combining surveys
 #' so distinct series are not connected. A log axis requires positive values.
 #' Both trend and observed/predicted plots accept an `x` formula and `xlab`;
@@ -69,7 +70,7 @@
 #' @example inst/examples/example_fits.R
 #' @examples
 #' ## Stack outputs ----
-#' tabs <- tidy_tam(model_list = fits)
+#' tabs <- tidy_tam(model_list = fits, process_residuals = FALSE)
 #'
 #' ## Trend plots ----
 #' plot_trend(N_dev$pop$biomass, ylab = "Biomass")
@@ -197,25 +198,12 @@ plot_trend <- function(
     )
   }
 
-  shapes <- NULL
-  if (identical(all.vars(x), "year") && "is_proj" %in% names(data) && any(data$is_proj)) {
-    max_obs_year <- .projection_boundary(data)
-    if (is.finite(max_obs_year)) {
-      shapes <- list(list(
-        type = "line",
-        x0 = max_obs_year, x1 = max_obs_year,
-        y0 = 0, y1 = 1, yref = "paper",
-        line = list(dash = "dot", width = 1, color = "black")
-      ))
-    }
-  }
-
   p <- if (single_x) plotly::add_markers(p, data = data, y = y) else plotly::add_lines(p, data = data, y = y)
   p <- p |> plotly::layout(
       title = title,
       xaxis = list(title = xlab),
       yaxis = list(title = ylab, range = .trend_range(limits)),
-      shapes = shapes
+      shapes = .projection_shapes(data, x)
     )
 
   if (add_buttons) p <- add_plot_buttons(p)
@@ -274,22 +262,6 @@ plot_obs_pred <- function(
     data$pred[is.na(data$pred)] <- Inf
   }
 
-  shapes <- NULL
-  if (identical(all.vars(x), "year") && "is_proj" %in% names(data) && any(data$is_proj)) {
-    max_obs_year <- .projection_boundary(data)
-    if (is.finite(max_obs_year)) {
-      shapes <- list(list(
-        type  = "line",
-        x0    = max_obs_year,
-        x1    = max_obs_year,
-        y0    = 0,
-        y1    = 1,
-        yref  = "paper",
-        line  = list(dash = "dot", width = 1, color = "black")
-      ))
-    }
-  }
-
   p <- do.call(plot_ly, c(list(data = data, x = x), args))
 
   buttons <- if (add_buttons) .log_linear_buttons else NULL
@@ -302,7 +274,7 @@ plot_obs_pred <- function(
       xaxis = list(title = xlab),
       yaxis = list(title = ylab, range = c(0, max_y)),
       updatemenus = buttons,
-      shapes = shapes
+      shapes = .projection_shapes(data, x)
     )
 }
 
@@ -404,11 +376,16 @@ plot_age_year <- function(data, plot = plot_trend, x = ~year, xlab = "Year",
     )
     args$text <- ~.view_hover
   }
+  # Use the same built traces for the trend controls and the view switch.
+  # Other plotters own their controls and may add layers of their own.
+  trend_buttons <- identical(plot, plot_trend) &&
+    (!"add_buttons" %in% names(args) || isTRUE(args$add_buttons))
+  if (trend_buttons) args$add_buttons <- FALSE
   make_view <- function(x, xlab, frame, prefix, view) {
     animated <- length(unique(data[[all.vars(frame)]])) > 1L
     if (!animated) frame <- NULL
     p <- do.call(plot, c(list(data = data, x = x, xlab = xlab, frame = frame), args))
-    p <- .age_year_menu(p, view)
+    p <- .age_year_menu(p, view, trend_buttons)
     if (animated && length(p$x$frames)) {
       p <- plotly::animation_slider(p,
         currentvalue = list(prefix = prefix), pad = list(t = 45)
@@ -438,8 +415,8 @@ plot_age_year <- function(data, plot = plot_trend, x = ~year, xlab = "Year",
   ))
 }
 
-.age_year_menu <- function(p, view) {
-  p <- plotly::plotly_build(p)
+.age_year_menu <- function(p, view, trend_buttons = FALSE) {
+  p <- if (trend_buttons) .build_trend(p) else plotly::plotly_build(p)
   menus <- p$x$layout$updatemenus
   controls <- Filter(function(menu) {
     any(unlist(lapply(menu$buttons, `[[`, "label")) %in%

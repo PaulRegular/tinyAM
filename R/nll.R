@@ -15,15 +15,21 @@
 #' are `log_N`, `log_F`, and `log_M`. Process deviations are separate quantities:
 #' recruitment uses its formula's conditional predictions (`eta_R`), N uses cohort predictions
 #' (`eta_log_N`), and F/M use their mean log surfaces (`eta_log_f`, `eta_log_m`).
+#' Catch-controlled forecasts reconstruct older-age abundance with
+#' `eta_n_proj`, the innovations in the projected cohort deviations.
 #' In particular, `log_f = log_mu_F + eta_log_f` and
 #' `log_m = log_mu_M + eta_log_m` on their represented years and ages/blocks.
 #' The mean is not added again when constructing mortality from the latent state.
 #'
 #' With `simulate = FALSE`, the result is the joint negative log-likelihood.
-#' It includes recruitment, active N/F/M processes, random initial abundance,
-#' and observation densities for the selected [observation families][observation_families]. Random
+#' It includes recruitment, active N/F/M processes, Gaussian formula effects,
+#' smooth penalties, registered covariate processes and measurements, and
+#' observation densities for the selected [observation families][observation_families].
+#' Free or integrated boundary states have no separate initial density.
+#' Random
 #' effects are integrated out by [fit_tam()], not by this function itself.
-#' Positive densities are evaluated on log observations. Predictions on the
+#' Positive densities are evaluated on log observations; sampled zeros contribute
+#' probability mass under delta and Tweedie families. Predictions on the
 #' natural scale are conditional medians for ordinary lognormal series and
 #' arithmetic means for Gamma, generalized gamma, delta and Tweedie series.
 #' Delta and Tweedie means include zeros and positives.
@@ -64,8 +70,8 @@
 #'   selected log population summaries also receive uncertainty via `sdreport()`.
 #'   With `TRUE`, a list containing `log_r`, `log_obs`, `log_f` when its process
 #'   is active, and applicable
-#'   `log_n0`, `log_n`, and `log_m` values. Missing observations remain `NA`;
-#'   predictions and population states are calculated for the full model grid.
+#'   `log_n0`, `log_n`, `eta_n_proj`, and `log_m` values. Missing observations
+#'   remain `NA`. Predictions and population states cover the full model grid.
 #'
 #' @example inst/examples/example_dat_default.R
 #' @examples
@@ -88,6 +94,8 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   n_years <- length(years)
   n_ages <- length(ages)
   n_proj <- proj_settings$n_proj
+  projection_innovations <- par[["eta_n_proj"]]
+  n_state_rows <- if (is.null(projection_innovations)) -1L else which(!is_proj)[-1L]
 
   if (F_settings$process != "off") sd_f <- .process_sd(par, dat, "F")
 
@@ -244,7 +252,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   }
   if (simulate) {
     if (dat$rec$type != "off") log_r[] <- log_R[dat$rec$eligible]
-    if (N_settings$process != "off") log_n[] <- log_N[-1, -1, drop = FALSE]
+    if (N_settings$process != "off") log_n[] <- log_N[n_state_rows, -1L, drop = FALSE]
   }
   if (!is.null(dat$plus_ages)) {
     N_plus <- population$N_plus
@@ -267,18 +275,17 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   ## N process ----
 
   if (N_settings$process != "off") {
-    eta_log_N <- log_N[-1, -1, drop = FALSE] - pred_log_N[-1, -1, drop = FALSE]
+    eta_log_N <- log_N[n_state_rows, -1L, drop = FALSE] - pred_log_N[n_state_rows, -1L, drop = FALSE]
     sd_n <- .process_sd(par, dat, "N")
-    jnll <- jnll - if (!dat$process_sd$N$default) {
-      .dprocess_scaled(eta_log_N, sd_n, N_settings$process,
-        phi = if (N_settings$process == "ar1") plogis(logit_phi_n) else c(0, 0)
-      )
-    } else if (N_settings$process == "rw") {
-      dprocess_rw(eta_log_N, sd = sd_n)
-    } else if (N_settings$process == "iid") {
-      sum(RTMB::dnorm(eta_log_N, 0, sd_n, log = TRUE))
-    } else {
-      dprocess_ar1(eta_log_N, sd = sd_n, phi = plogis(logit_phi_n))
+    phi_n <- if (N_settings$process == "ar1") plogis(logit_phi_n) else c(0, 0)
+    default_sd <- dat$process_sd$N$default
+    jnll <- jnll - .cohort_log_density(eta_log_N, sd_n, N_settings$process, phi_n, default_sd)
+    if (!is.null(projection_innovations)) {
+      # Conditional innovations are independent across years. The age
+      # correlation still applies under the separable AR1 process.
+      proj_process <- if (N_settings$process == "ar1") "ar1" else "iid"
+      phi_n[2L] <- 0
+      jnll <- jnll - .cohort_log_density(population$eta_n_proj, sd_n, proj_process, phi_n, default_sd)
     }
   }
 
@@ -770,6 +777,11 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   ADREPORT(log_S_total)
   ADREPORT(log_F_bar)
   ADREPORT(log_M_bar)
+  if (!is.null(projection_innovations)) {
+    log_n_projection <- log_N[is_proj, -1L, drop = FALSE]
+    REPORT(log_n_projection)
+    ADREPORT(log_n_projection)
+  }
   if (N_settings$init %in% c("mono", "capped")) {
     initial_log_N <- log_N[1, -1]
     REPORT(initial_log_N)
@@ -788,6 +800,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     }
     if (N_settings$process != "off") {
       sims$log_n <- log_n
+      if (!is.null(projection_innovations)) sims$eta_n_proj <- population$eta_n_proj
     }
     if (M_settings$process != "off") {
       sims$log_m <- log_m

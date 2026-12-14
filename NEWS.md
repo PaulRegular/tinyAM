@@ -1,5 +1,44 @@
 # tinyAM 0.1.1.9002
 
+* Joint parameter draws in `sim_tam()` now use the same sparse Matrix solves
+  as process and quantile residuals. Simulations reuse one factorization
+  across draws without expanding it into separate matrices.
+
+* Aggregate yield and survey plots now show each hindcast's forecast origin
+  and horizon. They omit the shared forecast line when origins differ.
+
+* `plot_age_year()` builds trend plots faster by sharing Plotly traces across
+  controls. Switching between annual trends and age profiles now fits the
+  plot to the current dashboard size after a window resize.
+* Dashboards preserve literal survey and model names, including quotes and
+  dollar signs, and keep R function calls separate from mathematical notation.
+* Fishing mortality random walks now support drift across multiple fleets
+  with different age blocks. Checks for fishing mortality and cohort means
+  now handle a single informative year–age cell or annual increment.
+* Natural mortality SD checks now count only historical process years.
+  Correlated fishing mortality random walks now check the estimate and
+  uncertainty for each applicable correlation group.
+* Each `vis_tam()` call renders in its own temporary directory so simultaneous
+  dashboards can use the same installed templates safely. Rendering leaves
+  the R search path unchanged and checks dashboard arguments before Pandoc.
+* `fit_retro()` and `fit_hindcast()` now start each peel from the supplied
+  fit by default. This can speed up refits and may change which solution the
+  optimizer finds. Use `start_from_fit = FALSE` for the previous behaviour.
+* Generate a fitted-model methods draft with `describe_model()` and export it to
+  Markdown, Word, or PDF. The diagram cards and dashboard Description tab use
+  the same equations.
+* Compare AIC and conditional AIC under **Tables → Information criteria** in
+  dashboards with multiple fitted models. Comparisons use matching observations.
+* Retrospective and hindcast summaries compare peels that pass numerical checks
+  for all models. The hindcast summary reports RMSE and pooled MASE for
+  matching survey observations at age on the original scale, including sampled
+  zeros. Survey-total and age-specific scores are available in `scores`. The
+  summary warns when fewer than half the requested peels can be compared.
+* Hindcast summaries also report Mohn's rho for spawning stock biomass,
+  recruitment and average fishing mortality on common successful peels.
+* Use cohort innovations to compute abundance before solving fishing mortality
+  in catch-controlled projections. This improves numerical stability and
+  retains forecast uncertainty.
 * Use `s()` with observed covariates in the mean formulas for cohort survival,
   natural mortality and recruitment. Inspect fitted curves and intervals in
   `tidy_tam()`.

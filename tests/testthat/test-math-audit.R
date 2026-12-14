@@ -122,7 +122,7 @@ test_that("singleton AR1 axes are not estimated as redundant variance multiplier
   local_mocked_bindings(MakeADFun = function(func, parameters, ..., map) {
     captured <<- list(par = parameters, map = map)
     stop("captured parameter map")
-  }, .package = "RTMB")
+  })
   expect_error(fit_tam(cod_obs,
     years = 2000:2001, ages = 2:3,
     N_settings = list(process = "ar1", init = "exp"),

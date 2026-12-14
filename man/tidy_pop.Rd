@@ -7,7 +7,7 @@
 tidy_pop(fit, interval = 0.95)
 }
 \arguments{
-\item{fit}{A fitted TAM object as returned by \code{\link[=fit_tam]{fit_tam()}}.}
+\item{fit}{A fitted \code{tam_fit} object returned by \code{\link[=fit_tam]{fit_tam()}}.}
 
 \item{interval}{Confidence level for intervals passed to \code{\link[=tidy_sdrep]{tidy_sdrep()}}; default \code{0.95}.}
 }
@@ -17,18 +17,18 @@ A named list containing the elements returned by \code{\link[=tidy_sdrep]{tidy_s
 available as \code{abundance}, \code{biomass}, \code{ssb}, and \code{recruitment}.
 }
 \description{
-Combines population time series with uncertainty from \code{\link[=tidy_sdrep]{tidy_sdrep()}} and
+Combine population time series with uncertainty from \code{\link[=tidy_sdrep]{tidy_sdrep()}} and
 age-specific estimates and other reported quantities from \code{\link[=tidy_rep]{tidy_rep()}}
-into a single named list for downstream plotting and summaries.
+into one named list for plotting and summaries.
 SSB includes a timing label and the common spawning fraction for each year.
 Its fraction is \code{NA} when ages have different spawning times; the full
-timing table remains in the fitted data and dashboard settings.
+age-specific timing remains in the fitted data.
 }
 \examples{
 fit <- fit_tam(
   cod_obs,
-  years = 1983:2024,
-  ages = 2:14,
+  years = 2005:2024,
+  ages = 2:9,
   N_settings = list(process = "iid", init = "exp"),
   F_settings = list(process = "rw", mu_form = NULL),
   M_settings = list(process = "off", mu_supplied = ~ I(0.3)),

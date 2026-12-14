@@ -189,7 +189,7 @@ plot_resid <- function(
     sampled <- is.finite(d$obs)
     # A single sampled year between gaps needs a marker for its expected count.
     isolated <- sampled & !c(FALSE, utils::head(sampled, -1)) & !c(utils::tail(sampled, -1), FALSE)
-    name <- if (length(models) == 1L) "Expected" else paste(model, "Expected", sep = " \u00b7 ")
+    name <- if (length(models) == 1L) "Expected" else paste0(model, " (expected)")
     p <- plotly::add_trace(p, x = d$year, y = d$pred, text = d$n,
       type = "scatter", mode = "lines+markers", name = name, connectgaps = FALSE,
       line = list(color = col), marker = list(color = col, symbol = "circle-open", size = ifelse(isolated, 6, 0)),
