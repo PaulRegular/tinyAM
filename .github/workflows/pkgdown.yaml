@@ -33,9 +33,20 @@ jobs:
       - name: Build Northern cod case study results
         shell: Rscript {0}
         run: |
-          source("analysis/case_study/001_models.R")
-          case <- run_case_study(workers = min(2L, future::availableCores()))
-          tinyAM:::.check_model_description_coverage(case$models, "Northern cod case study")
+          knitr::read_chunk("analysis/case_study/001_models.R")
+          chunks <- knitr::knit_code$get()
+          knitr::knit_code$restore()
+          workers <- min(2L, future::availableCores())
+          if (workers > 1L) future::plan(future::multisession, workers = workers)
+          for (label in c("case-study-setup", "scaa-model", "sam-model", "ncam-model",
+                          "vis-tam-save", "fit-hindcast", "save-results")) {
+            lines <- chunks[[label]]
+            if (!length(lines)) stop("Missing case-study chunk: ", label)
+            eval(parse(text = lines))
+          }
+          future::plan(future::sequential)
+          models <- readRDS("analysis/case_study/outputs/models.rds")
+          tinyAM:::.check_model_description_coverage(models, "Northern cod case study")
       - name: Build package documentation
         shell: Rscript {0}
         run: |

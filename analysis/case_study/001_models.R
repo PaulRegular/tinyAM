@@ -1,4 +1,5 @@
 
+## ---- case-study-setup
 library(tinyAM)
 
 out_dir <- "analysis/case_study/outputs"
@@ -40,7 +41,9 @@ ncam
 vis_tam(scaa, sam, ncam)
 
 ## ---- vis-tam-save
-vis_tam(scaa, sam, ncam,
+background <- readLines("analysis/case_study/background.md",
+                        warn = FALSE, encoding = "UTF-8")
+vis_tam(scaa, sam, ncam, background = background,
         output_file = file.path(out_dir, "dashboard.html"),
         open_file = FALSE)
 
@@ -54,9 +57,13 @@ ncam_res <- residuals(ncam, type = "quantile")
 AIC(scaa, sam, ncam)
 cAIC(scaa, sam, ncam)
 
-## ---- fit-hindcast
+## ---- hindcast-plan
 future::plan(future::multisession, workers = 4)
+
+## ---- fit-hindcast
 hind <- fit_hindcast(scaa, sam, ncam, folds = 20)
+
+## ---- hindcast-reset
 future::plan(future::sequential)
 
 ## ---- hindcast-summary

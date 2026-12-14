@@ -14,15 +14,24 @@ if (!nzchar(guide_root)) {
 if (is.na(guide_root) || !file.exists(file.path(guide_root, case_file))) {
   cli::cli_abort("Set TINYAM_GUIDE_ROOT to the tinyAM checkout to build this guide.")
 }
-source(file.path(guide_root, case_file), local = TRUE)
-labels <- c("scaa-model", "sam-model", "ncam-model", "fit-hindcast")
-calls <- lapply(labels, function(label) case_study_code(guide_root, label))
-knitr::knit_code$set(stats::setNames(calls, labels))
-case <- run_case_study(guide_root, dashboard = FALSE)
-scaa <- case$models$scaa
-sam <- case$models$sam
-ncam <- case$models$ncam
-hind <- case$hindcast
+knitr::read_chunk(file.path(guide_root, case_file))
+case_outputs <- file.path(guide_root, "analysis/case_study/outputs")
+model_file <- file.path(case_outputs, "models.rds")
+hindcast_file <- file.path(case_outputs, "hindcasts.rds")
+required_files <- c(model_file, hindcast_file)
+missing_files <- required_files[!file.exists(required_files)]
+if (length(missing_files)) {
+  cli::cli_abort(c(
+    "The comparison guide needs saved Northern cod case study results.",
+    "x" = "Missing {.file {missing_files}}.",
+    "i" = "Run the model, hindcast and save sections of {.file {case_file}} from the repository root."
+  ))
+}
+models <- readRDS(model_file)
+scaa <- models$scaa
+sam <- models$sam
+ncam <- models$ncam
+hind <- readRDS(hindcast_file)
 n_folds <- with(hind$fold_diagnostics, sum(model == "scaa" & !is_reference))
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```

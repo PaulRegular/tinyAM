@@ -14,20 +14,22 @@ output:
 
 ```{r setup, include=FALSE}
 repo <- normalizePath(params$repo, winslash = "/", mustWork = TRUE)
-source(file.path(repo, "analysis/case_study/001_models.R"), local = TRUE)
-if (!exists("results", inherits = TRUE)) {
-  cli::cli_abort("Render the cheatsheet with {.code Rscript cheatsheet/examples.R refresh}.")
+models_path <- file.path(repo, "analysis/case_study/outputs/models.rds")
+if (!file.exists(models_path)) {
+  cli::cli_abort("Run {.file analysis/case_study/001_models.R} from the repository root to save {.file models.rds}.")
 }
+models <- readRDS(models_path)
 model_names <- c("scaa", "sam", "ncam")
-stopifnot(identical(names(results$models), model_names))
+stopifnot(identical(names(models), model_names))
+knitr::read_chunk(file.path(repo, "analysis/case_study/001_models.R"))
 dat <- tinyAM::cod_obs
 write_code <- function(name, lines) {
   writeLines(c("\\begin{rcode}", lines, "\\end{rcode}"), paste0("cache/code_", name, ".tex"))
 }
 for (name in model_names) {
-  write_code(name, case_study_code(repo, paste0(name, "-model")))
+  write_code(name, knitr::knit_code$get(paste0(name, "-model")))
 }
-write_code("hindcast", case_study_code(repo, "fit-hindcast"))
+write_code("hindcast", knitr::knit_code$get("fit-hindcast"))
 package_version <- read.dcf(file.path(repo, "DESCRIPTION"), fields = "Version")[1L, 1L]
 writeLines(package_version, "cache/package_version.tex")
 escape_tex <- function(x) {
@@ -74,7 +76,7 @@ input_table("index", c("year", "age", "survey", "samp_time", "obs", "q_block"))
 input_table("weight", c("year", "age", "obs", "unit"))
 input_table("maturity", c("year", "age", "obs"))
 
-ssb <- tinyAM::get_ssb(model_list = results$models)
+ssb <- tinyAM::get_ssb(model_list = models)
 ssb <- ssb[!ssb$is_proj, ]
 ssb$model <- factor(ssb$model, levels = model_names, labels = toupper(model_names))
 for (value in c("est", "lwr", "upr")) ssb[[value]] <- ssb[[value]] / 1000
