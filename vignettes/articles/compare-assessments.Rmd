@@ -14,7 +14,6 @@ if (!nzchar(guide_root)) {
 if (is.na(guide_root) || !file.exists(file.path(guide_root, case_file))) {
   cli::cli_abort("Set TINYAM_GUIDE_ROOT to the tinyAM checkout to build this guide.")
 }
-knitr::read_chunk(file.path(guide_root, case_file))
 case_outputs <- file.path(guide_root, "analysis/case_study/outputs")
 model_file <- file.path(case_outputs, "models.rds")
 hindcast_file <- file.path(case_outputs, "hindcasts.rds")
@@ -34,6 +33,10 @@ ncam <- models$ncam
 hind <- readRDS(hindcast_file)
 n_folds <- with(hind$fold_diagnostics, sum(model == "scaa" & !is_reference))
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+```{r case-study-code, include=FALSE, purl=FALSE}
+knitr::read_chunk(file.path(guide_root, case_file))
 ```
 
 An age-structured assessment uses catch, survey indices, and biological data
