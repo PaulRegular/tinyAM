@@ -310,9 +310,10 @@ Ordinary age-based \code{sd_form} formulas replace scalar SDs with
 \eqn{\log\sigma_{\eta,a}=\mathbf X_{\sigma_\eta,a}^{\mathsf T}
 \boldsymbol\beta_{\sigma_\eta}}. Sharing an SD does not share states.
 Designs must be finite, identifiable and constant across years at each
-active age. Numeric and categorical terms are supported; temporal variation
-and structured random-effect terms are not. N SDs use destination ages
-after recruitment, keeping recruitment and initial-abundance SDs separate.
+active age. Formulas can include numeric and categorical terms but exclude
+temporal variation and structured random effects. N process SDs apply to
+destination ages above the recruitment age. \code{R_settings} controls recruitment
+SD separately. Initial abundance has no separate SD parameter.
 M SD designs must be constant within each fitted state block.
 
 Default \code{~ 1} retains scalar \verb{log_sd_*} parameters. Other formulas estimate
@@ -335,10 +336,15 @@ also accept negative correlations with absolute value below one.
 Recruitment and measured covariates use one-dimensional processes rather
 than age-by-year matrices. Their boundary-state conventions are described
 above and in \link{recruitment_formulas}.
-Independent RW has no correlation parameters. If a RW matrix has only one row, its SD
-is held fixed because there are no increments. Mean coefficients that cancel
-from all RW increments and do not control any other mortality cells are
-held at their starting values rather than estimated from a flat likelihood.
+
+An independent random walk has no correlation parameters. With only one row
+of states, the SD stays fixed because there are no increments. The effect
+of a mean term on RW increments depends on its year-to-year changes.
+\code{\link[=prepare_tam]{prepare_tam()}} rejects N mean designs with linearly dependent changes.
+For F (\code{"rw"} or \code{"cor_rw"}), it first drops time-invariant columns with a
+warning, then rejects any remaining dependence among changes. For M,
+\code{\link[=fit_tam]{fit_tam()}} fixes a mean coefficient at its starting value if it cancels
+from every increment and affects no cells outside the M process.
 }
 
 \subsection{Catchability and observations}{

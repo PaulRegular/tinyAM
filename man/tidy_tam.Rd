@@ -47,9 +47,14 @@ in \code{\link[=tidy_obs_pred]{tidy_obs_pred()}}. With \code{NULL}, retain the s
 any explicitly stored quantile calculation and otherwise choose by model.}
 }
 \value{
-A named list of stacked tables, with \code{formula_effects} when present:
+The named list includes the following components.
 \itemize{
-\item \strong{obs_pred} — a named list of stacked data frames (e.g., \code{catch}, \code{index});
+\item \strong{obs_pred} — stacked \code{catch} and \code{index} tables from \code{\link[=tidy_obs_pred]{tidy_obs_pred()}}.
+When any fit uses a non-lognormal family, all-lognormal fits also get
+\code{family} and \code{pred_scale} labels. Their other family-specific columns
+remain missing.
+\item \strong{osa} — one-step-ahead residual metadata by model. This list is empty
+if no model has these metadata.
 \item \strong{pop} — a named list of stacked data frames (e.g., \code{ssb}, \code{N}, \code{M}, \code{mu_M}, \code{F}, \code{mu_F}, \code{Z}, …);
 \item \strong{deviations} — signed N/F/M process tables, using annual increments for
 RW processes and mean deviations for IID/AR1. M rows represent unique state
@@ -70,8 +75,9 @@ reference tables with unknown units remain missing;
 see \code{\link[=tidy_recruitment]{tidy_recruitment()}};
 \item \strong{fixed_par} — a single stacked data frame of fixed-effect parameters with columns like \code{par}, \code{est}, \code{se}, \code{lwr}, \code{upr}, plus indices (e.g., \code{coef}, \code{year}, \code{age}) and the label column when applicable;
 \item \strong{random_par} — a named list of stacked data frames, one per random-effect block, each with the same schema as \code{fixed_par} plus block-appropriate indices.
-\item \strong{formula_effects} — signed Gaussian q and F/M mean effects, log observation-
-dispersion effects, RW increments and numeric-by contributions, grouped by
+\item \strong{covariates} — stacked estimates from \code{\link[=tidy_covariates]{tidy_covariates()}} when available.
+\item \strong{formula_effects} — when present, signed Gaussian q and F/M mean effects,
+log observation-dispersion effects, RW increments and numeric-by contributions, grouped by
 term. Intervals use their joint fitted
 uncertainty; the zero RW anchor is explicitly marked as fixed.
 \code{smooths} contains complete centered smooth functions, including their

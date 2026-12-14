@@ -4,7 +4,6 @@ output: rmarkdown::html_document
 ---
 
 ```{r setup, include=FALSE}
-library(tinyAM)
 guide_root <- Sys.getenv("TINYAM_GUIDE_ROOT")
 source_files <- if (nzchar(guide_root)) {
   c(list.files(file.path(guide_root, "R"), "[.]R$", full.names = TRUE),
@@ -19,7 +18,7 @@ knitr::opts_chunk$set(collapse = TRUE, comment = "#>", warning = TRUE,
     R = as.character(getRversion()), RTMB = as.character(packageVersion("RTMB")),
     mgcv = as.character(packageVersion("mgcv")),
     sources = unname(tools::md5sum(source_files)),
-    inputs = sim_cod_obs, truth = sim_cod_truth))
+    inputs = tinyAM::sim_cod_obs, truth = tinyAM::sim_cod_truth))
 ```
 
 Different fishing gears catch fish of different ages. When the fleet mix
@@ -40,6 +39,8 @@ informed the simulation and lists the values used to generate the data.
 ## Inspect the input keys
 
 ```{r inputs}
+library(tinyAM)
+
 dat <- sim_cod_obs
 check_tam_data(dat)
 head(dat$catch)
@@ -106,13 +107,22 @@ local({
   }
   legend("bottomleft", legend = names(paths), col = colors, lty = 1, lwd = 2, bty = "n")
 })
+```
 
+To calculate annual trawl F for ages 5–10, weight the rate at each age by
+the number of fish of that age. We use the same function below to compare
+simulated and estimated F across all fleets.
+
+```{r annual-fbar}
 annual_fbar <- function(year, rate, abundance) {
   totals <- aggregate(cbind(FN = rate * abundance, N = abundance), list(year = year), sum)
   data.frame(year = totals$year, F = totals$FN / totals$N)
 }
 trawl_fbar <- with(subset(sim_cod_truth$fleet, fleet == "Trawl" & age %in% 5:10),
   annual_fbar(year, F_realized, N))
+```
+
+```{r mortality-periods, include=FALSE}
 trawl_before <- mean(trawl_fbar$F[trawl_fbar$year <= 10])
 trawl_after <- mean(trawl_fbar$F[trawl_fbar$year >= 11])
 m_by_period <- with(sim_cod_truth$checks$realized_M_by_period, setNames(mean, period))

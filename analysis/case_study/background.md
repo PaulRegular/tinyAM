@@ -6,7 +6,8 @@ The three models illustrate how assessment assumptions affect estimates and diag
 
 - **Model structure** shows the settings and fitted model calls.
 - **Fisheries** and **Surveys** show observations, predictions, and residuals. The observation plots start with standardized residuals for the lognormal SCAA fit and quantile residuals for the state-space fits. Use the selector to see other available residuals.
-- **Trends** compares population estimates. **Parameters** and **Random** show fitted parameters, process deviations, and diagnostics for the random effects.
+- Use **Trends** to compare population estimates.
+- Under **Parameters**, select **Fixed** for fixed-effect estimates or **Random** for fitted states, process deviations, and joint-sample residuals.
 - **Tables** shows the inputs, fit checks, and estimates. Check numerical diagnostics before comparing population trends.
 
 ### Compare predictions

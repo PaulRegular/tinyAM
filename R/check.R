@@ -22,9 +22,11 @@
 #' distinguishable from the available data. Advisory findings include strong
 #' parameter correlations, variance or correlation boundaries, sparse data and
 #' standardized residual patterns. These do not change numerical convergence.
-#' Residual summaries exclude projections and missing or zero observations.
-#' Standardized residuals depend on fitted states and their shrinkage; they are
-#' not independent tests of the assumed observation distribution.
+#' Residual summaries use historical observations with finite standardized
+#' residuals. Sampled zeros contribute to Tweedie summaries. In delta models,
+#' zeros inform the occurrence model, but only positive observations have
+#' standardized residuals. These residuals depend on fitted states and their
+#' shrinkage, so they do not independently test the observation distribution.
 #'
 #' By default the function uses information already available in the fit and
 #' does not refit the model. `detailed = TRUE` also examines covariance

@@ -15,11 +15,8 @@ parameters depend on elements in \code{dat} (e.g., \code{F_modmat}, \code{M_modm
 \code{M_settings$age_blocks}).}
 }
 \value{
-A named list of initialized parameters suitable to pass to the TAM objective
-function, with elements as described in \strong{Details}. All numeric entries are
-start as described in \strong{Details}, with zero initial process deviations where
-mean initialization applies. Matrices have
-informative \code{dimnames}.
+A named list of starting values for \code{\link[=nll_fun]{nll_fun()}}. \strong{Details} describes
+which parameters are present and how they are initialized.
 }
 \description{
 \code{make_par()} builds a named list of initial values and shapes for all
@@ -38,16 +35,10 @@ mean surfaces. In particular, \code{log_f} and \code{log_m} are absolute latent 
 their deviations are \code{eta_log_f = log_f - log_mu_F} and
 \code{eta_log_m = log_m - log_mu_M} on the corresponding years and age blocks.
 
-For nonconstant process-SD formulas, \code{sd_beta_n}, \code{sd_beta_f}, and
-\code{sd_beta_m} are ordinary coefficients of log SD. They are reported on their
-coefficient scale, while derived \code{sd_N}, \code{sd_F}, and \code{sd_M} report actual
-process SDs by age with uncertainty. Default \code{~ 1} retains \verb{log_sd_*}.
-
-The function inspects \code{dat} to decide which parameters are required and what
-their dimensions should be. For example, if \code{dat$F_settings$process == "ar1"}
-it initializes a 2-vector \code{logit_phi_f}; if \code{dat$F_settings$mu_form} is not
-\code{NULL} it creates a coefficient vector \code{log_mu_f} of length
-\code{ncol(dat$F_modmat)}, and so on.
+For each active N, F or M process, the default \code{sd_form = ~ 1} gives one
+\verb{log_sd_*} parameter. Other SD designs replace it with a vector of
+\verb{sd_beta_*} coefficients on the log-SD scale. The corresponding \code{sd_N},
+\code{sd_F} or \code{sd_M} profile reports process SDs by age or block with uncertainty.
 
 Most numeric parameters start at \code{0}. Monotonic increments \code{dq} and \code{dmu_f}
 start at \code{0.05}; \code{d_n0} starts at 0.2 per age step for \code{mono}, or cumulative
@@ -55,8 +46,7 @@ start at \code{0.05}; \code{d_n0} starts at 0.2 per age step for \code{mono}, or
 and F curve states start at their log means so initial process residuals
 are zero. Stock-recruit parameters use the anchor and initial SSB;
 their recruitment states start on the expected path with zero deviations.
-These are starting values, not priors. Matrices are created
-with appropriate \code{dimnames} (\verb{year × age} or \verb{year × age_block}).
+These values initialize the optimizer. Matrices have named rows and columns.
 
 \strong{Created elements (when applicable) include:}
 \itemize{
@@ -93,7 +83,7 @@ See \code{\link[=prepare_tam]{prepare_tam()}} for the choices and weak-identific
 \item \strong{Abundance states and process variability (N)}
 \itemize{
 \item \code{mu_n}: signed log-cohort mean coefficients when \code{N_settings$mu_form} is supplied.
-\item \code{log_sd_n} (if \code{dat$N_settings$process != "off"})
+\item \code{log_sd_n} or \code{sd_beta_n} for an active N process, depending on \code{sd_form}.
 \item \code{logit_phi_n} length 2 (if \code{process == "ar1"})
 \item \code{log_n} matrix (\code{year[-1]} × \code{age[-1]}) if \code{process != "off"}.
 Catch-controlled projections retain only historical years here.
@@ -102,25 +92,27 @@ and \code{age[-1]} under catch control. Historical \code{log_n} remains absolute
 }
 \item \strong{Fishing mortality (F)}
 \itemize{
-\item \code{log_sd_f} (only when the F process is active)
-\item With \code{F_settings$age_breaks}, \code{log_f} has one column per active F
-block, indexed by \code{age_block}. Unfished ages have no latent F entries.
-A single active block has no age-correlation parameter; AR1 retains
-only its temporal correlation.
-\item \code{logit_phi_f} length 2 (if \code{process == "ar1"})
-\item \code{atanh_rho_f}: signed age correlation of annual F increments
-(if \code{process == "cor_rw"}), reported as \code{rho_f} through \code{tanh()}.
+\item \code{log_sd_f} or \code{sd_beta_f} for an active F process, depending on \code{sd_form}.
+\item \code{log_f} for an active F process has one row per historical year and
+one column per active age or age block in each fleet. Unfished ages
+have no latent F entries.
+\item For \code{"ar1"}, \code{logit_phi_f} has one entry per active age correlation group
+followed by one per active year correlation group. \code{F_settings$cor_form}
+controls sharing across fleets. A fleet with a single active age or
+block needs only a year correlation.
+\item For \code{"cor_rw"}, \code{atanh_rho_f} has one entry per active age correlation
+group. The signed age correlation of annual F increments is reported as
+\code{rho_f} through \code{tanh()}.
 \item \code{log_mu_f} coefficients (length \code{ncol(dat$F_modmat)}) if a mean structure was supplied
 \item \code{dmu_f}: directly fitted non-negative log-mean-F increments for \code{\link[=mono]{mono()}}
 \item \verb{F_a50_*}, \verb{log_F_slope_*}: midpoint and log positive slope for \code{\link[=logistic]{logistic()}}
 mean curves. \code{\link[=normal]{normal()}} uses \verb{F_peak_*} and \verb{log_F_scale_*} for peak
 location and log width. F states start at their complete mean curve,
 giving zero residuals.
-\item \code{log_f} matrix (only with an active F process; historical \code{year} × \code{age}; no projection rows)
 }
 \item \strong{Natural mortality (M)}
 \itemize{
-\item \code{log_sd_m} (if \code{dat$M_settings$process != "off"})
+\item \code{log_sd_m} or \code{sd_beta_m} for an active M process, depending on \code{sd_form}.
 \item \code{logit_phi_m} length 2 (if \code{process == "ar1"})
 \item \code{mu_m} coefficients (length \code{ncol(dat$M_modmat)}) if a mean structure was supplied; these act on log-\eqn{M} but are named without the \code{log_} prefix because they may be positive or negative
 \item \code{log_m} matrix (\code{M_settings$years} × \code{age_block}) if \code{process != "off"}, with
@@ -190,7 +182,7 @@ AR1 correlations use logit parameters, transformed by \code{plogis()}.
 Correlated F RW increments and
 measured-covariate AR1 processes instead use signed correlations transformed
 by \code{tanh()} from \code{atanh_rho_f} and \verb{atanh_cov_phi_<name>}, respectively.
-Temporal RW processes have no correlation parameters. Their first process
+Independent random walks have no correlation parameters. Their first process
 row supplies a conditional starting state during simulation and has no
 increment penalty. See \code{\link[=fit_tam]{fit_tam()}} for mean coefficients or SDs held fixed
 when they have no effect on the RW likelihood.

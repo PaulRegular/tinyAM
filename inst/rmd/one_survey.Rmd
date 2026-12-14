@@ -8,24 +8,7 @@ Row {.tabset}
 ### Aggregate index
 
 ```{r}
-d |>
-  plotly::group_by(year, model) |>
-  plotly::summarise(
-    obs = if (any(is.finite(obs))) sum(obs, na.rm = TRUE) else NA_real_,
-    pred = if (any(is.finite(pred))) sum(pred, na.rm = TRUE) else NA_real_,
-    unit = if ("unit" %in% names(d)) unique(unit) else NA_character_,
-    is_proj = unique(is_proj),
-    family = if ("family" %in% names(d)) unique(family) else NA_character_,
-    .groups = "drop"
-  ) |>
-  plotly::mutate(
-    obs = ifelse(obs == 0 & !tinyAM:::.is_zero_family(family), NA, obs)
-  ) |> 
-  plot_obs_pred(
-    color = ~model,
-    colors = cols,
-    ylab = tinyAM:::.unit_label(d, "Abundance index")
-  )
+plot_aggregate_index(d, cols)
 ```
 
 ### Index-at-age

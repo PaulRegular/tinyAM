@@ -1,5 +1,8 @@
 # tinyAM 0.1.1.9002
 
+* Aggregate yield and survey plots now show each hindcast's forecast origin
+  and horizon. They omit the shared forecast line when origins differ.
+
 * `plot_age_year()` builds trend plots faster by sharing Plotly traces across
   controls. Switching between annual trends and age profiles now fits the
   plot to the current dashboard size after a window resize.

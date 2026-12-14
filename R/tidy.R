@@ -85,12 +85,16 @@ tidy_array <- function(x, value_name = "x", require_dimnames = TRUE) {
 #' SD of log observations. For Gamma and generalized gamma, `pred` is the
 #' arithmetic mean. For delta and Tweedie families, `pred` is the arithmetic
 #' mean including zeros. For delta families `sd` describes the positive
-#' component. The `sd_scale` column identifies a log SD, CV, Prentice scale or
-#' square-root Tweedie dispersion.
-#' The tables also report the `family`, the scale of `pred` in
-#' `pred_scale`, the arithmetic mean in `pred_mean`, the positive-component
-#' mean and median (`pred_positive_mean`, `pred_positive_median`). Delta and
-#' Tweedie rows include zero and positive
+#' component.
+#'
+#' If any observation family in the fit is non-lognormal, both tables include
+#' additional columns. `family` identifies the observation family and
+#' `sd_scale` identifies a log SD, CV, Prentice scale or square root of Tweedie
+#' dispersion. `pred_scale` identifies the scale of `pred`. `pred_mean` gives
+#' the arithmetic mean. `pred_positive_mean` and `pred_positive_median` give
+#' the mean and median of the positive component.
+#'
+#' Delta and Tweedie rows include zero and positive
 #' probabilities (`p_zero`, `p_positive` and their logs). Delta rows identify
 #' `delta_type`. Generalized gamma rows include the signed `gengamma_Q`.
 #' Tweedie rows report `tweedie_power` and `tweedie_phi` and use response-scale
@@ -1205,9 +1209,14 @@ stack_nested <- function(x, label = "model",
 #' @inheritParams stack_nested
 #'
 #' @return
-#' A named list of stacked tables, with `formula_effects` when present:
+#' The named list includes the following components.
 #'
-#' - **obs_pred** — a named list of stacked data frames (e.g., `catch`, `index`);
+#' - **obs_pred** — stacked `catch` and `index` tables from [tidy_obs_pred()].
+#'   When any fit uses a non-lognormal family, all-lognormal fits also get
+#'   `family` and `pred_scale` labels. Their other family-specific columns
+#'   remain missing.
+#' - **osa** — one-step-ahead residual metadata by model. This list is empty
+#'   if no model has these metadata.
 #' - **pop** — a named list of stacked data frames (e.g., `ssb`, `N`, `M`, `mu_M`, `F`, `mu_F`, `Z`, …);
 #' - **deviations** — signed N/F/M process tables, using annual increments for
 #'   RW processes and mean deviations for IID/AR1. M rows represent unique state
@@ -1228,8 +1237,9 @@ stack_nested <- function(x, label = "model",
 #'   see [tidy_recruitment()];
 #' - **fixed_par** — a single stacked data frame of fixed-effect parameters with columns like `par`, `est`, `se`, `lwr`, `upr`, plus indices (e.g., `coef`, `year`, `age`) and the label column when applicable;
 #' - **random_par** — a named list of stacked data frames, one per random-effect block, each with the same schema as `fixed_par` plus block-appropriate indices.
-#' - **formula_effects** — signed Gaussian q and F/M mean effects, log observation-
-#'   dispersion effects, RW increments and numeric-by contributions, grouped by
+#' - **covariates** — stacked estimates from [tidy_covariates()] when available.
+#' - **formula_effects** — when present, signed Gaussian q and F/M mean effects,
+#'   log observation-dispersion effects, RW increments and numeric-by contributions, grouped by
 #'   term. Intervals use their joint fitted
 #'   uncertainty; the zero RW anchor is explicitly marked as fixed.
 #'   `smooths` contains complete centered smooth functions, including their

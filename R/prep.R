@@ -283,11 +283,12 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' @details
 #' **Settings lists**
 #'
-#' Supply only the entries to change from the defaults shown in Usage. Formulas
-#' and vectors replace an entire entry. Optional `NULL` entries clear a formula,
-#' offset or age selection; `sd_form = NULL` restores `~ 1`.
-#' Required entries cannot be `NULL`.
-#' [update()] retains unspecified entries from the original fit instead.
+#' Supply only the entries you want to change. Omitted entries use the defaults
+#' shown in Usage. [update()] keeps omitted entries from the original fit.
+#' Formulas and vectors replace whole entries. Set optional formulas, offsets
+#' or age selections to `NULL` to clear them. In N, F and M settings,
+#' `sd_form = NULL` restores `~ 1`. In `catch_settings` and `index_settings`,
+#' use `sd_form = ~ 1` explicitly. Required entries cannot be `NULL`.
 #'
 #' **Inputs and preparation**
 #'
@@ -318,9 +319,10 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' **Projections**
 #'
 #' `proj_settings` appends future years and marks them with `is_proj` in the
-#' prepared grid and tables. Stock/catch weights and maturity use recent-year
-#' averages by biological age; covariates and spawning timing retain terminal
-#' historical values. See [tinyAM-model] for forecasting and initial-state
+#' prepared grid and tables. Stock and catch weights and maturity use recent
+#' averages by biological age. Spawning time and unregistered covariates retain
+#' their terminal historical values. Registered latent covariates follow their
+#' fitted processes. See [tinyAM-model] for forecasting and initial-state
 #' equations, and [fit_hindcast()] for held-out-data evaluation.
 #'
 #' @param data A list of tidy observation data.frames: `catch`, `index`,
@@ -410,7 +412,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' - `mu_form`: an optional formula for mean-\eqn{F} (coefficients estimated as
 #'   **log-scale** parameters `log_mu_f`), evaluated on `data$catch`. Required for `"off"`, `"iid"` and `"ar1"`;
 #'   use `~ 1` for one estimated mean level or `~ factor(age)` for age-specific
-#'   means. For `"rw"`, `NULL` is allowed. Mean columns constant through time
+#'   means. Both `"rw"` and `"cor_rw"` allow `NULL`. Time-invariant mean columns
 #'   cancel from RW increments and are removed with a warning. Remaining
 #'   columns must be identifiable from historical year-to-year differences.
 #'   Ordinary F mean designs use historical support only; projection rows carry
@@ -562,8 +564,9 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   from the fitted population.
 #'   Registered covariate states extend through projection years under their
 #'   process. They are not held at the last observed measurement.
-#' @param proj_settings Optional list with elements:
-#' - `n_proj`: number of years to project (default `NULL` disables projections).
+#' @param proj_settings Set `proj_settings = NULL` (the default) to disable
+#'   projections. To project, supply a list with the following entries.
+#' - `n_proj`: required number of years to project (a non-negative integer).
 #' - `n_mean`: number of recent historical years (default `3`) used to average each weight type and
 #'   maturity by age. Catch/index observations in projection years are missing.
 #'   Ordinary supplied columns are copied from the last available year in each

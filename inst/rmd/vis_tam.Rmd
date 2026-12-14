@@ -161,6 +161,45 @@ dashboard_zero_counts <- function(d) {
   tinyAM:::.annual_zero_counts(d, years = historical_years)
 }
 
+plot_total_yield <- function(pop, cols) {
+  obs <- pop$total_yield
+  pred <- pop$total_yield_pred
+  if (!is.data.frame(obs) || !nrow(obs) || !is.data.frame(pred) || !nrow(pred)) {
+    return(cat("Observed-predicted yield comparison is unavailable for these reference outputs."))
+  }
+  # Keep a single copy of projection flags, units and any fold metadata from predictions.
+  obs$obs <- obs$est
+  obs$obs[obs$is_proj] <- NA
+  names(pred)[names(pred) == "est"] <- "pred"
+  merge(obs[c("year", "model", "obs")], pred, by = c("year", "model")) |>
+    tinyAM::plot_obs_pred(color = ~model, colors = cols, ylab = tinyAM:::.unit_label(pred, "Yield"))
+}
+
+plot_aggregate_index <- function(d, cols) {
+  groups <- if ("fold" %in% names(d)) {
+    plotly::group_by(d, year, model, fold, horizon)
+  } else {
+    plotly::group_by(d, year, model)
+  }
+  groups |>
+    plotly::summarise(
+      obs = if (any(is.finite(obs))) sum(obs, na.rm = TRUE) else NA_real_,
+      pred = if (any(is.finite(pred))) sum(pred, na.rm = TRUE) else NA_real_,
+      unit = if ("unit" %in% names(d)) unique(unit) else NA_character_,
+      is_proj = unique(is_proj),
+      family = if ("family" %in% names(d)) unique(family) else NA_character_,
+      .groups = "drop"
+    ) |>
+    plotly::mutate(
+      obs = ifelse(obs == 0 & !tinyAM:::.is_zero_family(family), NA, obs)
+    ) |>
+    tinyAM::plot_obs_pred(
+      color = ~model,
+      colors = cols,
+      ylab = tinyAM:::.unit_label(d, "Abundance index")
+    )
+}
+
 plot_rows <- function(d, columns) {
   if (!is.data.frame(d)) return(NULL)
   columns <- intersect(columns, names(d))

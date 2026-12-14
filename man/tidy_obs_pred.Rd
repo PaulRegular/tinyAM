@@ -59,12 +59,16 @@ For lognormal observations, \code{pred} is the median and \code{sd} is the margi
 SD of log observations. For Gamma and generalized gamma, \code{pred} is the
 arithmetic mean. For delta and Tweedie families, \code{pred} is the arithmetic
 mean including zeros. For delta families \code{sd} describes the positive
-component. The \code{sd_scale} column identifies a log SD, CV, Prentice scale or
-square-root Tweedie dispersion.
-The tables also report the \code{family}, the scale of \code{pred} in
-\code{pred_scale}, the arithmetic mean in \code{pred_mean}, the positive-component
-mean and median (\code{pred_positive_mean}, \code{pred_positive_median}). Delta and
-Tweedie rows include zero and positive
+component.
+
+If any observation family in the fit is non-lognormal, both tables include
+additional columns. \code{family} identifies the observation family and
+\code{sd_scale} identifies a log SD, CV, Prentice scale or square root of Tweedie
+dispersion. \code{pred_scale} identifies the scale of \code{pred}. \code{pred_mean} gives
+the arithmetic mean. \code{pred_positive_mean} and \code{pred_positive_median} give
+the mean and median of the positive component.
+
+Delta and Tweedie rows include zero and positive
 probabilities (\code{p_zero}, \code{p_positive} and their logs). Delta rows identify
 \code{delta_type}. Generalized gamma rows include the signed \code{gengamma_Q}.
 Tweedie rows report \code{tweedie_power} and \code{tweedie_phi} and use response-scale

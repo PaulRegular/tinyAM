@@ -14,9 +14,9 @@
     <text font-family="Consolas, 'Liberation Mono', monospace" font-size="17.5" x="27" y="135">dat &lt;- <tspan fill="#006e69" font-weight="700">make_tam_data</tspan>(</text>
     <text font-family="Consolas, 'Liberation Mono', monospace" font-size="17.5" x="47" y="157">catch, index,</text>
     <text font-family="Consolas, 'Liberation Mono', monospace" font-size="17.5" x="47" y="179">weight, maturity)</text>
-    <text font-size="16.8" fill="#435c66" x="19" y="209">Supply catch numbers, survey</text>
-    <text font-size="16.8" fill="#435c66" x="19" y="232">indices, weights and maturity</text>
-    <text font-size="16.8" fill="#435c66" x="19" y="255">for each year and age.</text>
+    <text font-size="16.8" fill="#435c66" x="19" y="209">Give catch, weight and maturity</text>
+    <text font-size="16.8" fill="#435c66" x="19" y="232">for every year and age.</text>
+    <text font-size="16.8" fill="#435c66" x="19" y="255">Survey indices can be sparse.</text>
   </g>
   <g id="step-2" transform="translate(380,0)">
     <path d="M 289,276 H 11 Q 0,276 0,265 V 78 Q 0,67 11,67 H 309 Q 320,67 320,78 V 160 Q 320,167 327,167 H 346" fill="none" stroke="#476e79" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>

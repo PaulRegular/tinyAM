@@ -56,11 +56,13 @@ error are rejected. For sparse data, simpler formulas or supplied process SDs
 may be necessary. Passing design checks does not establish biological
 identifiability; inspect \code{\link[=check_tam]{check_tam()}}.
 With a logit link, fitting warns when observation-specific IID variation and
-observation SD are both estimated: the nonlinear link does not guarantee
-useful separation. Groups with fewer than five observed effect levels are
-also flagged when process SD or correlation is estimated. These are
-descriptive cautions, not additional model restrictions. Projection years,
-missing/zero observations and zero numeric multipliers do not supply support.
+observation SD are both estimated. Even with a nonlinear link, these sources
+of variation can be hard to separate. For catchability effects, fitting
+also flags groups with fewer than five observed levels when it estimates
+the process SD or correlation. A level counts if a historical observation
+enters the likelihood with a nonzero effect multiplier. Sampled zeros count
+for delta and Tweedie families. Missing observations, structural zeros and
+projection years do not count. These warnings are advisory.
 
 Forecast states follow the same normalized process density and are integrated
 out when there are no observations. At the fitted mode, new IID levels have

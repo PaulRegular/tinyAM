@@ -137,7 +137,7 @@ never correlates innovations between fleets. Unused groups are omitted.
 \item \code{mu_form}: an optional formula for mean-\eqn{F} (coefficients estimated as
 \strong{log-scale} parameters \code{log_mu_f}), evaluated on \code{data$catch}. Required for \code{"off"}, \code{"iid"} and \code{"ar1"};
 use \code{~ 1} for one estimated mean level or \code{~ factor(age)} for age-specific
-means. For \code{"rw"}, \code{NULL} is allowed. Mean columns constant through time
+means. Both \code{"rw"} and \code{"cor_rw"} allow \code{NULL}. Time-invariant mean columns
 cancel from RW increments and are removed with a warning. Remaining
 columns must be identifiable from historical year-to-year differences.
 Ordinary F mean designs use historical support only; projection rows carry
@@ -280,9 +280,10 @@ multipliers of q. This is a restriction, not a prior favouring a value
 near one. q can approach a boundary with large coefficients and SEs.
 }}
 
-\item{proj_settings}{Optional list with elements:
+\item{proj_settings}{Set \code{proj_settings = NULL} (the default) to disable
+projections. To project, supply a list with the following entries.
 \itemize{
-\item \code{n_proj}: number of years to project (default \code{NULL} disables projections).
+\item \code{n_proj}: required number of years to project (a non-negative integer).
 \item \code{n_mean}: number of recent historical years (default \code{3}) used to average each weight type and
 maturity by age. Catch/index observations in projection years are missing.
 Ordinary supplied columns are copied from the last available year in each
@@ -386,9 +387,6 @@ Gaussian formula effects and penalized smooth coefficients.
 Initial abundance and recruitment boundaries are integrated
 only when their respective \code{init} setting is \code{"latent"}; see \link{tinyAM-model}
 and \link{recruitment_formulas}. \code{\link[=make_par]{make_par()}} describes the parameter layout.
-
-A warning is issued if the number of random effects exceeds 1.5 times the
-number of observed data points (rough identifiability check).
 
 Parameters without likelihood support are removed or fixed: examples include
 constant mean directions canceled by RW increments, RW SDs with no increments,

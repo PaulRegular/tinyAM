@@ -93,3 +93,36 @@ test_that("forecast metadata are public plot defaults and mixed origins omit bou
   tabs <- tinyAM:::.retro_plot_metadata(list(N = d), c(a = 2021, b = 2022))
   expect_equal(tabs$N$fold, d$fold)
 })
+
+test_that("dashboard yield and survey totals preserve each forecast origin", {
+  build <- function(plot, n_missing) {
+    # Forecast years have predictions but no observed points.
+    withCallingHandlers(plotly::plotly_build(plot), warning = function(w) {
+      if (conditionMessage(w) == paste("Ignoring", n_missing, "observations")) {
+        invokeRestart("muffleWarning")
+      }
+    })
+  }
+  totals <- function(d) {
+    pop <- list(total_yield = d, total_yield_pred = d)
+    index <- transform(d, age = 2, obs = ifelse(is_proj, NA, est), pred = est)
+    index <- rbind(index, transform(index, age = 3))
+    list(dashboard_helpers$plot_total_yield(pop, tam_pal(2)),
+         dashboard_helpers$plot_aggregate_index(index, tam_pal(2)))
+  }
+  d <- data.frame(year = rep(2020:2023, 2), model = rep(c("a", "b"), each = 4), est = 1:8)
+  retro <- tinyAM:::.retro_plot_metadata(d, c(a = 2021, b = 2022))
+  retro$is_proj <- retro$horizon > 0
+  for (plot in totals(retro)) {
+    p <- build(plot, sum(retro$is_proj))
+    expect_length(p$x$layout$shapes, 0)
+    hover <- paste(unlist(lapply(p$x$data, `[[`, "text")), collapse = " ")
+    expect_match(hover, "Origin: 2021<br>Forecast; horizon: 2")
+    expect_match(hover, "Origin: 2022<br>Forecast; horizon: 1")
+  }
+  projected <- transform(d, is_proj = year > 2022)
+  for (plot in totals(projected)) {
+    p <- build(plot, sum(projected$is_proj))
+    expect_equal(p$x$layout$shapes[[1]]$x0, 2022)
+  }
+})

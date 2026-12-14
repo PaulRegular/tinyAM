@@ -127,7 +127,7 @@ never correlates innovations between fleets. Unused groups are omitted.
 \item \code{mu_form}: an optional formula for mean-\eqn{F} (coefficients estimated as
 \strong{log-scale} parameters \code{log_mu_f}), evaluated on \code{data$catch}. Required for \code{"off"}, \code{"iid"} and \code{"ar1"};
 use \code{~ 1} for one estimated mean level or \code{~ factor(age)} for age-specific
-means. For \code{"rw"}, \code{NULL} is allowed. Mean columns constant through time
+means. Both \code{"rw"} and \code{"cor_rw"} allow \code{NULL}. Time-invariant mean columns
 cancel from RW increments and are removed with a warning. Remaining
 columns must be identifiable from historical year-to-year differences.
 Ordinary F mean designs use historical support only; projection rows carry
@@ -270,9 +270,10 @@ multipliers of q. This is a restriction, not a prior favouring a value
 near one. q can approach a boundary with large coefficients and SEs.
 }}
 
-\item{proj_settings}{Optional list with elements:
+\item{proj_settings}{Set \code{proj_settings = NULL} (the default) to disable
+projections. To project, supply a list with the following entries.
 \itemize{
-\item \code{n_proj}: number of years to project (default \code{NULL} disables projections).
+\item \code{n_proj}: required number of years to project (a non-negative integer).
 \item \code{n_mean}: number of recent historical years (default \code{3}) used to average each weight type and
 maturity by age. Catch/index observations in projection years are missing.
 Ordinary supplied columns are copied from the last available year in each
@@ -348,11 +349,12 @@ function automatically; call it directly to inspect a model specification.
 \details{
 \strong{Settings lists}
 
-Supply only the entries to change from the defaults shown in Usage. Formulas
-and vectors replace an entire entry. Optional \code{NULL} entries clear a formula,
-offset or age selection; \code{sd_form = NULL} restores \code{~ 1}.
-Required entries cannot be \code{NULL}.
-\code{\link[=update]{update()}} retains unspecified entries from the original fit instead.
+Supply only the entries you want to change. Omitted entries use the defaults
+shown in Usage. \code{\link[=update]{update()}} keeps omitted entries from the original fit.
+Formulas and vectors replace whole entries. Set optional formulas, offsets
+or age selections to \code{NULL} to clear them. In N, F and M settings,
+\code{sd_form = NULL} restores \code{~ 1}. In \code{catch_settings} and \code{index_settings},
+use \code{sd_form = ~ 1} explicitly. Required entries cannot be \code{NULL}.
 
 \strong{Inputs and preparation}
 
@@ -383,9 +385,10 @@ available terms, restrictions and data sources.
 \strong{Projections}
 
 \code{proj_settings} appends future years and marks them with \code{is_proj} in the
-prepared grid and tables. Stock/catch weights and maturity use recent-year
-averages by biological age; covariates and spawning timing retain terminal
-historical values. See \link{tinyAM-model} for forecasting and initial-state
+prepared grid and tables. Stock and catch weights and maturity use recent
+averages by biological age. Spawning time and unregistered covariates retain
+their terminal historical values. Registered latent covariates follow their
+fitted processes. See \link{tinyAM-model} for forecasting and initial-state
 equations, and \code{\link[=fit_hindcast]{fit_hindcast()}} for held-out-data evaluation.
 }
 \examples{

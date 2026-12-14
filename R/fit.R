@@ -241,9 +241,6 @@
 #' only when their respective `init` setting is `"latent"`; see [tinyAM-model]
 #' and [recruitment_formulas]. [make_par()] describes the parameter layout.
 #'
-#' A warning is issued if the number of random effects exceeds 1.5 times the
-#' number of observed data points (rough identifiability check).
-#'
 #' Parameters without likelihood support are removed or fixed: examples include
 #' constant mean directions canceled by RW increments, RW SDs with no increments,
 #' and AR1 correlations on singleton axes. The latent states themselves retain

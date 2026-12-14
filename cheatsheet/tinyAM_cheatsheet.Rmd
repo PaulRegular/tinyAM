@@ -100,7 +100,7 @@ rsvg::rsvg_pdf(file.path(repo, "man/figures/logo.svg"), "logo.pdf")
 \pageheader{Tiny Assessment Model (tinyAM) :: \textbf{CHEATSHEET}}{Explore the assumptions behind age-structured stock assessment models in R}
 \begin{minipage}[t][163mm][s]{.28\linewidth}\vspace{0pt}\RaggedRight
 \sectitle{1}{Prepare inputs}{}
-\panelnote{Supply catch numbers and a survey index at each age and year. Include \texttt{survey} for indices and \texttt{fleet} for separate fisheries. Here the observations are in thousands of fish.}\par\vspace{2mm}
+\panelnote{Supply catch, weight and maturity for every year and age. Survey indices can be sparse. Use \texttt{survey} for indices and \texttt{fleet} for separate fisheries. For catch-only fits, keep the \texttt{index} columns with no rows.}\par\vspace{2mm}
 \tablelabel{catch}\par\vspace{.5mm}\nointerlineskip
 \begin{minipage}[t]{.54\linewidth}\vspace{0pt}
 \input{cache/table_catch.tex}
