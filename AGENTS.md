@@ -173,7 +173,31 @@ entire repository for downstream assumptions, including:
 Warm starts, retrospectives, simulation, plotting, tidying, and saved analysis
 objects are especially likely to depend on parameter structure.
 
-## Analysis code
+## Analysis scripts and interactive workflows
+
+- Design analysis scripts to run interactively in R. Users should be able to
+  run individual lines or sections, or run the whole script with `source()`.
+- Keep scripts flat and sequential. Use clearly labelled sections and named
+  intermediate objects that remain available in the user's R session.
+- Keep each section runnable once its prerequisites have been run. Do not
+  assume the script will run through `Rscript` in a terminal.
+- Keep scientific assumptions, model calls, data transformations, and
+  plotting code directly visible. Call existing package functions directly
+  when a wrapper adds little or no functionality.
+- Do not wrap an entire analysis script in a function or add `main()`,
+  an execution guard such as `sys.nframe()`, command-line arguments such as
+  `commandArgs()`, or a command-line interface unless explicitly requested.
+- Do not add automated caching, dependency hashing, provenance frameworks,
+  or generalized execution machinery unless explicitly requested.
+- Use direct `saveRDS()` and `readRDS()` calls to save and reuse results that
+  take a long time to compute.
+- Use project-relative paths and assume the working directory is the
+  repository root unless the analysis specifies otherwise.
+- Preserve labelled chunks that manuscripts or documentation import with
+  `knitr::read_chunk()`.
+- Keep documentation generation, website builds, and CI separate from
+  scientific analysis scripts. Put build-specific code in those workflows
+  and have them use the canonical analysis code and saved outputs.
 
 - Package functionality belongs in `R/`; analysis-specific code belongs in
   `analysis/`.
@@ -182,6 +206,22 @@ objects are especially likely to depend on parameter structure.
 - Keep competing models identical except for the assumption being tested.
 - Do not silently change multiple scientific assumptions in the same model
   comparison.
+
+## Scope of analysis refactoring
+
+- Preserve the user's workflow, coding style, object names, and script
+  organization unless explicitly asked to change them.
+- Do not restructure a working analysis solely to improve abstraction, reduce
+  duplication, enforce programming conventions, or support automation.
+- A general request to refactor, simplify, or optimize the package does not
+  authorize substantial restructuring of user-maintained analysis scripts.
+- Remove unnecessary code where possible. Keep supporting code minimal.
+- If a proposed refactor would substantially change how an analysis runs or
+  how its results are accessed, explain the change and ask for approval before
+  implementing it.
+
+Judge simplicity by how easily scientists can read, modify, and run the
+analysis interactively.
 
 ## Generated files and experimental work
 
@@ -195,7 +235,7 @@ objects are especially likely to depend on parameter structure.
 - Record substantive model trials, failed approaches and their outcomes in
   commits before removing their development files. Git history is the archive;
   do not leave retired experiments in the current checkout solely for history.
-- Keep current-run warnings, failures and provenance with cached results.
+- Keep current-run warnings, failures and source notes with saved results.
   Preserve useful history before pruning obsolete caches.
 - Promote a scratch check to a permanent test only when it protects meaningful
   package behavior that existing tests do not cover.
