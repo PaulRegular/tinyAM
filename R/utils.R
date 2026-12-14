@@ -1,14 +1,20 @@
+.validate_interval <- function(interval) {
+  if (!is.numeric(interval) || length(interval) != 1L || !is.finite(interval) ||
+      interval <= 0 || interval >= 1) {
+    cli::cli_abort("{.arg interval} must be one number strictly between zero and one.")
+  }
+}
+
 #' Validate a (possibly empty) named list input
 #'
 #' @param x Object to validate.
 #' @param arg Character label used in error messages.
 #' @param allow_empty Logical; should zero-length lists be allowed?
-#' @param require_unique Logical; should the names be required to be unique?
 #'
 #' @return The validated list.
 #'
 #' @noRd
-.validate_named_list <- function(x, arg, allow_empty = FALSE, require_unique = TRUE) {
+.validate_named_list <- function(x, arg, allow_empty = FALSE) {
   if (!is.list(x)) {
     cli::cli_abort("{.arg {arg}} must be a list.")
   }
@@ -21,11 +27,11 @@
   }
 
   nm <- names(x)
-  if (is.null(nm) || any(!nzchar(nm))) {
+  if (is.null(nm) || anyNA(nm) || any(!nzchar(nm))) {
     cli::cli_abort("{.arg {arg}} must be a named list.")
   }
 
-  if (require_unique && anyDuplicated(nm)) {
+  if (anyDuplicated(nm)) {
     cli::cli_abort("{.arg {arg}} names must be unique.")
   }
 

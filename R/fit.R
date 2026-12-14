@@ -140,7 +140,7 @@
     for (type in c("catch", "index")) {
       dispersion <- function(d) {
         x <- d$obs_map[d$obs_map$type == type, , drop = FALSE]
-        kind <- if (is.null(x$family)) rep("lognormal", nrow(x)) else sub("^delta_", "", x$family)
+        kind <- if (is.null(x$family)) rep("lognormal", nrow(x)) else .positive_family(x$family)
         species <- .observation_series(x, type)
         vapply(split(kind, species), function(z) z[1L], character(1))
       }
@@ -425,29 +425,23 @@ fit_tam <- function(
       design <- dat$process_sd[[toupper(process)]]
       map[[design$parameter]] <- factor(rep(NA, length(par[[design$parameter]])))
     }
-    if (process == "n") next
-    coef_name <- if (process == "f") "log_mu_f" else "mu_m"
-    if (is.null(par[[coef_name]])) next
-    design <- dat[[paste0(toupper(process), "_modmat")]]
+    # Preparation has already checked N and F increments. M can also act
+    # outside the ages and years with process deviations.
+    if (process != "m" || is.null(par$mu_m)) next
+    design <- dat$M_modmat
     fixed <- vapply(seq_len(ncol(design)), function(j) {
       surface <- matrix(design[, j], length(dat$years), length(dat$ages),
         dimnames = list(dat$years, dat$ages)
       )
-      if (process == "f") {
-        field <- .f_state_mean(surface[!dat$is_proj, , drop = FALSE], dat)
-      } else {
-        field <- surface[rownames(states), settings$age_block_start, drop = FALSE]
-        surface[rownames(states), names(settings$age_blocks)] <- 0
-        if (any(surface != 0)) {
-          return(FALSE)
-        } # Mean still controls M outside process states.
-      }
+      field <- surface[rownames(states), settings$age_block_start, drop = FALSE]
+      surface[rownames(states), names(settings$age_blocks)] <- 0
+      if (any(surface != 0)) return(FALSE)
       nrow(field) < 2L || all(field[-1, , drop = FALSE] == field[-nrow(field), , drop = FALSE])
     }, logical(1))
     if (any(fixed)) {
       indices <- seq_along(fixed)
       indices[fixed] <- NA_integer_
-      map[[coef_name]] <- factor(indices)
+      map$mu_m <- factor(indices)
     }
   }
   for (process in c("n", "f", "m")) {
@@ -473,14 +467,14 @@ fit_tam <- function(
   }
   objective <- make_nll_fun(nll_fun, dat)
   make_object <- function(parameters) {
-    RTMB::MakeADFun(objective, parameters, random = ran, map = map, silent = silent)
+    MakeADFun(objective, parameters, random = ran, map = map, silent = silent)
   }
   obj <- make_object(par)
 
   lower <- rep(-Inf, length(obj$par))
   upper <- rep(Inf, length(obj$par))
   lower[names(obj$par) %in% c("dq", "dmu_f", "d_n0")] <- 0
-  opt <- tryCatch(stats::nlminb(
+  opt <- tryCatch(nlminb(
     obj$par, obj$fn, obj$gr,
     lower = lower, upper = upper,
     control = list(eval.max = 1000, iter.max = 1000)
@@ -497,7 +491,7 @@ fit_tam <- function(
       # Record them at the feasible fitted trajectory after the optimizer.
       obj <- make_object(obj$env$parList(par = parameter_values))
     }
-    RTMB::sdreport(obj,
+    sdreport(obj,
       par.fixed = opt$par,
       getJointPrecision = TRUE, getReportCovariance = FALSE
     )

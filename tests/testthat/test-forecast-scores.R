@@ -118,11 +118,11 @@ test_that("survey-total MASE uses separate exact-year benchmarks by horizon", {
   pool <- subset(result$scores, level == "pooled_age")
   expect_equal(pool$MASE, score$MASE)
 
-  none <- .score_aggregate_indices(result$aggregate, data.frame())
+  none <- .score_index_series(result$aggregate, data.frame(), "aggregate")
   expect_true(all(is.na(none$MASE)))
   expect_equal(none$n_benchmark, c(0L, 0L))
   benchmark <- transform(result$benchmark, baseline = obs)
-  zero <- .score_aggregate_indices(result$aggregate, benchmark)
+  zero <- .score_index_series(result$aggregate, benchmark, "aggregate")
   expect_true(all(is.na(zero$MASE)))
   expect_equal(zero$mase_reason, rep("Zero persistence error", 2))
 })

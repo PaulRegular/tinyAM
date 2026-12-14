@@ -43,8 +43,8 @@ and a reported-scale SE.
 \examples{
 fit <- fit_tam(
   cod_obs,
-  years = 1983:2024,
-  ages = 2:14,
+  years = 2005:2024,
+  ages = 2:9,
   N_settings = list(process = "iid", init = "exp"),
   F_settings = list(process = "rw", mu_form = NULL),
   M_settings = list(process = "off", mu_supplied = ~ I(0.3)),

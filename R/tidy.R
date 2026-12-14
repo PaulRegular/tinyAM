@@ -144,10 +144,7 @@ tidy_obs_pred <- function(fit, add_osa_res = FALSE, interval = .95,
                           quantile_method = NULL) {
   fit <- .require_tam_fit(fit, arg = "fit")
   .osa_method(method, list(...))
-  if (!is.numeric(interval) || length(interval) != 1L || !is.finite(interval) ||
-    interval <= 0 || interval >= 1) {
-    cli::cli_abort("{.arg interval} must be one number strictly between zero and one.")
-  }
+  .validate_interval(interval)
   obs_pred <- .tidy_obs_predictions(fit, interval)
   obs_pred <- .observation_quantiles(fit, obs_pred, quantile_method, residual_seed)
   if (add_osa_res) {
@@ -1037,9 +1034,8 @@ stack_list <- function(x, label = "model",
 
 #' Stack identically named subtables from a nested list
 #'
-#' @param x A named list of results (e.g. sims or models), each containing
-#'   a named list of data.frames (e.g. "ssb", "N", "recruitment", ...).
-#'   Shape: list(<id> = list(<subtable> = data.frame, ...), ...)
+#' @param x A named list of models or simulations. Each element contains a
+#'   named list of data frames, such as `list(sim1 = list(ssb = ssb_table))`.
 #' @param label Name of the column to add with the outer id. Default "model".
 #'   Set to NULL to omit the id column.
 #' @param label_type Controls how the label column is coerced. One of:
@@ -1250,7 +1246,7 @@ stack_nested <- function(x, label = "model",
 #' head(tabs1$fixed_par)
 #'
 #' # Two models via ...: label uses object names
-#' fit2 <- update(fit1, years = 1983:2023)
+#' fit2 <- update(fit1, years = 2005:2023)
 #' tabs2 <- tidy_tam(fit1, fit2)
 #' head(tabs2$obs_pred$catch)      # contains column "model"
 #' head(tabs2$fixed_par)           # fixed effects stacked with "model"

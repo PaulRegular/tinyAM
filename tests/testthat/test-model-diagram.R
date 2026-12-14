@@ -1,9 +1,9 @@
 test_that("model diagrams read completed settings without calculations or mutation", {
+  fit <- default_fit
   testthat::local_mocked_bindings(
     fit_tam = function(...) stop("Unexpected refit"),
     tidy_tam = function(...) stop("Unexpected diagnostics"),
     nll_fun = function(...) stop("Unexpected objective evaluation"))
-  fit <- default_fit
   original <- fit
   set.seed(251)
   seed <- .Random.seed
@@ -98,7 +98,7 @@ test_that("Background opens first when present and Model structure groups its ta
   expect_true(any(grepl(".model_structure_diagram(fits, model_descriptions, markdown = TRUE)", structure, fixed = TRUE)))
   expect_lt(which(grepl('child = "model_structure.Rmd"', template, fixed = TRUE)),
     which(grepl('child = "fisheries.Rmd"', template, fixed = TRUE)))
-  expect_lt(which(grepl('child = if (is.null(background))', template, fixed = TRUE)),
+  expect_lt(which(grepl('child = if (is.null(background) && is.null(retro_view))', template, fixed = TRUE)),
     which(grepl('child = "model_structure.Rmd"', template, fixed = TRUE)))
   expect_true(any(grepl("Row {.tabset}", structure, fixed = TRUE)))
   expect_true(all(c("### Diagram", "### Function calls", "### Description") %in% structure))
@@ -157,8 +157,7 @@ test_that("model cards share the fitted equations and preserve the diagram witho
     help = "tinyAM-model", missing = character()))
   fit <- default_fit
   fits <- list(Base = fit)
-  testthat::local_mocked_bindings(pandoc_available = function(...) FALSE,
-                                 .package = "rmarkdown")
+  testthat::local_mocked_bindings(pandoc_available = function() FALSE)
   diagram <- htmltools::renderTags(.model_structure_diagram(fits, list(section)))$html
   expect_match(diagram, "Install Pandoc to display equations.", fixed = TRUE)
   expect_match(diagram, section$initial$prose, fixed = TRUE)

@@ -70,6 +70,8 @@ transparent, and consistent with existing package structure.
 - Add or update `testthat` tests for every behavioural change.
 - Test both intended behaviour and important invalid inputs.
 - Prefer small deterministic unit tests for model mathematics.
+- Mock only tinyAM functions or imports in tinyAM's namespace. Keep independent
+  reference calculations and at least one real test of each integration.
 - Add regression tests when fixing bugs.
 - Run targeted tests first, then the full test suite.
 - Run `R CMD check` for substantial changes when practical.
@@ -77,6 +79,13 @@ transparent, and consistent with existing package structure.
 - Share fitted fixtures across tests; refit or render HTML only when that
   operation protects behavior not already covered. Judge coverage by meaningful
   contracts rather than the number of assertions.
+- Keep a real integration for each distinct workflow in the default suite.
+  Use the shared on-demand fits in `tests/testthat/setup-fixtures.R`. Load a
+  fit before mocking any function needed to construct it.
+- Set `TINYAM_EXTENDED_TESTS=true` before starting R to run the full-size
+  assessment comparisons and supplemental dashboard renders. The Ubuntu
+  release job runs these checks. Keep independent numerical and seeded
+  reproducibility checks in both modes.
 - Retired interfaces and old saved-object migrations need no compatibility
   tests. Preserve checks of current scientific conventions, including M blocks.
 
@@ -128,10 +137,22 @@ transparent, and consistent with existing package structure.
 
 - Match the surrounding code style.
 - Prefer clear vectorized/base-R code over clever abstractions.
-- Keep helpers small and single-purpose.
+- Keep helpers small and single-purpose. Use one when it names a model
+  assumption, centralizes a rule, isolates a dependency for testing or makes
+  the caller easier to follow.
+- Inline trivial forwarding calls when the underlying operation reads just as
+  clearly. Prefer named objects for fixed lookup tables.
+- Before removing a private helper, check for callers in package code,
+  templates, roxygen comments, workflows, analyses and tests.
 - Dashboard chunks should primarily call exported plotting functions, so users
   can reproduce the displayed plots outside the dashboard. Keep small
   dashboard-specific overlays in the template, with styling visible there.
+- Define shared dashboard formatting helpers in the `helpers` chunk of
+  `inst/rmd/vis_tam.Rmd`. Keep statistical calculations in `R/`. Qualify
+  calls to private tinyAM functions and functions from other packages.
+  Check that the setup, data and helpers chunks and affected child chunks
+  run with `library(tinyAM)` and a named list of fits. Development tools
+  can hide missing imports by exposing private functions.
 - Avoid deep nesting.
 - Use descriptive object names consistent with existing model notation.
 - Do not introduce a new dependency just for code style or convenience.

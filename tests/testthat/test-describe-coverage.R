@@ -1,18 +1,18 @@
 test_that("description coverage follows the choices accepted when preparing fits", {
   supported <- c(lapply(.model_description_population_handlers(), names),
     list(
-      covariate_process = names(.model_description_covariate_handlers()),
-      covariate_scale = names(.model_description_covariate_scales()),
+      covariate_process = names(.model_description_covariate_handlers),
+      covariate_scale = names(.model_description_covariate_scales),
       covariate_settings = .model_description_settings$covariate_settings,
       observation_correlation = .model_description_observation_correlations,
       q_link = names(.model_description_q_links),
       delta_link = names(.model_description_delta_links),
       family = names(.model_description_observation_families),
-      projection_control = names(.model_description_projection_handlers()),
-      formula_process = names(.model_description_term_handlers())[1:3],
-      selectivity_curve = setdiff(names(.model_description_term_handlers())[-(1:3)], "smooth"),
-      smooth = names(.model_description_smooth_forms()),
-      smooth_basis = names(.model_description_smooth_bases())))
+      projection_control = names(.model_description_projection_handlers),
+      formula_process = names(.model_description_term_handlers)[1:3],
+      selectivity_curve = setdiff(names(.model_description_term_handlers)[-(1:3)], "smooth"),
+      smooth = names(.model_description_smooth_forms),
+      smooth_basis = names(.model_description_smooth_bases)))
   expect_setequal(names(supported), names(.model_feature_choices))
   for (field in names(.model_feature_choices)) {
     expect_setequal(supported[[field]], .model_feature_choices[[field]])
@@ -95,7 +95,7 @@ test_that("age-specific and total density use the correct quantities", {
     fit <- description_test_fit(M_settings = list(process = "off",
       mu_supplied = ~ I(0.3), mu_form = forms[[i]]))
     text <- describe_model(fit)
-    expect_match(text, unname(unlist(.model_description_density_handlers()[i])), fixed = TRUE)
+    expect_match(text, .model_description_density_handlers[[i]], fixed = TRUE)
     expect_match(text, "at the start of the year", fixed = TRUE)
     expect_length(.model_description_missing(fit), 0L)
   }

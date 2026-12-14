@@ -21,6 +21,18 @@ make_test_dat <- function(...) {
   do.call(prepare_tam, args)
 }
 
+# Give the observation sampler its own stream, independent of earlier state draws.
+# Return the standard normal errors in input order, including gaps.
+local_observation_noise <- function(dat, seed = 625L, .env = parent.frame()) {
+  draw <- tinyAM:::.draw_log_observations
+  seeded <- function(expr) withr::with_seed(seed, expr, .rng_kind = "Mersenne-Twister")
+  testthat::local_mocked_bindings(.draw_log_observations = function(...) seeded(draw(...)),
+    .env = .env)
+  z <- rep(NA_real_, length(dat$is_observed))
+  z[dat$is_observed] <- seeded(rnorm(sum(dat$is_observed)))
+  z
+}
+
 if (exists("cod_obs", inherits = TRUE)) {
   default_dat <- make_test_dat(
     N_settings = list(process = "iid", init = "exp"),
@@ -33,43 +45,35 @@ if (exists("cod_obs", inherits = TRUE)) {
   default_par <- NULL
 }
 
-if (requireNamespace("RTMB", quietly = TRUE) && exists("cod_obs", inherits = TRUE)) {
-  set.seed(1)
-  default_fit <- fit_tam(
-    cod_obs,
-    years = YEARS,
-    ages = AGES,
+# CI also exercises the original assessment dimensions and additional renders.
+extended_tests <- identical(Sys.getenv("TINYAM_EXTENDED_TESTS"), "true")
+
+# Fit each variant once, on first use, without changing the test's random stream.
+fit_test_cod <- function(years, ages) {
+  withr::with_seed(1, fit_tam(
+    cod_obs, years = years, ages = ages,
     N_settings = list(process = "iid", init = "exp"),
     F_settings = list(process = "rw", mu_form = NULL),
     M_settings = list(process = "off", mu_supplied = ~ I(0.3)),
-    silent = TRUE,
-    grad_tol = 0.1
-  )
-
-  set.seed(1)
-  N_dev <- update(
-    default_fit,
-    start_par = as.list(default_fit$sdrep, "Estimate"),
-    proj_settings = list(n_proj = 3, n_mean = 3, F_mult = 1),
-    silent = TRUE
-  )
-
-  set.seed(1)
-  M_dev <- update(
-    N_dev,
-    N_settings = list(process = "off", init = "exp"),
-    M_settings = list(
-      process = "ar1",
-      mu_supplied = ~ I(0.3),
-      age_breaks = c(3, 14)
-    )
-  )
-  fits <- list(N_dev = N_dev, M_dev = M_dev)
-} else {
-  default_fit <- NULL
-  N_dev <- NULL
-  M_dev <- NULL
+    silent = TRUE, grad_tol = 0.1
+  ))
 }
+
+delayedAssign("default_fit", fit_test_cod(YEARS, AGES))
+delayedAssign("evaluation_fit", if (extended_tests) default_fit else fit_test_cod(2005:2024, 2:9))
+delayedAssign("N_dev", withr::with_seed(1, update(evaluation_fit,
+  start_par = as.list(evaluation_fit$sdrep, "Estimate"),
+  proj_settings = list(n_proj = 3, n_mean = 3, F_mult = 1)
+)))
+delayedAssign("M_dev", withr::with_seed(1, update(N_dev,
+  N_settings = list(process = "off", init = "exp"),
+  M_settings = list(process = "ar1", mu_supplied = ~ I(0.3),
+                    age_breaks = c(3, max(N_dev$dat$ages)))
+)))
+delayedAssign("fits", list(N_dev = N_dev, M_dev = M_dev))
+
+# The 2023 peel and its reference also exercise stacking and dashboard output.
+delayedAssign("one_peel", fit_retro(evaluation_fit, folds = 1, progress = FALSE))
 
 description_test_fit <- function(...) {
   settings <- list(

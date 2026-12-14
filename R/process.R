@@ -202,24 +202,27 @@ rprocess_cor_rw <- function(x, sd = 1, rho = 0) {
   if (!is.list(sdr)) {
     return(out)
   }
-  i <- match("atanh_rho_f", names(sdr$par.fixed))
-  if (is.na(i)) {
-    return(out)
-  }
-  rho <- tanh(sdr$par.fixed[i])
-  if (is.finite(rho) && abs(rho) > .95) {
-    out <- rbind(out, data.frame(
-      issue = "F_increment_correlation_boundary",
-      detail = "F increment age correlation is within 0.05 of -1 or 1. Examine uncertainty and compare independent increments."
-    ))
-  }
-  variance <- if (is.matrix(sdr$cov.fixed)) sdr$cov.fixed[i, i] else NA_real_
-  if (is.finite(variance) && variance >= 0 &&
-    diff(tanh(sdr$par.fixed[i] + c(-1, 1) * stats::qnorm(.975) * sqrt(variance))) > .8) {
-    out <- rbind(out, data.frame(
-      issue = "F_increment_correlation_uncertainty",
-      detail = "The 95% F increment age-correlation interval spans more than 0.8. Age dependence is imprecise; compare independent increments."
-    ))
+  # RTMB repeats the parameter name in the order of the active groups.
+  indices <- which(names(sdr$par.fixed) == "atanh_rho_f")
+  groups <- fit$dat$F_cor$age$levels
+  for (j in seq_along(indices)) {
+    i <- indices[j]
+    group <- if (length(groups) && !identical(groups, "shared")) paste0(" for group ", groups[j]) else ""
+    rho <- tanh(sdr$par.fixed[i])
+    if (is.finite(rho) && abs(rho) > .95) {
+      out <- rbind(out, data.frame(
+        issue = "F_increment_correlation_boundary",
+        detail = paste0("F increment age correlation", group, " is within 0.05 of -1 or 1. Examine uncertainty and compare independent increments.")
+      ))
+    }
+    variance <- if (is.matrix(sdr$cov.fixed)) sdr$cov.fixed[i, i] else NA_real_
+    if (is.finite(variance) && variance >= 0 &&
+        diff(tanh(sdr$par.fixed[i] + c(-1, 1) * stats::qnorm(.975) * sqrt(variance))) > .8) {
+      out <- rbind(out, data.frame(
+        issue = "F_increment_correlation_uncertainty",
+        detail = paste0("The 95% F increment age-correlation interval", group, " spans more than 0.8. Age dependence is imprecise. Compare independent increments.")
+      ))
+    }
   }
   out
 }
@@ -355,7 +358,9 @@ rprocess_cor_rw <- function(x, sd = 1, rho = 0) {
     design <- dat$process_sd[[component]]
     if (is.null(design) || design$default) next
     settings <- dat[[paste0(component, "_settings")]]
-    rows <- if (component == "M") length(settings$years) else sum(!dat$is_proj) - as.integer(component == "N")
+    rows <- if (component == "M") {
+      sum(settings$years %in% dat$years[!dat$is_proj])
+    } else sum(!dat$is_proj) - as.integer(component == "N")
     if (settings$process %in% c("rw", "cor_rw")) rows <- rows - 1L
     support <- colSums(design$matrix != 0) * rows
     if (any(support < 5L)) {

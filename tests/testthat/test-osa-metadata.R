@@ -2,7 +2,7 @@ test_that("tidying preserves retained OSA metadata across intervals and model st
   f <- default_fit
   local_mocked_bindings(oneStepPredict = function(obj, subset, ...) {
     data.frame(residual = subset / 100)
-  }, .package = "RTMB")
+  })
   f <- add_osa_residuals(f, method = "oneStepGeneric", subset = seq_len(3L), trace = FALSE)
   f$obs_pred$catch <- f$obs_pred$catch[rev(seq_len(nrow(f$obs_pred$catch))), ]
   f$obs_pred$catch$custom_note <- as.character(seq_len(nrow(f$obs_pred$catch)))

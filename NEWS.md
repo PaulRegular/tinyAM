@@ -1,5 +1,19 @@
 # tinyAM 0.1.1.9002
 
+* `plot_age_year()` builds trend plots faster by sharing Plotly traces across
+  controls. Switching between annual trends and age profiles now fits the
+  plot to the current dashboard size after a window resize.
+* Dashboards preserve literal survey and model names, including quotes and
+  dollar signs, and keep R function calls separate from mathematical notation.
+* Fishing mortality random walks now support drift across multiple fleets
+  with different age blocks. Checks for fishing mortality and cohort means
+  now handle a single informative year–age cell or annual increment.
+* Natural mortality SD checks now count only historical process years.
+  Correlated fishing mortality random walks now check the estimate and
+  uncertainty for each applicable correlation group.
+* Each `vis_tam()` call renders in its own temporary directory so simultaneous
+  dashboards can use the same installed templates safely. Rendering leaves
+  the R search path unchanged and checks dashboard arguments before Pandoc.
 * `fit_retro()` and `fit_hindcast()` now start each peel from the supplied
   fit by default. This can speed up refits and may change which solution the
   optimizer finds. Use `start_from_fit = FALSE` for the previous behaviour.

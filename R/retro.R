@@ -412,7 +412,7 @@
 #' Calculate mean squared error within each age. The pooled root mean squared
 #' error (RMSE) is the square root of the mean of those errors across ages.
 #' Mean absolute scaled error (MASE) uses the exact calendar lag of
-#' [Kell et al. (2021)](https://doi.org/10.1093/icesjms/fsab104), Eq. 5. For age
+#' Kell et al. (2021, Eq. 5, \doi{10.1093/icesjms/fsab104}). For age
 #' \eqn{a} at horizon \eqn{h}, compare the mean absolute forecast error
 #' \eqn{E_a = \mathrm{mean}_{t\in\mathcal{F}_a}|I_{a,t}-\widehat{I}_{a,t|t-h}|}
 #' with persistence error

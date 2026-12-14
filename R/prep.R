@@ -854,51 +854,15 @@ prepare_tam <- function(
   dat <- .prepare_covariate_forms(dat)
   dat$obs_correlation <- .prepare_obs_correlation(dat, series$index)
 
-  catch_sd_data <- dat$obs$catch
-  attr(catch_sd_data, "observation_support") <- .obs_dispersion_support(dat, "catch")
-  sd_design <- .parse_sd_formula(dat$catch_settings$sd_form, catch_sd_data, "catch")
-  if (!is.null(dat$catch_settings$sd_supplied)) {
-    if ("(Intercept)" %in% colnames(sd_design$matrix)) {
-      dat$catch_settings$sd_form <- update(dat$catch_settings$sd_form, ~ 0 + .)
-      sd_design <- .parse_sd_formula(dat$catch_settings$sd_form, catch_sd_data, "catch")
-      cli::cli_warn("Dropping intercept term in catch sd_form since supplied SDs are provided. Set sd_supplied to NULL to estimate the intercept.")
-    }
-    dat$log_sd_catch_supplied <- .log_supplied(dat$catch_settings$sd_supplied, dat$obs$catch, "catch sd_supplied")
-  } else {
-    dat$log_sd_catch_supplied <- rep(0, nrow(dat$obs$catch))
-  }
-
-  dat$sd_catch_modmat <- sd_design$matrix
-  dat$sd_catch_terms <- sd_design$terms
-
-  has_index <- nrow(dat$obs$index) > 0L
-  index_sd_data <- dat$obs$index
-  attr(index_sd_data, "observation_support") <- .obs_dispersion_support(dat, "index")
-  # An absent survey contributes neither catchability nor observation-SD
-  # parameters. Avoid evaluating factor/scoped formulas on an empty table.
-  sd_design <- if (has_index) .parse_sd_formula(dat$index_settings$sd_form, index_sd_data, "index") else
-    list(matrix = matrix(numeric(), 0L, 0L), terms = list())
-  if (has_index && !is.null(dat$index_settings$sd_supplied)) {
-    if ("(Intercept)" %in% colnames(sd_design$matrix)) {
-      dat$index_settings$sd_form <- update(dat$index_settings$sd_form, ~ 0 + .)
-      sd_design <- .parse_sd_formula(dat$index_settings$sd_form, index_sd_data, "index")
-      cli::cli_warn("Dropping intercept term in index sd_form since supplied SDs are provided. Set sd_supplied to NULL to estimate the intercept.")
-    }
-    dat$log_sd_index_supplied <- .log_supplied(dat$index_settings$sd_supplied, dat$obs$index, "index sd_supplied")
-  } else {
-    dat$log_sd_index_supplied <- rep(0, nrow(dat$obs$index))
-  }
-
-  dat$sd_index_modmat <- sd_design$matrix
-  dat$sd_index_terms <- sd_design$terms
-
+  dat <- .prepare_observation_sd(dat, "catch")
+  dat <- .prepare_observation_sd(dat, "index")
   for (type in c("catch", "index")) {
     dat <- .prepare_family_dispersion(dat, type)
     .check_sd_terms(dat, type)
   }
   q_data <- dat$obs$index
   attr(q_data, "observation_support") <- dat$is_observed[dat$obs_map$type == "index"]
-  q_design <- if (has_index) .parse_q_formula(dat$index_settings$q_form, q_data, scope="survey") else
+  q_design <- if (nrow(q_data)) .parse_q_formula(dat$index_settings$q_form, q_data, scope = "survey") else
     list(q_modmat = matrix(numeric(), 0L, 0L), q_terms = list())
   dat[names(q_design)] <- q_design
   if (!is.null(dat$q_power) && dat$index_settings$q_link != "log") {
@@ -923,16 +887,13 @@ prepare_tam <- function(
         any(!is.finite(dat$F_modmat)) || (!ncol(dat$F_modmat) && !length(dat$covariate_terms$F))) {
       cli::cli_abort("F_settings$mu_form must produce a finite, non-empty design for every modeled year and age.")
     }
-    historical <- dat$F_modmat[!dat$is_proj[match(dat$F_data$year, dat$years)] & .f_state_rows(dat), , drop = FALSE]
+    rows <- !dat$F_data$is_proj & .f_state_rows(dat)
+    historical <- dat$F_modmat[rows, , drop = FALSE]
     if (ncol(historical) && qr(historical)$rank < ncol(historical)) {
       cli::cli_abort("F_settings$mu_form has a rank-deficient historical design. Remove redundant terms.")
     }
     if (ncol(historical) && dat$F_settings$process %in% c("rw", "cor_rw")) {
-      n_historical <- sum(!dat$is_proj)
-      increments <- vapply(seq_len(ncol(historical)), function(j) {
-        surface <- matrix(historical[, j], n_historical, length(dat$F_settings$age_block_start))
-        as.vector(surface[-1, , drop = FALSE] - surface[-n_historical, , drop = FALSE])
-      }, numeric((n_historical - 1L) * length(dat$F_settings$age_block_start)))
+      increments <- .rw_mean_increments(historical, dat$F_data$year[rows])
       redundant <- colSums(abs(increments)) == 0
       if (any(redundant)) {
         dropped <- colnames(historical)[redundant]
@@ -1024,6 +985,36 @@ prepare_tam <- function(
   }
 
   .finish_covariate_forms(.parse_recruitment(dat))
+}
+
+.prepare_observation_sd <- function(dat, type) {
+  settings <- paste0(type, "_settings")
+  form <- dat[[settings]]$sd_form
+  supplied <- dat[[settings]]$sd_supplied
+  data <- dat$obs[[type]]
+  offset <- numeric(nrow(data))
+
+  # A catch-only fit must not evaluate unused survey formulas.
+  if (type == "index" && !nrow(data)) {
+    design <- list(matrix = matrix(numeric(), 0L, 0L), terms = list())
+  } else {
+    attr(data, "observation_support") <- .obs_dispersion_support(dat, type)
+    design <- .parse_sd_formula(form, data, type)
+    if (!is.null(supplied) && "(Intercept)" %in% colnames(design$matrix)) {
+      form <- update(form, ~ 0 + .)
+      dat[[settings]]$sd_form <- form
+      design <- .parse_sd_formula(form, data, type)
+      cli::cli_warn("Dropping intercept term in {type} sd_form since supplied SDs are provided. Set sd_supplied to NULL to estimate the intercept.")
+    }
+    if (!is.null(supplied)) {
+      offset <- .log_supplied(supplied, dat$obs[[type]], paste(type, "sd_supplied"))
+    }
+  }
+
+  dat[[paste0("log_sd_", type, "_supplied")]] <- offset
+  dat[[paste0("sd_", type, "_modmat")]] <- design$matrix
+  dat[[paste0("sd_", type, "_terms")]] <- design$terms
+  dat
 }
 
 # Evaluate positive offsets without silently dropping missing observation rows.

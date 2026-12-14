@@ -105,8 +105,15 @@ test_that("blocked fits retain unique states in downstream workflows", {
   expect_true("age_block" %in% names(d$F))
   expect_equal(nrow(d$F), 41L * 10L)
   expect_true(all(is.finite(d$F$est)))
-  tab <- tidy_tam(model_list = list(blocked = f), process_residuals = FALSE)
-  expect_s3_class(plot_process_deviations(tab), "plotly")
+  models <- list(blocked = f, ordinary = default_fit)
+  tab <- tidy_tam(model_list = models, process_residuals = FALSE)
+  plot <- plot_process_deviations(tab)
+  expect_s3_class(plot, "plotly")
+  spec <- plot$jsHooks$render[[1L]]$data
+  expect_equal(spec$models, names(models))
+  cells <- spec$metrics[[2L]]$cells
+  expect_equal(cells[[1L]]$ticktext, c(as.character(3:11), "12-14"))
+  expect_equal(cells[[2L]]$ticktext, as.character(AGES))
   projected <- update(f, proj_settings = list(n_proj = 1, catch = 100), start_par = f, silent = TRUE)
   expect_true(all(projected$pop$F$est[projected$pop$F$age == 2] == 0))
   expect_equal(tail(projected$pop$total_yield_pred$est, 1), 100, tolerance = 1e-6)
@@ -118,8 +125,11 @@ test_that("blocked fits retain unique states in downstream workflows", {
   expect_warning(AIC(f), "improper")
   ca <- suppressWarnings(cAIC(f, details = TRUE))
   expect_equal(ca$edf_random, ca$edf_rec + ca$edf_N + ca$edf_F + ca$edf_M + ca$edf_other)
-  path <- tempfile(fileext = ".html")
-  vis_tam(model_list = list(blocked = f, ordinary = default_fit), output_file = path,
-    open_file = FALSE, render_args = list(quiet = TRUE))
-  expect_true(file.exists(path))
+  if (extended_tests && rmarkdown::pandoc_available()) {
+    path <- tempfile(fileext = ".html")
+    on.exit(unlink(path))
+    vis_tam(model_list = models, output_file = path,
+      open_file = FALSE, render_args = list(quiet = TRUE))
+    expect_true(file.exists(path))
+  }
 })

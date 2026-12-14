@@ -39,6 +39,21 @@ test_that("tidy uncertainty keeps SE scales explicit without changing estimates 
   expect_equal(nrow(tinyAM:::.coef_table(NULL)), 0)
 })
 
+test_that("whole-number estimates retain decimal SEs and missing limits", {
+  tab <- data.frame(Estimate = 12345.25, lower = c(NA, NaN, -Inf), upper = Inf,
+    `Std. Error` = .125, `SE scale` = "log", check.names = FALSE,
+    row.names = c("r0 [year=2000]", "log_r0", "r01"))
+  coef <- tinyAM:::.format_coef_display(tab)
+  expect_identical(unname(coef[, "Estimate"]), c("12,345", "12345.250", "12345.250"))
+  expect_identical(unname(coef[, "lower"]), c(NA_character_, NA_character_, "-Inf"))
+  expect_identical(unname(coef[1, ]), c("12,345", NA_character_, "Inf", "0.125", "log"))
+
+  rownames(tab) <- c("Recruitment", "SSB", "F_bar")
+  terminal <- tinyAM:::.format_terminal_display(tab)
+  expect_identical(unname(terminal[, "Estimate"]), c("12,345", "12,345", "12345.250"))
+  expect_identical(dimnames(terminal), dimnames(tab))
+})
+
 test_that("terminal tables show confidence limits before log-scale SEs", {
   pop <- list(abundance = data.frame(
     year = c(2024, 2025), est = c(10000, 20000),

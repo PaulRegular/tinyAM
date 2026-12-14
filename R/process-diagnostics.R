@@ -108,7 +108,7 @@
   Filter(function(d) nrow(d) > 0L, out)
 }
 
-.process_method <- function() "gaussian-joint-delta-v1"
+.process_method <- "gaussian-joint-delta-v1"
 
 .validate_process_seed <- function(seed) {
   if (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) || seed < 0 ||
@@ -169,7 +169,7 @@
 
 .tidy_process_residuals <- function(fit, seed, enabled = TRUE) {
   status <- function(code, detail) list(status = data.frame(status = code, detail = detail,
-    seed = seed, method = .process_method(), stringsAsFactors = FALSE))
+    seed = seed, method = .process_method, stringsAsFactors = FALSE))
   if (!enabled) return(status("disabled", "Process residual calculation was disabled."))
   if (inherits(fit, "tam_ref")) return(status("reference", "Assessment references do not contain a tinyAM joint distribution."))
   active <- c(fit$dat$rec$type, fit$dat$N_settings$process, fit$dat$F_settings$process, fit$dat$M_settings$process)

@@ -137,7 +137,7 @@ plot_model <- function(..., model_list = NULL) {
     if (markdown) {
       markers <- sprintf("<!-- tinyam-model-description-%d -->", seq_along(flat))
       fragments <- lapply(markers, htmltools::HTML)
-    } else if (rmarkdown::pandoc_available()) {
+    } else if (pandoc_available()) {
       fragments <- tryCatch(.model_structure_mathml(source), error = function(error) {
         note <<- "Pandoc could not render the equations. Use describe_model() for the Markdown and equation source."
         lapply(flat, .model_structure_card_fallback)

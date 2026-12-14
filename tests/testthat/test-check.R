@@ -265,10 +265,7 @@ test_that("uncertainty failures preserve estimates without inventing SEs", {
 })
 
 test_that("fit_tam retains a usable fit when sdreport fails", {
-  local_mocked_bindings(
-    sdreport = function(...) stop("Deliberate uncertainty failure"),
-    .package = "RTMB"
-  )
+  local_mocked_bindings(sdreport = function(...) stop("Deliberate uncertainty failure"))
   expect_warning(fit <- update(default_fit,
     silent = TRUE,
     start_par = as.list(default_fit$sdrep, "Estimate")

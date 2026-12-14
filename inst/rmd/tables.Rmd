@@ -16,28 +16,28 @@ obs_stack <- stack_nested(obs_list, label = "model", label_type = "factor")
 
 ```{r}
 table_link(obs_stack$catch, table_name = "catch")
-knitr::kable(obs_stack$catch)
+.dashboard_table(obs_stack$catch)
 ```
 
 ### Index-at-age
 
 ```{r}
 table_link(obs_stack$index, table_name = "index")
-knitr::kable(obs_stack$index, digits = 2)
+.dashboard_table(obs_stack$index, digits = 2)
 ```
 
 ### Weight-at-age
 
 ```{r}
 table_link(obs_stack$weight, table_name = "weight")
-knitr::kable(obs_stack$weight, digits = 2)
+.dashboard_table(obs_stack$weight, digits = 2)
 ```
 
 ### Maturity-at-age
 
 ```{r}
 table_link(obs_stack$maturity, table_name = "maturity")
-knitr::kable(obs_stack$maturity, digits = 2)
+.dashboard_table(obs_stack$maturity, digits = 2)
 ```
 
 
@@ -45,7 +45,7 @@ knitr::kable(obs_stack$maturity, digits = 2)
 if (!is.null(obs_stack$pop_covariates)) {
   cat("\n### Population covariates\n\n")
   table_link(obs_stack$pop_covariates, table_name = "pop_covariates")
-  print(knitr::kable(obs_stack$pop_covariates, digits = 2))
+  print(.dashboard_table(obs_stack$pop_covariates, digits = 2))
 }
 ```
 
@@ -61,7 +61,7 @@ Row {.tabset}
 ```{r}
 
 table_link(fixed_par, table_name = "fixed_par")
-knitr::kable(fixed_par, digits = 3)
+.dashboard_table(fixed_par, digits = 3)
 
 ```
 
@@ -71,8 +71,8 @@ knitr::kable(fixed_par, digits = 3)
 
 for (nm in names(random_par)) {
   tbl <- random_par[[nm]]
-  cat("#### ", nm, "\n\n", sep = "")
-  print(knitr::kable(tbl, digits = 3))
+  cat("#### ", .dashboard_label(nm), "\n\n", sep = "")
+  print(.dashboard_table(tbl, digits = 3))
   cat("\n\n")
 }
 
@@ -85,7 +85,7 @@ table_link(pop$abundance, table_name = "abundance")
 d <- pop$abundance
 d$year <- as.character(d$year)
 d$se <- format(d$se, digits = 1)
-knitr::kable(d, digits = 0, format.args = list(big.mark = ","))
+.dashboard_table(d, digits = 0, format.args = list(big.mark = ","))
 ```
 
 ### Recruitment
@@ -95,7 +95,7 @@ table_link(pop$recruitment, table_name = "recruitment")
 d <- pop$recruitment
 d$year <- as.character(d$year)
 d$se <- format(d$se, digits = 1)
-knitr::kable(d, digits = 0, format.args = list(big.mark = ","))
+.dashboard_table(d, digits = 0, format.args = list(big.mark = ","))
 ```
 
 ### Spawning stock biomass
@@ -105,7 +105,7 @@ table_link(pop$ssb, table_name = "ssb")
 d <- pop$ssb
 d$year <- as.character(d$year)
 d$se <- format(d$se, digits = 1)
-knitr::kable(d, digits = 0, format.args = list(big.mark = ","))
+.dashboard_table(d, digits = 0, format.args = list(big.mark = ","))
 ```
 
 ### Average F
@@ -114,7 +114,7 @@ knitr::kable(d, digits = 0, format.args = list(big.mark = ","))
 table_link(pop$F_bar, table_name = "F_bar")
 d <- pop$F_bar
 d$year <- as.character(d$year)
-knitr::kable(d, digits = 3)
+.dashboard_table(d, digits = 3)
 ```
 
 ### Average M
@@ -123,7 +123,7 @@ knitr::kable(d, digits = 3)
 table_link(pop$M_bar, table_name = "M_bar")
 d <- pop$M_bar
 d$year <- as.character(d$year)
-knitr::kable(d, digits = 3)
+.dashboard_table(d, digits = 3)
 ```
 
 ### Metrics-at-age
@@ -139,7 +139,7 @@ metric_tables <- Filter(Negate(is.null), lapply(c("N", "F", "M"), function(metri
 }))
 d <- Reduce(function(x, y) merge(x, y, by = keys), metric_tables)
 table_link(d, table_name = "Metrics-at-age")
-knitr::kable(d, digits = 3)
+.dashboard_table(d, digits = 3)
 ```
 
 

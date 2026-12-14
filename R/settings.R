@@ -96,8 +96,11 @@
     if (identical(defaults[[key]], quote(expr = ))) {
       return(key)
     }
-    value <- trimws(deparse(defaults[[key]], width.cutoff = 70L), which = "right")
-    paste0(key, " = ", paste(value, collapse = "\n    "))
+    # Allow for indentation and the last entry that deparse() finishes
+    # after reaching its cutoff within a 78-column usage line.
+    prefix <- paste0(key, " = ")
+    value <- deparse(defaults[[key]], width.cutoff = 53L - nchar(prefix))
+    paste0(prefix, paste(trimws(value, "right"), collapse = "\n"))
   }, character(1))
   paste(c(
     "@usage", paste0(name, "("),

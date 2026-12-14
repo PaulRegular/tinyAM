@@ -133,8 +133,8 @@ reusable viewers of the same tables.
 \examples{
 fit <- fit_tam(
   cod_obs,
-  years = 1983:2024,
-  ages = 2:14,
+  years = 2005:2024,
+  ages = 2:9,
   N_settings = list(process = "iid", init = "exp"),
   F_settings = list(process = "rw", mu_form = NULL),
   M_settings = list(process = "off", mu_supplied = ~ I(0.3)),
@@ -149,7 +149,7 @@ names(tabs1)
 head(tabs1$fixed_par)
 
 # Two models via ...: label uses object names
-fit2 <- update(fit1, years = 1983:2023)
+fit2 <- update(fit1, years = 2005:2023)
 tabs2 <- tidy_tam(fit1, fit2)
 head(tabs2$obs_pred$catch)      # contains column "model"
 head(tabs2$fixed_par)           # fixed effects stacked with "model"

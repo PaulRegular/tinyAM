@@ -236,10 +236,6 @@ compute_mohns_rho <- function(data) {
   }))
 }
 
-.score_aggregate_indices <- function(pairs, benchmark) {
-  .score_index_series(pairs, benchmark, "aggregate")
-}
-
 .score_index_ages <- function(pairs, benchmark) {
   age <- .score_index_series(pairs, benchmark, "age")
   if (!nrow(age)) return(list(age = age, pooled = data.frame()))
@@ -314,7 +310,8 @@ compute_mohns_rho <- function(data) {
                                              horizon = if (h == 0) NA_real_ else h, scale = "log"), score))
   }
   age_scores <- .score_index_ages(age_pairs, age_benchmark)
-  scores <- .bind_rows(c(list(scores, .score_aggregate_indices(aggregate, benchmark)), age_scores))
+  aggregate_scores <- .score_index_series(aggregate, benchmark, "aggregate")
+  scores <- .bind_rows(c(list(scores, aggregate_scores), age_scores))
   list(pairs = pairs, aggregate = aggregate, scores = scores, benchmark = benchmark,
        age_pairs = age_pairs, age_benchmark = age_benchmark)
 }

@@ -208,17 +208,12 @@ test_that("monotonic q integrates with RTMB, simulation and observation predicti
   expect_true(all(is.finite(obj$gr(obj$par))))
   expected_q <- mono_values(dat, par$log_q, par$dq)
   expect_equal(obj$report()$log_q_obs, expected_q, ignore_attr = TRUE)
-  calls <- list()
-  testthat::local_mocked_bindings(rnorm = function(n, mean = 0, sd = 1) {
-    calls[[length(calls) + 1L]] <<- mean
-    rep_len(mean, n)
-  }, .package = "stats")
-  set.seed(624)
-  sim <- nll_fun(par, dat, simulate = TRUE)
+  z <- local_observation_noise(dat)
+  sim <- withr::with_seed(624, nll_fun(par, dat, simulate = TRUE))
   par[intersect(names(par), names(sim))] <- sim[intersect(names(par), names(sim))]
   report <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, silent = TRUE)$report()
   expect_equal(report$log_q_obs, expected_q, ignore_attr = TRUE)
-  expect_equal(tail(calls, 1)[[1]], report$log_pred[dat$is_observed])
+  expect_equal(sim$log_obs, unname(report$log_pred + z * report$sd_obs))
   ii <- dat$obs_map$type == "index"
   rows <- cbind(match(dat$obs$index$year, dat$years), match(dat$obs$index$age, dat$ages))
   expect_equal(unname(report$log_pred[ii]), unname(expected_q + log(report$N)[rows] -

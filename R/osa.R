@@ -119,7 +119,7 @@ add_osa_residuals <- function(fit, method = "oneStepGaussianOffMode", ...) {
   if (length(selected)) {
     result <- tryCatch({
       obj <- .fitted_objective(fit)
-      do.call(RTMB::oneStepPredict, c(list(obj = obj, method = method), controls))
+      do.call(oneStepPredict, c(list(obj = obj, method = method), controls))
     }, error = function(e) cli::cli_abort(
       "Could not calculate OSA residuals with {method}: {conditionMessage(e)}", parent = e))
     if (!is.numeric(result$residual) || length(result$residual) != length(selected)) {

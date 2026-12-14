@@ -20,14 +20,14 @@ for (i in seq_along(comparison$groups)) {
   cat("<h4>Comparison group ", i, "</h4>\n\n", sep = "")
   table <- stats::setNames(group$table, headers)
   print(table_link(table, table_name = paste0("information-criteria-", i)))
-  print(knitr::kable(table, row.names = FALSE, digits = 2))
+  print(.dashboard_table(table, row.names = FALSE, digits = 2))
 
   notes <- Filter(length, group$notes)
   if (length(notes)) {
     cat("\n**Notes**\n\n")
     details <- data.frame(Model = rep(names(notes), lengths(notes)),
       Note = gsub("[[:space:]]+", " ", unlist(notes, use.names = FALSE)))
-    print(knitr::kable(details, row.names = FALSE))
+    print(.dashboard_table(details, row.names = FALSE))
   }
   cat("\n\n")
 }
@@ -35,13 +35,13 @@ for (i in seq_along(comparison$groups)) {
 if (length(comparison$unmatched)) {
   cat("<h4>Models fitted to different observations</h4>\n\n")
   cat("Each model below uses observations that differ from every other fitted model.\n\n")
-  print(knitr::kable(data.frame(Model = comparison$unmatched), row.names = FALSE))
+  print(.dashboard_table(data.frame(Model = comparison$unmatched), row.names = FALSE))
   cat("\n\n")
 }
 if (length(comparison$references)) {
   cat("<h4>Reference series</h4>\n\n")
   cat("Information criteria require a fitted model with a likelihood.\n\n")
-  print(knitr::kable(data.frame(Reference = comparison$references), row.names = FALSE))
+  print(.dashboard_table(data.frame(Reference = comparison$references), row.names = FALSE))
 }
 ```
 

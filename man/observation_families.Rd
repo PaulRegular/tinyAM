@@ -80,9 +80,9 @@ Recorded zeros are excluded from this likelihood.
 Their interfaces may change. This applies to both encounter links.
 
 Delta models describe the chance of recording a positive observation and
-the size of that observation (\href{https://doi.org/10.1006/jmsc.1996.0079}{Stefánsson 1996}).
+the size of that observation (Stefánsson 1996, \doi{10.1006/jmsc.1996.0079}).
 The experimental delta families in tinyAM draw on the Poisson-link approach
-used in spatial survey models (\href{https://doi.org/10.1139/cjfas-2017-0266}{Thorson 2018}
+used in spatial survey models (Thorson 2018, \doi{10.1139/cjfas-2017-0266}
 and the \href{https://sdmtmb.github.io/sdmTMB/articles/poisson-link.html}{sdmTMB guide}).
 
 In the spatial formulation, separate predictors describe group density and

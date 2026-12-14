@@ -55,6 +55,28 @@ test_that("correlated F RW is generative and retains the independent limit", {
   expect_true(is.finite(obj$fn()))
 })
 
+test_that("F correlation checks use each active group's estimate and variance", {
+  obs <- cod_obs
+  obs$catch <- rbind(transform(obs$catch, fleet = "Fixed"),
+    transform(obs$catch, fleet = "Gillnet"), transform(obs$catch, fleet = "Trawl"))
+  dat <- make_test_dat(data = obs, years = 2000:2005, ages = 2:6,
+    F_settings = list(process = "cor_rw", cor_form = ~fleet,
+      age_breaks = list(Fixed = c(2, 7), Gillnet = NULL, Trawl = NULL)))
+  # The first fleet has one state and no age correlation to estimate.
+  groups <- c("Gillnet", "Trawl")
+  expect_identical(dat$F_cor$age$levels, groups)
+  for (j in 1:2) {
+    sdr <- list(par.fixed = c(log_sd_f = 0, atanh_rho_f = 0, atanh_rho_f = 0),
+      cov.fixed = diag(9, 3))
+    sdr$par.fixed[j + 1L] <- atanh(-.99)
+    sdr$cov.fixed[j + 1L, j + 1L] <- .0001
+    issues <- .cor_rw_advisories(list(dat = dat, sdrep = sdr))
+    expect_setequal(issues$issue, c("F_increment_correlation_boundary", "F_increment_correlation_uncertainty"))
+    expect_match(issues$detail[issues$issue == "F_increment_correlation_boundary"], groups[j])
+    expect_match(issues$detail[issues$issue == "F_increment_correlation_uncertainty"], groups[-j])
+  }
+})
+
 test_that("correlated F supports fitted uncertainty, warm starts and folds", {
   fit <- suppressWarnings(update(default_fit, F_settings = list(process = "cor_rw"), silent = TRUE))
   expect_true(is.finite(fit$opt$objective))

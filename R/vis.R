@@ -96,21 +96,22 @@
 #' @return Used for its side effects: writes an HTML dashboard and optionally
 #'   opens it in the browser. Supply `output_file` to retain a known file path.
 #'
-#' @example inst/examples/example_fits.R
-#' @examples
-#' if (interactive()) {
-#'   ## Build dashboard ----
-#'   vis_tam(fits)
-#' }
+#' @eval paste(c("@examplesIf interactive()", readLines("inst/examples/example_fits.R"),
+#'               "vis_tam(fits)"), collapse = "\n")
 #'
 #' @importFrom utils browseURL
-#' @importFrom knitr knit_expand
+#' @importFrom knitr kable
+#' @importFrom xfun embed_file
 #' @importFrom flexdashboard flex_dashboard
+#' @importFrom rmarkdown pandoc_available render
 #'
 #' @export
 vis_tam <- function(..., model_list = NULL, interval = 0.95, output_file = NULL,
                     open_file = TRUE, background = NULL, render_args = list(), model = NULL,
                     process_seed = 123456L, residual_seed = NULL) {
+  if (!is.null(background) && (!is.character(background) || !length(background) || anyNA(background))) {
+    cli::cli_abort("{.arg background} must be NULL or Markdown text.")
+  }
   first <- if (length(list(...))) list(...)[[1L]] else NULL
   UseMethod("vis_tam", first)
 }
@@ -162,19 +163,9 @@ vis_tam.default <- function(..., model_list = NULL, interval = 0.95, output_file
   labels <- as.character(diagnostics$fold[keep])
   fits <- stats::setNames(candidates[keep], labels)
   origins <- stats::setNames(diagnostics$fold[keep], labels)
-  omitted <- diagnostics[!keep, , drop = FALSE]
-  background <- c("### Retrospective comparison", "",
-    paste0("Model: **", model, "**. Traces show the full-data reference and successful peels."),
-    paste0("Omitted attempts: **", nrow(omitted), "**."))
-  if (!any(diagnostics$is_reference & keep)) background <- c(background, "The full-data reference is unavailable.")
-  if (any(diagnostics$is_reference & keep)) background <- c(background,
-    paste0("Full-data reference year: **", diagnostics$fold[diagnostics$is_reference & keep], "**."))
-  if (nrow(omitted)) {
-    reason <- omitted$error
-    reason[is.na(reason) | !nzchar(reason)] <- "Missing fit or failed numerical checks; see fold_diagnostics."
-    background <- c(background, "", paste0("- ", omitted$fold, ": ", gsub("[\r\n]+", " ", reason)))
-  }
-  list(fits = fits, origins = origins, background = background)
+  list(fits = fits, origins = origins, model = model,
+    reference_year = diagnostics$fold[diagnostics$is_reference & keep],
+    omitted = diagnostics[!keep, , drop = FALSE])
 }
 
 #' @rdname vis_tam
@@ -188,9 +179,8 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
   }
   view <- .retro_dashboard(dots[[1L]], model)
   if (is.null(view)) return(invisible(NULL))
-  .render_vis_tam(view$fits, interval, output_file, open_file,
-    c(view$background, "", background), render_args, retro_origins = view$origins,
-    process_seed = process_seed, residual_seed = residual_seed)
+  .render_vis_tam(view$fits, interval, output_file, open_file, background, render_args,
+    retro_view = view, process_seed = process_seed, residual_seed = residual_seed)
 }
 
 .retro_plot_metadata <- function(x, origins) {
@@ -204,23 +194,24 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
 }
 
 .render_vis_tam <- function(fits, interval, output_file, open_file, background,
-                            render_args, retro_origins = NULL, process_seed = 123456L,
+                            render_args, retro_view = NULL, process_seed = 123456L,
                             residual_seed = NULL) {
+  .validate_interval(interval)
   process_seed <- .validate_process_seed(process_seed)
-  pkg <- c("knitr", "rmarkdown", "flexdashboard")
-  missing <- pkg[!vapply(pkg, requireNamespace, logical(1), quietly = TRUE)]
-  if (length(missing)) {
-    install_call <- sprintf(
-      "install.packages(c(%s))",
-      paste(sprintf("'%s'", missing), collapse = ", ")
-    )
-
-    cli::cli_abort(c(
-      "Required package(s) not installed: {paste(missing, collapse = ', ')}.",
-      "i" = "Install with: {.code {install_call}}"
-    ))
+  if (!is.null(residual_seed)) residual_seed <- .observation_residual_seed(residual_seed)
+  if (!is.logical(open_file) || length(open_file) != 1L || is.na(open_file)) {
+    cli::cli_abort("{.arg open_file} must be TRUE or FALSE.")
   }
-  if (!rmarkdown::pandoc_available()) {
+  if (!is.null(output_file) && (!is.character(output_file) || length(output_file) != 1L ||
+      is.na(output_file) || !nzchar(trimws(output_file)) || dir.exists(output_file))) {
+    cli::cli_abort("{.arg output_file} must be NULL or one file path.")
+  }
+  .validate_named_list(render_args, arg = "render_args", allow_empty = TRUE)
+  reserved <- intersect(names(render_args), c("input", "output_file", "output_dir", "envir"))
+  if (length(reserved)) {
+    cli::cli_abort("{.fn vis_tam} supplies {.arg {reserved}}. Remove {?it/them} from {.arg render_args}.")
+  }
+  if (!pandoc_available()) {
     cli::cli_abort(c(
       "Pandoc is required to render a dashboard.",
       "i" = "RStudio includes Pandoc. Otherwise install it from https://pandoc.org/installing.html and make it available on PATH."
@@ -228,33 +219,34 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
   }
 
   if (!is.null(background)) {
-    if (!is.character(background) || !length(background) || anyNA(background)) {
-      cli::cli_abort("{.arg background} must be NULL or Markdown text.")
-    }
     unmarked_utf8 <- Encoding(background) == "unknown" & validUTF8(background)
     Encoding(background)[unmarked_utf8] <- "UTF-8"
     background <- paste(enc2utf8(background), collapse = "\n")
     if (!nzchar(trimws(background))) background <- NULL
   }
 
-  render_args <- .validate_named_list(render_args,
-    arg = "render_args", allow_empty = TRUE,
-    require_unique = FALSE
-  )
-
-  rmd_file <- system.file("rmd", "vis_tam.Rmd", package = "tinyAM")
-  rmd_env <- new.env(parent = globalenv())
+  # Knitr writes intermediates beside its input and resolves child files there.
+  templates <- system.file("rmd", package = "tinyAM", mustWork = TRUE)
+  render_dir <- tempfile("tinyAM-dashboard-")
+  if (!dir.create(render_dir)) cli::cli_abort("Cannot create the temporary dashboard directory.")
+  on.exit(unlink(render_dir, recursive = TRUE), add = TRUE)
+  if (!file.copy(templates, render_dir, recursive = TRUE, copy.mode = FALSE)) {
+    cli::cli_abort("Cannot copy the dashboard templates to the temporary directory.")
+  }
+  rmd_file <- file.path(render_dir, "rmd", "vis_tam.Rmd")
+  # Resolve plotting functions through tinyAM without attaching packages.
+  rmd_env <- new.env(parent = environment(vis_tam))
   rmd_env$fits <- fits
   rmd_env$interval <- interval
   rmd_env$process_seed <- process_seed
   rmd_env$residual_seed <- residual_seed
   rmd_env$background <- background
-  rmd_env$retro_origins <- retro_origins
+  rmd_env$retro_view <- retro_view
 
   if (is.null(output_file)) {
     output_file <- tempfile(pattern = "vis_tam_", fileext = ".html")
   }
-  output_dir <- normalizePath(dirname(output_file))
+  output_dir <- normalizePath(dirname(output_file), mustWork = FALSE)
   output_name <- basename(output_file)
   render_call <- c(
     list(
@@ -265,7 +257,7 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
     ),
     render_args
   )
-  do.call(rmarkdown::render, render_call)
+  do.call(render, render_call)
 
   if (open_file) utils::browseURL(output_file)
 }
@@ -338,35 +330,4 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
     "Recruitment", "Initial abundance", "Initial steps", "Other"
   ))
   split(data, category, drop = TRUE)
-}
-
-.formula_effect_label <- function(effect) {
-  component <- unique(effect$component)
-  if (component == "q") component <- "Catchability"
-  if (component == "sd_catch") component <- "Catch SD"
-  if (component == "sd_index") component <- "Survey SD"
-  process <- switch(unique(effect$process),
-    rw = "random walk",
-    ar1 = "AR1",
-    iid = "IID",
-    smooth = "smooth"
-  )
-  variable <- unique(effect$variable)
-  by <- unique(effect$by)
-  if (!is.na(by)) variable <- paste(variable, "by", by)
-  label <- paste0(component, " ", process, " (", gsub("_", " ", variable, fixed = TRUE), ")")
-  scope <- intersect(if (any(effect$component %in% c("q","sd_index")))
-    c("survey","fleet") else c("fleet","survey"),names(effect))
-  if (length(scope)) {
-    values <- unique(effect[[scope[1L]]]); values <- values[!is.na(values)]
-    if (length(values) == 1L) label <- paste0(label," [",values,"]")
-  }
-  if (identical(process,"smooth")) {
-    group <- unique(effect$group)
-    shown <- unique(unlist(effect[scope],use.names=FALSE))
-    if (length(group) == 1L && !is.na(group) && group != "all" && !group %in% shown) {
-      label <- paste0(label," [",group,"]")
-    }
-  }
-  label
 }

@@ -25,8 +25,14 @@ output:
 ---
 
 ```{r setup, echo=FALSE}
-library(tinyAM)
-library(plotly)
+# To run chunks by hand, attach tinyAM and supply a named list called fits
+# (see inst/examples/example_fits.R). Run setup, data and helpers in order.
+if (!exists("interval", inherits = FALSE)) interval <- 0.95
+if (!exists("process_seed", inherits = FALSE)) process_seed <- 123456L
+if (!exists("residual_seed", inherits = FALSE)) residual_seed <- NULL
+if (!exists("background", inherits = FALSE)) background <- NULL
+if (!exists("retro_view", inherits = FALSE)) retro_view <- NULL
+
 knitr::opts_chunk$set(cache = FALSE)
 htmltools::tagList(htmltools::tags$style(htmltools::HTML('
   [data-dropdown-tabs] .dropdown-toggle { background: transparent; }
@@ -52,8 +58,8 @@ set_model_levels <- function(x, model_names) {
   x
 }
 tabs <- set_model_levels(tabs, names(fits))
-if (exists("retro_origins") && !is.null(retro_origins)) {
-  tabs <- tinyAM:::.retro_plot_metadata(tabs, retro_origins)
+if (!is.null(retro_view)) {
+  tabs <- tinyAM:::.retro_plot_metadata(tabs, retro_view$origins)
 }
 obs_pred <- tabs$obs_pred
 pop <- tabs$pop
@@ -72,6 +78,77 @@ ssb_label <- "SSB"
 
 
 ```{r helpers, include = FALSE}
+
+# Escape literal text only where Pandoc reads Markdown. Plots and CSVs use the original data.
+.dashboard_label <- function(x) {
+  x <- gsub("[\r\n]+", " ", x)
+  x <- gsub("([[:punct:]])", r"(\\\1)", x, perl = TRUE)
+  # Backslash escapes for brackets and parentheses start math in Pandoc.
+  # A literal pipe would split a Markdown table cell.
+  for (mark in c("(", ")", "[", "]", "|")) {
+    x <- gsub(paste0("\\", mark), sprintf("&#%d;", utf8ToInt(mark)), x, fixed = TRUE)
+  }
+  x
+}
+
+.dashboard_table <- function(x, ...) {
+  for (name in names(x)) {
+    if (is.character(x[[name]]) || is.factor(x[[name]])) {
+      x[[name]] <- .dashboard_label(x[[name]])
+    }
+  }
+  knitr::kable(x, ...)
+}
+
+.formula_effect_label <- function(effect) {
+  component <- unique(effect$component)
+  if (component == "q") component <- "Catchability"
+  if (component == "sd_catch") component <- "Catch SD"
+  if (component == "sd_index") component <- "Survey SD"
+  process <- switch(unique(effect$process),
+    rw = "random walk",
+    ar1 = "AR1",
+    iid = "IID",
+    smooth = "smooth"
+  )
+  variable <- unique(effect$variable)
+  by <- unique(effect$by)
+  if (!is.na(by)) variable <- paste(variable, "by", by)
+  label <- paste0(component, " ", process, " (", gsub("_", " ", variable, fixed = TRUE), ")")
+  scope <- if (any(effect$component %in% c("q", "sd_index"))) {
+    c("survey", "fleet")
+  } else c("fleet", "survey")
+  scope <- intersect(scope, names(effect))
+  if (length(scope)) {
+    values <- unique(effect[[scope[1L]]])
+    values <- values[!is.na(values)]
+    if (length(values) == 1L) label <- paste0(label, " [", values, "]")
+  }
+  if (identical(process, "smooth")) {
+    group <- unique(effect$group)
+    shown <- unique(unlist(effect[scope], use.names = FALSE))
+    if (length(group) == 1L && !is.na(group) && group != "all" && !group %in% shown) {
+      label <- paste0(label, " [", group, "]")
+    }
+  }
+  label
+}
+
+.retro_background <- function(view, background = NULL) {
+  reference <- if (length(view$reference_year)) {
+    paste0("Full-data reference year: **", view$reference_year, "**.")
+  } else "The full-data reference is unavailable."
+  omitted <- view$omitted
+  notes <- c("### Retrospective comparison", "",
+    paste0("Model: **", .dashboard_label(view$model), "**. Traces show the full-data reference and successful peels."),
+    paste0("Omitted attempts: **", nrow(omitted), "**."), reference)
+  if (nrow(omitted)) {
+    reason <- omitted$error
+    reason[is.na(reason) | !nzchar(reason)] <- "Missing fit or failed numerical checks. See fold_diagnostics."
+    notes <- c(notes, "", paste0("- ", omitted$fold, ": ", .dashboard_label(reason)))
+  }
+  paste(c(notes, "", background), collapse = "\n")
+}
 
 cols <- tam_pal(length(fits))
 
@@ -130,7 +207,7 @@ plot_mortality <- function(data, mean_line = list(dash = "dot", width = .5), ...
     values <- unlist(data[c("est", "upr", "mean_est", "mean_upr")])
     p <- plotly::layout(p, yaxis = list(range = c(0, max(c(0, values[is.finite(values)])) * 1.05)))
   }
-  add_plot_buttons(p)
+  tinyAM:::.build_trend(p)
 }
 
 make_resid_plots <- function(d) {
@@ -154,16 +231,16 @@ make_resid_plots <- function(d) {
        expected = plot_resid(d, x = ~log(pred), xlab = "Expected", frame = frame, color = ~model, colors = resid_cols))
 }
 
-table_link <- function(x, table_name = NULL, download_text = "Download table") {
-  d <- tempdir()
-  f <- file.path(d, paste0(table_name, ".csv"))
-  write.csv(x, file = f)
-  xfun::embed_file(f, text = "Download table")
+table_link <- function(x, table_name) {
+  f <- tempfile(fileext = ".csv")
+  on.exit(unlink(f))
+  utils::write.csv(x, file = f)
+  xfun::embed_file(f, name = paste0(table_name, ".csv"), text = "Download table")
 }
 
 ```
 
-```{r background, child = if (is.null(background)) NULL else "background.Rmd"}
+```{r background, child = if (is.null(background) && is.null(retro_view)) NULL else "background.Rmd"}
 ```
 
 ```{r model-structure, child = "model_structure.Rmd"}
@@ -201,6 +278,6 @@ if (length(tabs$covariates) && nrow(tabs$covariates) > 0L) {
 ```{r tables, child = "tables.Rmd"}
 ```
 
-```{r information-criteria, child = if (length(check_models) > 1L && is.null(retro_origins)) "information-criteria.Rmd" else NULL}
+```{r information-criteria, child = if (length(check_models) > 1L && is.null(retro_view)) "information-criteria.Rmd" else NULL}
 ```
 

@@ -67,6 +67,33 @@ test_that("all fleet processes preserve Baranov catches and independent densitie
   }
 })
 
+test_that("F random walks estimate drift across fleets with different age blocks", {
+  # Use the years before the trawl reduction and fix catch SD to isolate F drift.
+  blocks <- list(Gillnet = NULL, Longline = c(2, 4, 6, 7), Trawl = c(2, 4, 7))
+  for (process in c("rw", "cor_rw")) {
+    fit <- fit_tam(sim_cod_obs, years = 1:10, ages = 2:6,
+      N_settings = list(process = "off"),
+      R_settings = list(process = "off", mu_form = ~ factor(year)),
+      F_settings = list(process = process, mu_form = ~ 0 + fleet:year, age_breaks = blocks),
+      index_settings = list(q_form = ~ survey),
+      catch_settings = list(sd_form = ~ 0, sd_supplied = ~ I(.2)), silent = TRUE)
+    expect_true(fit$is_converged)
+    expect_equal(sum(names(fit$opt$par) == "log_mu_f"), 3L)
+    expect_true(is.finite(fit$opt$objective))
+    expect_true(all(is.finite(fit$gradient)))
+
+    # With constant states, unit SD and zero correlation, each of nine
+    # increments contributes its fleet's slope once per distinct F state.
+    d <- fit$dat
+    p <- make_par(d)
+    p$log_f[] <- -1
+    p$log_mu_f[] <- c(.1, .15, -.2)
+    obj <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)
+    drift <- as.numeric(obj$gr())[names(obj$par) == "log_mu_f"]
+    expect_equal(drift, 9 * c(5 * .1, 3 * .15, 2 * -.2))
+  }
+})
+
 test_that("fleet blocks and correlation groups describe only applicable states", {
   obs <- fleet_test_data()
   obs$catch$obs[obs$catch$fleet == "Trawl" & obs$catch$age < 3] <- 0
