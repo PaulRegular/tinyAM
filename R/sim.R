@@ -31,7 +31,7 @@
 #' @details Pre-computes a sparse Cholesky of the joint precision. The returned function
 #' draws `par_full ~ N(last.par.best, Q^{-1})` with one sparse triangular solve
 #' followed by the inverse permutation. This follows `sparseMVN::rmvn.sparse()`
-#' by Michael Braun (see inst/NOTICE).
+#' by Michael Braun (see inst/COPYRIGHTS).
 #'
 #' @return A function `function(fit) -> par_list` that generates a joint draw.
 #' @keywords internal

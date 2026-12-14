@@ -10,7 +10,10 @@ Authors@R: c(
     person("John", "MacFarlane", role = "cph",
            comment = "Pandoc reference document"),
     person("lifecycle authors", role = "cph",
-           comment = "Experimental lifecycle badge"))
+           comment = "Experimental lifecycle badge"),
+    person(paste("His Majesty the King in Right of Canada, as represented by",
+                 "the Minister of the Department of Fisheries and Oceans"),
+           role = "cph"))
 Description: Fit age-structured stock assessment models to fishery catches,
     survey indices and biological data. Use formulas to specify recruitment,
     mortality and survey catchability. Compare estimates and forecasts under
@@ -20,6 +23,7 @@ Description: Fit age-structured stock assessment models to fishery catches,
 Depends:
     R (>= 4.1.0)
 License: GPL (>= 3)
+Copyright: inst/COPYRIGHTS
 URL: 
     https://paulregular.github.io/tinyAM/,
     https://github.com/PaulRegular/tinyAM
