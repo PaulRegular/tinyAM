@@ -55,9 +55,10 @@ from fitted models.
 }
 \details{
 A process innovation is the difference between a state and its prediction
-under the process model. tinyAM scales the innovations by the fitted process
-standard deviations and removes the age and year correlations specified
-by the process. Random walks use annual increments.
+under the process model. tinyAM divides annual innovations by their fitted
+SDs. Random walks use annual increments. AR(1) processes use the stationary
+SD for the first deviation. For a \code{cor_} process, tinyAM then removes
+correlation between neighbouring ages or age blocks within each year.
 
 The calculation adapts the single conditional draw diagnostic of Thygesen
 et al. (2017). For each model, tinyAM draws one Gaussian perturbation of

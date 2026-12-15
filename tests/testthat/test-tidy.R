@@ -291,11 +291,28 @@ test_that("tidy_par applies back-transforms for log_ and logit_ prefixes", {
     expect_true(all(sd_rows$est > 0))
   }
 
-  # phi_f (from logit_phi_f) should be within (0,1)
-  phi_rows <- subset(tp$fixed, par == "phi_f")
-  if (nrow(phi_rows)) {
-    expect_true(all(phi_rows$est > 0 & phi_rows$est < 1))
-    expect_true(all(phi_rows$lwr >= 0 & phi_rows$upr <= 1))
+  # The default F random walk has no correlation parameters.
+  expect_false(any(tp$fixed$par %in% c("phi_f", "rho_f")))
+})
+
+test_that("tidy_par distinguishes year and age correlation and transforms intervals", {
+  p <- list(logit_phi_f = c(year = qlogis(.7)), logit_rho_f = c(age = qlogis(.25)),
+            atanh_rho_m = c(age = atanh(-.4)))
+  obj <- RTMB::MakeADFun(function(par) {
+    ((par$logit_phi_f - p$logit_phi_f)^2 + (par$logit_rho_f - p$logit_rho_f)^2 +
+      (par$atanh_rho_m - p$atanh_rho_m)^2) / (2 * .1^2)
+  }, p, silent = TRUE)
+  x <- structure(list(obj = obj, sdrep = RTMB::sdreport(obj), dat = list()), class = "tam_fit")
+  rows <- tidy_par(x)$fixed
+  expect_identical(rows$par, c("phi_f", "rho_f", "rho_m"))
+  expect_identical(rows$coef, c("year", "age", "age"))
+  expect_identical(rows$se_scale, c("logit", "logit", "atanh"))
+  expect_equal(rows$est, c(.7, .25, -.4))
+  z <- qnorm(.975) * .1
+  for (step in c(-z, z)) {
+    endpoint <- unname(unlist(p)) + step
+    expected <- c(plogis(endpoint[1:2]), tanh(endpoint[3]))
+    expect_equal(if (step < 0) rows$lwr else rows$upr, expected)
   }
 })
 

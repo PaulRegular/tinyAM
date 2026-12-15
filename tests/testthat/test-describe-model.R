@@ -50,12 +50,14 @@ test_that("SAM-like descriptions identify the latent boundaries and correlated F
 test_that("NCAM-like descriptions retain age blocks and first M process year", {
   fit <- description_test_fit(
     R_settings = list(process = "rw", mu_form = NULL),
-    F_settings = list(process = "ar1", mu_form = ~ 1),
-    M_settings = list(process = "ar1", mu_supplied = ~ I(0.3),
+    F_settings = list(process = "cor_ar1", mu_form = ~ 1),
+    M_settings = list(process = "cor_ar1", mu_supplied = ~ I(0.3),
                       age_breaks = c(2, 5, 8, 12))
   )
   md <- describe_model(fit)
   expect_match(md, "separable age.year AR\\(1\\)", ignore.case = TRUE)
+  expect_match(md, "\\rho_{M}^{d(b,b')}", fixed = TRUE)
+  expect_match(md, "\\frac{\\sigma_{\\eta,F}^2}{1-\\phi_{F}^2}", fixed = TRUE)
   expect_match(md, "Age groups", ignore.case = TRUE)
   expect_match(md, "2.4")
   expect_match(md, "5.7")

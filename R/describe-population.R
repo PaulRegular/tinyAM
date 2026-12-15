@@ -5,9 +5,10 @@
     iid = .model_description_iid,
     rw = .model_description_rw,
     ar1 = .model_description_population_ar1,
-    cor_rw = .model_description_cor_rw
+    cor_iid = .model_description_iid,
+    cor_rw = .model_description_rw,
+    cor_ar1 = .model_description_population_ar1
   )
-  single <- age_year[c("off", "iid", "rw", "ar1")]
   list(
     N_init = list(
       exp = list(
@@ -38,7 +39,7 @@
         label = "Ricker",
         equation = r"(g(S)=\alpha S e^{-\beta S},\qquad \alpha,\beta>0.)")
     ),
-    N_process = single, F_process = age_year, M_process = single,
+    N_process = age_year, F_process = age_year, M_process = age_year,
     R_process = list(
       off = list(prose = "Eligible recruitment equals its systematic prediction.", equations = character()),
       iid = list(
@@ -66,62 +67,67 @@
   handle(context)
 }
 
+# Each process uses the same annual scale, before conditioning on adjacent ages.
+.model_description_innovation <- function(x, symbol) {
+  if (!x$age_correlation) {
+    return(sprintf(r"(%s_{%s}\sim\mathcal N(0,\sigma_{%s}^2).)", symbol, x$state, x$scale))
+  }
+  sprintf(r"(\operatorname{Cov}(%1$s_{%2$s},%1$s_{%3$s})=
+\sigma_{%4$s}\sigma_{%5$s}\rho_{%6$s}^{d(%7$s,%8$s)}.)",
+          symbol, x$state, x$same_year, x$scale, x$other_scale, x$correlation,
+          x$age, x$other_age)
+}
+
 .model_description_iid <- function(x) {
-  list(prose = paste("Independent", x$label, "deviations are normal with mean zero."),
-       equations = sprintf(r"(\eta_{%s}\sim\mathcal N(0,\sigma_{%s}^2).)", x$state, x$scale))
+  list(prose = if (x$age_correlation)
+         paste("The", x$label, "deviations are jointly normal with mean zero.",
+               "They are correlated across age states and independent between years.")
+       else paste("Independent", x$label, "deviations are normal with mean zero."),
+       notation = x$age_notation,
+       equations = .model_description_innovation(x, r"(\eta)"))
 }
 
 .model_description_rw <- function(x) {
-  list(prose = paste("The", x$label, "deviations follow a random walk.",
-                     "Annual increments are independent across states and years.",
-                     "The first process year has no increment penalty."),
-       equations = if (x$year_correlation)
-         sprintf(r"(\Delta\eta_{%1$s}=\eta_{%1$s}-\eta_{%2$s}\sim
-\mathcal N(0,\sigma_{%3$s}^{2}).)", x$state, x$previous, x$scale)
-       else character())
-}
-
-.model_description_cor_rw <- function(x) {
-  if (!x$age_correlation || !x$year_correlation) return(.model_description_rw(x))
-  list(prose = c("Fishing mortality follows a correlated random walk. Annual changes in the deviations are jointly normal with mean zero. Increments are independent between years. The first process year has no increment penalty.",
-                 x$distance),
-       notation = c("The coefficient $\\rho$ gives the correlation of increments between adjacent age states.",
-                    x$distance),
+  if (!x$has_steps) {
+    return(list(prose = "The random walk has a single historical deviation with no increment penalty.",
+                equations = character()))
+  }
+  list(prose = c(paste("The", x$label, "deviations follow a",
+                     if (x$age_correlation) "correlated random walk." else "random walk."),
+                 if (x$age_correlation)
+                   "Annual increments are jointly normal with mean zero and independent between years."
+                 else "Annual increments are independent across states and years.",
+                 "The first process year has no increment penalty."),
+       notation = x$age_notation,
        equations = c(
          sprintf(r"(\Delta\eta_{%1$s}=\eta_{%1$s}-\eta_{%2$s}.)", x$state, x$previous),
-         sprintf(r"(\operatorname{Cov}(\Delta\eta_{%1$s},\Delta\eta_{%2$s})=
-\sigma_{%3$s}\sigma_{%4$s}\rho_{%5$s}^{d(%6$s,%7$s)}.)",
-                 x$state, x$same_year, x$scale, x$other_scale, x$correlation,
-                 x$age, x$other_age)))
+         .model_description_innovation(x, r"(\Delta\eta)")))
 }
 
 .model_description_population_ar1 <- function(x) {
-  numerator <- c(if (x$age_correlation)
-                   sprintf(r"(\phi_{%s,a}^{d(%s,%s)})", x$correlation, x$age, x$other_age),
-                 if (x$year_correlation) sprintf(r"(\phi_{%s,y}^{|y-y'|})", x$correlation))
-  denominator <- c(if (x$age_correlation) sprintf(r"((1-\phi_{%s,a}^2))", x$correlation),
-                   if (x$year_correlation) sprintf(r"((1-\phi_{%s,y}^2))", x$correlation))
-  variance <- sprintf(r"(\sigma_{%s}\sigma_{%s})", x$scale, x$other_scale)
-  if (length(denominator)) {
-    variance <- sprintf(r"(\frac{%s}{%s}%s)", variance, paste0(denominator, collapse = ""),
-                        paste0(numerator, collapse = ""))
+  if (!x$has_steps) {
+    out <- .model_description_iid(x)
+    out$prose <- c("With one historical process year, the annual AR(1) correlation is zero.", out$prose)
+    return(out)
   }
-  kind <- if (length(denominator) == 2L) "a separable age\u2013year AR(1) process"
-  else if (x$year_correlation) "an annual AR(1) process"
-  else if (x$age_correlation) "an age AR(1) process"
-  else "a stationary normal process"
-  list(prose = c(paste("The", x$label, "deviations follow", paste0(kind, ".")),
-                 if (x$age_correlation) x$distance,
-                 "The SD is on the innovation scale."),
-       notation = c(if (x$age_correlation) "The coefficient $\\phi_a$ gives correlation between adjacent age states.",
-                    if (x$year_correlation) "The coefficient $\\phi_y$ gives correlation between adjacent years.",
-                    if (x$age_correlation) x$distance),
-       equations = sprintf(r"(\operatorname{Cov}(\eta_{%s},\eta_{%s})=%s.)",
-                           x$state, x$other_state, variance))
+  list(prose = c(paste("The", x$label, "deviations follow",
+                       if (x$age_correlation) "a separable age\u2013year AR(1) process."
+                       else "an annual AR(1) process with independent age states."),
+                 "The first deviations follow the stationary distribution.",
+                 if (x$age_correlation)
+                   "Annual innovations are jointly normal with mean zero and independent between years."
+                 else "Annual innovations are independent between ages and years."),
+       notation = c(sprintf(r"(The annual innovation is $\epsilon_{%s}$. The correlation between successive years is $\phi_{%s}$.)",
+                            x$state, x$correlation), x$age_notation),
+       equations = c(
+         sprintf(r"(\eta_{%1$s}=\phi_{%2$s}\eta_{%3$s}+\epsilon_{%1$s}.)",
+                 x$state, x$correlation, x$previous),
+         .model_description_innovation(x, r"(\epsilon)"),
+         sprintf(r"(\operatorname{Var}(\eta_{%s})=\frac{\sigma_{%s}^2}{1-\phi_{%s}^2}.)",
+                 x$state, x$scale, x$correlation)))
 }
 
-.model_description_state_context <- function(dat, component, age, fleets = FALSE,
-                                             n_age = length(dat$ages), n_year = length(dat$years)) {
+.model_description_state_context <- function(dat, component, age, fleets = FALSE) {
   other_age <- paste0(age, "'")
   fleet <- if (fleets) ",f" else ""
   state <- function(a, y) paste0(component, ",", a, ",", y, fleet)
@@ -129,12 +135,17 @@
                               if (!isTRUE(dat$process_sd[[component]]$default)) paste0(",", a, fleet))
   distance <- if (age == "b") "The distance $d(b,b')$ counts steps between the ordered age groups."
   else "The distance $d(a,a')$ counts steps between the ordered ages."
-  list(name = paste0(component, " process"), correlation = paste0(component, fleet),
+  age_correlation <- .process_cor(dat[[paste0(component, "_settings")]]$process)
+  correlation <- paste0(component, fleet)
+  list(name = paste0(component, " process"), correlation = correlation,
        label = switch(component, N = "cohort survival", F = "fishing mortality", M = "natural mortality"),
        state = state(age, "y"), previous = state(age, "y-1"),
-       same_year = state(other_age, "y"), other_state = state(other_age, "y'"),
+       same_year = state(other_age, "y"),
        age = age, other_age = other_age, scale = scale(age), other_scale = scale(other_age),
-       age_correlation = n_age > 1L, year_correlation = n_year > 1L, distance = distance,
+       age_correlation = age_correlation, has_steps = .historical_process_rows(dat, component) > 1L,
+       age_notation = if (age_correlation)
+         c(sprintf(r"(The correlation between annual innovations in adjacent age states is $\rho_{%s}$.)",
+                   correlation), distance),
        off = paste("The fitted", switch(component, N = "cohort survival", F = "fishing mortality",
                                       M = "natural mortality"), "follows its systematic prediction."))
 }
@@ -142,13 +153,11 @@
 .model_description_process_scale <- function(dat, component, context, process) {
   design <- dat$process_sd[[component]]
   if (is.null(design)) return(list(prose = character(), equations = character()))
-  if (process %in% c("rw", "cor_rw") && !context$year_correlation) {
+  if (.process_type(process) == "rw" && !context$has_steps) {
     return(list(prose = "A single process year leaves the increment SD fixed at its starting value.",
                 equations = character()))
   }
-  scale_name <- if (process %in% c("rw", "cor_rw")) "annual increment SD"
-  else if (process == "ar1") "innovation SD"
-  else "residual SD"
+  scale_name <- if (.process_type(process) == "rw") "annual increment SD" else "annual innovation SD"
   if (isTRUE(design$default)) {
     return(list(prose = paste("The fit estimates a common", paste0(scale_name, ".")),
                 equations = character()))
@@ -182,7 +191,7 @@
 
 .model_description_sd_notation <- function(ctx, process) {
   if (process == "off") return(character())
-  scale <- if (process == "iid") "deviation SD" else "innovation SD"
+  scale <- if (.process_type(process) == "rw") "annual increment SD" else "annual innovation SD"
   sprintf("The %s is $\\sigma_{%s}$.", scale, ctx$scale)
 }
 
@@ -224,8 +233,7 @@
         capped = "The nonnegative decrement $d_a$ gives the difference from log recruitment at age $a$.")))
   terms <- .model_description_terms(dat, "N")
   predictors <- .model_description_predictor("N", "a,y", dat$N_modmat, terms)
-  ctx <- .model_description_state_context(dat, "N", "a", n_age = length(ages) - 1L,
-                                            n_year = length(dat$years) - 1L)
+  ctx <- .model_description_state_context(dat, "N", "a")
   process <- .model_description_population_process(N$process, handlers$N_process, ctx)
   scale <- .model_description_process_scale(dat, "N", ctx, N$process)
   population <- .model_description_section("Cohort survival", c(
@@ -316,13 +324,12 @@
   terms <- .model_description_terms(dat, "F")
   shape <- lengths(lapply(blocks, levels))
   age <- if (any(shape < lengths(blocks))) "b" else "a"
-  ctx <- .model_description_state_context(dat, "F", age, has_fleet, n_age = max(shape),
-                                          n_year = sum(!dat$is_proj))
+  ctx <- .model_description_state_context(dat, "F", age, has_fleet)
   process <- .model_description_population_process(F$process, handlers$F_process, ctx)
   scale <- .model_description_process_scale(dat, "F", ctx, F$process)
   index <- paste0("a,y", if (has_fleet) ",f")
   predictor <- .model_description_predictor("F", index, dat$F_modmat, terms)
-  correlation <- if (F$process == "cor_rw") "age" else if (F$process == "ar1") c("age", "year")
+  correlation <- names(Filter(function(axis) length(axis$levels) > 0L, dat$F_cor))
   sharing <- lapply(correlation, function(dimension) {
     fit_group <- dat$F_cor[[dimension]]
     if (!length(fit_group$index)) return(character())
@@ -351,7 +358,7 @@
                                   "uses predictors from the catch table on the log scale."),
     if (is.null(F$mu_form)) "The mean log fishing mortality is zero, and the random walk determines its level.",
     if (length(dat$F_scopes)) "Scoped formulas have separate coefficients for their fleet. Formula terms outside scopes share coefficients across fleets.",
-    if (F$process %in% c("rw", "cor_rw") && length(predictor))
+    if (.process_type(F$process) == "rw" && length(predictor))
       "Mean covariates enter through changes between successive years. Constant directions cancel from the increments.",
     unlist(ranges, use.names = FALSE),
     terms$prose, process$prose, unlist(sharing, use.names = FALSE), scale$prose),
@@ -385,8 +392,7 @@
   baseline <- if (constant) .model_description_number(exp(baseline))
   fixed <- constant && !length(predictor) && !active
   if (supplied) predictor <- c(if (constant) sprintf(r"(\log(%s))", baseline) else r"(\log M^{\mathrm{sup}}_{a,y})", predictor)
-  ctx <- .model_description_state_context(dat, "M", "b", n_age = nlevels(M$age_blocks),
-                                          n_year = length(M$years))
+  ctx <- .model_description_state_context(dat, "M", "b")
   process <- .model_description_population_process(M$process, handlers$M_process, ctx)
   scale <- .model_description_process_scale(dat, "M", ctx, M$process)
   average <- .model_description_fit_average("M", M$mean_ages)

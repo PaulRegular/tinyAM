@@ -24,8 +24,9 @@ sample. Recruitment uses signed line plots. N/F/M use selectable matrices
 or diagnostic bubbles.
 }
 \details{
-Fitted deviations retain their original log scale: departures from
-cohort/mean predictions for IID/AR1 and annual increments for RW/cor_rw.
+Fitted deviations retain their original log scale. IID and AR(1)
+show departures from the cohort prediction or process mean. Random walks
+show annual increments. These definitions apply with or without age correlation.
 Recruitment retains the residual definition in \code{\link[=tidy_recruitment]{tidy_recruitment()}}. Available
 recruitment intervals describe fitted deviations, not diagnostic draws.
 
