@@ -70,7 +70,7 @@ test_that("F correlation checks use each active group's estimate and variance", 
       cov.fixed = diag(9, 3))
     sdr$par.fixed[j + 1L] <- atanh(-.99)
     sdr$cov.fixed[j + 1L, j + 1L] <- .0001
-    issues <- .cor_rw_advisories(list(dat = dat, sdrep = sdr))
+    issues <- .age_correlation_advisories(list(dat = dat, sdrep = sdr))
     expect_setequal(issues$issue, c("F_increment_correlation_boundary", "F_increment_correlation_uncertainty"))
     expect_match(issues$detail[issues$issue == "F_increment_correlation_boundary"], groups[j])
     expect_match(issues$detail[issues$issue == "F_increment_correlation_uncertainty"], groups[-j])
@@ -88,5 +88,5 @@ test_that("correlated F supports fitted uncertainty, warm starts and folds", {
   ))
   expect_true(is.finite(refit$opt$objective))
   expect_equal(refit$rep$F[nrow(refit$rep$F), ], refit$rep$F[nrow(refit$rep$F) - 1, ])
-  expect_error(make_test_dat(M_settings = list(process = "cor_rw")), "arg")
+  expect_error(make_test_dat(M_settings = list(process = "cor_rw")), "age")
 })

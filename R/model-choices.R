@@ -1,9 +1,10 @@
 # Choices used by the fitting validators and the model-description checks.
+.population_processes <- c("off", "iid", "rw", "ar1", "cor_iid", "cor_rw", "cor_ar1")
 .model_feature_choices <- list(
-  N_process = c("off", "iid", "rw", "ar1"),
+  N_process = .population_processes,
   R_process = c("off", "rw", "iid", "ar1"),
-  F_process = c("off", "iid", "rw", "cor_rw", "ar1"),
-  M_process = c("off", "iid", "rw", "ar1"),
+  F_process = .population_processes,
+  M_process = .population_processes,
   N_init = c("exp", "free", "latent", "mono", "capped"),
   R_init = c("free", "latent"),
   recruitment_curve = c("bh", "ricker"),

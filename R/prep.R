@@ -336,9 +336,13 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   weight and maturity are retained for abundance-based aggregation inside
 #'   [nll_fun()], preserving biomass and mature biomass in the plus group.
 #' @param N_settings A list with elements:
-#' - `process`: `"off"` for deterministic cohort survival, `"iid"` for independent
-#'   cohort residuals, `"rw"` for residuals that accumulate through time, or
-#'   `"ar1"` for residuals correlated between years and ages. See [tinyAM-model].
+#' - `process`: `"off"` gives deterministic cohort survival. With `"iid"` (default),
+#'   departures from predicted log abundance are independent each year.
+#'   Use `"rw"` to accumulate annual changes or `"ar1"` for departures that
+#'   persist but tend to return to zero. Each age has its own trajectory.
+#'   Use `"cor_iid"`, `"cor_rw"` or `"cor_ar1"` to correlate annual innovations
+#'   across neighbouring ages. For example, `"cor_iid"` can describe a shock
+#'   that affects several ages in one year. See [tinyAM-model].
 #' - `init`: `"exp"` (default), `"free"`, `"latent"`, `"mono"` or `"capped"`, independently of
 #'   `process`. All use first-year recruitment `log_r0` as the starting
 #'   anchor. `"exp"` uses deterministic survivorship; `"free"` estimates fixed
@@ -354,7 +358,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   directions cancel and are rejected. See [tinyAM-model].
 #'   Univariate `s()` terms can describe observed numeric predictors from
 #'   `pop_covariates` with off/IID/AR1 residuals; see [smooth_formulas].
-#' - `sd_form`: ordinary formula for log SD of older-age survival residuals,
+#' - `sd_form`: ordinary formula for log annual innovation SD at older ages,
 #'   default `~ 1`. Use `~ factor(age)` or a supplied age-sharing column in
 #'   `data$pop_covariates`. Its design must be constant across years. Recruitment
 #'   SD is controlled separately by `R_settings`; initial abundance has no
@@ -380,19 +384,14 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' - `phi`: fixed AR1 correlation in `[0, 1)`, or `NULL` to estimate it.
 #'   Must be `NULL` for other processes. Estimated correlations are positive.
 #' @param F_settings A list with elements:
-#' - `process`: `"off"` makes historical F equal its explicit mean formula,
-#'   without F latent states, residual SDs or correlations. `"iid"` gives
-#'   independent departures from the mean log F,
-#'   `"rw"` for departures that accumulate over time, or `"ar1"` for departures
-#'   correlated between years and ages.
-#'   `"cor_rw"` accumulates changes over time with AR1 correlation between
-#'   annual increments at neighbouring states within each fleet. It estimates
-#'   one signed age correlation per active correlation group; its SD is the
-#'   marginal SD of annual log-F increments.
-#' - `sd_form`: ordinary age-based formula for log process SD, default `~ 1`,
-#'   evaluated on `data$catch`. Sharing an SD does not share latent F states.
-#'   IID SDs describe residuals; RW/correlated-RW SDs describe annual increments;
-#'   stationary AR1 retains its innovation-scale convention.
+#' - `process`: `"off"` makes historical F equal its mean. Use `"iid"`,
+#'   `"rw"` (default) or `"ar1"` for independent age trajectories of
+#'   departures from mean log F. The corresponding `"cor_iid"`, `"cor_rw"`
+#'   and `"cor_ar1"` processes correlate annual innovations across age
+#'   states within each fleet. See [dprocess_cor_ar1()].
+#' - `sd_form`: ordinary age-based formula for log annual innovation SD,
+#'   default `~ 1`, evaluated on `data$catch`. Fleets can share an SD
+#'   without sharing states.
 #' - `age_breaks`: optional increasing integer interval boundaries for shared
 #'   actual F. Intervals include their lower boundary and exclude their upper
 #'   boundary; the final boundary must be `max(ages) + 1`. For ages `1:6`,
@@ -406,18 +405,18 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   fleets; `NULL` entries retain separate states by age within that fleet.
 #' - `cor_form`: categorical correlation groups constant within each fleet.
 #'   Default `~ 1` shares correlations; `~ fleet` estimates separate values.
-#'   For AR1, `list(age = ~ fleet, year = ~ 1)` allows different sharing by
+#'   For `"cor_ar1"`, `list(age = ~ fleet, year = ~ 1)` allows different sharing by
 #'   dimension. A single formula applies to both dimensions. Sharing parameters
 #'   never correlates innovations between fleets. Unused groups are omitted.
 #' - `mu_form`: an optional formula for mean-\eqn{F} (coefficients estimated as
-#'   **log-scale** parameters `log_mu_f`), evaluated on `data$catch`. Required for `"off"`, `"iid"` and `"ar1"`;
+#'   **log-scale** parameters `log_mu_f`), evaluated on `data$catch`. Required except for random walks,
 #'   use `~ 1` for one estimated mean level or `~ factor(age)` for age-specific
 #'   means. Both `"rw"` and `"cor_rw"` allow `NULL`. Time-invariant mean columns
 #'   cancel from RW increments and are removed with a warning. Remaining
 #'   columns must be identifiable from historical year-to-year differences.
 #'   Ordinary F mean designs use historical support only; projection rows carry
 #'   the terminal historical design by age. No future-year coefficients are fitted.
-#'   With IID residuals, [iid()], [rw()] and [ar1()] can add random mean effects,
+#'   With independent `"iid"` residuals, [iid()], [rw()] and [ar1()] can add random mean effects,
 #'   e.g. `~ factor(age) + rw(year)`. Temporal mean terms must have disjoint
 #'   support, for example one per fleet; overlapping temporal mean terms and
 #'   structured means with temporal residual processes are not enabled.
@@ -437,14 +436,17 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   scopes share their coefficients. Each inner formula includes an intercept
 #'   unless removed explicitly; avoid redundant global and scoped baselines.
 #'   [smooth_formulas] adds penalized `s()` and age-year `t2()` relationships.
-#'   Smooth means support `"off"`, `"iid"` and `"ar1"` F processes; the latter
+#'   Smooth means support `"off"`, IID and AR1 (including age correlation). These
 #'   combinations are experimental and require mean/process separation checks.
 #' - `mean_ages`: optional vector of ages to include in population weighted
 #'   average F (`F_bar`) calculations. All ages used if absent.
 #' @param M_settings A list with elements:
-#' - `process`: `"off"` uses only supplied/mean M. Otherwise `"iid"`, `"rw"`,
-#'   and `"ar1"` have the same meanings as for F, on selected years/age blocks.
-#' - `sd_form`: ordinary age-based formula for log process SD, default `~ 1`.
+#' - `process`: `"off"` (default) uses only the supplied or estimated mean M.
+#'   Use `"iid"`, `"rw"` or `"ar1"` for departures from mean log M in each
+#'   age block. Use `"cor_iid"`, `"cor_rw"` or `"cor_ar1"` to correlate annual
+#'   innovations across neighbouring blocks. Supply at least two active blocks
+#'   with `age_breaks` for these options.
+#' - `sd_form`: ordinary age-based formula for log annual innovation SD, default `~ 1`.
 #'   Evaluated on `data$pop_covariates` and required to be constant within each fitted M
 #'   age block and across years. Use finer age_breaks for distinct state SDs.
 #' - `mu_form`: optional formula for mean-\eqn{M} (applied on the log scale) built
@@ -453,7 +455,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   avoid a `log_` prefix to prevent automatic back-transformation when tidied.
 #'   If provided together with `mu_supplied`, the intercept in `mu_form` is
 #'   dropped (warning) so supplied levels act as fixed offsets.
-#'   [iid()], [rw()] and [ar1()] support random mean effects with IID residuals
+#'   [iid()], [rw()] and [ar1()] support random mean effects with independent `"iid"` residuals
 #'   or the residual process off. Use `~ 0 + rw(year)` to vary supplied M through
 #'   time. All mean components must be constant within fitted M age blocks.
 #'   Univariate `s()` terms can describe observed numeric population covariates
@@ -609,7 +611,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' - mean-level placeholders: `log_mu_f` and/or `mu_m` (or `log_mu_supplied_m`)
 #' - process settings: `N_settings`, `R_settings`, `F_settings`, `M_settings`, `catch_settings`, `index_settings`
 #' - projection settings: `proj_settings`
-#' - AR(1) parameter assumptions, `logit_phi_*`, if applicable
+#' - Active age and year correlation groups for F
 #'
 #' @example inst/examples/example_dat_default.R
 #' @examples
@@ -654,9 +656,14 @@ prepare_tam <- function(
   dat <- mget(setdiff(names(formals(prepare_tam)), "data"))
   dat$obs <- obs
 
-  dat$N_settings$process <- match.arg(dat$N_settings$process, .model_feature_choices$N_process)
-  dat$F_settings$process <- match.arg(dat$F_settings$process, .model_feature_choices$F_process)
-  dat$M_settings$process <- match.arg(dat$M_settings$process, .model_feature_choices$M_process)
+  for (component in c("N", "F", "M")) {
+    setting <- paste0(component, "_settings")
+    process <- dat[[setting]]$process
+    choices <- .model_feature_choices[[paste0(component, "_process")]]
+    if (!is.character(process) || length(process) != 1L || !process %in% choices) {
+      cli::cli_abort("{setting}$process must be one of {.val {choices}}.")
+    }
+  }
 
   if (!dat$F_settings$process %in% c("rw", "cor_rw") && is.null(dat$F_settings$mu_form)) {
     cli::cli_abort(c(
@@ -784,6 +791,21 @@ prepare_tam <- function(
   }
   dat$M_settings$years <- dat$years[dat$years >= dat$M_settings$first_dev_year]
   dat$M_settings$age_block_start <- .split_cuts(levels(dat$M_settings$age_blocks))$start
+
+  # Count distinct process states, not ages sharing a block or separate fleets.
+  has_pairs <- c(N = length(dat$ages) > 2L, F = length(dat$F_cor$age$levels) > 0L,
+                 M = length(dat$M_settings$age_block_start) > 1L)
+  for (component in names(has_pairs)[!has_pairs]) {
+    setting <- paste0(component, "_settings")
+    process <- dat[[setting]]$process
+    if (!.process_cor(process)) next
+    plain <- .process_type(process)
+    cli::cli_abort(c(
+      "{setting}$process = {.val {process}} needs at least two active age states within one process.",
+      "i" = "Use {.val {plain}} for independent ages.",
+      if (component != "N") c("i" = "Use {.arg age_breaks} to define separate age blocks.")
+    ))
+  }
 
   if (!"spawn_time" %in% names(dat$obs$maturity)) dat$obs$maturity$spawn_time <- 0
   empty_mat <- matrix(NA,
@@ -967,16 +989,6 @@ prepare_tam <- function(
   }
   dat$F_settings$mean_ages <- .check_ages(dat$F_settings$mean_ages, dat$ages, "F_settings$mean_ages")
   dat$M_settings$mean_ages <- .check_ages(dat$M_settings$mean_ages, dat$ages, "M_settings$mean_ages")
-
-  .set_phi <- function(type) {
-    if (type == "iid") {
-      return(qlogis(c("age" = 0, "year" = 0)))
-    }
-    NULL
-  }
-  dat$logit_phi_n <- .set_phi(dat$N_settings$process)
-  dat$logit_phi_f <- .set_phi(dat$F_settings$process)
-  dat$logit_phi_m <- .set_phi(dat$M_settings$process)
 
   dat$process_sd <- stats::setNames(lapply(c("N", "F", "M"), function(component) {
     .parse_process_sd(dat, component)

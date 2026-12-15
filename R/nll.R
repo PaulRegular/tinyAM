@@ -126,35 +126,16 @@ nll_fun <- function(par, dat, simulate = FALSE) {
       log_f <- .fleet_F_process(log_f, log_mu_F, par, dat, simulate = TRUE)
     } else if (F_settings$process != "off") {
       mu_f <- .f_state_mean(log_mu_F[!is_proj, , drop = FALSE], dat)
-      log_f[] <- mu_f + if (!dat$process_sd$F$default && F_settings$process != "cor_rw") {
-        .rprocess_scaled(log_f - mu_f, sd_f, F_settings$process,
-          phi = if (F_settings$process == "ar1") .f_phi(par) else c(0, 0)
-        )
-      } else if (F_settings$process == "rw") {
-        rprocess_rw(log_f - mu_f, sd = sd_f)
-      } else if (F_settings$process == "cor_rw") {
-        rprocess_cor_rw(log_f - mu_f, sd = sd_f, rho = .f_rho(par))
-      } else if (F_settings$process == "iid") {
-        matrix(stats::rnorm(length(log_f), 0, sd_f), nrow(log_f), ncol(log_f))
-      } else {
-        rprocess_ar1(nrow(log_f), ncol(log_f), sd = sd_f, phi = .f_phi(par))
-      }
+      cor <- .process_correlations(par, dat, "F")
+      log_f[] <- mu_f + .rprocess_scaled(log_f - mu_f, sd_f, F_settings$process, cor$phi, cor$rho)
     }
     if (M_settings$process != "off") {
       iy <- rownames(log_m)
       ia <- M_settings$age_block_start
       mu_m_process <- log_mu_M[iy, ia, drop = FALSE]
-      log_m[] <- mu_m_process + if (!dat$process_sd$M$default) {
-        .rprocess_scaled(log_m - mu_m_process, .process_sd(par, dat, "M"), M_settings$process,
-          phi = if (M_settings$process == "ar1") plogis(logit_phi_m) else c(0, 0)
-        )
-      } else if (M_settings$process == "rw") {
-        rprocess_rw(log_m - mu_m_process, sd = exp(log_sd_m))
-      } else if (M_settings$process == "iid") {
-        matrix(stats::rnorm(length(log_m), 0, exp(log_sd_m)), nrow(log_m), ncol(log_m))
-      } else {
-        rprocess_ar1(nrow(log_m), ncol(log_m), sd = exp(log_sd_m), phi = plogis(logit_phi_m))
-      }
+      cor <- .process_correlations(par, dat, "M")
+      log_m[] <- mu_m_process + .rprocess_scaled(log_m - mu_m_process, .process_sd(par, dat, "M"),
+        M_settings$process, cor$phi, cor$rho)
     }
   }
 
@@ -277,15 +258,13 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   if (N_settings$process != "off") {
     eta_log_N <- log_N[n_state_rows, -1L, drop = FALSE] - pred_log_N[n_state_rows, -1L, drop = FALSE]
     sd_n <- .process_sd(par, dat, "N")
-    phi_n <- if (N_settings$process == "ar1") plogis(logit_phi_n) else c(0, 0)
-    default_sd <- dat$process_sd$N$default
-    jnll <- jnll - .cohort_log_density(eta_log_N, sd_n, N_settings$process, phi_n, default_sd)
+    cor <- .process_correlations(par, dat, "N")
+    jnll <- jnll - .dprocess_scaled(eta_log_N, sd_n, N_settings$process, cor$phi, cor$rho)
     if (!is.null(projection_innovations)) {
-      # Conditional innovations are independent across years. The age
-      # correlation still applies under the separable AR1 process.
-      proj_process <- if (N_settings$process == "ar1") "ar1" else "iid"
-      phi_n[2L] <- 0
-      jnll <- jnll - .cohort_log_density(population$eta_n_proj, sd_n, proj_process, phi_n, default_sd)
+      # The recursion has already removed temporal dependence. Each future
+      # innovation, including the first one, retains its within-year covariance.
+      process <- if (.process_cor(N_settings$process)) "cor_iid" else "iid"
+      jnll <- jnll - .dprocess_scaled(population$eta_n_proj, sd_n, process, rho = cor$rho)
     }
   }
 
@@ -296,17 +275,8 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     ia <- dat$M_settings$age_block_start
     eta_log_m <- log_m - log_mu_M[iy, ia, drop = FALSE]
     sd_m <- .process_sd(par, dat, "M")
-    jnll <- jnll - if (!dat$process_sd$M$default) {
-      .dprocess_scaled(eta_log_m, sd_m, M_settings$process,
-        phi = if (M_settings$process == "ar1") plogis(logit_phi_m) else c(0, 0)
-      )
-    } else if (M_settings$process == "rw") {
-      dprocess_rw(eta_log_m, sd = sd_m)
-    } else if (M_settings$process == "iid") {
-      sum(RTMB::dnorm(eta_log_m, 0, sd_m, log = TRUE))
-    } else {
-      dprocess_ar1(eta_log_m, sd = sd_m, phi = plogis(logit_phi_m))
-    }
+    cor <- .process_correlations(par, dat, "M")
+    jnll <- jnll - .dprocess_scaled(eta_log_m, sd_m, M_settings$process, cor$phi, cor$rho)
   }
 
   ## F process ----
@@ -314,23 +284,9 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   if (dat$has_fleet && F_settings$process != "off") {
     jnll <- jnll - .fleet_F_process(log_f, log_mu_F_by_fleet, par, dat)
   } else if (F_settings$process != "off") {
-    eta_log_f <- if (.f_blocked(dat)) {
-      log_f - .f_state_mean(log_mu_F[!is_proj, , drop = FALSE], dat)
-    } else log_F[!is_proj, ] - log_mu_F[!is_proj, ]
-    jnll <- jnll - if (!dat$process_sd$F$default && F_settings$process != "cor_rw") {
-      .dprocess_scaled(eta_log_f, sd_f, F_settings$process,
-        phi = if (F_settings$process == "ar1") .f_phi(par) else c(0, 0)
-      )
-    } else if (F_settings$process == "rw") {
-      dprocess_rw(eta_log_f, sd = sd_f)
-    } else if (F_settings$process == "cor_rw") {
-      dprocess_cor_rw(eta_log_f, sd = sd_f, rho = .f_rho(par))
-    } else if (F_settings$process == "iid") {
-      sum(RTMB::dnorm(eta_log_f, 0, sd_f, log = TRUE))
-    } else {
-      dprocess_ar1(eta_log_f, sd = sd_f, phi = .f_phi(par))
-    }
-
+    eta_log_f <- log_f - .f_state_mean(log_mu_F[!is_proj, , drop = FALSE], dat)
+    cor <- .process_correlations(par, dat, "F")
+    jnll <- jnll - .dprocess_scaled(eta_log_f, sd_f, F_settings$process, cor$phi, cor$rho)
   }
 
   ## Observations ----

@@ -51,6 +51,7 @@
 #' the corresponding log-dispersion scale.
 #'
 #' N, M, R and F smooths support `process = "off"`, `"iid"` or `"ar1"`.
+#' N, M and F also support `"cor_iid"` and `"cor_ar1"` with smooths.
 #' Set the recruitment process explicitly when adding a smooth because
 #' recruitment defaults to a random walk. Smooth means with
 #' residual variation are experimental: both may describe the same pattern.
@@ -219,8 +220,8 @@ NULL
   smooth_calls <- c("s", "t2", "te", "ti")
   if (!.formula_has_call(formula, smooth_calls)) return(NULL)
   setting <- paste0(component, "_settings$mu_form")
-  if (!process %in% c("off", "iid", "ar1")) {
-    cli::cli_abort("{setting} smooths require process = 'off', 'iid' or 'ar1'.")
+  if (.process_type(process) == "rw") {
+    cli::cli_abort("{setting} smooths require process = 'off', 'iid' or 'ar1', including correlated IID and AR1.")
   }
   if (.formula_has_call(formula, setdiff(smooth_calls, "s"))) {
     cli::cli_abort("{setting} supports univariate s() terms only.")
@@ -444,7 +445,7 @@ NULL
     terms <- Filter(function(x) x$type == "smooth", dat[[paste0(component, "_terms")]])
     if (!length(terms)) next
     if (component %in% population &&
-        dat[[paste0(component, "_settings")]]$process %in% c("iid", "ar1")) {
+        .process_type(dat[[paste0(component, "_settings")]]$process) %in% c("iid", "ar1")) {
       out <- rbind(out, data.frame(issue = paste0("smooth_", component, "_residuals"),
         detail = paste("A smooth", component, "mean and IID or AR1 residuals may explain",
           "the same changes. Inspect uncertainty in their SDs and compare a simpler model.")))
@@ -476,7 +477,7 @@ NULL
   for (component in c("F", "N", "M", "R")) {
     terms <- Filter(function(x) x$type == "smooth", dat[[paste0(component, "_terms")]])
     if (!length(terms) ||
-        !dat[[paste0(component, "_settings")]]$process %in% c("iid", "ar1")) next
+        !.process_type(dat[[paste0(component, "_settings")]]$process) %in% c("iid", "ar1")) next
     smooth <- vapply(terms, `[[`, character(1), "sd_parameter")
     residual <- if (component == "R") "log_sd_r" else dat$process_sd[[component]]$parameter
     i <- which(names(sdr$par.fixed) %in% smooth)

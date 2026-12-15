@@ -7,7 +7,7 @@ fleet_test_data <- function() {
 
 test_that("one labeled fleet preserves the single-fishery likelihood and derivatives", {
   obs <- cod_obs; obs$catch$fleet <- "Fishery"
-  for (process in c("off", "iid", "rw", "cor_rw", "ar1")) {
+  for (process in c("off", "iid", "rw", "cor_rw", "ar1", "cor_iid", "cor_ar1")) {
     settings <- list(process=process,mu_form=if(process %in% c("rw","cor_rw")) NULL else ~factor(age))
     a <- make_test_dat(years=2000:2005,ages=2:6,F_settings=settings)
     b <- make_test_dat(data=obs,years=2000:2005,ages=2:6,F_settings=settings)
@@ -59,7 +59,9 @@ test_that("all fleet processes preserve Baranov catches and independent densitie
         columns <- d$F_states$fleet == f
         x <- p$log_f[, columns, drop = FALSE]
         switch(process, iid = sum(dnorm(x, log = TRUE)), rw = dprocess_rw(x),
-          cor_rw = dprocess_cor_rw(x), ar1 = dprocess_ar1(x, phi = c(.5, .5)))
+          cor_rw = dprocess_cor_rw(x), ar1 = dprocess_ar1(x, phi = .5),
+          cor_iid = dprocess_cor_iid(x, rho = .5),
+          cor_ar1 = dprocess_cor_ar1(x, phi = .5, rho = .5))
       }, numeric(1)))
       expect_equal(as.numeric(.fleet_F_process(p$log_f, mean, p, d)), expected)
       expect_equal(dim(nll_fun(p, d, simulate = TRUE)$log_f), dim(p$log_f))
@@ -98,12 +100,13 @@ test_that("fleet blocks and correlation groups describe only applicable states",
   obs <- fleet_test_data()
   obs$catch$obs[obs$catch$fleet == "Trawl" & obs$catch$age < 3] <- 0
   d <- make_test_dat(data = obs, years = 2000:2005, ages = 2:6,
-    F_settings = list(process = "ar1", mu_form = ~fleet,
+    F_settings = list(process = "cor_ar1", mu_form = ~fleet,
       age_breaks = list(Trawl = c(3, 7), Gillnet = NULL),
       cor_form = list(age = ~fleet, year = ~1)))
   p <- make_par(d)
   expect_equal(ncol(p$log_f), 6L)
-  expect_identical(names(p$logit_phi_f), c("age / Gillnet", "year"))
+  expect_identical(names(p$logit_phi_f), "year")
+  expect_identical(names(p$logit_rho_f), "age / Gillnet")
   obj <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)
   expect_true(all(is.finite(obj$gr())))
   expect_equal(obj$report()$F_fleet[, 1L, "Trawl"], rep(0, 6), ignore_attr = TRUE)
@@ -138,14 +141,17 @@ test_that("typed fleet weights calculate distinct yields and projection targets"
 test_that("fleet-specific correlation groups agree with independent dense covariances", {
   obs <- fleet_test_data()
   obs$catch$sd_group <- factor(ifelse(obs$catch$age < 4, "young", "old"))
-  for (process in c("ar1", "cor_rw")) {
+  for (process in c("cor_ar1", "cor_rw")) {
     d <- make_test_dat(data = obs, years = 2000:2003, ages = 2:6,
-      F_settings = list(process = process, mu_form = if (process == "ar1") ~fleet else NULL,
+      F_settings = list(process = process, mu_form = if (process == "cor_ar1") ~fleet else NULL,
         age_breaks = c(2, 4, 7), cor_form = ~fleet, sd_form = ~fleet + sd_group))
     p <- make_par(d)
     p$sd_beta_f[] <- c(log(.3), log(2), log(.6))
     set.seed(45); p$log_f[] <- rnorm(length(p$log_f), sd = .2)
-    if (process == "ar1") p$logit_phi_f[] <- qlogis(c(.2, .4, .6, .7)) else p$atanh_rho_f[] <- atanh(c(-.3,.5))
+    if (process == "cor_ar1") {
+      p$logit_rho_f[] <- qlogis(c(.2, .4))
+      p$logit_phi_f[] <- qlogis(c(.6, .7))
+    } else p$atanh_rho_f[] <- atanh(c(-.3,.5))
     sd <- .process_sd(p, d, "F")
     expected <- 0
     for (f in seq_along(d$fleets)) {
@@ -155,7 +161,8 @@ test_that("fleet-specific correlation groups agree with independent dense covari
         x <- x[-1L, ] - x[-nrow(x), ]
         phi <- c(tanh(p$atanh_rho_f[f]), 0); normalization <- 1
       } else {
-        phi <- .fleet_phi(p, d, f); normalization <- prod(1 - phi^2)
+        phi <- c(c(.2, .4)[f], c(.6, .7)[f])
+        normalization <- 1 - phi[2]^2
       }
       covariance <- kronecker(outer(sd[columns], sd[columns]) * phi[1]^abs(outer(1:2,1:2,"-")),
         phi[2]^abs(outer(seq_len(nrow(x)),seq_len(nrow(x)),"-"))) / normalization

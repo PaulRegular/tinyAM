@@ -1,93 +1,41 @@
-## process_ar1 ---
-
-set.seed(1)
-
-ny <- 40
-na <- 20
-sd <- 0.5
-
-test_that("rprocess_ar1 returns matrix with correct dimensions", {
-  X <- rprocess_ar1(ny, na, sd = 0.3, phi = c(0.5, 0.7))
-  expect_true(is.matrix(X))
-  expect_equal(dim(X), c(ny, na))
-  expect_true(all(is.finite(X)))
+test_that("temporal AR1 and correlated AR1 recover IID at zero correlation", {
+  x <- withr::with_seed(104, rprocess_ar1(1000, 4, sd = .5, phi = 0))
+  expect_true(is.matrix(x))
+  expect_equal(dim(x), c(1000L, 4L))
+  expect_true(all(is.finite(x)))
+  expect_lt(abs(var(c(x)) - .5^2), .01)
+  expect_lt(max(abs(cor(x) - diag(4))), .05)
+  expect_lt(max(abs(cor(x[-1, ], x[-nrow(x), ]))), .06)
+  expect_identical(x, withr::with_seed(104, rprocess_cor_ar1(1000, 4, sd = .5)))
+  expect_equal(dprocess_ar1(x, sd = .5), sum(dnorm(x, sd = .5, log = TRUE)))
 })
 
-test_that("rprocess_ar1 gives approx iid entries with Var ~ sd^2 when phi = (0,0)", {
-  X <- rprocess_ar1(ny, na, sd = sd, phi = c(0, 0))
-
-  # Empirical variance of all entries
-  v_all <- var(as.numeric(X))
-  expect_equal(v_all, sd^2, tolerance = 0.1)
-
-  # Adjacent lag-1 correlations (rows and cols) should be near zero
-  r_row <- cor(as.numeric(X[, -na]), as.numeric(X[, -1]))
-  r_col <- cor(as.numeric(X[-ny, ]), as.numeric(X[-1, ]))
-  expect_equal(r_row, 0, tolerance = 0.1)
-  expect_equal(r_col, 0, tolerance = 0.1)
+test_that("annual innovations retain their SDs as persistence and age correlation vary", {
+  sd <- c(.2, .4, .7)
+  ny <- 12000L
+  for (rho in c(0, .7)) {
+    target <- outer(sd, sd) * toeplitz(rho^(0:2))
+    iid <- withr::with_seed(823, rprocess_cor_iid(ny, 3, sd, rho))
+    expect_lt(max(abs(cov(iid) - target)), .015)
+    for (phi in c(.2, .8)) {
+      x <- withr::with_seed(54, rprocess_cor_ar1(ny, 3, phi, sd, rho))
+      innovations <- x[-1, ] - phi * x[-ny, ]
+      expect_lt(max(abs(cov(innovations) - target)), .015)
+      expect_lt(max(abs(cov(x) * (1 - phi^2) - target)), .025)
+      expect_lt(max(abs(diag(cor(x[-1, ], x[-ny, ])) - phi)), .03)
+      expect_gt(dprocess_cor_ar1(x, phi, sd, rho), dprocess_ar1(x, sd = sd))
+    }
+  }
 })
 
-test_that("dprocess_ar1 AR1 density reduces to IID when phi = (0,0)", {
-  X <- matrix(rnorm(ny * na, 0, sd), ny, na)
+test_that("one-row and one-column AR1 draws preserve the active correlation", {
+  one_year <- withr::with_seed(42, rprocess_cor_ar1(1, 200, rho = .5))
+  expect_equal(dim(one_year), c(1L, 200L))
+  expect_lt(abs(cor(one_year[, -200], one_year[, -1]) - .5), .2)
 
-  lp_iid <- dprocess_ar1(X, sd = sd, phi = c(0, 0))
-  # Compare to the literal IID log-density
-  lp_ref <- sum(dnorm(X, mean = 0, sd = sd, log = TRUE))
-
-  expect_equal(lp_iid, lp_ref, tolerance = 1e-10)
-})
-
-test_that("rprocess_ar1 supplied larger |phi| produces stronger local correlation (empirical check)", {
-  X_weak <- rprocess_ar1(ny, na, sd = sd, phi = c(0.3, 0.3))
-  X_strg <- rprocess_ar1(ny, na, sd = sd, phi = c(0.9, 0.9))
-
-  # Lag-1 correlations along rows/cols
-  r_row_weak <- cor(as.numeric(X_weak[, -na]), as.numeric(X_weak[, -1]))
-  r_col_weak <- cor(as.numeric(X_weak[-ny, ]), as.numeric(X_weak[-1, ]))
-
-  r_row_strg <- cor(as.numeric(X_strg[, -na]), as.numeric(X_strg[, -1]))
-  r_col_strg <- cor(as.numeric(X_strg[-ny, ]), as.numeric(X_strg[-1, ]))
-
-  expect_gt(r_row_strg, r_row_weak)
-  expect_gt(r_col_strg, r_col_weak)
-})
-
-test_that("rprocess_ar1 self-consistency: sample from AR1 has higher density under matching phi than IID", {
-  phi <- c(0.8, 0.7)
-
-  X <- rprocess_ar1(ny, na, sd = sd, phi = phi)
-  lp_match <- dprocess_ar1(X, sd = sd, phi = phi)
-  lp_iid <- dprocess_ar1(X, sd = sd, phi = c(0, 0))
-
-  expect_gt(lp_match, lp_iid)
-})
-
-test_that("rprocess_ar1 edge cases behave like 1D AR(1)", {
-  set.seed(42)
-
-  # Single row: only age correlation matters
-  ny <- 1
-  na <- 200
-  phi <- c(0, 0) # singleton year dimension has phi_year = 0
-
-  X1 <- rprocess_ar1(ny, na, sd = 1, phi = phi)
-
-  expect_equal(dim(X1), c(ny, na))
-
-  r_age <- cor(X1[, -na], X1[, -1])
-  expect_lt(abs(as.numeric(r_age) - phi[1]), 0.2)
-
-  # Single column: only year correlation matters
-  ny <- 200
-  na <- 1
-  phi <- c(0, 0.4) # singleton age dimension has phi_age = 0
-
-  X2 <- rprocess_ar1(ny, na, sd = 1, phi = phi)
-
-  expect_equal(dim(X2), c(ny, na))
-
-  r_year <- cor(X2[-ny, 1], X2[-1, 1])
-  expect_lt(abs(as.numeric(r_year) - phi[2]), 0.2)
+  one_age <- withr::with_seed(42, rprocess_ar1(200, 1, phi = .4))
+  expect_equal(dim(one_age), c(200L, 1L))
+  expect_lt(abs(cor(one_age[-200, 1], one_age[-1, 1]) - .4), .2)
 })
 
 

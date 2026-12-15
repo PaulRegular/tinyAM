@@ -50,7 +50,11 @@ test_that("explicit M boundaries retain legacy blocks and cutting helpers", {
 })
 
 test_that("a single F block has no unused age correlation parameter", {
-  for (process in c("cor_rw", "ar1")) {
+  for (process in c("cor_iid", "cor_rw", "cor_ar1")) {
+    expect_error(make_test_dat(ages = 2:6, F_settings = list(process = process,
+      mu_form = if (process == "cor_rw") NULL else ~1, age_breaks = c(2, 7))), "two active age states")
+  }
+  for (process in c("rw", "ar1")) {
     d <- make_test_dat(years = 2000:2005, ages = 2:6,
       F_settings = list(process = process, mu_form = if (process == "ar1") ~1 else NULL,
         age_breaks = c(2, 7)))

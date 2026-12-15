@@ -11,7 +11,7 @@ m_slope_dat <- function(formula = ~ 0 + capelin + iid(M_group, by = capelin),
   prepare_tam(data, years = years, ages = 2:10,
     N_settings = list(process = "off"),
     F_settings = list(process = "iid", mu_form = ~ factor(age)),
-    M_settings = list(process = "ar1", mu_supplied = ~ I(.3),
+    M_settings = list(process = "cor_ar1", mu_supplied = ~ I(.3),
       mu_form = formula, age_breaks = breaks, first_dev_year = first_dev_year),
     proj_settings = projection)
 }
@@ -74,13 +74,12 @@ test_that("new M slopes retain wide residual SD and AR1 uncertainty advisories",
   dat <- m_slope_dat()
   term <- dat$M_terms[[1L]]
   p <- setNames(c(log(.15), log(.1), 0, 0),
-    c(term$sd_parameter, "log_sd_m", "logit_phi_m", "logit_phi_m"))
+    c(term$sd_parameter, "log_sd_m", "logit_rho_m", "logit_phi_m"))
   fit <- list(dat = dat, sdrep = list(pdHess = TRUE, par.fixed = p, cov.fixed = diag(4)))
   notes <- tinyAM:::.formula_uncertainty_advisories(fit)
   expect_match(notes$detail[notes$issue == "formula_SD_uncertainty"], "log_sd_m")
   expect_true(any(grepl("M residual age-block", notes$detail, fixed = TRUE)))
   expect_true(any(grepl("M residual year", notes$detail, fixed = TRUE)))
-  fit$parameter_map <- list(logit_phi_m = factor(c(NA, 1)))
   fit$sdrep$par.fixed <- p[-3L]
   fit$sdrep$cov.fixed <- diag(3)
   notes <- tinyAM:::.formula_uncertainty_advisories(fit)
@@ -97,19 +96,20 @@ test_that("random slope integration matches the unique-state AR1 covariance", {
   z <- tinyAM:::.q_term_design(term, nrow(dat$pop_data))[rows, , drop = FALSE]
   x <- dat$pop_data$capelin[rows]
   y <- log(.3) + .1 * x + seq(-.15, .15, length.out = length(x))
-  p <- make_par(dat)[c("mu_m", term$parameter, term$sd_parameter, "log_sd_m", "logit_phi_m")]
+  p <- make_par(dat)[c("mu_m", term$parameter, term$sd_parameter, "log_sd_m", "logit_rho_m", "logit_phi_m")]
   p$mu_m[] <- .1
   p[[term$sd_parameter]][] <- log(.15)
   p$log_sd_m[] <- log(.12)
-  p$logit_phi_m[] <- qlogis(c(.25, .6))
+  p$logit_rho_m[] <- qlogis(.25)
+  p$logit_phi_m[] <- qlogis(.6)
   ny <- length(dat$years)
   nb <- ncol(z)
   obj <- RTMB::MakeADFun(function(p) {
     effect <- tinyAM:::.mean_effects(p, dat, "M")
     residual <- matrix(y - log(.3) - x * p$mu_m - effect$contribution[rows], ny, nb)
-    effect$nll - dprocess_ar1(residual, phi = plogis(p$logit_phi_m), sd = exp(p$log_sd_m))
+    effect$nll - dprocess_cor_ar1(residual, phi = plogis(p$logit_phi_m), rho = plogis(p$logit_rho_m), sd = exp(p$log_sd_m))
   }, p, random = term$parameter, silent = TRUE)
-  covariance <- .15^2 * tcrossprod(z) + .12^2 / ((1 - .25^2) * (1 - .6^2)) *
+  covariance <- .15^2 * tcrossprod(z) + .12^2 / (1 - .6^2) *
     kronecker(.25^abs(outer(seq_len(nb), seq_len(nb), `-`)),
       .6^abs(outer(seq_len(ny), seq_len(ny), `-`)))
   residual <- y - log(.3) - .1 * x
@@ -137,16 +137,17 @@ test_that("unobserved AR1 M forecasts integrate out with the same group slopes",
     x <- dat$pop_data$capelin[rows]
     y <- log(.3) + seq(-.1, .1, length.out = sum(history) * nb)
     p <- make_par(dat)[c("mu_m", "log_m", term$parameter,
-      term$sd_parameter, "log_sd_m", "logit_phi_m")]
+      term$sd_parameter, "log_sd_m", "logit_rho_m", "logit_phi_m")]
     p$mu_m[] <- -.2
     p[[term$sd_parameter]][] <- log(.15)
     p$log_sd_m[] <- log(.12)
-    p$logit_phi_m[] <- qlogis(c(.25, .6))
+    p$logit_rho_m[] <- qlogis(.25)
+    p$logit_phi_m[] <- qlogis(.6)
     RTMB::MakeADFun(function(p) {
       effect <- tinyAM:::.mean_effects(p, dat, "M")
       mu <- matrix(log(.3) + p$mu_m * x + effect$contribution[rows], ny, nb)
-      effect$nll - dprocess_ar1(p$log_m - mu,
-        phi = plogis(p$logit_phi_m), sd = exp(p$log_sd_m)) -
+      effect$nll - dprocess_cor_ar1(p$log_m - mu,
+        phi = plogis(p$logit_phi_m), rho = plogis(p$logit_rho_m), sd = exp(p$log_sd_m)) -
         sum(RTMB::dnorm(y, p$log_m[history, ], .05, log = TRUE))
     }, p, random = c("log_m", term$parameter), silent = TRUE)
   }

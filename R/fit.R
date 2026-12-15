@@ -243,7 +243,8 @@
 #'
 #' Parameters without likelihood support are removed or fixed: examples include
 #' constant mean directions canceled by RW increments, RW SDs with no increments,
-#' and AR1 correlations on singleton axes. The latent states themselves retain
+#' and annual persistence when only one historical process row is available.
+#' The latent states retain
 #' the conventions in [tinyAM-model].
 #'
 #' `is_converged` summarizes optimizer, gradient and uncertainty checks. Also inspect
@@ -418,7 +419,7 @@ fit_tam <- function(
     settings <- dat[[paste0(toupper(process), "_settings")]]
     if (!settings$process %in% c("rw", "cor_rw")) next
     states <- par[[paste0("log_", process)]]
-    if (nrow(states) < 2L) {
+    if (.historical_process_rows(dat, toupper(process)) < 2L) {
       design <- dat$process_sd[[toupper(process)]]
       map[[design$parameter]] <- factor(rep(NA, length(par[[design$parameter]])))
     }
@@ -426,12 +427,14 @@ fit_tam <- function(
     # outside the ages and years with process deviations.
     if (process != "m" || is.null(par$mu_m)) next
     design <- dat$M_modmat
+    states <- states[rownames(states) %in% dat$years[!dat$is_proj], , drop = FALSE]
     fixed <- vapply(seq_len(ncol(design)), function(j) {
       surface <- matrix(design[, j], length(dat$years), length(dat$ages),
         dimnames = list(dat$years, dat$ages)
       )
       field <- surface[rownames(states), settings$age_block_start, drop = FALSE]
       surface[rownames(states), names(settings$age_blocks)] <- 0
+      surface[dat$is_proj, ] <- 0
       if (any(surface != 0)) return(FALSE)
       nrow(field) < 2L || all(field[-1, , drop = FALSE] == field[-nrow(field), , drop = FALSE])
     }, logical(1))
@@ -441,20 +444,6 @@ fit_tam <- function(
       map$mu_m <- factor(indices)
     }
   }
-  for (process in c("n", "f", "m")) {
-    if (dat[[paste0(toupper(process), "_settings")]]$process != "ar1") next
-    states <- par[[paste0("log_", process)]]
-    singleton <- stats::setNames(c(ncol(states), nrow(states)) == 1L, c("age", "year"))
-    nm <- paste0("logit_phi_", process)
-    singleton <- singleton[names(par[[nm]])]
-    if (any(singleton)) {
-      par[[nm]][singleton] <- qlogis(0)
-      indices <- seq_along(singleton)
-      indices[singleton] <- NA_integer_
-      map[[nm]] <- factor(indices)
-    }
-  }
-
   make_nll_fun <- function(f, d) function(p) f(p, d) # use closure to avoid global assignment of data
   structural <- .check_tam_structure(dat, map)
   if (any(structural$status == "fail")) {
@@ -536,7 +525,7 @@ fit_tam <- function(
   }
   formula_uncertainty <- rbind(
     .formula_uncertainty_advisories(out), .rec_fit_advisories(out),
-    .cor_rw_advisories(out), .process_sd_fit_advisories(out)
+    .age_correlation_advisories(out), .process_sd_fit_advisories(out)
   )
   if (nrow(formula_uncertainty)) {
     cli::cli_warn(c(

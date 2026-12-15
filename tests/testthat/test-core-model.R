@@ -43,7 +43,7 @@ test_that("simulated F and M states share the log-mean and zero-deviation conven
     par$mu_m[] <- 0.1
     par$log_sd_f <- par$log_sd_m <- log(0.2)
     if (process == "ar1") {
-      par$logit_phi_f[] <- par$logit_phi_m[] <- qlogis(c(0.2, 0.3))
+      par$logit_phi_f[] <- par$logit_phi_m[] <- qlogis(0.3)
     }
     report <- core_report(par, dat)
     log_mu_F <- log(report$mu_F[!dat$is_proj, , drop = FALSE])
@@ -65,8 +65,12 @@ test_that("simulated F and M states share the log-mean and zero-deviation conven
 })
 
 test_that("simulation uses returned states, recursive cohorts and matching observation SDs", {
+  simulate_process <- .rprocess_scaled
   testthat::local_mocked_bindings(
-    rprocess_ar1 = function(ny, na, phi = c(0, 0), sd = 1) matrix(0.1, ny, na),
+    .rprocess_scaled = function(x, sd, process, ...) {
+      if (process == "ar1") return(matrix(0.1, nrow(x), ncol(x)))
+      simulate_process(x, sd, process, ...)
+    },
     .package = "tinyAM"
   )
 
@@ -189,7 +193,6 @@ test_that("retros and every hindcast fold use observed terminal years", {
 
 test_that("sim_tam keeps observations consistent with redrawn and retained states", {
   fit <- default_fit
-  fit$dat$logit_phi_f <- qlogis(c(0, 0))
   par <- as.list(default_fit$sdrep, "Estimate")
   par$log_sd_f <- par$log_sd_n <- par$log_sd_r <- log(0.1)
   par$log_sd_catch[] <- log(1e-8)

@@ -52,8 +52,11 @@ test_that("catch projection innovations are random without supplying historical 
     expect_true(all(c("log_n", "eta_n_proj") %in% setup$random))
     expect_identical(dim(setup$parameters$log_n), c(1L, 1L))
     expect_identical(dim(setup$parameters$eta_n_proj), c(3L, 1L))
-    name <- if (process == "rw") "log_sd_n" else "logit_phi_n"
-    expect_true(all(is.na(setup$map[[name]])))
+    if (process == "rw") {
+      expect_identical(is.na(setup$map$log_sd_n), TRUE)
+    } else {
+      expect_null(setup$parameters$logit_phi_n)
+    }
   }
 })
 

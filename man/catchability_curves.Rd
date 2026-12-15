@@ -110,7 +110,7 @@ tinyAM uses the numeric coordinates in \code{x}.
 
 \subsection{Mean fishing mortality}{
 
-Mean F curves support \code{F_settings$process = "off"}, \code{"iid"} or \code{"ar1"}.
+Mean F curves support \code{"off"}, \code{"iid"}, \code{"cor_iid"}, \code{"ar1"} or \code{"cor_ar1"}.
 Ordinary terms provide the baseline F. One curve is allowed
 on each set of applicable rows; \code{\link[=for_fleet]{for_fleet()}} can give fleets different curves.
 Its numeric coordinate must be age or an age-derived catch-table column

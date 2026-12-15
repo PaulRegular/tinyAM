@@ -32,24 +32,66 @@ test_that("M SD support counts only historical states or increments after a dela
     expect_identical(support("iid", 2005, n), "process_SD_support")
     expect_length(support("iid", 2006, n), 0L)
     expect_identical(support("rw", 2006, n), "process_SD_support")
+    expect_identical(support("cor_rw", 2006, n), "process_SD_support")
+    expect_length(support("cor_ar1", 2006, n), 0L)
   }
 })
 
-test_that("scaled densities include the change-of-scale Jacobian", {
+test_that("all six process densities and gradients match direct Gaussian calculations", {
   x <- matrix(c(.1, .3, -.2, .4, .2, .8), 3, 2)
   sd <- c(.2, .7)
-  for (process in c("iid", "rw", "ar1")) {
-    z <- if (process == "rw") x[-1, ] - x[-3, ] else x
-    phi <- if (process == "ar1") c(.3, .5) else c(0, 0)
-    covariance <- kronecker(
-      outer(sd, sd) * phi[1]^abs(outer(1:2, 1:2, "-")),
-      phi[2]^abs(outer(seq_len(nrow(z)), seq_len(nrow(z)), "-"))
-    ) / prod(1 - phi^2)
-    expected <- -.5 * (length(z) * log(2 * pi) + as.numeric(determinant(covariance)$modulus) + sum(z * solve(covariance, c(z))))
-    expect_equal(tinyAM:::.dprocess_scaled(x, sd, process, phi), expected, tolerance = 1e-10)
-    if (process == "ar1") expect_equal(tinyAM:::.dprocess_scaled(x, rep(.4, 2), process, phi), dprocess_ar1(x, phi, .4))
-    if (process == "rw") expect_equal(tinyAM:::.dprocess_scaled(x, rep(.4, 2), process), dprocess_rw(x, .4))
+  for (process in c("iid", "rw", "ar1", "cor_iid", "cor_rw", "cor_ar1")) {
+    # Construct the full covariance independently, including stationary starts.
+    reference <- function(theta) {
+      scales <- exp(theta[1:2])
+      phi <- if (process %in% c("ar1", "cor_ar1")) theta[3] else 0
+      rho <- if (process %in% c("cor_iid", "cor_rw", "cor_ar1")) theta[4] else 0
+      z <- if (process %in% c("rw", "cor_rw")) diff(x) else x
+      covariance <- kronecker(
+        outer(scales, scales) * toeplitz(rho^(0:1)),
+        toeplitz(phi^(seq_len(nrow(z)) - 1L))
+      ) / (1 - phi^2)
+      -.5 * (length(z) * log(2 * pi) + as.numeric(determinant(covariance)$modulus) +
+        sum(z * solve(covariance, c(z))))
+    }
+    theta <- c(log(sd), .5, .3)
+    obj <- RTMB::MakeADFun(function(p) {
+      .dprocess_scaled(x, exp(p$theta[1:2]), process, p$theta[3], p$theta[4])
+    }, list(theta = theta), silent = TRUE)
+    steps <- diag(4L) * 1e-6
+    gradient <- apply(steps, 1L, function(h) (reference(theta + h) - reference(theta - h)) / 2e-6)
+    expect_equal(obj$fn(), reference(theta), tolerance = 1e-10)
+    expect_equal(as.numeric(obj$gr()), gradient, tolerance = 1e-7)
+    expect_true(all(is.finite(obj$he())))
+    # A common SD and a constant age profile represent the same model.
+    expect_equal(.dprocess_scaled(x, rep(.4, 2), process, .5, .3),
+      .dprocess_scaled(x, .4, process, .5, .3))
   }
+})
+
+test_that("zero age correlation and zero persistence recover their simpler models", {
+  x <- matrix(c(.1, .3, -.2, .4, .2, .8), 3, 2)
+  sd <- c(.2, .7)
+  expect_equal(dprocess_cor_ar1(x, .6, sd, 0), dprocess_ar1(x, .6, sd))
+  expect_equal(dprocess_cor_ar1(x, 0, sd, .4), dprocess_cor_iid(x, sd, .4))
+  expect_equal(dprocess_cor_iid(x, sd, 0), sum(dnorm(x, sd = rep(sd, each = 3), log = TRUE)))
+  expect_equal(dprocess_cor_rw(x, sd, 0), dprocess_rw(x, sd))
+  expect_equal(dprocess_cor_ar1(x[1, , drop = FALSE], .6, sd, .4),
+    dprocess_cor_iid(x[1, , drop = FALSE], sd / sqrt(1 - .6^2), .4))
+  expect_equal(dprocess_cor_ar1(x[, 1, drop = FALSE], .6, .2, .4),
+    dprocess_ar1(x[, 1, drop = FALSE], .6, .2))
+})
+
+test_that("density and simulation reject invalid SDs, correlations and dimensions", {
+  x <- matrix(0, 3, 2)
+  expect_error(dprocess_ar1(x, c(.2, .6)), "phi")
+  expect_error(rprocess_cor_ar1(3, 2, phi = 1), "phi")
+  expect_error(dprocess_cor_iid(x, rho = -1), "rho")
+  expect_error(rprocess_cor_rw(x, c(.3, 0)), "sd")
+  expect_error(dprocess_rw(x, rep(.2, 3)), "sd")
+  expect_error(rprocess_cor_iid(0, 2), "ny")
+  expect_error(rprocess_ar1(2, 1.5), "na")
+  expect_error(dprocess_cor_ar1(1:3), "matrix")
 })
 
 test_that("process SD guards reject unsupported or conflicting designs", {

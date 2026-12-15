@@ -45,9 +45,13 @@ weight and maturity are retained for abundance-based aggregation inside
 
 \item{N_settings}{A list with elements:
 \itemize{
-\item \code{process}: \code{"off"} for deterministic cohort survival, \code{"iid"} for independent
-cohort residuals, \code{"rw"} for residuals that accumulate through time, or
-\code{"ar1"} for residuals correlated between years and ages. See \link{tinyAM-model}.
+\item \code{process}: \code{"off"} gives deterministic cohort survival. With \code{"iid"} (default),
+departures from predicted log abundance are independent each year.
+Use \code{"rw"} to accumulate annual changes or \code{"ar1"} for departures that
+persist but tend to return to zero. Each age has its own trajectory.
+Use \code{"cor_iid"}, \code{"cor_rw"} or \code{"cor_ar1"} to correlate annual innovations
+across neighbouring ages. For example, \code{"cor_iid"} can describe a shock
+that affects several ages in one year. See \link{tinyAM-model}.
 \item \code{init}: \code{"exp"} (default), \code{"free"}, \code{"latent"}, \code{"mono"} or \code{"capped"}, independently of
 \code{process}. All use first-year recruitment \code{log_r0} as the starting
 anchor. \code{"exp"} uses deterministic survivorship; \code{"free"} estimates fixed
@@ -63,7 +67,7 @@ RW residuals require independent temporal mean contrasts; constant
 directions cancel and are rejected. See \link{tinyAM-model}.
 Univariate \code{s()} terms can describe observed numeric predictors from
 \code{pop_covariates} with off/IID/AR1 residuals; see \link{smooth_formulas}.
-\item \code{sd_form}: ordinary formula for log SD of older-age survival residuals,
+\item \code{sd_form}: ordinary formula for log annual innovation SD at older ages,
 default \code{~ 1}. Use \code{~ factor(age)} or a supplied age-sharing column in
 \code{data$pop_covariates}. Its design must be constant across years. Recruitment
 SD is controlled separately by \code{R_settings}; initial abundance has no
@@ -95,19 +99,14 @@ Must be \code{NULL} for other processes. Estimated correlations are positive.
 
 \item{F_settings}{A list with elements:
 \itemize{
-\item \code{process}: \code{"off"} makes historical F equal its explicit mean formula,
-without F latent states, residual SDs or correlations. \code{"iid"} gives
-independent departures from the mean log F,
-\code{"rw"} for departures that accumulate over time, or \code{"ar1"} for departures
-correlated between years and ages.
-\code{"cor_rw"} accumulates changes over time with AR1 correlation between
-annual increments at neighbouring states within each fleet. It estimates
-one signed age correlation per active correlation group; its SD is the
-marginal SD of annual log-F increments.
-\item \code{sd_form}: ordinary age-based formula for log process SD, default \code{~ 1},
-evaluated on \code{data$catch}. Sharing an SD does not share latent F states.
-IID SDs describe residuals; RW/correlated-RW SDs describe annual increments;
-stationary AR1 retains its innovation-scale convention.
+\item \code{process}: \code{"off"} makes historical F equal its mean. Use \code{"iid"},
+\code{"rw"} (default) or \code{"ar1"} for independent age trajectories of
+departures from mean log F. The corresponding \code{"cor_iid"}, \code{"cor_rw"}
+and \code{"cor_ar1"} processes correlate annual innovations across age
+states within each fleet. See \code{\link[=dprocess_cor_ar1]{dprocess_cor_ar1()}}.
+\item \code{sd_form}: ordinary age-based formula for log annual innovation SD,
+default \code{~ 1}, evaluated on \code{data$catch}. Fleets can share an SD
+without sharing states.
 \item \code{age_breaks}: optional increasing integer interval boundaries for shared
 actual F. Intervals include their lower boundary and exclude their upper
 boundary; the final boundary must be \code{max(ages) + 1}. For ages \code{1:6},
@@ -121,18 +120,18 @@ With fleet labels, supply a common vector or a named list covering all
 fleets; \code{NULL} entries retain separate states by age within that fleet.
 \item \code{cor_form}: categorical correlation groups constant within each fleet.
 Default \code{~ 1} shares correlations; \code{~ fleet} estimates separate values.
-For AR1, \code{list(age = ~ fleet, year = ~ 1)} allows different sharing by
+For \code{"cor_ar1"}, \code{list(age = ~ fleet, year = ~ 1)} allows different sharing by
 dimension. A single formula applies to both dimensions. Sharing parameters
 never correlates innovations between fleets. Unused groups are omitted.
 \item \code{mu_form}: an optional formula for mean-\eqn{F} (coefficients estimated as
-\strong{log-scale} parameters \code{log_mu_f}), evaluated on \code{data$catch}. Required for \code{"off"}, \code{"iid"} and \code{"ar1"};
+\strong{log-scale} parameters \code{log_mu_f}), evaluated on \code{data$catch}. Required except for random walks,
 use \code{~ 1} for one estimated mean level or \code{~ factor(age)} for age-specific
 means. Both \code{"rw"} and \code{"cor_rw"} allow \code{NULL}. Time-invariant mean columns
 cancel from RW increments and are removed with a warning. Remaining
 columns must be identifiable from historical year-to-year differences.
 Ordinary F mean designs use historical support only; projection rows carry
 the terminal historical design by age. No future-year coefficients are fitted.
-With IID residuals, \code{\link[=iid]{iid()}}, \code{\link[=rw]{rw()}} and \code{\link[=ar1]{ar1()}} can add random mean effects,
+With independent \code{"iid"} residuals, \code{\link[=iid]{iid()}}, \code{\link[=rw]{rw()}} and \code{\link[=ar1]{ar1()}} can add random mean effects,
 e.g. \code{~ factor(age) + rw(year)}. Temporal mean terms must have disjoint
 support, for example one per fleet; overlapping temporal mean terms and
 structured means with temporal residual processes are not enabled.
@@ -151,7 +150,7 @@ each fleet has its own F states; total F is their sum for survival and Z.
 scopes share their coefficients. Each inner formula includes an intercept
 unless removed explicitly; avoid redundant global and scoped baselines.
 \link{smooth_formulas} adds penalized \code{s()} and age-year \code{t2()} relationships.
-Smooth means support \code{"off"}, \code{"iid"} and \code{"ar1"} F processes; the latter
+Smooth means support \code{"off"}, IID and AR1 (including age correlation). These
 combinations are experimental and require mean/process separation checks.
 \item \code{mean_ages}: optional vector of ages to include in population weighted
 average F (\code{F_bar}) calculations. All ages used if absent.
@@ -159,9 +158,12 @@ average F (\code{F_bar}) calculations. All ages used if absent.
 
 \item{M_settings}{A list with elements:
 \itemize{
-\item \code{process}: \code{"off"} uses only supplied/mean M. Otherwise \code{"iid"}, \code{"rw"},
-and \code{"ar1"} have the same meanings as for F, on selected years/age blocks.
-\item \code{sd_form}: ordinary age-based formula for log process SD, default \code{~ 1}.
+\item \code{process}: \code{"off"} (default) uses only the supplied or estimated mean M.
+Use \code{"iid"}, \code{"rw"} or \code{"ar1"} for departures from mean log M in each
+age block. Use \code{"cor_iid"}, \code{"cor_rw"} or \code{"cor_ar1"} to correlate annual
+innovations across neighbouring blocks. Supply at least two active blocks
+with \code{age_breaks} for these options.
+\item \code{sd_form}: ordinary age-based formula for log annual innovation SD, default \code{~ 1}.
 Evaluated on \code{data$pop_covariates} and required to be constant within each fitted M
 age block and across years. Use finer age_breaks for distinct state SDs.
 \item \code{mu_form}: optional formula for mean-\eqn{M} (applied on the log scale) built
@@ -170,7 +172,7 @@ surface directly and may therefore be positive or negative; they intentionally
 avoid a \code{log_} prefix to prevent automatic back-transformation when tidied.
 If provided together with \code{mu_supplied}, the intercept in \code{mu_form} is
 dropped (warning) so supplied levels act as fixed offsets.
-\code{\link[=iid]{iid()}}, \code{\link[=rw]{rw()}} and \code{\link[=ar1]{ar1()}} support random mean effects with IID residuals
+\code{\link[=iid]{iid()}}, \code{\link[=rw]{rw()}} and \code{\link[=ar1]{ar1()}} support random mean effects with independent \code{"iid"} residuals
 or the residual process off. Use \code{~ 0 + rw(year)} to vary supplied M through
 time. All mean components must be constant within fitted M age blocks.
 Univariate \code{s()} terms can describe observed numeric population covariates
@@ -336,7 +338,7 @@ likelihood observations.
 \item mean-level placeholders: \code{log_mu_f} and/or \code{mu_m} (or \code{log_mu_supplied_m})
 \item process settings: \code{N_settings}, \code{R_settings}, \code{F_settings}, \code{M_settings}, \code{catch_settings}, \code{index_settings}
 \item projection settings: \code{proj_settings}
-\item AR(1) parameter assumptions, \verb{logit_phi_*}, if applicable
+\item Active age and year correlation groups for F
 }
 }
 \description{

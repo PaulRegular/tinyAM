@@ -1,6 +1,6 @@
 test_that("projected cohort innovations preserve conditional means and densities", {
   catch <- c(100, 80, 60)
-  for (process in c("iid", "rw", "ar1")) {
+  for (process in c("iid", "rw", "ar1", "cor_iid", "cor_rw", "cor_ar1")) {
     dat <- make_test_dat(years = 2000:2005, ages = 2:5,
       N_settings = list(process = process, sd_form = ~ 0 + factor(age)),
       proj_settings = list(n_proj = 3, catch = catch))
@@ -17,7 +17,10 @@ test_that("projected cohort innovations preserve conditional means and densities
     par$log_sd_r <- par$log_sd_f <- log(.025)
     sd <- c(.12, .17, .23)
     par$sd_beta_n[] <- log(sd)
-    if (process == "ar1") par$logit_phi_n[] <- qlogis(c(.4, .65))
+    type <- sub("^cor_", "", process)
+    if (type == "ar1") par$logit_phi_n[] <- qlogis(.65)
+    if (process == "cor_rw") par$atanh_rho_n[] <- atanh(.4)
+    if (process %in% c("cor_ar1", "cor_iid")) par$logit_rho_n[] <- qlogis(.4)
     par$eta_n_proj[] <- c(.1, -.07, .04, .13, .17, -.11, -.09, .12, .03)
     report <- function(parameters) {
       RTMB::MakeADFun(function(p) nll_fun(p, dat), parameters, silent = TRUE)$report()
@@ -29,15 +32,14 @@ test_that("projected cohort innovations preserve conditional means and densities
     pred <- survivors[, older - 1L, drop = FALSE]
     pred[, ncol(pred)] <- pred[, ncol(pred)] + survivors[, ncol(survivors)]
     residual <- log(r$N[-1L, older, drop = FALSE]) - log(pred)
-    persistence <- switch(process, iid = 0, rw = 1, ar1 = .65)
+    persistence <- switch(type, iid = 0, rw = 1, ar1 = .65)
     observed_innovations <- residual[future - 1L, ] - persistence * residual[future - 2L, ]
     expect_equal(unname(observed_innovations), unname(par$eta_n_proj), tolerance = 1e-8)
     expect_equal(unname(r$total_yield_pred[future]), catch, tolerance = 1e-8)
 
-    # Across ages an AR1 time innovation retains its age covariance.
-    phi_age <- if (process == "ar1") .4 else 0
-    covariance <- outer(sd, sd) * stats::toeplitz(phi_age^(seq_along(sd) - 1L)) /
-      (1 - phi_age^2)
+    # All three correlated variants use the same annual covariance.
+    rho <- if (startsWith(process, "cor_")) .4 else 0
+    covariance <- outer(sd, sd) * stats::toeplitz(rho^(seq_along(sd) - 1L))
     innovation_cost <- sum(par$eta_n_proj * t(solve(covariance, t(par$eta_n_proj)))) / 2
     at_mode <- par
     at_mode$eta_n_proj[] <- 0

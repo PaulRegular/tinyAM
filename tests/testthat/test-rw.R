@@ -82,18 +82,24 @@ test_that("RW simulation retains starting rows and accumulates Normal increments
   expect_equal(dim(rprocess_rw(matrix(1, 4, 1), .2)), c(4L, 1L))
 })
 
-test_that("renamed AR1 helpers retain their separable Gaussian mathematics", {
+test_that("correlated AR1 retains the old joint likelihood at the converted annual SD", {
   x <- matrix(c(.2, -.1, .3, -.4, .5, .6), 3, 2)
-  phi <- c(.3, .6)
-  variance <- .4^2 / prod(1 - phi^2)
-  covariance <- variance * kronecker(toeplitz(phi[1]^(0:1)), toeplitz(phi[2]^(0:2)))
-  expected <- -.5 * (length(x) * log(2 * pi) + as.numeric(determinant(covariance, logarithm = TRUE)$modulus) +
+  rho <- .3
+  phi <- .6
+  old_sd <- .4
+  variance <- old_sd^2 / ((1 - rho^2) * (1 - phi^2))
+  covariance <- variance * kronecker(toeplitz(rho^(0:1)), toeplitz(phi^(0:2)))
+  expected <- -.5 * (length(x) * log(2 * pi) + as.numeric(determinant(covariance)$modulus) +
     drop(t(c(x)) %*% solve(covariance, c(x))))
-  expect_equal(dprocess_ar1(x, phi, .4), expected, tolerance = 1e-10)
-  set.seed(49)
-  expected_draw <- matrix(MASS::mvrnorm(1L, rep(0, length(x)), covariance), 3, 2)
-  set.seed(49)
-  expect_identical(rprocess_ar1(3, 2, phi, .4), expected_draw)
+  sd <- old_sd / sqrt(1 - rho^2)
+  expect_equal(dprocess_cor_ar1(x, phi, sd, rho), expected, tolerance = 1e-10)
+
+  # Draw the same innovations independently and propagate them through time.
+  z <- withr::with_seed(49, matrix(rnorm(length(x)), 3, 2))
+  draw <- z %*% chol(sd^2 * toeplitz(rho^(0:1)))
+  draw[1, ] <- draw[1, ] / sqrt(1 - phi^2)
+  for (y in 2:3) draw[y, ] <- draw[y, ] + phi * draw[y - 1L, ]
+  expect_equal(withr::with_seed(49, rprocess_cor_ar1(3, 2, phi, sd, rho)), draw)
 })
 
 test_that("RW is accepted for N/F/M without AR parameters; retired process is rejected", {
@@ -107,22 +113,22 @@ test_that("RW is accepted for N/F/M without AR parameters; retired process is re
   expect_identical(make_test_dat()$F_settings$process, "rw")
   for (setting in c("N_settings", "F_settings", "M_settings")) {
     args <- setNames(list(list(process = "approx_rw")), setting)
-    expect_error(do.call(make_test_dat, args), "arg")
+    expect_error(do.call(make_test_dat, args), "process must be one of")
   }
 })
 
 test_that("likelihood and simulation use RW residuals and preserve model boundaries", {
-  density <- dprocess_rw
-  simulator <- rprocess_rw
+  density <- .dprocess_scaled
+  simulator <- .rprocess_scaled
   densities <- draws <- list()
   local_mocked_bindings(
-    dprocess_rw = function(x, sd = 1) {
-      densities[[length(densities) + 1L]] <<- x
-      density(x, sd)
+    .dprocess_scaled = function(x, sd, process, ...) {
+      if (process == "rw") densities[[length(densities) + 1L]] <<- x
+      density(x, sd, process, ...)
     },
-    rprocess_rw = function(x, sd = 1) {
-      out <- simulator(x, sd)
-      draws[[length(draws) + 1L]] <<- list(start = x[1, ], result = out)
+    .rprocess_scaled = function(x, sd, process, ...) {
+      out <- simulator(x, sd, process, ...)
+      if (process == "rw") draws[[length(draws) + 1L]] <<- list(start = x[1, ], result = out)
       out
     }, .package = "tinyAM"
   )

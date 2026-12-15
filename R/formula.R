@@ -74,7 +74,7 @@
 #'
 #' ## M covariate slopes with AR1 residuals
 #'
-#' `M_settings$process = "ar1"` also permits one
+#' M process `"ar1"` or `"cor_ar1"` also permits one
 #' `iid(age_group, by = covariate)` mean term. Each age-defined group receives
 #' one slope, reused across years; the numeric covariate multiplies it.
 #' Store both columns in `data$pop_covariates`. Group membership must be constant
@@ -769,7 +769,7 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
 #'
 #' ## Mean fishing mortality
 #'
-#' Mean F curves support `F_settings$process = "off"`, `"iid"` or `"ar1"`.
+#' Mean F curves support `"off"`, `"iid"`, `"cor_iid"`, `"ar1"` or `"cor_ar1"`.
 #' Ordinary terms provide the baseline F. One curve is allowed
 #' on each set of applicable rows; [for_fleet()] can give fleets different curves.
 #' Its numeric coordinate must be age or an age-derived catch-table column
@@ -1053,13 +1053,13 @@ mono <- function(x, by = NULL) {
       terms <- smooth$terms
     }
     informative <- design
-    if (dat$N_settings$process == "rw" && ncol(design)) {
+    if (.process_type(dat$N_settings$process) == "rw" && ncol(design)) {
       informative <- .rw_mean_increments(design, d$year[historical])
     }
     if ((!ncol(design) && !length(terms) && !length(dat$covariate_terms$N)) ||
         (ncol(design) && (nrow(informative) < ncol(design) || qr(informative)$rank < ncol(design)))) {
       cli::cli_abort(c("N_settings$mu_form has redundant or unsupported mean directions.",
-        i = if (dat$N_settings$process == "rw") "Constant mean directions cancel under an intrinsic RW. Use ~ 0 + time-varying covariates with independent temporal contrasts." else "Remove redundant columns and provide variation over destination years and ages."))
+        i = if (.process_type(dat$N_settings$process) == "rw") "Constant mean directions cancel under an intrinsic RW. Use ~ 0 + time-varying covariates with independent temporal contrasts." else "Remove redundant columns and provide variation over destination years and ages."))
     }
     out <- matrix(0, nrow(d), ncol(full), dimnames = list(NULL, colnames(full)))
     out[active, ] <- full
@@ -1087,8 +1087,8 @@ mono <- function(x, by = NULL) {
     if (component != "F") cli::cli_abort("M_settings$mu_form does not support catchability curves; they are enabled for F only.")
     scoped <- length(design$q_scope_components) > 0L
     if (!scoped && n_mono + length(curves) != 1L) cli::cli_abort("Use one mono() or parametric selectivity curve in F_settings$mu_form, or disjoint for_fleet() scopes.")
-    if (!dat$F_settings$process %in% c("off", "iid", "ar1")) {
-      cli::cli_abort("F mean curves require process = 'off', 'iid' or 'ar1'. Static age curves cancel from RW increments.")
+    if (.process_type(dat$F_settings$process) == "rw") {
+      cli::cli_abort("F mean curves require process = 'off', 'iid' or 'ar1', including correlated IID and AR1. Static age curves cancel from RW increments.")
     }
     .check_f_curve_design(design, d, terms)
     if (n_mono) {
@@ -1127,7 +1127,7 @@ mono <- function(x, by = NULL) {
 # A slope has one age-defined coefficient reused across all modeled years.
 .M_ar1_random_slope <- function(dat) {
   terms <- dat$M_terms
-  if (!identical(dat$M_settings$process, "ar1") || length(terms) != 1L) return(FALSE)
+  if (.process_type(dat$M_settings$process) != "ar1" || length(terms) != 1L) return(FALSE)
   term <- terms[[1L]]
   if (term$type != "iid" || is.null(term$by)) return(FALSE)
   d <- .mean_formula_data(dat, "M")
