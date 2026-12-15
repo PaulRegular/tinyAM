@@ -483,7 +483,7 @@ Marginal AIC evaluates model fit after integrating over the random effects, wher
 
 Predictive performance can be evaluated using hindcast cross-validation with `fit_hindcast()` [@kell2016; @carvalho2021; @kell2021]. Here, we sequentially remove up to 20 years of observations from the end of the time series, refit each model, and generate one-year-ahead predictions conditional on observed catch biomass in the forecast year. We use the `future` package [@bengtsson2021] to run the hindcast model fits in parallel.
 
-```{r fit-hindcast, eval=FALSE, echo=TRUE}
+```{r case-study-hindcast, ref.label=c('hindcast-plan', 'fit-hindcast', 'hindcast-reset'), eval=FALSE, echo=TRUE}
 ```
 
 Predictive performance is evaluated using the root mean squared error (RMSE) and mean absolute scaled error (MASE) of survey predictions on the log scale. RMSE gives greater weight to large prediction errors, whereas MASE measures absolute prediction errors relative to those of a persistence forecast, which holds the most recent observation available at the forecast origin constant [@carvalho2021; @kell2021]. Values of MASE below one indicate smaller absolute prediction errors, on average, than those of the persistence forecast. Retrospective stability is evaluated using Mohn's $\rho$ for SSB, recruitment, and mean fishing mortality [@mohn1999]. These metrics are available alongside detailed diagnostics for each model and hindcast fold:
