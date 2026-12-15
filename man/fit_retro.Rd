@@ -177,6 +177,9 @@ Set the execution plan before calling either function, for example
 \code{future::plan(future::multisession, workers = 4)}. Without a parallel plan,
 folds run sequentially. Neither function changes your plan or worker count.
 Use \code{future::plan(future::sequential)} afterwards to shut down the workers.
+Messages and warnings from folds appear once per distinct message after
+progress finishes. The summary identifies the affected models and terminal
+years. See \code{fold_diagnostics} for messages, warnings and errors for each fold.
 }
 
 \examples{

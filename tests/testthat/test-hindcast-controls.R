@@ -117,6 +117,60 @@ test_that("missing targets and all-failed runs remain inspectable", {
   expect_output(print(h), "NA")
 })
 
+test_that("fold messages and warnings are grouped after progress finishes", {
+  local_mocked_bindings(update = function(object, years, ...) {
+    cli::cli_inform("Use the alternative start.")
+    cli::cli_warn("Projected F has a lower limit.")
+    if (isTRUE(object$fail) && max(years) == 2004) {
+      cli::cli_abort("Projection failed at this starting value.")
+    }
+    mock_hindcast_update(object, years, ...)
+  }, tidy_tam = mock_hindcast_tidy, check_tam = function(...) list(is_converged = TRUE))
+  old_plan <- future::plan(future::sequential)
+  withr::defer(future::plan(old_plan))
+  events <- character()
+  handler <- progressr::make_progression_handler("folds", reporter = list(
+    initiate = function(...) events <<- c(events, "start"),
+    finish = function(...) events <<- c(events, "finish")
+  ), enable = TRUE)
+  withr::local_options(list(progressr.handlers = list(handler), cli.width = 100))
+
+  f <- hindcast_fixture()
+  other <- f
+  other$fail <- TRUE
+  for (run in list(fit_hindcast, fit_retro)) {
+    events <- messages <- warnings <- character()
+    result <- withCallingHandlers(
+      run(f, other = other, folds = 2, progress = TRUE),
+      message = function(m) {
+        events <<- c(events, "message")
+        messages <<- c(messages, conditionMessage(m))
+        invokeRestart("muffleMessage")
+      },
+      warning = function(w) {
+        events <<- c(events, "warning")
+        warnings <<- c(warnings, conditionMessage(w))
+        invokeRestart("muffleWarning")
+      }
+    )
+
+    expect_identical(events[1:4], c("start", "finish", "message", "warning"))
+    expect_length(messages, 1L)
+    expect_match(messages, "Use the alternative start. [f (2003-2004), other (2003-2004)]",
+      fixed = TRUE)
+    expect_match(warnings[1], "Excluded other (2004) from scores.",
+      fixed = TRUE)
+    expect_match(warnings[1], "Projected F has a lower limit. [f (2003-2004), other (2003-2004)]",
+      fixed = TRUE)
+
+    d <- result$fold_diagnostics
+    expect_equal(d$messages, rep(c("Use the alternative start.", "Use the alternative start.", ""), 2))
+    expect_equal(d$warnings, rep(c("Projected F has a lower limit.", "Projected F has a lower limit.", ""), 2))
+    expect_identical(d$error[d$model == "other" & d$fold == 2004],
+      "Projection failed at this starting value.")
+  }
+})
+
 test_that("validation cases are compared without ranking", {
   local_mocked_bindings(update = mock_hindcast_update, tidy_tam = mock_hindcast_tidy,
     check_tam = function(...) list(is_converged = TRUE))
