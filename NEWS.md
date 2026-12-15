@@ -1,5 +1,11 @@
 # tinyAM 0.1.1.9002
 
+* Use `process_residuals()` to extract joint-sample population process
+  diagnostics directly from one or more fitted models.
+
+* `residuals()` now returns quantile observation residuals by default. Use
+  `type = "standardized"` for standardized observation residuals.
+
 * Joint parameter draws in `sim_tam()` now use the same sparse Matrix solves
   as process and quantile residuals. Simulations reuse one factorization
   across draws without expanding it into separate matrices.

@@ -1212,6 +1212,8 @@ stack_nested <- function(x, label = "model",
 #' The named list includes the following components.
 #'
 #' - **obs_pred** — stacked `catch` and `index` tables from [tidy_obs_pred()].
+#'   Fitted models include both standardized and quantile observation
+#'   residuals. Use [residuals.tam_fit()] to extract quantile residuals directly.
 #'   When any fit uses a non-lognormal family, all-lognormal fits also get
 #'   `family` and `pred_scale` labels. Their other family-specific columns
 #'   remain missing.
@@ -1228,7 +1230,8 @@ stack_nested <- function(x, label = "model",
 #'   Disabled processes, projections and unpenalized boundaries have no rows.
 #'   M coordinates represent unique state blocks, with `state_block` giving
 #'   their order. Missing or invalid joint precision produces a warning and
-#'   an unavailable status, retaining fitted deviations without fabricating draws.
+#'   an unavailable status, retaining fitted deviations. Use [process_residuals()]
+#'   to extract these diagnostic tables directly.
 #' - **patterns** — population and mortality age-year tables for [plot_matrix()].
 #'   Compatible units follow the first fitted model's displayed metric units,
 #'   including explicit reference conversions. Unspecified fitted units remain unspecified;
@@ -1271,18 +1274,9 @@ stack_nested <- function(x, label = "model",
 #' @importFrom utils type.convert
 #' @seealso [tidy_obs_pred()], [tidy_pop()], [tidy_par()], [fit_tam()], [fit_retro()]
 #' @section Process diagnostics:
-#' A process innovation is a state change after removing the part predicted by
-#' its process model. Standardize these innovations and remove their modeled
-#' correlation using the fitted IID, RW, age-correlated RW or separable AR1
-#' distribution. Include stationary boundaries and age-specific SDs.
-#' Recompute predictions through the fitted population code.
-#' One Gaussian parameter perturbation from the stored joint precision is
-#' propagated through derivatives of those innovations calculated by automatic
-#' differentiation. This SAM-style local Gaussian approximation retains covariance
-#' across components without constructing a dense residual covariance matrix.
-#' Results for a model do not depend on which other models are supplied or their
-#' order. See [plot_process_deviations()] and [plot_process_residuals()] for
-#' reusable viewers of the same tables.
+#' See [process_residuals()] for the calculation and interpretation of
+#' joint-sample process residuals. [plot_process_deviations()] and
+#' [plot_process_residuals()] plot the fitted and sampled process tables.
 #' @export
 tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", label_type = "auto",
                      process_residuals = TRUE, process_seed = 123456L,
@@ -1441,8 +1435,12 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
     if (inherits(fit, "tam_ref")) list() else .tidy_process_deviations(fit)
   })
   out$deviations <- stack_nested(deviations, label = id_col, label_type = label_type)
-  residuals <- lapply(model_list, .tidy_process_residuals, seed = process_seed, enabled = process_residuals)
-  out$process_residuals <- stack_nested(residuals, label = id_col, label_type = label_type)
+  out$process_residuals <- if (process_residuals) {
+    process_residuals(model_list = model_list, process_seed = process_seed,
+      label = id_col, label_type = label_type)
+  } else {
+    .stack_process_residuals(model_list, process_seed, id_col, label_type, enabled = FALSE)
+  }
   effects <- lapply(model_list, function(fit) {
     if (inherits(fit, "tam_ref")) {
       return(list())

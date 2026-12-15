@@ -5,8 +5,8 @@
 #' on the fitted population states. Estimating those states from the same data
 #' can reduce residual spread. Across-age observation correlation remains.
 #' @param object A fitted `tam_fit`.
-#' @param type `"standardized"` (default), `"log"` (log observation minus log
-#'   positive median), `"response"` (observation minus prediction), `"quantile"`, or
+#' @param type `"quantile"` (default), `"standardized"`, `"log"` (log observation
+#'   minus log positive median), `"response"` (observation minus prediction), or
 #'   `"osa"`.
 #' @param method For `type = "quantile"`, use `"mle-mvn"` for a Gaussian draw of
 #'   the random effects, `"mle-eb"` for the fitted states, or `"auto"` to choose
@@ -76,14 +76,14 @@
 #' \dontrun{
 #' residuals(fit)
 #' residuals(fit, type = "log")
-#' residuals(fit, type = "quantile")
-#' residuals(fit, type = "quantile", method = "mle-eb")
+#' residuals(fit, type = "standardized")
+#' residuals(fit, method = "mle-eb")
 #' residuals(fit, type = "osa", method = "oneStepGeneric", trace = FALSE)
 #' }
-#' @seealso [tidy_obs_pred()], [plot_bubbles()]
+#' @seealso [process_residuals()], [tidy_obs_pred()], [plot_bubbles()]
 #' @importFrom stats residuals
 #' @export
-residuals.tam_fit <- function(object, type = c("standardized", "log", "response", "osa", "quantile"),
+residuals.tam_fit <- function(object, type = c("quantile", "standardized", "log", "response", "osa"),
                              method = NULL, ..., residual_seed = NULL) {
   object <- .require_tam_fit(object, arg = "object")
   type <- match.arg(type)

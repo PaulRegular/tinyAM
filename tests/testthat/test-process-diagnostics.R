@@ -135,3 +135,58 @@ test_that("tidy sampling is model-order independent and opt-out preserves output
   expect_equal(off[names(off) != "process_residuals"], on[names(on) != "process_residuals"])
   expect_equal(off$process_residuals$status$status, "disabled")
 })
+
+test_that("process_residuals exposes the existing joint-sample tables", {
+  fit <- .diagnostic_fixture()
+  expected <- stack_nested(list(fit = .tidy_process_residuals(fit, 123456L)),
+    label = NULL)
+  actual <- process_residuals(fit)
+  expect_named(actual, c("recruitment", "N", "F", "M", "status"))
+  expect_identical(actual, expected)
+  expect_identical(actual$status$seed, 123456L)
+
+  fit <- evaluation_fit
+  expect_identical(process_residuals(fit, process_seed = 42L),
+    tidy_tam(fit, process_seed = 42L)$process_residuals)
+})
+
+test_that("process_residuals labels and combines multiple models", {
+  base <- .diagnostic_fixture()
+  alternative <- .diagnostic_fixture(rec = "iid")
+  fits <- list(Base = base, Alternative = alternative)
+  expected <- stack_nested(lapply(fits, .tidy_process_residuals, seed = 42L))
+  expect_identical(process_residuals(Base = base, Alternative = alternative,
+    process_seed = 42L), expected)
+  expect_identical(process_residuals(model_list = fits, process_seed = 42L), expected)
+  expect_identical(process_residuals(model_list = fits["Base"])$status$model, "Base")
+  labels <- process_residuals(model_list = list("2005" = base),
+    label = "terminal", label_type = "character")
+  expect_identical(labels$status$terminal, "2005")
+})
+
+test_that("process_residuals reproduces a draw and preserves the caller's random state", {
+  fit <- .diagnostic_fixture()
+  withr::with_seed(917L, {
+    state <- .Random.seed
+    kind <- RNGkind()
+    draw <- process_residuals(fit, process_seed = 42L)
+    expect_identical(draw, process_residuals(fit, process_seed = 42L))
+    other <- process_residuals(fit, process_seed = 43L)
+    expect_identical(draw$N$fitted, other$N$fitted)
+    expect_false(identical(draw$N$est, other$N$est))
+    expect_identical(.Random.seed, state)
+    expect_identical(RNGkind(), kind)
+  })
+  expect_error(process_residuals(fit, process_seed = -1), "non-negative integer")
+})
+
+test_that("process_residuals reports deterministic models without residual tables", {
+  fit <- description_test_fit()
+  result <- process_residuals(fit)
+  expect_named(result, "status")
+  expect_identical(result$status$status, "deterministic")
+
+  combined <- process_residuals(Fixed = fit, StateSpace = .diagnostic_fixture())
+  expect_identical(combined$status$status, c("deterministic", "ok"))
+  expect_true(all(combined$N$model == "StateSpace"))
+})

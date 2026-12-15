@@ -94,7 +94,8 @@ test_that("a conditional draw retains observation identity, gaps and the supplie
   metadata <- attr(retained$obs_pred, "quantile", exact = TRUE)
   expect_identical(metadata$method, "mle-mvn")
   expect_equal(metadata$seed, 593L)
-  expect_equal(r$residual, residuals(retained, type = "quantile")$residual)
+  expect_equal(r$residual, residuals(retained)$residual)
+  expect_identical(residuals(retained), residuals(retained, type = "quantile"))
   tidied <- tidy_obs_pred(fit, quantile_method = "mle-mvn", residual_seed = 593L)
   expect_equal(tidied$catch$quantile_res, retained$obs_pred$catch$quantile_res)
   expect_equal(tidied$index$quantile_res, retained$obs_pred$index$quantile_res)
@@ -137,6 +138,9 @@ test_that("ordinary tidying selects a supported method and marks uncertainty fal
   expect_identical(metadata$requested, "auto")
   expect_identical(metadata$method, "mle-mvn")
   expect_identical(metadata$status, "ok")
+  extracted <- residuals(fit, residual_seed = 593L)
+  expect_identical(attr(extracted, "quantile"), metadata)
+  expect_equal(extracted$residual[extracted$type == "index"], auto$index$quantile_res)
   expect_equal(auto$index$quantile_res, tidy_obs_pred(fit, quantile_method = "mle-mvn",
     residual_seed = 593L)$index$quantile_res)
 

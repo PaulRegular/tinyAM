@@ -38,7 +38,7 @@
 #' plot_process_residuals(out, component = "Recruitment")
 #' out$process_residuals$status
 #' }
-#' @seealso [plot_matrix()], [vis_tam()]
+#' @seealso [process_residuals()], [plot_matrix()], [vis_tam()]
 #' @export
 plot_process_deviations <- function(out, component = c("NFM", "Recruitment")) {
   .plot_process(out, match.arg(component), residuals = FALSE)

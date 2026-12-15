@@ -158,6 +158,83 @@
   Q
 }
 
+#' Extract joint-sample population process residuals
+#'
+#' Extract the process residual tables produced by [tidy_tam()] directly
+#' from fitted models.
+#'
+#' @param ... One or more fitted `tam_fit` models or `tam_ref` reporting
+#'   references. You can also supply one named list of these objects.
+#'   Supply these or `model_list`.
+#' @param model_list A named list of fitted models. Names label the models.
+#' @param process_seed Non-negative integer seed for the joint draw.
+#'   The default is `123456L`. Each fit uses the same seed independently
+#'   of the other fits or their order. The caller's random-number state is
+#'   preserved.
+#' @param label Identifier column name. The default is `"model"`. When
+#'   `...` supplies one fit, omit the identifier column. Multiple fits and
+#'   inputs supplied via `model_list` use the model names. Use `NULL` to
+#'   omit the column.
+#' @inheritParams stack_nested
+#'
+#' @details
+#' A process innovation is the difference between a state and its prediction
+#' under the process model. tinyAM scales the innovations by the fitted process
+#' standard deviations and removes the age and year correlations specified
+#' by the process. Random walks use annual increments.
+#'
+#' The calculation adapts the single conditional draw diagnostic of Thygesen
+#' et al. (2017). For each model, tinyAM draws one Gaussian perturbation of
+#' the fixed and random parameters using the stored joint precision matrix.
+#' It adds the perturbation's first-order effect to the standardized innovations
+#' at the fitted mode. Automatic differentiation provides the derivatives.
+#' Using a shared draw retains the local covariance across processes.
+#'
+#' With a correctly specified Gaussian process, known parameters and exact
+#' conditional draws, the standardized innovations have an independent
+#' standard normal reference across repeated datasets and draws. Look for
+#' bias, excess or limited spread, and patterns by year or age.
+#' Estimated parameters and the local Gaussian and linear
+#' approximations make this an exploratory diagnostic. Strong nonlinearities,
+#' weakly identified parameters and departures from Gaussian conditional
+#' uncertainty can reduce its accuracy.
+#'
+#' @return A named list of data frames. Available components are
+#'   `recruitment`, `N` (cohort survival), `F` (fishing mortality) and `M`
+#'   (natural mortality). In each table, `est` is the diagnostic draw and
+#'   `fitted` is the standardized innovation at the fitted mode. The tables
+#'   omit projections and unpenalized boundary states. Blocked F and M use
+#'   their fitted state coordinates.
+#'   The `status` table gives the status, explanation, seed and method for
+#'   each model. Deterministic fits and `tam_ref` reporting references return
+#'   a status only. Missing or invalid joint precision produces a warning
+#'   and an unavailable status.
+#' @references
+#' Thygesen, U. H., Albertsen, C. M., Berg, C. W., Kristensen, K., and
+#' Nielsen, A. (2017). Validation of ecological state space models using
+#' the Laplace approximation. *Environmental and Ecological Statistics*,
+#' 24, 317–339. \doi{10.1007/s10651-017-0372-4}
+#' @examples
+#' \dontrun{
+#' process_residuals(fit)
+#' process_residuals(model_list = list(Base = fit, Alternative = other_fit),
+#'   process_seed = 42L)
+#' }
+#' @seealso [tidy_tam()], [plot_process_residuals()], [residuals.tam_fit()]
+#' @export
+process_residuals <- function(..., model_list = NULL, process_seed = 123456L,
+                              label = "model", label_type = "auto") {
+  process_seed <- .validate_process_seed(process_seed)
+  info <- .dots_or_list(list(...), as.list(substitute(list(...)))[-1L], model_list)
+  if (info$using_dots && length(info$fits) == 1L) label <- NULL
+  .stack_process_residuals(info$fits, process_seed, label, label_type)
+}
+
+.stack_process_residuals <- function(fits, seed, label, label_type, enabled = TRUE) {
+  residuals <- lapply(fits, .tidy_process_residuals, seed = seed, enabled = enabled)
+  stack_nested(residuals, label = label, label_type = label_type)
+}
+
 .tidy_process_residuals <- function(fit, seed, enabled = TRUE) {
   status <- function(code, detail) list(status = data.frame(status = code, detail = detail,
     seed = seed, method = .process_method, stringsAsFactors = FALSE))

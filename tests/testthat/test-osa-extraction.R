@@ -110,7 +110,7 @@ test_that("OSA methods and numerical controls are forwarded once", {
   expect_error(tidy_obs_pred(f, add_osa_res = TRUE, methods = "oneStepGeneric"), "Use.*method.*not.*methods")
   expect_error(add_osa_residuals(f, methods = "oneStepGeneric"), "Use.*method.*not.*methods")
   expect_error(residuals(f, type = "osa", method = "OneStepGeneric"), "method.*must be one of")
-  expect_error(residuals(f, method = "cdf"), "only used with")
+  expect_error(residuals(f, type = "standardized", method = "cdf"), "only used with")
 })
 
 test_that("cached OSA extraction is cheap but explicit requests refresh both tables", {
