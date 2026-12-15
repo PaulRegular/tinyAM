@@ -421,6 +421,13 @@ knitr::include_graphics("tinyam-dashboard.png")
 
 ```{r case-study-source, include = FALSE, cache = FALSE}
 knitr::read_chunk("../case_study/001_models.R")
+
+library(tinyAM)
+
+models <- readRDS("../case_study/outputs/models.rds")
+list2env(models, envir = knitr::knit_global())
+
+hind <- readRDS("../case_study/outputs/hindcasts.rds")
 ```
 
 To demonstrate the use of `tinyAM`, we fit three illustrative model configurations to a subset of the data used in the 2026 assessment of Northern cod, the Atlantic cod (*Gadus morhua*) stock in Northwest Atlantic Fisheries Organization (NAFO) Divisions 2J3KL off Newfoundland and Labrador, Canada [@dfo2026]. These data are included with `tinyAM` as the `cod_obs` object.
@@ -432,7 +439,7 @@ We first fit an SCAA-style model using `fit_tam()`:
 ```{r scaa-model, eval=FALSE, echo=TRUE}
 ```
 
-In this configuration, cohort survival is deterministic, recruitment is estimated using annual fixed effects, and fishing mortality follows a separable age–year relationship. Natural mortality is fixed at 0.3 per year, and survey catchability follows a monotonic relationship with the specified age groups.
+In this configuration, cohort survival is deterministic, recruitment is estimated using annual fixed effects, and fishing mortality follows a separable age–year relationship. Natural mortality is fixed at 0.3 per year, consistent with the expected rate for a fish with a maximum lifespan of approximately 20 years [@then2015], and survey catchability follows a monotonic relationship with age to reflect the expected flat-topped selectivity of the trawl survey.
 
 We then used `update()` to modify the SCAA configuration to follow a more typical SAM approach:
 
@@ -456,7 +463,6 @@ Basic diagnostics and summaries of each fitted model can be accessed using the p
 Model assumptions and estimates can be explored in more detail by generating an interactive dashboard (@fig-dashboard):
 
 ```{r vis-tam-interactive, eval=FALSE, echo=TRUE}
-vis_tam(scaa, sam, ncam)
 ```
 
 The dashboard facilitates comparisons of model structure, fit to observations, residual patterns, parameter estimates, and population trends. Dashboards can be saved as self-contained HTML files using the `output_file` argument.
