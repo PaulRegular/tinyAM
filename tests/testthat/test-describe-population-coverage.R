@@ -51,14 +51,19 @@ test_that("population descriptions distinguish every supported process distribut
 test_that("projection years never supply historical transitions in descriptions", {
   d <- description_population_fixture(years = 2000:2001,
     N_settings = list(process = "cor_ar1"),
-    M_settings = list(process = "cor_rw", first_dev_year = 2001, age_breaks = c(2, 4, 7)),
+    M_settings = list(process = "off"),
     proj_settings = list(n_proj = 2, n_mean = 1, F_mult = 1))
-  sections <- .model_description_population(d)
-  n <- description_population_text(sections$population)
-  m <- description_population_text(sections$natural)
+  n <- description_population_text(.model_description_population(d)$population)
   expect_match(n, "annual AR(1) correlation is zero", fixed = TRUE)
   expect_match(n, "\\rho_{N}", fixed = TRUE)
   expect_false(grepl("\\phi_{N}", n, fixed = TRUE))
+})
+
+test_that("a single historical walk state has no increment penalty or age parameter", {
+  d <- description_population_fixture(years = 2000:2001,
+    N_settings = list(process = "cor_ar1"),
+    M_settings = list(process = "cor_rw", first_dev_year = 2001, age_breaks = c(2, 4, 7)))
+  m <- description_population_text(.model_description_population(d)$natural)
   expect_match(m, "no increment penalty", fixed = TRUE)
   expect_false(grepl("\\rho_{M}", m, fixed = TRUE))
 })
