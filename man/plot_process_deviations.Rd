@@ -56,5 +56,5 @@ out$process_residuals$status
 }
 }
 \seealso{
-\code{\link[=plot_matrix]{plot_matrix()}}, \code{\link[=vis_tam]{vis_tam()}}
+\code{\link[=process_residuals]{process_residuals()}}, \code{\link[=plot_matrix]{plot_matrix()}}, \code{\link[=vis_tam]{vis_tam()}}
 }

@@ -4,6 +4,8 @@ test_that("residual extraction preserves rows, masks and fitted objects", {
   fit <- structure(list(obs_pred = list(catch = d, index = transform(d, survey = "S"))), class = "tam_fit")
   original <- fit
   x <- residuals(fit)
+  expect_identical(attr(x, "residual_type"), "quantile")
+  expect_identical(attr(x, "quantile")$method, "mle-eb")
   expect_equal(nrow(x), 8L)
   expect_equal(x$residual[c(1, 5)], c(.5, .5))
   expect_true(all(is.na(x$residual[c(2:4, 6:8)])))

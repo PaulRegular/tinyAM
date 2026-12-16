@@ -6,7 +6,7 @@
 \usage{
 \method{residuals}{tam_fit}(
   object,
-  type = c("standardized", "log", "response", "osa", "quantile"),
+  type = c("quantile", "standardized", "log", "response", "osa"),
   method = NULL,
   ...,
   residual_seed = NULL
@@ -15,8 +15,8 @@
 \arguments{
 \item{object}{A fitted \code{tam_fit}.}
 
-\item{type}{\code{"standardized"} (default), \code{"log"} (log observation minus log
-positive median), \code{"response"} (observation minus prediction), \code{"quantile"}, or
+\item{type}{\code{"quantile"} (default), \code{"standardized"}, \code{"log"} (log observation
+minus log positive median), \code{"response"} (observation minus prediction), or
 \code{"osa"}.}
 
 \item{method}{For \code{type = "quantile"}, use \code{"mle-mvn"} for a Gaussian draw of
@@ -105,11 +105,11 @@ dashboard use, use \code{\link[=add_residuals]{add_residuals()}} or assign
 \dontrun{
 residuals(fit)
 residuals(fit, type = "log")
-residuals(fit, type = "quantile")
-residuals(fit, type = "quantile", method = "mle-eb")
+residuals(fit, type = "standardized")
+residuals(fit, method = "mle-eb")
 residuals(fit, type = "osa", method = "oneStepGeneric", trace = FALSE)
 }
 }
 \seealso{
-\code{\link[=tidy_obs_pred]{tidy_obs_pred()}}, \code{\link[=plot_bubbles]{plot_bubbles()}}
+\code{\link[=process_residuals]{process_residuals()}}, \code{\link[=tidy_obs_pred]{tidy_obs_pred()}}, \code{\link[=plot_bubbles]{plot_bubbles()}}
 }

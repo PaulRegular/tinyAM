@@ -50,6 +50,8 @@ any explicitly stored quantile calculation and otherwise choose by model.}
 The named list includes the following components.
 \itemize{
 \item \strong{obs_pred} — stacked \code{catch} and \code{index} tables from \code{\link[=tidy_obs_pred]{tidy_obs_pred()}}.
+Fitted models include both standardized and quantile observation
+residuals. Use \code{\link[=residuals.tam_fit]{residuals.tam_fit()}} to extract quantile residuals directly.
 When any fit uses a non-lognormal family, all-lognormal fits also get
 \code{family} and \code{pred_scale} labels. Their other family-specific columns
 remain missing.
@@ -66,7 +68,8 @@ records each model's calculation status, explanation, seed and method.
 Disabled processes, projections and unpenalized boundaries have no rows.
 M coordinates represent unique state blocks, with \code{state_block} giving
 their order. Missing or invalid joint precision produces a warning and
-an unavailable status, retaining fitted deviations without fabricating draws.
+an unavailable status, retaining fitted deviations. Use \code{\link[=process_residuals]{process_residuals()}}
+to extract these diagnostic tables directly.
 \item \strong{patterns} — population and mortality age-year tables for \code{\link[=plot_matrix]{plot_matrix()}}.
 Compatible units follow the first fitted model's displayed metric units,
 including explicit reference conversions. Unspecified fitted units remain unspecified;
@@ -122,18 +125,9 @@ or \code{"log_r"}).
 }
 \section{Process diagnostics}{
 
-A process innovation is a state change after removing the part predicted by
-its process model. Standardize these innovations and remove their modeled
-correlation using the fitted IID, RW, age-correlated RW or separable AR1
-distribution. Include stationary boundaries and age-specific SDs.
-Recompute predictions through the fitted population code.
-One Gaussian parameter perturbation from the stored joint precision is
-propagated through derivatives of those innovations calculated by automatic
-differentiation. This SAM-style local Gaussian approximation retains covariance
-across components without constructing a dense residual covariance matrix.
-Results for a model do not depend on which other models are supplied or their
-order. See \code{\link[=plot_process_deviations]{plot_process_deviations()}} and \code{\link[=plot_process_residuals]{plot_process_residuals()}} for
-reusable viewers of the same tables.
+See \code{\link[=process_residuals]{process_residuals()}} for the calculation and interpretation of
+joint-sample process residuals. \code{\link[=plot_process_deviations]{plot_process_deviations()}} and
+\code{\link[=plot_process_residuals]{plot_process_residuals()}} plot the fitted and sampled process tables.
 }
 
 \examples{

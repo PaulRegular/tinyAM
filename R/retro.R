@@ -51,8 +51,10 @@
   diagnostic <- data.frame(fold = terminal, is_reference = reference,
     requested_n_proj = if (is.null(settings) || reference) 0 else settings$n_proj,
     available_n_proj = n_proj, n_mean = if (is.null(settings)) NA_real_ else settings$n_mean,
-    is_converged = FALSE, n_scored_index = 0L, error = NA_character_, warnings = "")
-  controls <- data.frame(); warnings <- character()
+    is_converged = FALSE, n_scored_index = 0L, error = NA_character_,
+    warnings = "", messages = "")
+  controls <- data.frame()
+  warnings <- messages <- character()
   result <- withCallingHandlers(tryCatch({
     projection <- NULL
     if (n_proj > 0) {
@@ -76,9 +78,57 @@
     }
     r
   }, error = function(e) { diagnostic$error <<- conditionMessage(e); NULL }),
-  warning = function(w) { warnings <<- c(warnings, conditionMessage(w)); invokeRestart("muffleWarning") })
-  diagnostic$warnings <- paste(unique(warnings), collapse = "\n")
-  list(fit = result, diagnostic = diagnostic, controls = controls)
+    warning = function(w) {
+      warnings <<- c(warnings, conditionMessage(w))
+      tryInvokeRestart("muffleWarning")
+    },
+    message = function(m) {
+      messages <<- c(messages, conditionMessage(m))
+      tryInvokeRestart("muffleMessage")
+    }
+  )
+  warnings <- unique(trimws(warnings))
+  messages <- unique(trimws(messages))
+  diagnostic$warnings <- paste(warnings, collapse = "\n")
+  diagnostic$messages <- paste(messages, collapse = "\n")
+  list(fit = result, diagnostic = diagnostic, controls = controls,
+    warnings = warnings, messages = messages)
+}
+
+.retro_fold_locations <- function(diagnostics) {
+  model <- factor(diagnostics$model, levels = unique(diagnostics$model))
+  years <- split(diagnostics$fold, model)
+  ranges <- vapply(years, function(x) {
+    runs <- split(x, cumsum(c(TRUE, diff(x) != 1L)))
+    paste(vapply(runs, function(y) {
+      if (length(y) == 1L) as.character(y) else paste(range(y), collapse = "-")
+    }, character(1)), collapse = ", ")
+  }, character(1))
+  paste(sprintf("%s (%s)", names(years), ranges), collapse = ", ")
+}
+
+# Report conditions after progress completes and keep the details for each fold.
+.report_retro_conditions <- function(results, diagnostics) {
+  for (kind in c("messages", "warnings")) {
+    per_fold <- lapply(results, `[[`, kind)
+    entries <- unique(unlist(per_fold, use.names = FALSE))
+    lines <- vapply(entries[nzchar(entries)], function(entry) {
+      affected <- vapply(per_fold, function(x) entry %in% x, logical(1))
+      paste0(entry, " [", .retro_fold_locations(diagnostics[affected, ]), "]")
+    }, character(1))
+    heading <- if (kind == "messages") "Messages from retrospective folds." else
+      "Warnings from retrospective folds."
+    if (kind == "warnings" && any(!diagnostics$is_converged)) {
+      heading <- "Some retrospective fits or projections failed."
+      locations <- .retro_fold_locations(diagnostics[!diagnostics$is_converged, ])
+      lines <- c(paste0("Excluded ", locations, " from scores."), lines)
+    }
+    if (!length(lines)) next
+    bullets <- stats::setNames(sprintf("{lines[[%d]]}", seq_along(lines)),
+      rep("*", length(lines)))
+    report <- c(heading, bullets, "i" = "See fold_diagnostics for details by model and terminal year.")
+    if (kind == "messages") cli::cli_inform(report) else cli::cli_warn(report)
+  }
 }
 
 .retro_labels <- function(models, expressions) {
@@ -133,7 +183,8 @@
       tolerance <- if (!is.null(grad_tol)) grad_tol else fit$grad_tol
       result <- .retro_fold(fit, jobs$fold[i], jobs$final[i], settings, start_from_fit, tolerance)
       tick(); result
-    }, .options = furrr::furrr_options(seed = 1, packages = "tinyAM", globals = globals))
+    }, .options = furrr::furrr_options(stdout = FALSE, seed = 1,
+      packages = "tinyAM", globals = globals))
   }, enable = progress)
   out <- list(fits = list(), pop = list(), obs_pred = list(), fold_diagnostics = data.frame(),
     projection_controls = data.frame(), mohns_rho = data.frame(), scores = data.frame(),
@@ -246,7 +297,7 @@
       cli::cli_inform("Models differ in which zero occurrence cases can be scored. Compare Brier scores only for matching cases.")
     }
   }
-  if (any(!out$fold_diagnostics$is_converged)) cli::cli_warn("Some retrospective fits or projections failed. See fold_diagnostics; failed fits are excluded from scores.")
+  .report_retro_conditions(results, out$fold_diagnostics)
   if (hindcast && !out$comparable) {
     cli::cli_warn("Detailed scores are not directly comparable across models. Use the printed summary to compare matching forecast cases.")
   }
@@ -469,6 +520,9 @@
 #' `future::plan(future::multisession, workers = 4)`. Without a parallel plan,
 #' folds run sequentially. Neither function changes your plan or worker count.
 #' Use `future::plan(future::sequential)` afterwards to shut down the workers.
+#' Messages and warnings from folds appear once per distinct message after
+#' progress finishes. The summary identifies the affected models and terminal
+#' years. See `fold_diagnostics` for messages, warnings and errors for each fold.
 #' @return A `tam_retro` list with `fits` nested by model and terminal year;
 #'   stacked `pop` and `obs_pred` with model, fold and horizon (zero historically);
 #'   `mohns_rho`; detailed `scores`; `forecast_pairs`; `fold_diagnostics`;

@@ -91,6 +91,7 @@ reference:
   - tidy_tam
   - tidy_obs_pred
   - residuals.tam_fit
+  - process_residuals
   - add_residuals
   - add_osa_residuals
   - tidy_pop
