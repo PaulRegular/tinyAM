@@ -176,40 +176,37 @@ where $x_y$ is the underlying annual covariate value, governed by process deviat
 
 ### Process variation {#sec-process-variation}
 
-Process deviations, $\eta$, can be structured to follow independent and identically distributed (IID), random walk (RW), or autoregressive (AR1) processes. Let $\Delta\eta_{a,y}=\eta_{a,y}-\eta_{a,y-1}$. Under IID and RW processes,
+Process deviations, $\eta$, describe variation around the systematic prediction. For each age $a$ and year $y$ after the first process year,
 
 $$
-\begin{aligned}
-\eta_{a,y} & ~{\sim}~
-\mathcal{N}(0,\sigma_{\eta,a}^2), && \text{IID},\\[6pt]
-\Delta\eta_{a,y} & ~{\sim}~
-\mathcal{N}(0,\sigma_{\eta,a}^2), && \text{RW},
-\end{aligned}
-$$ {#eq-process-iid-rw}
+\eta_{a,y} = b\eta_{a,y-1} + \epsilon_{a,y},
+\qquad
+\boldsymbol{\epsilon}_y \sim \mathcal{N}(\mathbf{0},\boldsymbol{\Sigma}),
+$$ {#eq-process-annual}
 
-where $\sigma_{\eta,a}$ is the standard deviation of deviations under IID or innovations under RW and AR1 processes. The first deviation in each RW trajectory is unpenalized. The RW in @eq-process-iid-rw assumes independent increments across ages or age blocks. A correlated RW for fishing mortality has jointly Gaussian annual increments with zero mean and covariance
+where $b$ determines how much of the previous year's deviation persists. At a given age, deviations are independent and identically distributed (IID) when $b=0$, follow a random walk (RW) when $b=1$, or follow a first-order autoregressive process (AR1) when $b=\phi$, with $0\leq\phi<1$. The annual innovations, $\boldsymbol{\epsilon}_y$, are independent between years. Their standard deviation at age $a$, $\sigma_{\eta,a}$, measures the variation that remains after accounting for the previous year's deviation.
+
+For cohort survival, fishing mortality, and natural mortality, innovations can be independent or correlated across ages. In the independent case, $\boldsymbol{\Sigma}$ is diagonal with entries $\sigma_{\eta,a}^2$. In the correlated case,
 
 $$
-\mathrm{Cov}(\Delta\eta_{a,y},\Delta\eta_{a',y}) =
+\Sigma_{a,a'} =
 \sigma_{\eta,a}\sigma_{\eta,a'}\rho^{|a-a'|},
-$$ {#eq-process-cor-rw}
+$$ {#eq-process-covariance}
 
-where $\rho$ controls correlation among increments across ages or age blocks ($-1<\rho<1$). Increments remain independent across years.
+where $\rho$ is the correlation between innovations at adjacent ages. When ages are grouped, $|a-a'|$ counts the steps between ordered age blocks. Age correlation is non-negative for IID and AR1 processes ($0\leq\rho<1$) and can be negative for a RW ($-1<\rho<1$).
 
-Under a separable AR1 process, deviations are jointly Gaussian with zero mean and covariance
+The first IID deviation follows the innovation distribution. The first RW deviation is unpenalized. An AR1 process starts in its stationary distribution, with zero mean and covariance $\boldsymbol{\Sigma}/(1-\phi^2)$. The covariance between deviations at any two ages and years is then
 
 $$
 \mathrm{Cov}(\eta_{a,y},\eta_{a',y'}) =
-\frac{\sigma_{\eta,a}\sigma_{\eta,a'}}
-{(1-\phi_a^2)(1-\phi_y^2)}
-\phi_a^{|a-a'|}\phi_y^{|y-y'|},
+\frac{\Sigma_{a,a'}}{1-\phi^2}\phi^{|y-y'|}.
 $$ {#eq-process-ar1}
 
-where $\phi_a$ and $\phi_y$ control correlation across ages and years, respectively ($0\leq\phi_a,\phi_y<1$). In both covariance equations, $|a-a'|$ denotes the distance between ordered age states: the difference in ages when states are age-specific, or the number of steps between blocks when ages are grouped. 
+The marginal standard deviation at age $a$ is therefore $\sigma_{\eta,a}/\sqrt{1-\phi^2}$, irrespective of the correlation across ages.
 
-Each process reduces to one dimension when there is only one age block, as well as for recruitment and measured annual covariates. For measured covariates, IID and AR1 states vary around a series-specific mean, whereas a RW starts at an estimated level. Covariate AR1 processes begin in their stationary distribution and also permit negative annual correlation ($-1<\phi_y<1$).
+Each process reduces to one dimension when there is only one age block, as well as for recruitment and measured annual covariates. For measured covariates, IID and AR1 states vary around a series-specific mean, whereas a RW starts at an estimated level. Covariate AR1 processes also permit negative annual correlation ($-1<\phi<1$).
 
-For age-structured population processes, standard deviations are constant across ages by default, but age-dependent variation can be modelled using linear effects,
+For age-structured population processes, annual innovation standard deviations are constant across ages by default, but age-dependent variation can be modelled using linear effects,
 
 $$
 \log(\sigma_{\eta,a}) =
@@ -347,7 +344,7 @@ h_i^{\mathrm{smooth}} =
 \mathcal{N}(\mathbf{0},\sigma_{u,j}^2\mathbf{I}),
 $$ {#eq-penalized-smooths}
 
-where $\mathbf{b}_{j,i}$ is a vector of basis function values and $\mathbf{u}_j$ is a vector of penalized coefficients. Unpenalized basis components are included in the linear predictor. Age–year tensor-product smooths are available for fishing mortality, survey catchability, and observation dispersion. For cohort survival, recruitment, and natural mortality, only univariate smooths of observed covariates are supported. Smooths of population process means require process deviations to be turned off or modelled as IID or AR1.
+where $\mathbf{b}_{j,i}$ is a vector of basis function values and $\mathbf{u}_j$ is a vector of penalized coefficients. Unpenalized basis components are included in the linear predictor. Age–year tensor-product smooths are available for fishing mortality, survey catchability, and observation dispersion. For cohort survival, recruitment, and natural mortality, only univariate smooths of observed covariates are supported. Smooths of population process means require process deviations to be turned off or modelled as IID or AR1, with optional age correlation for age-structured processes.
 
 ### Density dependence {#sec-density-dependence}
 
@@ -391,7 +388,7 @@ knitr::include_graphics("tinyam-specification.svg")
 
 #### Population process settings {#sec-population-process-settings}
 
-Four lists control cohort survival (`N_settings`), recruitment (`R_settings`), fishing mortality (`F_settings`), and natural mortality (`M_settings`). Each allows users to specify assumptions about expected patterns and unexplained variation. Formulas (`mu_form`) describe systematic relationships with age, year, or supplied covariates, while `process` controls whether stochastic deviations are absent (`"off"`), independent (`"iid"`), follow a random walk (`"rw"`), or exhibit autoregressive correlation (`"ar1"`). Fishing mortality also supports a correlated random walk (`"cor_rw"`). Additional arguments control initial states (`init`), process variability (`sd` or `sd_form`), and supplied natural mortality rates (`mu_supplied`).
+Four lists control cohort survival (`N_settings`), recruitment (`R_settings`), fishing mortality (`F_settings`), and natural mortality (`M_settings`). Each allows users to specify assumptions about expected patterns and unexplained variation. Formulas (`mu_form`) describe systematic relationships with age, year, or supplied covariates, while `process` controls whether stochastic deviations are absent (`"off"`), independent between years (`"iid"`), follow a random walk (`"rw"`), or exhibit autoregressive correlation between years (`"ar1"`). For cohort survival, fishing mortality, and natural mortality, the `cor_` prefix (`"cor_iid"`, `"cor_rw"`, or `"cor_ar1"`) allows annual innovations to be correlated across ages or age blocks. Additional arguments control initial states (`init`), annual innovation standard deviations (`sd` or `sd_form`), and supplied natural mortality rates (`mu_supplied`).
 
 These settings enable the exploration of a range of biological questions: Does spawning stock biomass explain variation in recruitment? Should fishing mortality follow fleet-specific selectivity patterns, or be allowed to vary more freely across ages and years? Does natural mortality vary with the abundance of fish of the same age or with total stock biomass? Can environmental conditions help explain variation in cohort survival, recruitment, or natural mortality? By modifying process assumptions and covariate relationships, users can examine how these hypotheses affect model diagnostics and estimates.
 
@@ -441,12 +438,12 @@ We then used `update()` to modify the SCAA configuration to follow a more typica
 
 This configuration introduces independent process deviations in cohort survival, models recruitment as a random walk, and allows annual changes in fishing mortality to be correlated across ages. Initial abundances at older ages and initial recruitment states are also treated as latent variables, replacing their respective defaults of exponential initialization and fixed-parameter estimation. All other settings are retained from the SCAA configuration.
 
-Finally, an NCAM-inspired model was fit by retaining deterministic cohort survival while allowing recruitment to follow a random walk and both fishing and natural mortality to follow separable age–year AR1 processes:
+Finally, an NCAM-inspired model was fit by retaining deterministic cohort survival while allowing recruitment to follow a random walk. Deviations in fishing and natural mortality followed AR1 processes across years, with annual innovations correlated across ages or age blocks (`"cor_ar1"`).
 
 ```{r ncam-model, eval=FALSE, echo=TRUE}
 ```
 
-Here, natural mortality was allowed to vary around a baseline rate of 0.3 per year, with AR1 correlation across years and three age groups (2–4, 5–7, and 8–14). These groups distinguish younger, intermediate, and older cod, allowing mortality trajectories to differ across groups while remaining correlated. All other settings were retained from the SCAA configuration.
+Here, natural mortality was allowed to vary around a baseline rate of 0.3 per year in three age groups (2–4, 5–7, and 8–14). These groups distinguish younger, intermediate, and older cod, allowing mortality trajectories to differ across groups while remaining correlated. All other settings were retained from the SCAA configuration.
 
 Basic diagnostics and summaries of each fitted model can be accessed using the print methods available in `tinyAM`:
 
