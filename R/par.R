@@ -221,21 +221,23 @@ make_par <- function(dat) {
   if (ncol(dat$rec$matrix)) par$rec_beta <- setNames(numeric(ncol(dat$rec$matrix)), colnames(dat$rec$matrix))
   if (dat$rec$type == "ar1" && is.null(dat$rec$phi)) par$logit_phi_r <- c(year = 0)
   if (ncol(dat$N_modmat)) par$mu_n <- setNames(numeric(ncol(dat$N_modmat)), colnames(dat$N_modmat))
-  # At the initial age correlation of 0.5, a conditional age SD of one
-  # corresponds to this annual SD. Keep the same starting covariance.
-  initial_log_sd <- function(settings) {
-    if (settings$process == "cor_ar1") -0.5 * log1p(-0.5^2) else 0
-  }
-  if (dat$F_settings$process != "off") par$log_sd_f <- initial_log_sd(dat$F_settings)
-  if (!is.null(dat$F_settings$mu_form)) {
-    par$log_mu_f <- numeric(ncol(dat$F_modmat))
-    names(par$log_mu_f) <- colnames(dat$F_modmat)
-  }
-  if (dat$N_settings$process != "off") {
-    par$log_sd_n <- initial_log_sd(dat$N_settings)
-  }
-  if (dat$M_settings$process != "off") {
-    par$log_sd_m <- initial_log_sd(dat$M_settings)
+  # Keep the signed walk correlation next to its SD. Changing parameter
+  # order can affect numerical Hessians when a variance is close to zero.
+  for (component in c("F", "N", "M")) {
+    process <- dat[[paste0(component, "_settings")]]$process
+    suffix <- tolower(component)
+    if (process != "off") {
+      # Preserve the original initial covariance at age correlation 0.5.
+      par[[paste0("log_sd_", suffix)]] <- if (process == "cor_ar1") -0.5 * log1p(-0.5^2) else 0
+    }
+    if (process == "cor_rw" && .historical_process_rows(dat, component) > 1L) {
+      par[[paste0("atanh_rho_", suffix)]] <-
+        if (component == "F") .f_cor_parameters(dat, "age") else c(age = 0)
+    }
+    if (component == "F" && !is.null(dat$F_settings$mu_form)) {
+      par$log_mu_f <- numeric(ncol(dat$F_modmat))
+      names(par$log_mu_f) <- colnames(dat$F_modmat)
+    }
   }
   for (component in names(dat$process_sd)) {
     design <- dat$process_sd[[component]]
@@ -250,9 +252,8 @@ make_par <- function(dat) {
   for (component in c("N", "F", "M")) {
     process <- dat[[paste0(component, "_settings")]]$process
     rows <- .historical_process_rows(dat, component)
-    if (.process_cor(process) && (process != "cor_rw" || rows > 1L)) {
-      prefix <- if (process == "cor_rw") "atanh_rho_" else "logit_rho_"
-      par[[paste0(prefix, tolower(component))]] <-
+    if (process %in% c("cor_iid", "cor_ar1")) {
+      par[[paste0("logit_rho_", tolower(component))]] <-
         if (component == "F") .f_cor_parameters(dat, "age") else c(age = 0)
     }
     if (.process_type(process) == "ar1" && rows > 1L) {

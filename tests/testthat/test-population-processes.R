@@ -65,6 +65,12 @@ test_that("default correlated AR1 starts preserve the initial covariance without
     p <- make_par(d)
     for (component in c("N", "F", "M")) {
       sd <- .process_sd(p, d, component)
+      if (type == "cor_rw") {
+        # Preserve optimizer order for near-zero variances in SAM-style fits.
+        suffix <- tolower(component)
+        pos <- match(paste0("log_sd_", suffix), names(p))
+        expect_identical(names(p)[pos + 1L], paste0("atanh_rho_", suffix))
+      }
       if (type == "cor_ar1") {
         rho <- .process_correlations(p, d, component)$rho
         expect_equal(unname(rho), 0.5)
