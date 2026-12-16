@@ -147,7 +147,7 @@
 
 # Projection controls retain calendar-year names after preparation.
 .projection_vector <- function(x, years, label) {
-  if (!is.numeric(x) || !length(x) || any(!is.finite(x)) || any(x < 0)) {
+  if (!is.numeric(x) || !is.null(dim(x)) || !length(x) || any(!is.finite(x)) || any(x < 0)) {
     what <- if (label == "F_mult") "multipliers" else "catch biomass values"
     cli::cli_abort("proj_settings${label} must contain finite, non-negative {what}.")
   }
@@ -161,6 +161,53 @@
   }
   if (length(x) != length(years)) cli::cli_abort("length(proj_settings${label}) must equal n_proj, or be one for a constant projection.")
   stats::setNames(x, years)
+}
+
+# A vector always controls the whole fishery. Named lists and matrices
+# explicitly identify fleets, even when the years and fleets have numeric names.
+.projection_control <- function(dat, control) {
+  x <- dat$proj_settings[[control]]
+  years <- dat$proj_years
+  if (is.null(dim(x)) && !is.list(x)) {
+    values <- .projection_vector(x, years, control)
+    if (control == "F_mult" && any(values == 0)) {
+      cli::cli_warn("Zero F multiplier is approximated by 1e-12; use catch = 0 for exactly zero projected removals.")
+      values[values == 0] <- 1e-12
+    }
+    return(values)
+  }
+  if (!dat$has_fleet) {
+    cli::cli_abort("Fleet controls require a fleet column in the catch table.")
+  }
+  if (is.matrix(x) && is.numeric(x)) {
+    if (is.null(rownames(x)) || anyDuplicated(rownames(x)) ||
+        !setequal(rownames(x), as.character(years))) {
+      cli::cli_abort("Rows of proj_settings${control} must name every projection year exactly once.")
+    }
+    x <- stats::setNames(lapply(seq_len(ncol(x)), function(i) {
+      x[, i]
+    }), colnames(x))
+  } else if (!is.list(x) || !is.null(dim(x))) {
+    cli::cli_abort("Supply a named list or numeric year-by-fleet matrix for fleet-specific {control}.")
+  }
+  if (is.null(names(x)) || anyDuplicated(names(x)) || !setequal(names(x), dat$fleets)) {
+    cli::cli_abort("Fleet-specific {control} must name every fleet exactly once. Expected {paste(dat$fleets, collapse = ', ')}.")
+  }
+  values <- vapply(dat$fleets, function(f) {
+    .projection_vector(x[[f]], years, paste0(control, "[[", f, "]]"))
+  }, numeric(length(years)))
+  matrix(values, nrow = length(years), dimnames = list(year = years, fleet = dat$fleets))
+}
+
+.projection_closed <- function(dat) {
+  closed <- matrix(FALSE, length(dat$years), length(dat$fleets),
+    dimnames = list(year = dat$years, fleet = dat$fleets))
+  if (any(dat$is_proj)) {
+    values <- dat$proj_settings$catch
+    if (is.null(values)) values <- dat$proj_settings$F_mult
+    closed[dat$is_proj, ] <- values == 0
+  }
+  closed
 }
 
 # The continuous Baranov fraction includes its limit at zero total mortality.

@@ -9,7 +9,7 @@
     }
   } else {
     x <- out$F_mult
-    if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 0) {
+    if (!is.numeric(x) || !is.null(dim(x)) || length(x) != 1L || !is.finite(x) || x < 0) {
       cli::cli_abort("Hindcast F_mult must be one finite, non-negative multiplier, applied at every forecast horizon in each fold.")
     }
     out$F_mult <- unname(x)

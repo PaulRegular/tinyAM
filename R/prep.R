@@ -768,13 +768,6 @@ prepare_tam <- function(
     dat$proj_years <- setdiff(years_plus, dat$years)
     dat$is_proj <- years_plus %in% dat$proj_years
     dat$years <- years_plus # update years vec to include proj_years
-    control <- if (is.null(proj_settings$catch)) "F_mult" else "catch"
-    values <- .projection_vector(proj_settings[[control]], dat$proj_years, control)
-    if (control == "F_mult" && any(values == 0)) {
-      cli::cli_warn("Zero F multiplier is approximated by 1e-12; use catch = 0 for exactly zero projected removals.")
-      values[values == 0] <- 1e-12
-    }
-    dat$proj_settings[[control]] <- values
   } else {
     dat$proj_settings <- list(n_proj = 0)
     for (nm in names(dat$obs)) {
@@ -785,6 +778,10 @@ prepare_tam <- function(
   # F uses the terminal fishing pattern. Keep its grid separate from any
   # catch covariates supplied for the observation distribution.
   dat <- .prepare_fleets(dat)
+  if (any(dat$is_proj)) {
+    control <- if (is.null(proj_settings$catch)) "F_mult" else "catch"
+    dat$proj_settings[[control]] <- .projection_control(dat, control)
+  }
   if (length(dat$projection_inputs)) dat <- .apply_projection_inputs(dat)
   dat$pop_data <- if (is.null(dat$obs$pop_covariates)) {
     expand.grid(year = dat$years, age = dat$ages)
