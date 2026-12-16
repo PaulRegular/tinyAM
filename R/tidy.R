@@ -567,16 +567,6 @@ tidy_sdrep <- function(fit, interval = 0.95) {
       trans_est(transform = exp)
   })
   names(df) <- gsub("log_", "", names(vals))
-  if (!is.null(fit$dat$proj_settings$catch) && !is.null(df$F_bar)) {
-    zero <- df$F_bar$year %in% as.numeric(names(fit$dat$proj_settings$catch)[fit$dat$proj_settings$catch == 0])
-    df$F_bar[zero, c("est", "lwr", "upr", "se")] <- 0
-    df$F_bar$se_scale[zero] <- "reported"
-  }
-  if (!is.null(fit$dat$proj_settings$catch) && !is.null(df$F)) {
-    zero <- df$F$year %in% as.numeric(names(fit$dat$proj_settings$catch)[fit$dat$proj_settings$catch == 0])
-    df$F[zero, c("est", "lwr", "upr", "se")] <- 0
-    df$F$se_scale[zero] <- "reported"
-  }
   for (nm in names(df)) df[[nm]]$unit <- .population_unit(fit$dat, nm)
   for (nm in intersect(c("F", "F_fleet", "F_full", "F_full_fleet", "mu_F", "mu_F_fleet", "sd_F", "F_bar"), names(df))) {
     source <- fit$rep[[nm]]
