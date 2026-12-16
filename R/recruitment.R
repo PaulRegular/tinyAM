@@ -402,7 +402,8 @@ ricker <- function(ssb, lag = NULL) {
   W_catch_by_fleet <- dat$W_catch_fleet
   P <- dat$P
   log_S_total <- numeric(T)
-  log_F_multiplier <- numeric(T)
+  fleet_targets <- is.matrix(dat$proj_settings$catch)
+  log_F_multiplier <- if (fleet_targets) matrix(0, T, length(dat$fleets)) else numeric(T)
   S <- matrix(0, T, A, dimnames = dimnames(log_N))
   mean <- .rec_mean(par, dat, R_effects)
   if (length(dat$covariate_terms$R) && !is.null(covariate_state)) {
@@ -532,7 +533,19 @@ ricker <- function(ssb, lag = NULL) {
       }
       Z[y, ] <- F[y, ] + M[y, ]
     }
-    if (!mortality_final && dat$is_proj[y] && !is.null(dat$proj_settings$catch) && !is.null(F)) {
+    solve_catch <- !mortality_final && dat$is_proj[y] && !is.null(dat$proj_settings$catch) && !is.null(F)
+    if (solve_catch && fleet_targets) {
+      terminal <- max(which(!dat$is_proj))
+      target <- stats::setNames(dat$proj_settings$catch[as.character(dat$years[y]), ], dat$fleets)
+      reference <- matrix(F_by_fleet[terminal, ], A)
+      k <- .solve_fleet_catch(target, exp(log_N[y, ]), matrix(W_catch_by_fleet[y, ], A),
+        reference, M[y, ], dat$years[y], base::matrix(dat$F_settings$state_index > 0L, A))
+      rates <- reference * rep(k, each = A)
+      F_by_fleet[y, ] <- rates
+      F[y, ] <- rowSums(rates)
+      log_F_multiplier[y, ] <- log(k + (target == 0))
+      Z[y, ] <- F[y, ] + M[y, ]
+    } else if (solve_catch) {
       terminal <- max(which(!dat$is_proj))
       active <- if (dat$has_fleet) base::rowSums(base::matrix(dat$F_settings$state_index > 0L, A)) > 0L else
         dat$F_settings$state_index > 0L

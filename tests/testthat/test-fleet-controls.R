@@ -93,3 +93,33 @@ test_that("identical fleet multipliers reproduce a shared control", {
   expect_equal(a$gr(), b$gr())
   expect_equal(a$report(), b$report())
 })
+
+test_that("joint fleet targets recover a known fishing trajectory and shared mortality", {
+  x <- sim_cod_obs
+  x$weight$is_proj <- FALSE
+  w <- subset(x$weight, year == 7 & type == "catch" & age == 10 & fleet == "Trawl")
+  x$weight <- rbind(x$weight, transform(w, year = 8, obs = 3.2, is_proj = TRUE))
+  scenario <- function(control) fleet_control_data(c(list(n_proj = 4), control),
+    N_settings = list(process = "off"), data = x)
+  d <- scenario(list(F_mult = list(
+    Trawl = c(1.2, .4, 0, 0), Gillnet = c(.4, 1, 0, 1), Longline = c(.7, 0, 0, 0))))
+  p <- make_par(d)
+  p$log_f[] <- rep(log(seq(.02, .18, length.out = ncol(p$log_f))), each = nrow(p$log_f))
+  p$log_r0 <- log(1e5)
+  p$log_r[] <- log(1e5)
+  known <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)
+  reference <- known$report()
+  targets <- apply(reference$yield_pred_by_fleet[d$is_proj, , ], c(1, 3), sum)
+  q <- scenario(list(catch = targets))
+  obj <- RTMB::MakeADFun(function(p) nll_fun(p, q), p, silent = TRUE)
+  r <- obj$report()
+  expect_equal(obj$fn(), known$fn())
+  expect_equal(obj$gr(), known$gr())
+  for (nm in c("F_fleet", "F", "Z", "N", "N_plus", "S_total", "W_catch_fleet",
+               "total_yield_pred", "catch_pred_by_fleet", "log_pred", "selectivity")) {
+    expect_equal(r[[nm]], reference[[nm]], tolerance = 1e-8, info = nm)
+  }
+  expect_equal(apply(r$yield_pred_by_fleet[q$is_proj, , ], c(1, 3), sum),
+    targets, tolerance = 1e-8)
+  expect_equal(r$Z, r$M + apply(r$F_fleet, 1:2, sum))
+})

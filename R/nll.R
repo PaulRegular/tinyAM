@@ -207,8 +207,10 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   structural_zero <- base::matrix(base::rep(!total_active, each = n_years), n_years, n_ages)
   structural_zero <- structural_zero | base::matrix(base::rep(projection_zero, n_ages), n_years, n_ages)
   if (n_proj > 0 && !is.null(proj_settings$catch)) {
-    log_F_grid[is_proj, ] <- sweep(log_F_grid[rep(terminal, n_proj), , drop = FALSE],
-      1L, population$log_F_multiplier[is_proj], `+`)
+    log_k <- population$log_F_multiplier
+    log_F_grid[is_proj, ] <- if (is.matrix(proj_settings$catch)) {
+      log_f_last + log_k[is_proj, match(dat$F_columns$fleet, dat$fleets), drop = FALSE]
+    } else sweep(log_f_last, 1L, log_k[is_proj], `+`)
   }
   log_F <- if (dat$has_fleet) .F_log_total(log_F_grid, dat, f_active) else log_F_grid
   # A closed fleet may be the only fleet that fishes a given age.
