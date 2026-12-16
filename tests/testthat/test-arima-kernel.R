@@ -91,3 +91,29 @@ test_that("AR and MA transforms keep polynomial roots outside the unit circle", 
   expect_error(dprocess(x, d = 2), "d")
   expect_error(rprocess(4, d = .5), "d")
 })
+
+test_that("persistent higher orders retain finite startup variances and gradients", {
+  for (q in 0:1) {
+    objective <- RTMB::MakeADFun(function(p) {
+      spec <- list(phi = .arima_coefficients(p$raw), theta = rep(.3, q),
+                   partial = .arima_partial(p$raw), d = 0L)
+      -.dprocess_scaled(matrix(sin(1:12)), 1, "arima", arima = spec)
+    }, list(raw = rep(5, 4)), silent = TRUE)
+    expect_true(is.finite(objective$fn()))
+    expect_true(all(is.finite(objective$gr())))
+  }
+})
+
+test_that("fitting simulated changes recovers signed AR and MA coefficients", {
+  # Use an independent generator and independent replicates of short histories.
+  x <- withr::with_seed(387, replicate(100,
+    as.numeric(stats::arima.sim(list(ar = .6, ma = .4), n = 35, sd = .3))))
+  levels <- rbind(0, apply(x, 2, cumsum))
+  obj <- RTMB::MakeADFun(function(p) {
+    -dprocess(levels, sd = exp(p$s), phi = tanh(p$ar), theta = tanh(p$ma), d = 1L)
+  }, list(s = log(.5), ar = atanh(.5), ma = 0), silent = TRUE)
+  fit <- nlminb(obj$par, obj$fn, obj$gr)
+  expect_equal(fit$convergence, 0)
+  est <- unname(c(exp(fit$par[1]), tanh(fit$par[2:3])))
+  expect_lt(max(abs(est - c(.3, .6, .4))), .08)
+})

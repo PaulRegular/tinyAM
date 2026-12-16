@@ -44,12 +44,16 @@
 #' variance aliases are rejected before fitting.
 #' Logistic curves are flagged when the fitted midpoint is outside the observed
 #' age/size range and its 95% interval is wider than that range.
-#' Stock-recruit advisories flag limited parent-SSB contrast, wide curve or AR1
-#' intervals, and absolute correlation above 0.5 between adjacent recruitment
-#' innovations when at least 15 historical innovations are available. The first
-#' stationary AR1 residual is excluded. Innovations depend on fitted states;
+#' Stock-recruit advisories flag limited parent-SSB contrast and wide curve or
+#' AR1 intervals. For stock-recruit curves and ARIMA recruitment, a check flags
+#' absolute correlation above 0.5 between adjacent recruitment innovations.
+#' It needs 15 historical innovations after omitting the first AR1 innovation
+#' or the first `max(p, q)` ARIMA innovations. Innovations depend on fitted states;
 #' this check can reveal an unsuitable residual process but does not establish
 #' or rule out a biological stock-recruit relationship.
+#' ARIMA advisories flag roots with modulus below 1.02, AR and MA roots
+#' less than 0.1 apart and coefficients with SE above 0.5. Compare simpler
+#' orders when these checks suggest weak support for the fitted process.
 #' These descriptive thresholds identify imprecise estimates; they do not prove
 #' a structural problem or change the convergence criteria.
 #'

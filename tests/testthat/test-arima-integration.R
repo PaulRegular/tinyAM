@@ -107,3 +107,13 @@ test_that("ARIMA fits report coefficients, scaled innovations and joint samples"
     tolerance = 1e-6)
   expect_true(is.finite(as.numeric(AIC(fit))))
 })
+
+test_that("ARIMA advisories identify roots near a boundary and cancelling terms", {
+  fit <- list(dat = list(R_settings = list(process = "arima", order = c(1, 0, 1)),
+    N_settings = list(process = "off"), F_settings = list(process = "off"),
+    M_settings = list(process = "off")), rep = list(arima_coef = c(.99, -.99)),
+    fixed_par = data.frame(par = c("phi_r", "theta_r"), coef = "year lag 1",
+      est = c(.99, -.99), se = c(.1, .8)))
+  expect_setequal(.arima_advisories(fit)$issue,
+    c("arima_boundary", "arima_cancellation", "arima_uncertainty"))
+})

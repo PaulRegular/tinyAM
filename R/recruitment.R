@@ -342,7 +342,7 @@ ricker <- function(ssb, lag = NULL) {
 # A walk needs the preceding level for its first increment. IID and AR1
 # start at the first eligible year, after any stock-recruit lag.
 .rec_deviations <- function(log_r, mean, rec, rows = rec$eligible) {
-  if (rec$integrated) rows <- c(rows[1L] - 1L, rows)
+  if (rec$type == "rw" || isTRUE(rec$integrated)) rows <- c(rows[1L] - 1L, rows)
   matrix((log_r - mean)[rows], ncol = 1L)
 }
 
@@ -719,6 +719,8 @@ ricker <- function(ssb, lag = NULL) {
           "Fitted parent SSB varies by less than a factor of two. Stock-recruit curve shape may be weakly supported; examine uncertainty and covariate sensitivity."
       ))
     }
+  }
+  if (!is.null(rec$curve) || rec$type == "arima") {
     e <- fit$rep$rec_innovation[!fit$dat$is_proj[rec$eligible]]
     if (rec$type == "ar1") e <- e[-1L]
     if (rec$type == "arima") {
@@ -729,7 +731,7 @@ ricker <- function(ssb, lag = NULL) {
       abs(stats::cor(e[-length(e)], e[-1L])) > .5) {
       out <- rbind(out, data.frame(
         issue = "recruitment_innovation_correlation", detail =
-          "Adjacent recruitment innovations remain strongly correlated. Inspect recruitment residuals and compare the residual process before interpreting the stock-recruit curve."
+          "Adjacent recruitment innovations remain strongly correlated. Inspect recruitment residuals and compare alternative processes."
       ))
     }
   }

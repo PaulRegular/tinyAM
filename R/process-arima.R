@@ -2,7 +2,7 @@
 # reverse the sign to match the plus convention of stats::arima().
 .arima_coefficients <- function(raw, ma = FALSE) {
   if (!length(raw)) return(numeric())
-  k <- tanh(raw)
+  k <- .arima_partial(raw)
   b <- k[1L]
   combine <- RTMB::ADoverload("c")
   for (j in seq_along(k)[-1L]) b <- combine(b - k[j] * rev(b), k[j])
@@ -14,13 +14,15 @@
 .arima_parameters <- function(par, dat, component, group = 1L) {
   settings <- dat[[paste0(component, "_settings")]]
   if (!.is_arima(settings)) return(NULL)
-  coefficient <- function(term, order) {
+  raw <- function(term, order) {
     if (!order) return(numeric())
-    raw <- par[[paste0("raw_", term, "_", tolower(component))]]
-    .arima_coefficients(raw[(group - 1L) * order + seq_len(order)], term == "ma")
+    x <- par[[paste0("raw_", term, "_", tolower(component))]]
+    x[(group - 1L) * order + seq_len(order)]
   }
-  list(phi = coefficient("ar", settings$order[1L]), d = settings$order[2L],
-       theta = coefficient("ma", settings$order[3L]))
+  ar <- raw("ar", settings$order[1L])
+  ma <- raw("ma", settings$order[3L])
+  list(phi = .arima_coefficients(ar), partial = .arima_partial(ar),
+       d = settings$order[2L], theta = .arima_coefficients(ma, ma = TRUE))
 }
 
 # Report transformed coefficients so their SEs include covariance between
@@ -42,72 +44,99 @@
   out
 }
 
-# Stationary autocovariances at unit innovation variance. For lags 0,...,p
-# solve the Yule-Walker equations. Their right side is the covariance of
-# the current MA term with the process at each lag. Later lags recurse.
-.arma_covariance <- function(phi, theta, n) {
+# A floating-point tanh can round to +/-1 for large optimizer steps.
+.arima_partial <- function(raw) tanh(raw) * (1 - .Machine$double.eps)
+
+# For direct density/simulation calls the user gives AR coefficients, not
+# partial correlations. Reverse the Durbin-Levinson recursion to recover them.
+.ar_partial <- function(phi) {
   "[<-" <- RTMB::ADoverload("[<-")
-  p <- length(phi)
-  q <- length(theta)
-  psi <- numeric(q + 1L)
-  psi[1L] <- 1
-  for (k in seq_len(q)) {
-    j <- seq_len(min(k, p))
-    psi[k + 1L] <- theta[k] + if (p) sum(phi[j] * psi[k + 1L - j]) else 0
+  k <- phi
+  for (j in rev(seq_along(phi)[-1L])) {
+    b <- k[seq_len(j - 1L)]
+    k[seq_len(j - 1L)] <- (b + k[j] * rev(b)) / (1 - k[j]^2)
   }
-  ma <- RTMB::ADoverload("c")(1, theta)
-  rhs <- numeric(max(n, p + 1L))
-  for (k in 0:min(q, length(rhs) - 1L)) {
-    j <- seq_len(q + 1L - k)
-    rhs[k + 1L] <- sum(ma[k + j] * psi[j])
-  }
-  if (!p) return(rhs)
-  lhs <- diag(p + 1L)
-  rows <- seq_len(p + 1L)
-  for (k in seq_len(p)) {
-    cells <- cbind(rows, abs(rows - 1L - k) + 1L)
-    lhs[cells] <- lhs[cells] - phi[k]
-  }
-  gamma <- rhs
-  gamma[rows] <- drop(RTMB::solve(lhs, rhs[rows]))
-  for (i in seq_len(max(0L, n - p - 1L)) + p + 1L) {
-    gamma[i] <- rhs[i] + sum(phi * gamma[i - seq_len(p)])
-  }
-  gamma
+  k
 }
 
-# Durbin-Levinson recursion. Each row gives the exact prediction given
-# the available past and its error SD in units of the innovation SD.
-# Pure AR models only need a startup calculation for the first p rows.
-.arima_filter <- function(arima, n) {
+# Short-history predictors and error SDs for a stationary AR series with
+# unit annual innovation variance. Use partial correlations directly so
+# a persistent process never requires a nearly singular covariance solve.
+.ar_start <- function(arima, n) {
   "[<-" <- RTMB::ADoverload("[<-")
   combine <- RTMB::ADoverload("c")
-  phi <- arima$phi
-  p <- length(phi)
-  startup <- if (length(arima$theta)) n else min(p, n)
-  weights <- rep(list(phi), n)
+  k <- arima$partial
+  if (is.null(k)) k <- .ar_partial(arima$phi)
+  weights <- rep(list(arima$phi), n)
   scale <- rep(1, n)
-  if (startup) {
-    gamma <- .arma_covariance(phi, arima$theta, startup)
-    variance <- gamma[1L]
-    b <- numeric()
-    for (i in seq_len(startup)) {
-      if (i > 1L) {
-        cross <- gamma[i]
-        if (i > 2L) cross <- cross - sum(b * gamma[(i - 1L):2L])
-        k <- cross / variance
-        b <- if (i == 2L) k else combine(b - k * rev(b), k)
-        variance <- variance * (1 - k^2)
-      }
-      weights[[i]] <- b
-      scale[i] <- sqrt(variance)
-    }
+  b <- numeric()
+  for (i in seq_len(min(length(k), n))) {
+    weights[[i]] <- b
+    b <- if (i == 1L) k[i] else combine(b - k[i] * rev(b), k[i])
   }
-  # Express the predictor for differences in terms of past levels.
-  if (arima$d) {
-    weights <- lapply(weights, function(b) combine(1, -b) + combine(b, 0))
+  s <- 1
+  for (i in rev(seq_along(k))) {
+    s <- s / sqrt(1 - k[i]^2)
+    if (i <= n) scale[i] <- s
   }
   list(weights = weights, scale = scale)
+}
+
+# Write w[t] = v[t] + sum(theta[j] v[t-j]), where v follows the AR part.
+# Integrate out the q unobserved values before year one. Each row of V
+# represents a past v as a linear combination of q independent standard
+# Normals and the observed history of w. Updating this square root of the
+# conditional covariance avoids subtracting nearly equal large variances.
+.arma_filter <- function(ar, theta, n) {
+  "[<-" <- RTMB::ADoverload("[<-")
+  q <- length(theta)
+  unknown <- seq_len(q)
+  states <- max(q, max(lengths(ar$weights)))
+  V <- matrix(0, states, q + n)
+  previous <- seq_len(states - 1L)
+  weights <- vector("list", n)
+  scale <- numeric(n)
+  for (year in seq_len(q + n)) {
+    b <- ar$weights[[year]]
+    s <- ar$scale[year]
+    pred <- if (length(b)) drop(b %*% V[seq_along(b), , drop = FALSE]) else numeric(q + n)
+    if (year <= q) {
+      current <- pred
+      current[year] <- s
+    } else {
+      i <- year - q
+      history <- q + seq_len(i - 1L)
+      pred <- pred + drop(theta %*% V[unknown, , drop = FALSE])
+      weights[[i]] <- rev(pred[history])
+      h <- pred[unknown]
+      r <- sqrt(s^2 + sum(h^2))
+      scale[i] <- r
+      # Condition v on the new observation. The standardized prediction
+      # error has loading h/r on the q unknowns and s/r on the new shock.
+      gain <- V[, unknown, drop = FALSE] %*% (h / r)
+      V[, unknown] <- V[, unknown, drop = FALSE] - gain %*% t(h / (s + r))
+      pred[unknown] <- 0
+      pred[year] <- -1
+      V <- V - gain %*% t(pred / r)
+      current <- -drop(theta %*% V[unknown, , drop = FALSE])
+      current[year] <- current[year] + 1
+    }
+    if (states > 1L) V[previous + 1L, ] <- V[previous, , drop = FALSE]
+    V[1L, ] <- current
+  }
+  list(weights = weights, scale = scale)
+}
+
+.arima_filter <- function(arima, n) {
+  q <- length(arima$theta)
+  filter <- .ar_start(arima, n + q)
+  if (q) filter <- .arma_filter(filter, arima$theta, n)
+  # Express the predictor for differences in terms of past levels.
+  if (arima$d) {
+    combine <- RTMB::ADoverload("c")
+    filter$weights <- lapply(filter$weights, function(b) combine(1, -b) + combine(b, 0))
+  }
+  filter
 }
 
 .arima_predict <- function(filter, i, x, row) {
