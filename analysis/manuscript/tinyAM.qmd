@@ -409,15 +409,19 @@ Future population trajectories can be projected using `proj_settings`, which spe
 
 Numerical convergence is a necessary first check when evaluating a fitted model, but does not ensure that parameters are well estimated or that model assumptions are appropriate [@augermethe2021]. Each call to `fit_tam()` automatically runs `check_tam()`, which examines the optimization status returned by `nlminb()`, the likelihood gradient, finite estimates and predictions, and whether uncertainty can be estimated from a positive-definite Hessian. Additional checks identify potentially redundant model structures and flag weakly estimated parameters or residual patterns that warrant further investigation.
 
-Model estimates and diagnostics can be accessed directly from a `tam_fit` object using methods such as `summary()` and `residuals()`. Dedicated `plot_*()` functions provide interactive visualizations using `plotly` [@sievert2020]. Alternatively, `vis_tam()` brings results from one or more models into a self-contained HTML dashboard built using `flexdashboard` [@adenbuie2026]. The dashboard includes views of model structure, observed and predicted fishery catches and survey indices, residuals, population trends, parameter estimates, and diagnostic and output tables. Additional views are available for models with measured annual covariates or stock–recruitment relationships. @fig-dashboard illustrates the Surveys page for the case study presented below.
+Residual diagnostics help identify systematic departures from model assumptions. The `residuals()` method provides standardized, quantile, and, for supported model configurations, one-step-ahead (OSA) residuals. Each approach has strengths and limitations that warrant consideration when evaluating state-space model assumptions [@thygesen2017; @augermethe2021; @babyn2025]. Quantile residuals are the default because they are computationally efficient and accommodate a range of observation distributions [@dunn1996]. Following `sdmTMB` [@anderson2025], these residuals are calculated with fixed effects held at their maximum likelihood estimates and random effects drawn jointly from their approximate conditional Gaussian distribution. This accounts for latent-state uncertainty without the sensitivity to observation ordering inherent in OSA residuals.
 
-Alternative models can be compared using marginal Akaike information criterion (`AIC()`) and conditional AIC (`cAIC()`), which assess different aspects of model performance [@vaida2005; @zheng2026]. These comparisons require the same underlying observations and warrant caution when models contain unpenalized random walks or weakly supported parameters. Retrospective analyses (`fit_retro()`) examine the stability of historical estimates as recent observations are removed [@mohn1999], while hindcast cross-validation (`fit_hindcast()`) evaluates predictions against withheld observations [@kell2016; @kell2021]. Together, these tools help evaluate model fit, stability, and predictive performance.
+It is also important to evaluate whether deviations in population processes, such as recruitment, cohort survival, and fishing and natural mortality, are consistent with their assumed distributions and correlation structures [@thygesen2017; @augermethe2021]. To facilitate this, `process_residuals()` calculates joint-sample process residuals that account for uncertainty in estimated parameters and latent states using a local Gaussian approximation. These residuals are standardized and adjusted for the assumed process correlations, such that departures from standard normality or patterns of residual dependence may indicate misspecification of population processes.
+
+Diagnostics of model assumptions can be complemented by measures of relative model performance [@carvalho2021; @kell2021]. Alternative models can be compared using marginal Akaike information criterion (`AIC()`) and conditional AIC (`cAIC()`), which assess different aspects of model fit and complexity [@akaike1974; @vaida2005; @zheng2026]. These comparisons require the same underlying observations and warrant caution when models differ in their unpenalized latent-state structures or contain weakly estimated parameters. Retrospective analyses (`fit_retro()`) examine the stability of historical estimates as recent observations are removed [@mohn1999], while hindcast cross-validation (`fit_hindcast()`) extends a this approach by evaluating predictions against withheld observations [@kell2016; @kell2021].
+
+Model estimates can be accessed using standard R methods such as `summary()` or extracted as tidy tables using `get_*()` functions for selected population quantities and `tidy_tam()` for multiple outputs. Interactive plots can be generated using `plot_*()` functions built with `plotly` [@sievert2020]. Alternatively, `vis_tam()` combines results from one or more models into a self-contained HTML dashboard built using `flexdashboard` [@adenbuie2026]. The dashboard includes views of model structure, observed and predicted fishery catches and survey indices, observation residuals, population process diagnostics, population trends, parameter estimates, and diagnostic and output tables. Additional views are available for models with measured annual covariates or stock–recruitment relationships. @fig-dashboard illustrates the Surveys page for the case study presented below.
 
 ```{r fig-dashboard, echo=FALSE, fig.cap="The Surveys page of a `vis_tam()` dashboard illustrating observed and predicted survey indices and residual diagnostics for the Northern cod example.", out.width="100%", fig.align="center"}
 knitr::include_graphics("tinyam-dashboard.png")
 ```
 
-# Case study
+# Case study {#sec-case-study}
 
 ```{r case-study-source, include = FALSE, cache = FALSE}
 knitr::read_chunk("../case_study/001_models.R")
@@ -430,76 +434,102 @@ list2env(models, envir = knitr::knit_global())
 hind <- readRDS("../case_study/outputs/hindcasts.rds")
 ```
 
-To demonstrate the use of `tinyAM`, we fit three illustrative model configurations to a subset of the data used in the 2026 assessment of Northern cod, the Atlantic cod (*Gadus morhua*) stock in Northwest Atlantic Fisheries Organization (NAFO) Divisions 2J3KL off Newfoundland and Labrador, Canada [@dfo2026]. These data are included with `tinyAM` as the `cod_obs` object.
+To demonstrate the use of `tinyAM`, we fit three illustrative model configurations to a subset of the data used in the 2026 assessment of Northern cod, the Atlantic cod (*Gadus morhua*) stock in Northwest Atlantic Fisheries Organization (NAFO) Divisions 2J3KL off Newfoundland and Labrador, Canada [@dfo2026]. These data are included with `tinyAM` as the `cod_obs` object. We restricted the analysis to 1983–2025 and ages 2–14+, incorporating commercial catch and fall research vessel (RV) survey observations at age.
 
-The configurations represent contrasting approaches to age-structured stock assessment: (1) a statistical catch-at-age (SCAA) model with deterministic cohort survival [@fournier1982]; (2) a state-space assessment model (SAM) with stochastic cohort survival, recruitment, and fishing mortality, following an approach widely used in ICES assessments [@nielsen2014]; and (3) a model inspired by the Northern Cod Assessment Model (NCAM), with stochastic recruitment, fishing mortality, and natural mortality [@cadigan2016]. Rather than testing individual hypotheses, these configurations deliberately change several settings to demonstrate the range of model structures supported by `tinyAM`.
+The configurations represent contrasting approaches to age-structured stock assessment: (1) a statistical catch-at-age (SCAA) model with deterministic cohort survival [@fournier1982], (2) a state-space assessment model (SAM) with stochastic cohort survival, recruitment, and fishing mortality, following an approach widely used in ICES assessments [@nielsen2014], and (3) a model inspired by the Northern Cod Assessment Model (NCAM), with stochastic recruitment, fishing mortality, and natural mortality [@cadigan2016]. These configurations deliberately differ in several assumptions to demonstrate the range of model structures supported by `tinyAM`.
 
-We first fit an SCAA-style model using `fit_tam()`:
+## Model configurations
+
+We first fit an SCAA-style model using `fit_tam()`.
 
 ```{r scaa-model, eval=FALSE, echo=TRUE}
 ```
 
-In this configuration, cohort survival is deterministic, recruitment is estimated using annual fixed effects, and fishing mortality follows a separable age–year relationship. Natural mortality is fixed at 0.3 per year, consistent with the expected rate for a fish with a maximum lifespan of approximately 20 years [@then2015], and survey catchability follows a monotonic relationship with age to reflect the expected flat-topped selectivity of the trawl survey.
+In this configuration, cohort survival is deterministic, recruitment is estimated using annual fixed effects, and fishing mortality follows a separable age–year relationship. Natural mortality is fixed at 0.3 per year, consistent with the expected rate for a fish with a maximum lifespan of approximately 20 years [@then2015]. Survey catchability is constrained to increase monotonically with age and remain constant from age 6 onwards to reflect the expected flat-topped selectivity of the trawl survey.
 
-We then used `update()` to modify the SCAA configuration to follow a more typical SAM approach:
+We then used `update()` to modify the SCAA configuration to follow a more typical SAM approach.
 
 ```{r sam-model, eval=FALSE, echo=TRUE}
 ```
 
 This configuration introduces independent process deviations in cohort survival, models recruitment as a random walk, and allows annual changes in fishing mortality to be correlated across ages. Initial abundances at older ages and initial recruitment states are also treated as latent variables, replacing their respective defaults of exponential initialization and fixed-parameter estimation. All other settings are retained from the SCAA configuration.
 
-Finally, an NCAM-inspired model was fit by retaining deterministic cohort survival while allowing recruitment to follow a random walk and both fishing and natural mortality to follow separable age–year AR1 processes:
+Finally, we fit an NCAM-inspired model by retaining deterministic cohort survival while allowing recruitment to follow a random walk and both fishing and natural mortality to follow an AR1 processes correlated across ages.
 
 ```{r ncam-model, eval=FALSE, echo=TRUE}
 ```
 
-Here, natural mortality was allowed to vary around a baseline rate of 0.3 per year, with AR1 correlation across years and three age groups (2–4, 5–7, and 8–14). These groups distinguish younger, intermediate, and older cod, allowing mortality trajectories to differ across groups while remaining correlated. All other settings were retained from the SCAA configuration.
+Here, natural mortality is allowed to vary around a baseline rate of 0.3 per year, with AR1 correlation across years and three age groups (2–4, 5–7, and 8–14+). These groups distinguish younger, intermediate, and older cod, allowing mortality trajectories to differ among groups while remaining correlated. All other settings are retained from the SCAA configuration.
 
-Basic diagnostics and summaries of each fitted model can be accessed using the print methods available in `tinyAM`:
+## Model evaluation and comparison
 
-```{r print-results, eval=FALSE, echo=TRUE}
-```
-
-Model assumptions and estimates can be explored in more detail by generating an interactive dashboard (@fig-dashboard):
+We examined model diagnostics and population estimates using the interactive dashboard illustrated in @fig-dashboard.
 
 ```{r vis-tam-interactive, eval=FALSE, echo=TRUE}
 ```
 
-The dashboard facilitates comparisons of model structure, fit to observations, residual patterns, parameter estimates, and population trends. Dashboards can be saved as self-contained HTML files using the `output_file` argument.
-
-Model estimates and diagnostics can be extracted as tidy tables using `tidy_tam()`, enabling users to generate their own plots and summaries. Dedicated getter functions and standard R methods provide direct access to specific outputs. For example, survey predictions, SSB, and quantile residuals can be extracted as follows:
+Survey predictions, spawning stock biomass (SSB), and quantile residuals can also be extracted directly to generate customized figures and summaries.
 
 ```{r extract-values, eval=FALSE, echo=TRUE}
 ```
 
-Quantile residuals are the default in `tinyAM` diagnostic plots for models with random effects and are calculated by transforming observations to the standard normal scale [@dunn1996], conditional on a joint sample of the random effects from their approximate conditional Gaussian distribution [@thygesen2017; @anderson2025]. Standardized and, for supported model configurations, one-step-ahead (OSA) residuals are also available. Each approach has strengths and limitations that warrant consideration when evaluating state-space model assumptions [@thygesen2017; @augermethe2021; @babyn2025].
+Quantile residuals for the fall RV survey revealed systematic patterns across ages and years in both the SCAA and SAM configurations (@fig-residuals). In particular, both models tended to overpredict survey indices for cod aged 6–8 during the mid-1990s and early 2000s. These patterns were less pronounced in the NCAM-inspired configuration, although some residual structure remained.
 
-Alternative model configurations can also be compared using measures of fit, complexity, stability, and predictive performance [@carvalho2021; @kell2021]. Both marginal and conditional Akaike information criteria (AIC and cAIC, respectively) can be calculated for models fit using `tinyAM` [@akaike1974; @vaida2005; @zheng2026]:
+```{r fig-residuals, echo=FALSE, fig.cap="Quantile residuals for the autumn research vessel survey of Northern cod under the three model configurations. Circle area indicates the absolute magnitude of the residual, and colour indicates its sign.", out.width="100%", fig.align="center"}
+knitr::include_graphics("../case_study/outputs/rv_residuals.png")
+```
+
+All three configurations captured the pronounced decline in SSB in the early 1990s and the subsequent increase beginning in the mid-2000s (@fig-ssb). However, estimates of absolute biomass differed substantially. The NCAM-inspired configuration yielded considerably higher estimates of SSB both before the collapse and during the subsequent rebuilding period.
+
+```{r fig-ssb, echo=FALSE, fig.cap="Estimated spawning stock biomass (SSB) of Northern cod under the three model configurations. Shaded areas represent approximate 95% confidence intervals.", out.width="85%", fig.align="center"}
+knitr::include_graphics("../case_study/outputs/ssb.png")
+```
+
+We calculated marginal and conditional AIC for each configuration.
 
 ```{r information-criteria, eval=FALSE, echo=TRUE}
 ```
 
-Marginal AIC evaluates model fit after integrating over the random effects, whereas cAIC evaluates fit conditional on the estimated random effects and accounts for their effective degrees of freedom. These criteria measure relative model performance but do not establish whether model assumptions are appropriate. Models with systematic residual patterns may not provide a suitable basis for inference, regardless of their relative information criterion scores.
+Given differences in the unpenalized latent-state structures among configurations, we interpreted these criteria cautiously and further examined retrospective stability and predictive performance using hindcast cross-validation.
 
-Predictive performance can be evaluated using hindcast cross-validation with `fit_hindcast()` [@kell2016; @carvalho2021; @kell2021]. Here, we sequentially remove up to 20 years of observations from the end of the time series, refit each model, and generate one-year-ahead predictions conditional on observed catch biomass in the forecast year. We use the `future` package [@bengtsson2021] to run the hindcast model fits in parallel.
+We sequentially removed up to 20 years of observations from the end of the time series, refit each model, and generated one-year-ahead predictions conditional on observed catch biomass in the forecast year. Model fits were run in parallel using the `future` package [@bengtsson2021].
 
 ```{r case-study-hindcast, ref.label=c('hindcast-plan', 'fit-hindcast', 'hindcast-reset'), eval=FALSE, echo=TRUE}
 ```
 
-Predictive performance is evaluated using the root mean squared error (RMSE) and mean absolute scaled error (MASE) of survey predictions on the log scale. RMSE gives greater weight to large prediction errors, whereas MASE measures absolute prediction errors relative to those of a persistence forecast, which holds the most recent observation available at the forecast origin constant [@carvalho2021; @kell2021]. Values of MASE below one indicate smaller absolute prediction errors, on average, than those of the persistence forecast. Retrospective stability is evaluated using Mohn's $\rho$ for SSB, recruitment, and mean fishing mortality [@mohn1999]. These metrics are available alongside detailed diagnostics for each model and hindcast fold:
+Retrospective stability was evaluated using Mohn's $\rho$ for SSB, recruitment, and mean fishing mortality [@mohn1999]. Predictive performance was evaluated using the root mean squared error (RMSE) and mean absolute scaled error (MASE) of survey predictions at age on the original observation scale [@carvalho2021; @kell2021]. RMSE gives greater weight to large prediction errors, whereas MASE measures absolute prediction errors relative to those of a persistence forecast. Values of MASE below one indicate smaller absolute prediction errors, on average, than those obtained by carrying forward the previous year's observed index at each age.
 
 ```{r hindcast-summary, eval=FALSE, echo=TRUE}
 ```
 
-<!-- ## Package structure and use -->
+```{r case-study-comparison, include=FALSE}
+hc <- tinyAM:::.retro_summary(hind)
+
+comparison <- merge(hc$rho, hc$table, by = "model", sort = FALSE)
+comparison <- comparison[match(names(models), comparison$model), ]
+
+comparison$model <- toupper(comparison$model)
+```
+
+```{r tbl-comparison, echo=FALSE, tab.cap="Retrospective stability and predictive performance of the three Northern cod model configurations. Mohn's $\\rho$ is reported for spawning stock biomass (SSB), recruitment ($R$), and mean fishing mortality ($\\bar{F}$). RMSE and MASE are calculated from one-year-ahead predictions of survey indices at age. RMSE is expressed in thousands of fish."}
+knitr::kable(
+  comparison[, c("model", "rho_ssb", "rho_recruitment",
+                 "rho_F_bar", "RMSE", "MASE")],
+  col.names = c("Model", "$\\rho_{SSB}$", "$\\rho_R$",
+                "$\\rho_{\\bar{F}}$", "RMSE", "MASE"),
+  digits = c(0, 3, 3, 3, 0, 2),
+  escape = FALSE
+)
+```
+
+Although the SCAA configuration exhibited the greatest retrospective stability (Mohn's $\rho$ closest to zero for all three population quantities), it also exhibited the poorest predictive performance (highest RMSE and MASE; @tbl-comparison). The NCAM-inspired configuration was the only one to outperform persistence, with an approximately 8% reduction in mean absolute prediction error (MASE = 0.92).
+
+Although the three configurations produced broadly similar historical trends in SSB, substantial differences in diagnostics, predictive performance, and estimated biomass highlight the sensitivity of model performance and population estimates to underlying assumptions. Because several assumptions were modified simultaneously, these differences cannot be attributed to any individual modelling decision. Further comparisons could help isolate the influence of specific assumptions by modifying one component at a time using `update()`.
+
+
+
 
 <!-- ### Installation -->
-
-<!-- # Case studies -->
-
-<!-- ## Northern cod -->
-
-<!-- ## Numerical agreement under matching assumptions -->
 
 <!-- ## Approximating assessments across the north Pacific and Atlantic -->
 
