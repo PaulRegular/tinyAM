@@ -538,6 +538,18 @@ fit_tam <- function(
 }
 
 
+# Drop scenario rows from refit inputs and keep the displayed call executable.
+.historical_refit <- function(fit) {
+  if (!length(fit$dat$projection_inputs)) return(fit)
+  fit$refit_args$data <- .historical_inputs(fit$refit_args$data)
+  fit$call$data <- substitute(lapply(data, function(d) {
+    if ("is_proj" %in% names(d)) d[!d$is_proj, ] else d
+  }), list(data = fit$call$data))
+  fit$dat$projection_inputs <- list()
+  fit
+}
+
+
 #' Update a fitted TAM model
 #'
 #' Refit a TAM model after changing one or more arguments. Arguments not
@@ -572,6 +584,12 @@ update.tam_fit <- function(object, ..., evaluate = TRUE) {
   }
 
   # Use requested inputs, before preparation changes offsets or designs.
+  if ("proj_settings" %in% names(changes) && !"data" %in% names(changes)) {
+    projection <- changes$proj_settings
+    if (is.null(projection) || (is.list(projection) && isTRUE(projection$n_proj == 0))) {
+      object <- .historical_refit(object)
+    }
+  }
   args <- .complete_settings(object$refit_args)
   change_expr <- as.list(match.call(expand.dots = FALSE)$...)
   new_call <- as.list(object$call)
