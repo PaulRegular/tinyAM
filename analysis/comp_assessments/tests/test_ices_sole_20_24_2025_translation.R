@@ -39,7 +39,7 @@ stopifnot(
   identical(dat$N_settings$process, "iid"),
   identical(dat$N_settings$init, "exp"),
   identical(dat$rec$type, "rw"),
-  identical(dat$F_settings$process, "ar1"),
+  identical(dat$F_settings$process, "cor_ar1"),
   identical(deparse(dat$F_settings$mu_form), "~1"),
   identical(dat$F_settings$mean_ages, 4:8),
   identical(dat$M_settings$process, "off"),

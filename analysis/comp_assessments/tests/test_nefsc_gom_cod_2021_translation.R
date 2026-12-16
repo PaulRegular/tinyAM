@@ -30,7 +30,7 @@ stopifnot(
   nrow(dat$obs$catch) == nrow(result$obs$catch),
   identical(settings$M_settings$process, "off"),
   identical(settings$N_settings$init, "exp"),
-  identical(settings$F_settings$process, "ar1"),
+  identical(settings$F_settings$process, "cor_ar1"),
   is.null(stock$warm_call),
   !"start_par" %in% names(stock$fit_call)
 )

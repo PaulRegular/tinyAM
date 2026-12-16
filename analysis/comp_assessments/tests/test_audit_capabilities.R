@@ -26,4 +26,9 @@ stopifnot(
   grepl("supplied SD", audit$audit_notes[8]),
   !any(grepl("basic random walk|does not fit.*autocorrelated", audit$audit_notes))
 )
+walks <- fixture[rep(6L, 3L), ]
+walks$component <- c("N", "F", "M")
+audit <- audit_assumptions("fixture", walks)
+stopifnot(all(audit$tinyam_support == "partially_supported"),
+  all(grepl("cor_rw", audit$audit_notes)))
 cat("Current-capability audit classifications passed.\n")

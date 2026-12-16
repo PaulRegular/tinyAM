@@ -166,7 +166,7 @@ if (do_fit) {
     data = obs, years = years, ages = ages, silent = silent,
     N_settings = list(process = "off", init = "free"),
     R_settings = list(process = "iid", mu_form = ~1),
-    F_settings = list(process = "ar1", mu_form = ~0 + age_factor, mean_ages = 3:8),
+    F_settings = list(process = "cor_ar1", mu_form = ~0 + age_factor, mean_ages = 3:8),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
     catch_settings = list(sd_form = ~1),
     index_settings = list(q_form = ~0 + q_key, sd_form = ~survey)

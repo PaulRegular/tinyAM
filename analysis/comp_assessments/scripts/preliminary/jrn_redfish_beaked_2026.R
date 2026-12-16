@@ -164,7 +164,7 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "off", init = "free"),
     R_settings = list(process = "ar1", mu_form = ~ 1),
-    F_settings = list(process = "ar1", mu_form = ~ 0 + factor(age), mean_ages = 12:18),
+    F_settings = list(process = "cor_ar1", mu_form = ~ 0 + factor(age), mean_ages = 12:18),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ I(0.05)),
     catch_settings = list(sd_form = ~ 1),
     index_settings = index_settings,

@@ -21,7 +21,7 @@ stopifnot(
   identical(stock$settings$N_settings$process, "iid"),
   identical(stock$settings$N_settings$init, "free"),
   identical(stock$settings$R_settings$process, "iid"),
-  identical(stock$settings$F_settings$process, "ar1"),
+  identical(stock$settings$F_settings$process, "cor_ar1"),
   identical(stock$settings$M_settings$process, "off"),
   identical(all.vars(stock$settings$index_settings$q_form), "q_key"),
   stock$comparison_definitions$F_bar$status == "matched",

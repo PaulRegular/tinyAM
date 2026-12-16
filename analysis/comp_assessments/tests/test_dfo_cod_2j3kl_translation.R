@@ -78,7 +78,7 @@ stopifnot(
   dat$N_settings$process == "off",
   dat$N_settings$init == "exp",
   dat$F_settings$process == "rw",
-  dat$M_settings$process == "ar1",
+  dat$M_settings$process == "cor_ar1",
   min(dat$M_settings$years) == 1984,
   all(obs$index$samp_time[obs$index$survey == "DFO fall RV survey"] == 0.75),
   all(obs$index$smith_sound_year == as.integer(obs$index$year %in% 1995:2007)),

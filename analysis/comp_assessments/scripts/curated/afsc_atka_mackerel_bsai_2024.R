@@ -81,7 +81,7 @@ background <- c(
   "|---|---|---|---|",
   "| Years / ages | 1977–2024, ages 1–11+. | 1990–2023, ages 2–11+. | The published early catch-at-age table contains incomplete rows; catch age 1 is unavailable. The 2024 totals have no matching age compositions and cannot enter this age-specific likelihood without assumptions. |",
   "| Population / recruitment | Deterministic survival; equilibrium initial conditions; age-1 Beverton–Holt with steepness 0.8 and an estimated recruitment SD. | `N process = 'off'`, `init = 'free'`; age-2 IID recruitment around an estimated constant mean, with estimated SD. | The source stock–recruit relationship, age-1 recruitment, early population history and bias adjustments are not reproduced. |",
-  "| F | Annual fishing intensity multiplied by age selectivity that can change over time; flexible source penalties and shared selectivity at ages 10+. | `F process = 'ar1'`, `mu_form = ~ logistic(age)`: a rising logistic mean F-at-age with stationary age- and year-correlated log-F residuals. | Residual F can vary across ages and years, but this is not a normalized fishing-intensity × selectivity model, does not force shared F at 10+, and does not reproduce source penalty structure. |",
+  "| F | Annual fishing intensity multiplied by age selectivity that can change over time; flexible source penalties and shared selectivity at ages 10+. | `F process = 'cor_ar1'`, `mu_form = ~ logistic(age)`: a rising logistic mean F-at-age with stationary age- and year-correlated log-F residuals. | Residual F can vary across ages and years, but this is not a normalized fishing-intensity × selectivity model, does not force shared F at 10+, and does not reproduce source penalty structure. |",
   "| M | Fixed M = 0.3 at every age. | `process = 'off'`, `mu_supplied = ~ M_assumption`; same M. | Agreement in M is input consistency, not independent parameter recovery. |",
   "| Catch | Total biomass with 5% CV, plus separate multinomial age compositions with supplied effective sample sizes. | Source biomass and age composition converted to catch-at-age using original catch weights; estimated common lognormal catch SD. | Separate biomass and composition likelihoods, covariance, sampling weights and years lacking compositions are not fully represented. |",
   "| Survey / q | One Aleutian Islands bottom-trawl biomass index and age composition; time-invariant nonparametric selectivity (potentially dome-shaped), with separately estimated scalar q, its prior and normalization across ages 4–10; source selectivity shared at ages 10+. | `q_form = ~ 1 + mono(q_block)`, with `q_block = factor(pmin(age, 7))` and `q_link = 'log'`. Effective q is non-decreasing through age 7 and identical from age 7 onward, with no year effect. | The age-7 plateau is a deliberate regularization to avoid extreme high-age q estimates, not a source assumption. The curve cannot descend at older ages and is not decomposed into normalized selectivity × scalar q or constrained to q < 1. |",
@@ -104,7 +104,7 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "off", init = "free"),
     R_settings = list(process = "iid", mu_form = ~ 1),
-    F_settings = list(process = "ar1", mu_form = ~ logistic(age)),
+    F_settings = list(process = "cor_ar1", mu_form = ~ logistic(age)),
     M_settings = list(
       process = "off", mu_form = NULL,
       mu_supplied = ~ M_assumption

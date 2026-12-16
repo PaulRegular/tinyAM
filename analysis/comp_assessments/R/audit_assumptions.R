@@ -90,7 +90,7 @@ audit_assumptions <- function(assessment_id, assumptions) {
   )
   mark(
     key == "M|process", "partially_supported",
-    "tinyAM supports age-blocked IID, RW and AR1 M states and structured mean formulas. Check the source density, first-state treatment, fixed process SDs and priors separately."
+    "tinyAM supports IID, RW and AR1 M deviations by age block, with optional age correlation. Check the source density, first-state treatment, fixed process SDs and priors separately."
   )
   mark(
     key == "M|process_sd", "partially_supported",
@@ -160,9 +160,9 @@ audit_assumptions <- function(assessment_id, assumptions) {
     "partially_supported", "Lognormal observations are available, but the source residual covariance is not reproduced by mean or SD formula effects."
   )
   mark(
-    x$component == "F" & grepl("correlation|process", x$setting) &
+    x$component %in% c("N", "F", "M") & grepl("correlation|process", x$setting) &
       grepl("correlated.*increment|increment.*correlation|age.correlated.*random.walk", value, ignore.case = TRUE),
-    "partially_supported", "F process cor_rw supports AR1 age-correlated annual RW innovations with marginal age-specific SDs. Verify the source covariance, SD sharing and first-state treatment; arbitrary covariance and correlated N/M RWs are not supported."
+    "partially_supported", "For N, F and M, cor_rw allows AR1 correlation across ages or age blocks in annual increments. Verify the source covariance, SD sharing and first-state treatment. Arbitrary age covariance matrices are unsupported."
   )
   mark(
     key == "biology|weight_at_age", "supported",

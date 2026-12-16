@@ -233,7 +233,7 @@ if (do_fit) {
       mean_ages = 6:8
     ),
     M_settings = list(
-      process = "ar1",
+      process = "cor_ar1",
       mu_form = NULL,
       mu_supplied = ~ M_process_center,
       age_breaks = c(2, 7, 11),

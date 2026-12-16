@@ -228,7 +228,7 @@ if (do_fit) {
     R_settings = list(process = "rw"),
     F_settings = list(process = "cor_rw", mean_ages = 5:10),
     M_settings = list(
-      process = "ar1", mu_form = NULL,
+      process = "cor_ar1", mu_form = NULL,
       mu_supplied = ~M_process_center,
       age_breaks = c(2, 7, 11)
     ),

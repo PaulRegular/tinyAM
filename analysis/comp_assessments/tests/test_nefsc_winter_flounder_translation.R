@@ -25,7 +25,7 @@ stopifnot(
   all(as.character(index$q_key) == as.character(interaction(index$survey, index$age, drop = TRUE))),
   identical(translated$settings$N_settings$process, "iid"),
   identical(translated$settings$N_settings$init, "exp"),
-  identical(translated$settings$F_settings$process, "ar1"),
+  identical(translated$settings$F_settings$process, "cor_ar1"),
   identical(translated$settings$M_settings$process, "off"),
   identical(translated$comparison_definitions$ssb$status, "approximate"),
   identical(translated$comparison_aggregates, "ssb"),

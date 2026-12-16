@@ -18,9 +18,11 @@ for (id in c(
   par <- tinyAM::make_par(dat)
   stationary <- id == "nefsc_summer_flounder_2018"
   stopifnot(
-    dat$F_settings$process == if (stationary) "ar1" else "cor_rw",
+    dat$F_settings$process == if (stationary) "cor_ar1" else "cor_rw",
     if (stationary) length(par$log_mu_f) == length(translated$ages) else is.null(par$log_mu_f),
-    if (stationary) length(par$logit_phi_f) == 2L else length(par$atanh_rho_f) == 1L,
+    if (stationary) {
+      length(par$logit_phi_f) == 1L && length(par$logit_rho_f) == 1L
+    } else length(par$atanh_rho_f) == 1L,
     is.finite(tinyAM::nll_fun(par, dat))
   )
   if (id == "ices_haddock_north_sea_2026") {

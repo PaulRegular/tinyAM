@@ -51,7 +51,7 @@ stopifnot(
   all(obs$pop_covariates$M_assumption == .2),
   identical(dat$N_settings$process, "iid"),
   identical(dat$N_settings$init, "exp"),
-  identical(dat$F_settings$process, "ar1"),
+  identical(dat$F_settings$process, "cor_ar1"),
   identical(dat$F_settings$mean_ages, 5:7),
   identical(dat$M_settings$process, "off"),
   all(is.finite(tinyAM::make_par(dat)$log_f)),

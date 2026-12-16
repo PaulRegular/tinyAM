@@ -150,7 +150,7 @@ stopifnot(
   length(par$atanh_rho_f) == 1L,
   identical(translated$settings$N_settings$process, "iid"),
   identical(translated$settings$N_settings$init, "exp"),
-  identical(translated$settings$M_settings$process, "ar1"),
+  identical(translated$settings$M_settings$process, "cor_ar1"),
   identical(translated$settings$M_settings$first_dev_year, 1978L)
 )
 

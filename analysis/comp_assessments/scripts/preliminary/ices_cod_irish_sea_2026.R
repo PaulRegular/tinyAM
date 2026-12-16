@@ -84,7 +84,7 @@ if (do_fit) {
     N_settings = list(process = "iid", init = "exp"),
     R_settings = list(process = "rw"),
     F_settings = list(
-      process = "ar1",
+      process = "cor_ar1",
       mu_form = ~ 0 + f_age_group,
       mean_ages = 2:4
     ),

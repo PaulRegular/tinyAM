@@ -75,11 +75,11 @@ if (do_fit) {
     N_settings = list(process = "off", init = "free"),
     R_settings = list(process = "ar1", mu_form = ~1),
     F_settings = list(
-      process = "ar1",
+      process = "cor_ar1",
       mu_form = ~0 + F_age_block + F_period
     ),
     M_settings = list(
-      process = "ar1",
+      process = "cor_ar1",
       mu_form = NULL,
       mu_supplied = ~M_assumption,
       age_breaks = c(4, 5, 6, 8, 10, 11),
