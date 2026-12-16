@@ -140,9 +140,10 @@ rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0, theta = numeric(), d 
   for (component in c("N", "F", "M")) {
     process <- fit$dat[[paste0(component, "_settings")]]$process
     if (!length(process) || !.process_cor(process)) next
-    walk <- process == "cor_rw"
-    name <- paste0(if (walk) "atanh_rho_" else "logit_rho_", tolower(component))
-    transform <- if (walk) tanh else stats::plogis
+    walk <- .is_integrated(fit$dat[[paste0(component, "_settings")]])
+    signed <- process %in% c("cor_rw", "cor_arima")
+    name <- paste0(if (signed) "atanh_rho_" else "logit_rho_", tolower(component))
+    transform <- if (signed) tanh else stats::plogis
     indices <- which(names(sdr$par.fixed) == name)
     groups <- if (component == "F") fit$dat$F_cor$age$levels
     prefix <- paste0(component, if (walk) "_increment" else "_innovation", "_correlation_")
@@ -344,7 +345,7 @@ rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0, theta = numeric(), d 
     if (is.null(design) || design$default) next
     settings <- dat[[paste0(component, "_settings")]]
     rows <- .historical_process_rows(dat, component)
-    if (settings$process %in% c("rw", "cor_rw")) rows <- rows - 1L
+    if (.is_integrated(settings)) rows <- rows - 1L
     support <- colSums(design$matrix != 0) * rows
     if (any(support < 5L)) {
       out <- rbind(out, data.frame(

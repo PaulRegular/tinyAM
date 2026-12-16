@@ -9,6 +9,39 @@
   if (ma) -b else b
 }
 
+# Time coefficients can be shared across fleets. The component order is
+# common, even when different groups of fleets estimate their own vectors.
+.arima_parameters <- function(par, dat, component, group = 1L) {
+  settings <- dat[[paste0(component, "_settings")]]
+  if (!.is_arima(settings)) return(NULL)
+  coefficient <- function(term, order) {
+    if (!order) return(numeric())
+    raw <- par[[paste0("raw_", term, "_", tolower(component))]]
+    .arima_coefficients(raw[(group - 1L) * order + seq_len(order)], term == "ma")
+  }
+  list(phi = coefficient("ar", settings$order[1L]), d = settings$order[2L],
+       theta = coefficient("ma", settings$order[3L]))
+}
+
+# Report transformed coefficients so their SEs include covariance between
+# the fitted reflection coefficients. Keep the same order in tidy_par().
+.arima_terms <- function(par) sort(grep("^raw_(ar|ma)_[rnfm]$", names(par), value = TRUE))
+
+.arima_report <- function(par, dat) {
+  combine <- RTMB::ADoverload("c")
+  out <- numeric()
+  for (nm in .arima_terms(par)) {
+    component <- toupper(sub(".*_", "", nm))
+    ma <- startsWith(nm, "raw_ma")
+    k <- dat[[paste0(component, "_settings")]]$order[if (ma) 3L else 1L]
+    raw <- par[[nm]]
+    for (first in seq.int(1L, length(raw), by = k)) {
+      out <- combine(out, .arima_coefficients(raw[first + seq_len(k) - 1L], ma))
+    }
+  }
+  out
+}
+
 # Stationary autocovariances at unit innovation variance. For lags 0,...,p
 # solve the Yule-Walker equations. Their right side is the covariance of
 # the current MA term with the process at each lag. Later lags recurse.
@@ -107,4 +140,39 @@
   if (!valid(theta, 1)) cli::cli_abort("{.arg theta} must define an invertible MA process.")
   if (!inherits(phi, "advector") && !any(phi != 0)) phi <- numeric()
   list(phi = phi, theta = theta, d = as.integer(d))
+}
+
+# Check roots on the usual AR and MA polynomial scales. Nearby roots
+# can cancel, leaving individual coefficients weakly identified.
+.arima_advisories <- function(fit) {
+  out <- data.frame(issue = character(), detail = character())
+  if (!length(fit$rep$arima_coef)) return(out)
+  terms <- fit$fixed_par
+  for (component in c("R", "N", "F", "M")) {
+    settings <- fit$dat[[paste0(component, "_settings")]]
+    if (!.is_arima(settings)) next
+    suffix <- tolower(component)
+    groups <- if (component == "F") names(.f_cor_parameters(fit$dat, "year")) else "year"
+    for (group in groups) {
+      label <- paste0(component, if (group != "year") paste0(" (", group, ")"))
+      rows <- terms[terms$par %in% paste0(c("phi_", "theta_"), suffix) &
+                      startsWith(terms$coef, paste0(group, " lag ")), , drop = FALSE]
+      if (!nrow(rows) || !all(is.finite(rows$est))) next
+      ar <- polyroot(c(1, -rows$est[startsWith(rows$par, "phi_")]))
+      ma <- polyroot(c(1, rows$est[startsWith(rows$par, "theta_")]))
+      if (any(Mod(c(ar, ma)) < 1.02)) {
+        out <- rbind(out, data.frame(issue = "arima_boundary",
+          detail = paste0(label, " has an AR or MA root close to the unit circle. Check forecast uncertainty.")))
+      }
+      if (length(ar) && length(ma) && any(Mod(outer(ar, ma, "-")) < 0.1)) {
+        out <- rbind(out, data.frame(issue = "arima_cancellation",
+          detail = paste0(label, " has nearly cancelling AR and MA roots. Try a lower order.")))
+      }
+      if (any(rows$se > 0.5, na.rm = TRUE)) {
+        out <- rbind(out, data.frame(issue = "arima_uncertainty",
+          detail = paste0(label, " has an AR or MA coefficient with SE above 0.5. Compare simpler processes.")))
+      }
+    }
+  }
+  out
 }

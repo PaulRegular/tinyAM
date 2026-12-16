@@ -153,7 +153,9 @@
     applicable <- if (dimension == "age") {
       .process_cor(process) & counts > 1L
     } else {
-      .process_type(process) == "ar1" & rep(sum(!dat$is_proj) > 1L, length(dat$fleets))
+      estimate <- .process_type(process) == "ar1" ||
+        (.is_arima(dat$F_settings) && any(dat$F_settings$order[c(1L, 3L)] > 0L))
+      rep(estimate && sum(!dat$is_proj) > 1L, length(dat$fleets))
     }
     levels <- unique(unname(groups[applicable]))
     list(group = groups, levels = levels, index = ifelse(applicable, match(groups, levels), NA_integer_))
@@ -181,9 +183,9 @@
     scale <- if (length(sd) == 1L) sd else sd[columns]
     cor <- .process_correlations(par, dat, "F", f)
     if (simulate) {
-      states[, columns] <- mu + .rprocess_scaled(x, scale, type, cor$phi, cor$rho)
+      states[, columns] <- mu + .rprocess_scaled(x, scale, type, cor$phi, cor$rho, cor$arima)
     } else {
-      result <- result + .dprocess_scaled(x, scale, type, cor$phi, cor$rho)
+      result <- result + .dprocess_scaled(x, scale, type, cor$phi, cor$rho, cor$arima)
     }
   }
   if (simulate) states else result

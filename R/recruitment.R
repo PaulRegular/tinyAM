@@ -6,10 +6,6 @@
     cli::cli_abort("R_settings$init must be 'free' or 'latent'.")
   }
   type <- settings$process
-  if (!is.character(type) || length(type) != 1L || is.na(type) ||
-    !type %in% .model_feature_choices$R_process) {
-    cli::cli_abort("R_settings$process must be 'off', 'rw', 'iid', or 'ar1'.")
-  }
   fixed <- function(value, name, upper = Inf, zero = FALSE) {
     if (is.null(value)) {
       return(NULL)
@@ -27,13 +23,13 @@
     cli::cli_abort("R_settings$phi is only used with process = 'ar1'; set phi = NULL.")
   }
   rec <- list(
-    type = type, sd = fixed(settings$sd, "sd"),
+    type = type, integrated = .is_integrated(settings), sd = fixed(settings$sd, "sd"),
     phi = fixed(settings$phi, "phi", 1, TRUE)
   )
   form <- settings$mu_form
   if (.contains_q_power(form)) cli::cli_abort("q_power() is only supported in index_settings$q_form.")
   if (is.null(form)) {
-    if (type != "rw") cli::cli_abort("R_settings$mu_form is required for deterministic or IID/AR1 recruitment. Use ~ 1 for a constant mean.")
+    if (!rec$integrated) cli::cli_abort("R_settings$mu_form is required for deterministic or stationary recruitment. Use ~ 1 for a constant mean.")
     form <- ~1
   }
   if (!inherits(form, "formula") || length(form) != 2L) {
@@ -96,7 +92,7 @@
   ordinary <- strip(form[[2L]])
   if (length(curves) > 1L) cli::cli_abort("R_settings$mu_form allows one stock-recruit curve.")
   curve <- if (length(curves)) curves[[1L]] else NULL
-  if (!is.null(curve) && rec$type == "rw") cli::cli_abort("Stock-recruit curves currently support IID or AR1 residuals, not RW residuals.")
+  if (!is.null(curve) && rec$integrated) cli::cli_abort("Stock-recruit curves support stationary deviations, not RW or ARIMA with d = 1.")
   fixed_form <- form
   fixed_form[[2L]] <- if (is.null(ordinary)) 1 else ordinary
   data <- .population_data(dat, fixed_form, "R_settings$mu_form")
@@ -114,7 +110,7 @@
   historical <- eligible[!dat$is_proj[eligible]]
   active <- seq_along(dat$years) %in% eligible
   past <- active & !dat$is_proj
-  smooth <- .population_smooth_design(fixed_form, data, past, active, "R", type)
+  smooth <- .population_smooth_design(fixed_form, data, past, active, "R", settings)
   dat$R_terms <- if (is.null(smooth)) list() else smooth$terms
   if (!is.null(smooth)) fixed_form <- smooth$formula
   if (type == "off" || !is.null(smooth) || any(dat$is_proj)) {
@@ -142,13 +138,14 @@
   }
   if (!is.null(curve)) matrix <- matrix[, colnames(matrix) != "(Intercept)", drop = FALSE]
   if (!is.null(smooth)) matrix <- cbind(matrix, smooth$fixed)
-  if (rec$type == "rw") {
+  if (rec$integrated) {
     constant <- vapply(seq_len(ncol(matrix)), function(j) all(diff(matrix[!dat$is_proj, j]) == 0), logical(1))
     removed <- colnames(matrix)[constant & colnames(matrix) != "(Intercept)"]
     if (length(removed)) cli::cli_warn("Constant recruitment RW covariates cancel from increments and are removed: {paste(removed, collapse = ', ')}.")
     matrix <- matrix[, !constant, drop = FALSE]
   }
   n <- length(historical)
+  .check_arima_support(settings, n, "R")
   if (rec$type == "iid" && is.null(rec$sd) && n < 2L) cli::cli_abort("Estimating recruitment IID SD needs at least two process years.")
   if (rec$type == "ar1" && is.null(rec$phi) && n < 3L) cli::cli_abort("Estimating recruitment AR1 correlation needs at least three process years; supply phi.")
   if (!is.null(curve)) {
@@ -165,7 +162,7 @@
     if (!is.null(dat$plus_ages)) possible <- possible | rowSums(dat$W_plus_input * dat$P_plus_input) > 0
     if (any(!possible[parent])) cli::cli_abort("Parent SSB is zero in some stock-recruit years; supply valid weight and maturity or revise lag/years.")
   }
-  design <- if (rec$type == "rw") matrix[historical, , drop = FALSE] - matrix[historical - 1L, , drop = FALSE] else matrix[historical, , drop = FALSE]
+  design <- if (rec$integrated) matrix[historical, , drop = FALSE] - matrix[historical - 1L, , drop = FALSE] else matrix[historical, , drop = FALSE]
   if (!is.null(curve) && ncol(design) && qr(cbind(1, design))$rank < ncol(design) + 1L) {
     cli::cli_abort("Recruitment covariates duplicate the stock-recruit productivity baseline; remove constant or redundant columns.")
   }
@@ -205,8 +202,8 @@
 #' default `process = "rw", mu_form = NULL` retains the original random walk.
 #'
 #' @details
-#' Choose `"iid"`, `"rw"`, or `"ar1"` in `process`; process markers and grouping
-#' are not supported in recruitment mean formulas. Off/IID/AR1 require `mu_form`,
+#' Choose `"iid"`, `"rw"`, `"ar1"` or `"arima"` in `process`; process markers and grouping
+#' are not supported in recruitment mean formulas. Deterministic and stationary models require `mu_form`,
 #' with `~ 1` for a constant baseline. Ordinary covariates are read from
 #' `data$pop_covariates` at the youngest
 #' modeled age; their values at older ages may be `NA`. Covariates refer to the
@@ -218,12 +215,12 @@
 #' Add a centered [smooth][smooth_formulas] such as `s(temperature, k = 5)`
 #' to model a nonlinear effect of an observed annual covariate on log median
 #' recruitment. It can accompany a stock-recruit curve under deterministic
-#' recruitment or with IID or AR1 residuals.
+#' recruitment or with stationary residuals, including ARIMA with `d = 0`.
 #' The smooth uses the eligible historical recruitment years to fit the
 #' curve and evaluates it at each projected covariate value.
 #'
 #' `bh(ssb)` rises toward a plateau; `ricker(ssb)` can decline at high spawning
-#' biomass. Either curve supports deterministic recruitment or IID/AR1 residuals. These curves describe
+#' biomass. Either curve supports deterministic recruitment or stationary residuals. These curves describe
 #' median recruitment, not the arithmetic mean, and use the model's existing
 #' SSB at `data$maturity$spawn_time` (start-of-year by default) and supplied
 #' weight/maturity units. Spawning timing may vary by year and age, changes
@@ -244,7 +241,7 @@
 #' Alpha has recruitment-number/SSB units; beta has inverse-SSB units.
 #' Both are optimized on the log scale, independently of equilibrium assumptions.
 #'
-#' Without a curve, IID/AR1 use
+#' Without a curve, stationary models use
 #' \eqn{\log R_y=\mathbf{X}_{R,y}^{\top}\boldsymbol{\beta}_R+h_{R,y}+\eta_{R,y}}.
 #' A RW instead obeys
 #' \deqn{\log R_y-\log R_{y-1}=
@@ -253,6 +250,13 @@
 #' estimated AR1 correlation is positive, or a fixed `phi` in `[0, 1)` can be
 #' supplied. See [formula_effects] for these process conventions, [dprocess()]
 #' for the density and [process_residuals()] for the standardized innovations.
+#'
+#' With `process = "arima"`, supply `order = c(p, d, q)`. The process applies
+#' to deviations from predicted log recruitment. With `d = 0` the first
+#' eligible deviation has the stationary distribution. With `d = 1` the
+#' first annual change starts at the preceding fitted recruitment level.
+#' The same restrictions on mean terms and stock-recruit curves apply as for
+#' a random walk. No drift is added automatically. See [tinyAM-model].
 #'
 #' With `process = "off"`, an explicit `mu_form` determines eligible recruitment
 #' exactly, without an annual random state, process SD or residual density.
@@ -294,6 +298,8 @@
 #' list(process = "iid", mu_form = ~1)
 #' list(process = "iid", mu_form = ~ bh(ssb))
 #' list(process = "ar1", mu_form = ~ ricker(ssb, lag = 2))
+#' list(process = "arima", order = c(2, 0, 0), mu_form = ~ 1)
+#' list(process = "arima", order = c(0, 1, 1), mu_form = NULL)
 #' # Add temperature to data$pop_covariates at the youngest modeled age, then use:
 #' list(process = "iid", mu_form = ~ bh(ssb) + temperature)
 #' # Runnable fitting examples are in inst/examples/example_recruitment.R.
@@ -323,6 +329,7 @@ ricker <- function(ssb, lag = NULL) {
 
 .rec_scale <- function(par, dat) {
   list(
+    arima = .arima_parameters(par, dat, "R"),
     sd = if (dat$rec$type == "off") 0 else if (is.null(dat$rec$sd)) exp(par$log_sd_r) else dat$rec$sd,
     phi = switch(dat$rec$type,
       rw = 1,
@@ -335,7 +342,7 @@ ricker <- function(ssb, lag = NULL) {
 # A walk needs the preceding level for its first increment. IID and AR1
 # start at the first eligible year, after any stock-recruit lag.
 .rec_deviations <- function(log_r, mean, rec, rows = rec$eligible) {
-  if (rec$type == "rw") rows <- c(rows[1L] - 1L, rows)
+  if (rec$integrated) rows <- c(rows[1L] - 1L, rows)
   matrix((log_r - mean)[rows], ncol = 1L)
 }
 
@@ -343,7 +350,7 @@ ricker <- function(ssb, lag = NULL) {
   if (dat$rec$type == "off") return(0)
   eta_R <- .rec_deviations(log_r, mean, dat$rec)
   scale <- .rec_scale(par, dat)
-  -.dprocess_scaled(eta_R, scale$sd, dat$rec$type, scale$phi)
+  -.dprocess_scaled(eta_R, scale$sd, dat$rec$type, scale$phi, arima = scale$arima)
 }
 
 # One chronological population construction for estimation and simulation.
@@ -370,6 +377,7 @@ ricker <- function(ssb, lag = NULL) {
   n_process <- dat$N_settings$process
   n_type <- .process_type(n_process)
   n_cor <- .process_correlations(par, dat, "N")
+  n_integrated <- .is_integrated(dat$N_settings)
   if (!is.null(eta_n_proj)) proj_rows <- which(dat$is_proj)
   initial <- switch(dat$N_settings$init,
     free = par$log_n0, latent = par$log_n0,
@@ -394,8 +402,12 @@ ricker <- function(ssb, lag = NULL) {
     cohort_mean <- if (is.null(cohort_mean)) extra else cohort_mean + extra
   }
   eta_log_N <- matrix(0, T - 1L, A - 1L)
-  if (simulate && n_type %in% c("iid", "ar1")) {
-    eta_log_N <- .rprocess_scaled(eta_log_N, .process_sd(par, dat, "N"), n_process, n_cor$phi, n_cor$rho)
+  if (simulate && n_type != "off" && !n_integrated) {
+    eta_log_N <- .rprocess_scaled(eta_log_N, .process_sd(par, dat, "N"), n_process,
+      n_cor$phi, n_cor$rho, n_cor$arima)
+  }
+  if (!is.null(eta_n_proj) && n_type == "arima") {
+    n_filter <- .arima_filter(n_cor$arima, T - 1L - n_cor$arima$d)
   }
   W <- dat$W
   W_catch <- if (is.null(dat$W_catch)) W else dat$W_catch
@@ -423,7 +435,7 @@ ricker <- function(ssb, lag = NULL) {
       if (y %in% state_years) {
         if (!simulate) {
           effect[state_ages] <- 0
-        } else if (.process_type(dat$M_settings$process) == "rw") {
+        } else if (.is_integrated(dat$M_settings)) {
           if (y == state_years[1L]) effect[state_ages] <- 0 else effect <- effect - rw_anchor
         }
       }
@@ -439,6 +451,10 @@ ricker <- function(ssb, lag = NULL) {
   log_mu_R <- log_pred_R <- mean
   u <- numeric(T)
   scale <- .rec_scale(par, dat)
+  if (dat$rec$type == "arima") {
+    rec_filter <- .arima_filter(scale$arima, length(dat$rec$eligible))
+    if (dat$rec$integrated) u[1L] <- log_R[1L] - mean[1L]
+  }
   if (!is.null(dat$plus_ages)) {
     B <- length(dat$plus_ages)
     log_N_plus <- matrix(0, T, B, dimnames = list(year = dat$years, age = dat$plus_ages))
@@ -448,18 +464,29 @@ ricker <- function(ssb, lag = NULL) {
       pred_log_N[y, older] <- log_N[y - 1L, older - 1L] - Z[y - 1L, older - 1L]
       pred_log_N[y, A] <- RTMB::logspace_add(pred_log_N[y, A], log_N[y - 1L, A] - Z[y - 1L, A])
       if (!is.null(cohort_mean)) pred_log_N[y, older] <- pred_log_N[y, older] + cohort_mean[y, older]
-      if (simulate && n_type == "rw" && y == 2L) {
+      if (simulate && n_integrated && y == 2L) {
         eta_log_N[1L, ] <- par$log_n[1L, ] - pred_log_N[y, older]
-        eta_log_N <- .rprocess_scaled(eta_log_N, .process_sd(par, dat, "N"), n_process, n_cor$phi, n_cor$rho)
+        eta_log_N <- .rprocess_scaled(eta_log_N, .process_sd(par, dat, "N"), n_process,
+          n_cor$phi, n_cor$rho, n_cor$arima)
       }
       if (dat$N_settings$process == "off" || simulate) {
         log_N[y, older] <- pred_log_N[y, older] + eta_log_N[y - 1L, ]
       } else if (!is.null(eta_n_proj) && dat$is_proj[y]) {
         deviation <- eta_n_proj[y - proj_rows[1L] + 1L, ]
-        if (n_type != "iid") {
+        if (n_type == "arima") {
+          # Catch control parameterizes future N by prediction errors in
+          # annual SD units. Condition on all earlier deviations, including
+          # previous forecast years, before solving this year's catch.
+          i <- y - 1L - n_cor$arima$d
+          deviation <- .arima_predict(n_filter, i, eta_log_N, y - 1L) +
+            n_filter$scale[i] * deviation
+        } else if (n_type != "iid") {
           deviation <- deviation + n_cor$phi * (log_N[y - 1L, older] - pred_log_N[y - 1L, older])
         }
         log_N[y, older] <- pred_log_N[y, older] + deviation
+      }
+      if (!simulate && !is.null(eta_n_proj) && n_type == "arima") {
+        eta_log_N[y - 1L, ] <- log_N[y, older] - pred_log_N[y, older]
       }
     }
     if (!is.null(dat$plus_ages)) {
@@ -504,14 +531,17 @@ ricker <- function(ssb, lag = NULL) {
         }
         log_mu_R[y] <- mean[y] + .rec_log_curve(parent_ssb, par, dat$rec$curve$type)
       }
+      i <- y - dat$rec$eligible[1L] + 1L
       log_pred_R[y] <- switch(dat$rec$type,
         off = log_mu_R[y],
         rw = log_R[y - 1L] + mean[y] - mean[y - 1L],
         iid = log_mu_R[y],
+        arima = log_mu_R[y] + .arima_predict(rec_filter, i, u, y),
         ar1 = log_mu_R[y] + if (y == dat$rec$eligible[1L]) 0 else scale$phi * u[y - 1L]
       )
       if (dat$rec$type == "off" || simulate || initialize) {
         sd <- if (dat$rec$type == "ar1" && y == dat$rec$eligible[1L]) scale$sd / sqrt(1 - scale$phi^2) else scale$sd
+        if (dat$rec$type == "arima") sd <- sd * rec_filter$scale[i]
         log_R[y] <- if (simulate && dat$rec$type != "off") stats::rnorm(1L, log_pred_R[y], sd) else log_pred_R[y]
         log_N[y, 1L] <- log_R[y]
       }
@@ -528,7 +558,7 @@ ricker <- function(ssb, lag = NULL) {
       }
       density_effect[y, ] <- effect
       M[y, ] <- adjusted_M(y, effect)
-      if (simulate && .process_type(dat$M_settings$process) == "rw" && y == state_years[1L]) {
+      if (simulate && .is_integrated(dat$M_settings) && y == state_years[1L]) {
         rw_anchor[state_ages] <- effect[state_ages]
       }
       Z[y, ] <- F[y, ] + M[y, ]
@@ -579,7 +609,10 @@ ricker <- function(ssb, lag = NULL) {
   }
   if (simulate && !is.null(eta_n_proj)) {
     eta_n_proj[,] <- eta_log_N[proj_rows - 1L, , drop = FALSE]
-    if (n_type != "iid") {
+    if (n_type == "arima") {
+      errors <- .arima_errors(eta_log_N, n_filter, n_cor$arima$d)
+      eta_n_proj[,] <- errors[proj_rows - 1L - n_cor$arima$d, , drop = FALSE]
+    } else if (n_type != "iid") {
       eta_n_proj[,] <- eta_n_proj - n_cor$phi * eta_log_N[proj_rows - 2L, , drop = FALSE]
     }
   }
@@ -688,6 +721,10 @@ ricker <- function(ssb, lag = NULL) {
     }
     e <- fit$rep$rec_innovation[!fit$dat$is_proj[rec$eligible]]
     if (rec$type == "ar1") e <- e[-1L]
+    if (rec$type == "arima") {
+      order <- fit$dat$R_settings$order
+      e <- e[seq_along(e) > max(order[c(1L, 3L)])]
+    }
     if (length(e) >= 15L && all(is.finite(e)) && stats::sd(e) > 0 &&
       abs(stats::cor(e[-length(e)], e[-1L])) > .5) {
       out <- rbind(out, data.frame(
