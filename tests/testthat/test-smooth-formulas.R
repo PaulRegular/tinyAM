@@ -123,7 +123,13 @@ test_that("smooth options, roles, missing predictors and redundant designs fail 
   expect_error(.parse_q_formula(~age+s(age,k=5),d),"null-space")
   d$age[1] <- NA
   expect_error(.parse_q_formula(~s(age,k=5),d),"complete finite")
-  expect_error(make_test_dat(F_settings=list(process="rw",mu_form=~s(age,k=5))),"intrinsic RW")
+  for (type in c("rw", "cor_rw")) {
+    expect_error(make_test_dat(F_settings=list(process=type,mu_form=~s(age,k=5))),"intrinsic RW")
+  }
+  for (type in c("cor_iid", "cor_ar1")) {
+    dat <- make_test_dat(F_settings = list(process = type, mu_form = ~ s(age, k = 5)))
+    expect_true(is.finite(nll_fun(make_par(dat), dat)))
+  }
   form <- local({basis_size <- 4L; ~s(age,k=basis_size,bs="cr")})
   expect_identical(.formula_input_variables(form),"age")
   expect_length(.parse_q_formula(~s(age,k=4,by=NULL),smooth_data())$q_terms,1L)

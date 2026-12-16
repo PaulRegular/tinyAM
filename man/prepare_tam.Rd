@@ -273,7 +273,9 @@ near one. q can approach a boundary with large coefficients and SEs.
 }}
 
 \item{proj_settings}{Set \code{proj_settings = NULL} (the default) to disable
-projections. To project, supply a list with the following entries.
+projections. A random walk for N, F or M needs at least one historical
+increment to estimate its innovation SD before projection.
+To project, supply a list with the following entries.
 \itemize{
 \item \code{n_proj}: required number of years to project (a non-negative integer).
 \item \code{n_mean}: number of recent historical years (default \code{3}) used to average each weight type and

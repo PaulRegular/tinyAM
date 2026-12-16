@@ -567,7 +567,9 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   Registered covariate states extend through projection years under their
 #'   process. They are not held at the last observed measurement.
 #' @param proj_settings Set `proj_settings = NULL` (the default) to disable
-#'   projections. To project, supply a list with the following entries.
+#'   projections. A random walk for N, F or M needs at least one historical
+#'   increment to estimate its innovation SD before projection.
+#'   To project, supply a list with the following entries.
 #' - `n_proj`: required number of years to project (a non-negative integer).
 #' - `n_mean`: number of recent historical years (default `3`) used to average each weight type and
 #'   maturity by age. Catch/index observations in projection years are missing.
@@ -795,10 +797,17 @@ prepare_tam <- function(
   # Count distinct process states, not ages sharing a block or separate fleets.
   has_pairs <- c(N = length(dat$ages) > 2L, F = length(dat$F_cor$age$levels) > 0L,
                  M = length(dat$M_settings$age_block_start) > 1L)
-  for (component in names(has_pairs)[!has_pairs]) {
+  for (component in names(has_pairs)) {
     setting <- paste0(component, "_settings")
     process <- dat[[setting]]$process
-    if (!.process_cor(process)) next
+    if (any(dat$is_proj) && .process_type(process) == "rw" &&
+        .historical_process_rows(dat, component) < 2L) {
+      cli::cli_abort(c(
+        "Projecting {setting}$process = {.val {process}} requires at least one historical increment.",
+        "i" = "Include at least two historical process years to estimate the innovation SD."
+      ))
+    }
+    if (has_pairs[[component]] || !.process_cor(process)) next
     plain <- .process_type(process)
     cli::cli_abort(c(
       "{setting}$process = {.val {process}} needs at least two active age states within one process.",

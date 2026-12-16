@@ -45,6 +45,17 @@ test_that("age correlation needs two states and year persistence needs historica
   }
 })
 
+test_that("projection years cannot supply the only random walk increments", {
+  for (type in c("rw", "cor_rw")) {
+    expect_error(make_test_dat(years = 2000:2005, ages = 2:6,
+      M_settings = list(process = type, first_dev_year = 2005, age_breaks = c(3, 5, 7)),
+      proj_settings = list(n_proj = 3, F_mult = 1)), "one historical increment")
+    expect_error(make_test_dat(years = 2000:2001, ages = 2:6,
+      N_settings = list(process = type),
+      proj_settings = list(n_proj = 1, n_mean = 2, F_mult = 1)), "one historical increment")
+  }
+})
+
 test_that("an age correlation shared among fleets is inactive in a singleton fleet", {
   d <- prepare_tam(sim_cod_obs, years = 1:8, ages = 2:6,
     F_settings = list(process = "cor_ar1", mu_form = ~ fleet,

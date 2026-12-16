@@ -1078,7 +1078,9 @@ mono <- function(x, by = NULL) {
   design <- .parse_q_formula(formula, d, fixed_design, scope=if(component == "F") "fleet" else NULL)
   terms <- design$q_terms
   has_smooth <- any(vapply(terms,function(x)x$type == "smooth",logical(1)))
-  if (component == "F" && has_smooth && !dat$F_settings$process %in% c("off","iid","ar1")) cli::cli_abort("Smooth F means require process = 'off', 'iid' or 'ar1'; intrinsic RW/correlated-RW residuals are not supported.")
+  if (component == "F" && has_smooth && .process_type(dat$F_settings$process) == "rw") {
+    cli::cli_abort("Smooth F means do not support intrinsic RW residuals. Use 'off', 'iid', 'cor_iid', 'ar1' or 'cor_ar1'.")
+  }
   curves <- Filter(.is_selectivity_curve, terms)
   mono <- design$q_mono_steps
   n_mono <- if (is.null(mono)) 0L else length(unique(mono$variable))
