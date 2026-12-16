@@ -9,7 +9,7 @@
     }
   } else {
     x <- out$F_mult
-    if (!is.numeric(x) || length(x) != 1L || !is.finite(x) || x < 0) {
+    if (!is.numeric(x) || !is.null(dim(x)) || length(x) != 1L || !is.finite(x) || x < 0) {
       cli::cli_abort("Hindcast F_mult must be one finite, non-negative multiplier, applied at every forecast horizon in each fold.")
     }
     out$F_mult <- unname(x)
@@ -427,8 +427,8 @@
 #'   Numeric catch targets and control vectors are not accepted in hindcasts.
 #'   Forecasts are shortened to available validation years. Ordinary
 #'   retrospectives reject projection settings. `NULL` uses hindcast defaults
-#'   when `hindcast = TRUE`. Ordinary model projections retain scalar/vector
-#'   numeric catch and F controls; see [prepare_tam()].
+#'   when `hindcast = TRUE`. [prepare_tam()] also supports fleet-specific
+#'   controls for ordinary projections. Hindcasts use a shared control.
 #' @param grad_tol Numerical check tolerance; defaults to each fit's stored value.
 #' @param progress Show progress using progressr?
 #' @param globals Global names passed to furrr workers. Configure your own future plan.

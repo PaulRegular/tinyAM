@@ -403,9 +403,9 @@ tweedie <- function(power = NULL) {
   d$is_structural <- FALSE
   catch <- d$type == "catch"
   column <- match(paste(series[catch], d$age[catch]), paste(dat$F_columns$fleet, dat$F_columns$age))
-  d$is_structural[catch] <- dat$F_settings$state_index[column] == 0L
-  d$is_structural[catch] <- d$is_structural[catch] |
-    d$year[catch] %in% dat$proj_years[dat$proj_settings$catch == 0]
+  cells <- cbind(as.character(d$year[catch]), series[catch])
+  d$is_structural[catch] <- dat$F_settings$state_index[column] == 0L |
+    .projection_closed(dat)[cells]
   d$is_missing <- is.na(d$obs)
   d$is_observed <- !d$is_proj & !d$is_structural & !d$is_missing & d$obs > 0
   d$log_obs <- rep(NA_real_, nrow(d))

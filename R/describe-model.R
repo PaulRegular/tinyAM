@@ -98,16 +98,26 @@ describe_model <- function(fit, file = NULL, overwrite = FALSE) {
   values <- settings[[control]]
   title <- .model_description_projection_handlers[[control]]
   units <- if (control == "catch") .population_unit(dat, "total_yield")
+  by_fleet <- is.matrix(values)
   # Include the actual annual targets even when a single value was recycled.
-  targets <- paste(paste0(years, " = ", .model_description_number(values)), collapse = ", ")
+  annual <- function(x) paste(paste0(years, " = ", .model_description_number(x)), collapse = ", ")
+  targets <- if (by_fleet) {
+    paste(vapply(colnames(values), function(f) {
+      paste0(.model_description_code(f), " (", annual(values[, f]), ")")
+    }, character(1)), collapse = ", ")
+  } else annual(values)
   .model_description_section("Projections", c(
     paste0("Projection years ", .model_description_range(years), ". ",
            title, if (length(units) && !is.na(units)) paste0(" (", .model_description_code(units), ")"),
-           " are ", targets, "."),
-    if (control == "catch")
+           if (by_fleet) " by fleet are " else " are ", targets, "."),
+    if (by_fleet && control == "catch")
+      "The model solves for all fleet multipliers together. Each fleet's catch depends on total mortality across all fleets."
+    else if (control == "catch")
       "The model solves for each multiplier to meet the supplied catch biomass. A zero catch target gives zero projected removals.",
-    paste0("Multipliers apply to terminal fishing mortality at each age and fleet.",
-           " Recruitment, cohort survival and active natural mortality processes extend into projection years."),
+    if (by_fleet)
+      "A zero value closes that fleet for the year. Changing the fleet mix can change the age pattern of total fishing mortality.",
+    if (!by_fleet) "The same multiplier applies to terminal fishing mortality at each age and fleet.",
+    "Recruitment, cohort survival and active natural mortality processes extend into projection years.",
     paste0("By default, future weight and maturity inputs use ", settings$n_mean,
            if (settings$n_mean == 1L) " terminal historical year." else " terminal historical years."),
     if (length(dat$projection_inputs)) paste0(
@@ -117,9 +127,17 @@ describe_model <- function(fit, file = NULL, overwrite = FALSE) {
       "Intervals condition on these assumptions. Each fleet retains its terminal selectivity."),
     if (length(dat$covariates)) "Annual latent covariates follow their specified processes.",
     "Fixed year-factor effects carry forward their terminal level where required."),
-    if (isTRUE(dat$has_fleet)) r"(F_{a,Y+h,f}=k_h F_{a,Y,f}.)" else r"(F_{a,Y+h}=k_h F_{a,Y}.)",
+    c(if (by_fleet) r"(F_{a,Y+h,f}=k_{h,f} F_{a,Y,f}.)"
+      else if (isTRUE(dat$has_fleet)) r"(F_{a,Y+h,f}=k_h F_{a,Y,f}.)" else r"(F_{a,Y+h}=k_h F_{a,Y}.)",
+      if (by_fleet && control == "catch")
+        r"(C^{\mathrm{mass}}_{y,f}=\sum_a W^{\mathrm{catch}}_{a,y,f}\widetilde C_{a,y,f}.)"),
     help = "prepare_tam",
-    notation = "The terminal historical year is $Y$. The multiplier $k_h$ applies $h$ years after $Y$.")
+    notation = c(
+      if (by_fleet)
+        "For fleet $f$, the multiplier $k_{h,f}$ applies to each age in projection year $y=Y+h$. The reference year $Y$ is the final historical year."
+      else "The terminal historical year is $Y$. The multiplier $k_h$ applies $h$ years after $Y$.",
+      if (by_fleet && control == "catch")
+        "Each catch target $C^{\\mathrm{mass}}_{y,f}$ uses the fleet's catch weights $W^{\\mathrm{catch}}_{a,y,f}$ and predicted catch numbers $\\widetilde C_{a,y,f}$."))
 }
 
 .model_description_covariate_handlers <- list(

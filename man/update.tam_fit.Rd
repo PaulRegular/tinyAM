@@ -34,4 +34,7 @@ changes nothing. Initial fits instead fill omitted settings from package default
 Supplied future rows carry over with the original data. To replace a
 scenario, supply updated \code{data}. Setting \code{proj_settings = NULL} or
 \code{n_proj = 0} removes future rows from the original inputs.
+Supply a complete set of fleet values when changing a fleet control.
+Setting \code{catch} clears \code{F_mult} and setting \code{F_mult} clears \code{catch}.
+See \code{\link[=prepare_tam]{prepare_tam()}} for the formats.
 }

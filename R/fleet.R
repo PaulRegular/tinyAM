@@ -107,8 +107,8 @@
 # Inactive ages use a finite placeholder; their reported F remains exactly zero.
 .F_log_total <- function(x, dat, active = dat$F_settings$state_index > 0L) {
   "[<-" <- RTMB::ADoverload("[<-")
-  out <- matrix(0, length(dat$years), length(dat$ages),
-    dimnames = list(year = dat$years, age = dat$ages))
+  out <- matrix(0, nrow(x), length(dat$ages),
+    dimnames = list(year = rownames(x), age = dat$ages))
   for (a in seq_along(dat$ages)) {
     columns <- which(dat$F_columns$age == dat$ages[a] & active)
     if (length(columns)) out[, a] <- Reduce(RTMB::logspace_add,

@@ -52,8 +52,8 @@ Partial lists inherit these defaults; supplying \code{F_mult} clears \code{catch
 Numeric catch targets and control vectors are not accepted in hindcasts.
 Forecasts are shortened to available validation years. Ordinary
 retrospectives reject projection settings. \code{NULL} uses hindcast defaults
-when \code{hindcast = TRUE}. Ordinary model projections retain scalar/vector
-numeric catch and F controls; see \code{\link[=prepare_tam]{prepare_tam()}}.}
+when \code{hindcast = TRUE}. \code{\link[=prepare_tam]{prepare_tam()}} also supports fleet-specific
+controls for ordinary projections. Hindcasts use a shared control.}
 
 \item{grad_tol}{Numerical check tolerance; defaults to each fit's stored value.}
 

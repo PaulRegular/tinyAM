@@ -200,18 +200,10 @@ check_tam <- function(fit, ..., grad_tol = NULL, detailed = FALSE, model_list = 
         NA
       } else {
         valid <- is.finite(fit$rep$log_pred)
-        catch <- fit$dat$proj_settings$catch
         map <- fit$dat$obs_map
-        if (.f_blocked(fit$dat) && !is.null(map)) {
-          d <- fit$dat
-          column <- if (d$has_fleet) match(paste(map$fleet, map$age), paste(d$F_columns$fleet, d$F_columns$age)) else match(map$age, d$ages)
-          zero <- map$type == "catch" & (d$F_settings$state_index[column] == 0L)
-          valid <- valid | (zero & is.infinite(fit$rep$log_pred) & fit$rep$log_pred < 0)
-        }
-        if (!is.null(catch) && !is.null(map) && nrow(map) == length(valid)) {
-          zero_years <- as.numeric(names(catch)[catch == 0])
-          zero <- map$type == "catch" & map$year %in% zero_years
-          valid <- valid | (zero & is.infinite(fit$rep$log_pred) & fit$rep$log_pred < 0)
+        if (!is.null(map$is_structural) && nrow(map) == length(valid)) {
+          zero <- map$type == "catch" & map$is_structural
+          valid[zero] <- fit$rep$log_pred[zero] %in% -Inf
         }
         all(valid) && all(is.finite(fit$rep$sd_obs) & fit$rep$sd_obs > 0)
       },

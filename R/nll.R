@@ -148,28 +148,30 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   log_F[!is_proj, ] <- log_mu_F[!is_proj, , drop = FALSE]
   if (F_settings$process != "off") log_F[!is_proj, f_active] <- log_f[, f_index[f_active], drop = FALSE]
   if (n_proj > 0) {
-    log_k <- if (is.null(proj_settings$F_mult)) rep(0, n_proj) else
-      log(proj_settings$F_mult + as.integer(proj_settings$F_mult == 0))
+    k <- proj_settings$F_mult
+    if (is.null(k)) k <- base::rep(1, n_proj)
+    log_k <- base::log(k + (k == 0))
     terminal <- max(which(!is_proj))
     log_f_last <- log_F[rep(terminal, n_proj), , drop = FALSE]
-    proj_log_F <- sweep(log_f_last, 1, log_k, `+`)
-    log_F[is_proj, ] <- proj_log_F
+    log_F[is_proj, ] <- if (is.matrix(log_k)) {
+      log_f_last + log_k[, dat$F_columns$fleet, drop = FALSE]
+    } else sweep(log_f_last, 1, log_k, `+`)
   }
-  projection_zero <- base::c(base::rep(FALSE, sum(!is_proj)), if (!is.null(proj_settings$catch))
-    proj_settings$catch == 0 else if (!is.null(proj_settings$F_mult))
-    proj_settings$F_mult == 0 else base::rep(FALSE, n_proj))
+  closed <- .projection_closed(dat)
+  projection_zero <- base::rowSums(closed) == length(dat$fleets)
+  partial <- which(base::rowSums(closed) > 0 & !projection_zero)
+  closed_grid <- closed[, dat$F_columns$fleet, drop = FALSE]
   log_F_grid <- log_F
   mu_F <- exp(log_mu_F)
   F <- exp(log_F)
   F[, !f_active] <- 0
-  F[projection_zero, ] <- 0
+  F[closed_grid] <- 0
   mu_F[, !f_active] <- 0
   if (dat$has_fleet) {
     F_by_fleet <- F; mu_F_by_fleet <- mu_F
     log_mu_F_by_fleet <- log_mu_F
     F <- .F_total(F_by_fleet, dat)
     mu_F <- .F_total(mu_F_by_fleet, dat)
-    inactive <- base::rowSums(base::matrix(f_active, n_ages)) == 0L
     log_mu_F <- .F_log_total(log_mu_F_by_fleet, dat, f_active)
   }
 
@@ -205,10 +207,18 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   structural_zero <- base::matrix(base::rep(!total_active, each = n_years), n_years, n_ages)
   structural_zero <- structural_zero | base::matrix(base::rep(projection_zero, n_ages), n_years, n_ages)
   if (n_proj > 0 && !is.null(proj_settings$catch)) {
-    log_F_grid[is_proj, ] <- sweep(log_F_grid[rep(terminal, n_proj), , drop = FALSE],
-      1L, population$log_F_multiplier[is_proj], `+`)
+    log_k <- population$log_F_multiplier
+    log_F_grid[is_proj, ] <- if (is.matrix(proj_settings$catch)) {
+      log_f_last + log_k[is_proj, match(dat$F_columns$fleet, dat$fleets), drop = FALSE]
+    } else sweep(log_f_last, 1L, log_k[is_proj], `+`)
   }
   log_F <- if (dat$has_fleet) .F_log_total(log_F_grid, dat, f_active) else log_F_grid
+  # A closed fleet may be the only fleet that fishes a given age.
+  for (y in partial) {
+    open <- f_active & !closed_grid[y, ]
+    structural_zero[y, ] <- base::rowSums(base::matrix(open, n_ages)) == 0L
+    log_F[y, ] <- .F_log_total(log_F_grid[y, , drop = FALSE], dat, open)
+  }
   log_F[structural_zero] <- 0 # finite reporting placeholders, never a positive F
   log_Z <- log(Z)
   log_N <- population$log_N
@@ -341,8 +351,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   samp_time <- obs_map$samp_time
 
   ic <- obs_map$type == "catch"
-  obs_column <- if (dat$has_fleet) match(paste(obs_map$fleet, obs_map$age), paste(dat$F_columns$fleet, dat$F_columns$age)) else match(obs_map$age, ages)
-  zero_catch <- ic & ((!f_active)[obs_column] | projection_zero[match(obs_map$year, years)])
+  zero_catch <- ic & obs_map$is_structural
   positive_catch <- ic & !zero_catch
   log_pred[positive_catch] <- log_N_obs[positive_catch] - log(Z_obs[positive_catch]) +
     log(-expm1(-Z_obs[positive_catch])) + log_F_obs[positive_catch]
@@ -478,8 +487,9 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   zero_F <- projection_zero
   F_full <- apply(F, 1, max)
   log_F_full <- apply(log_F[, total_active, drop = FALSE], 1, max)
+  for (y in partial) log_F_full[y] <- max(log_F[y, !structural_zero[y, ]])
   selectivity <- exp(sweep(log_F, 1, log_F_full, `-`))
-  selectivity[, !total_active] <- 0
+  selectivity[structural_zero] <- 0
   if (any(zero_F)) {
     zero <- which(zero_F)
     if (length(zero)) selectivity[zero, ] <- selectivity[rep(max(which(!is_proj)), length(zero)), , drop = FALSE]
@@ -494,6 +504,12 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   if (length(active_mean)) log_F_bar <- Reduce(RTMB::logspace_add,
     lapply(active_mean, function(a) log_F[, a] + log_N[, a])) -
     Reduce(RTMB::logspace_add, lapply(ia, function(a) log_N[, a]))
+  for (y in partial) {
+    included <- ia[!structural_zero[y, match(ia, ages)]]
+    zero_F_bar[y] <- !length(included)
+    if (length(included)) log_F_bar[y] <- Reduce(RTMB::logspace_add,
+      log_F[y, included] + log_N[y, included]) - Reduce(RTMB::logspace_add, log_N[y, ia])
+  }
   log_F_bar[zero_F_bar] <- 0
   log_F_full[zero_F] <- 0
   ia <- as.character(M_settings$mean_ages)
@@ -559,13 +575,13 @@ nll_fun <- function(par, dat, simulate = FALSE) {
       F_full_fleet[, f] <- apply(F_by_fleet[, columns, drop = FALSE], 1, max)
       log_F_full_fleet[, f] <- apply(log_F_grid[, columns, drop = FALSE], 1, max)
     }
-    log_F_full_fleet[projection_zero, ] <- 0
+    log_F_full_fleet[closed] <- 0
     REPORT(F_full_fleet)
     ADREPORT(log_F_full_fleet)
     REPORT(catch_by_fleet); REPORT(catch_pred_by_fleet)
     REPORT(yield_by_fleet); REPORT(yield_pred_by_fleet)
     zero <- base::matrix(base::rep(!f_active, each = n_years), n_years, nrow(dat$F_columns)) |
-      base::matrix(base::rep(projection_zero, nrow(dat$F_columns)), n_years, nrow(dat$F_columns))
+      closed_grid
     log_F_fleet <- .F_array(log_F_grid, dat)
     log_F_fleet[which(zero)] <- 0
     ADREPORT(log_F_fleet)
