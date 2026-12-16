@@ -30,8 +30,8 @@ Start with few groups and examine their uncertainty.
 
 Supply \code{data$maturity$spawn_time} to calculate SSB after a fraction of annual
 mortality, also used by stock-recruit relationships. Omit it for start-of-year
-SSB. Timing may vary by year and age; projections retain terminal timing at
-each age. Supplied weight and maturity do not change seasonally.
+SSB. Timing may vary by year and age. Projections use terminal timing at
+each age unless you supply future values. Weight and maturity do not change seasonally.
 }
 \details{
 The \href{https://paulregular.github.io/tinyAM/analysis/manuscript/tinyam-specification.svg}{model specification diagram}
@@ -526,10 +526,14 @@ conditional log-scale forecast at age \eqn{a} in block \eqn{b(a)} is
 the terminal deviation. Independent years return to the log mean.
 Simulations use the same annual innovation covariance as the fitted model.
 
-Weight and maturity use age-specific arithmetic
-means over the requested recent historical years. Unregistered supplied
-covariates are copied from the last available table year; registered latent
-covariates follow their fitted processes. Numeric recruitment-year trends
+By default, weight and maturity use age-specific arithmetic means over
+the requested recent historical years. Other fixed inputs use the last
+available table year. Rows marked \code{is_proj = TRUE} in \code{\link[=make_tam_data]{make_tam_data()}}
+replace individual defaults. The model evaluates the fitted relationships
+at these values. Projection intervals condition on the supplied assumptions.
+Latent covariates follow their fitted processes. Changes to predictors of
+historical F do not alter projected selectivity.
+Numeric recruitment-year trends
 continue at the projected year, and eligible annual-factor recruitment reuses
 its terminal coefficient. Future catch and index observations are
 missing. New formula levels cannot be estimated solely from unobserved future

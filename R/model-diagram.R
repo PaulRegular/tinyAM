@@ -298,7 +298,9 @@ plot_model <- function(..., model_list = NULL) {
     ssb = card("Spawning biomass and projections", c(
       "SSB uses stock weights, maturity and spawning timing, retaining plus-group biology.",
       if (is.null(dat$proj_settings) || !isTRUE(dat$proj_settings$n_proj > 0)) "Projections: none." else
-        paste("Projection settings:", form(dat$proj_settings))), "tinyAM-model"))
+        paste("Projection settings:", form(dat$proj_settings)),
+      if (length(dat$projection_inputs))
+        paste("Supplied projection rows:", paste(names(dat$projection_inputs), collapse = ", "))), "tinyAM-model"))
   list(cards = cards, feedback = !is.null(curve),
     feedback_label = if (!is.null(curve)) paste0("Parent SSB: ", curve$type,
       ", lag ", curve$lag) else "", inputs = inputs, formula_labels = formula_labels,

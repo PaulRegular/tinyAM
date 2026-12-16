@@ -160,8 +160,18 @@
   scored
 }
 
+.hindcast_signature <- function(d) {
+  # Appending scenario rows can promote integer years or ages to doubles.
+  for (nm in names(d)) if (is.integer(d[[nm]])) d[[nm]] <- as.numeric(d[[nm]])
+  if (nrow(d)) d <- d[do.call(order, d), , drop = FALSE]
+  rownames(d) <- NULL
+  d
+}
+
 .run_retros <- function(models, folds, start_from_fit, hindcast, proj_settings, grad_tol, progress, globals) {
   for (model in models) .require_tam_fit(model, arg = "fit")
+  # Each fold makes its own forecast from the available historical data.
+  models <- lapply(models, .historical_refit)
   for (flag in list(start_from_fit, hindcast, progress)) {
     if (!is.logical(flag) || length(flag) != 1 || is.na(flag)) cli::cli_abort("Retrospective flags must be single TRUE/FALSE values.")
   }
@@ -240,9 +250,7 @@
         occurrence_scores <- c(occurrence_scores, list(s))
         occurrence_pairs <- c(occurrence_pairs, list(occurrence))
         fields <- intersect(c("fold", "horizon", "year", "age", "survey", "fleet", "obs", "unit"), names(occurrence))
-        signature <- occurrence[do.call(order, occurrence[fields]), fields, drop = FALSE]
-        rownames(signature) <- NULL
-        occurrence_signatures[[label]][[type]] <- signature
+        occurrence_signatures[[label]][[type]] <- .hindcast_signature(occurrence[fields])
       }
       if (type == "index") {
         scored <- .hindcast_survey_scores(matched, fit, diagnostics)
@@ -281,9 +289,7 @@
         is.finite(d$obs) & is.finite(d$pred))
       fields <- intersect(c("fold", "horizon", "year", "age", "survey", "fleet",
         "obs", "baseline", "baseline_year", "unit", "age_definition"), names(d))
-      signature <- d[valid, fields, drop = FALSE]
-      if (nrow(signature)) signature <- signature[do.call(order, signature), , drop = FALSE]
-      rownames(signature) <- NULL; signature
+      .hindcast_signature(d[valid, fields, drop = FALSE])
     }, evaluations, names(evaluations))
   }
   for (section in names(stacks)) out[[section]] <- lapply(stacks[[section]], .bind_rows)
@@ -428,7 +434,8 @@
 #' @param globals Global names passed to furrr workers. Configure your own future plan.
 #' @details Only observed years determine folds. Historical references have no
 #'   forecasts. Each fold fits catch numbers at age and survey indices in its
-#'   training years. Forecast biology uses training years and `n_mean`.
+#'   training years. The refits exclude rows marked `is_proj = TRUE` in
+#'   the original input. Forecast biology uses training years and `n_mean`.
 #'
 #' **Forecast assumptions.** The hindcast default `catch = "observed"` conditions
 #' each forecast on total catch biomass in the held-out year. tinyAM calculates

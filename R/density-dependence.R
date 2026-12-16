@@ -113,7 +113,7 @@ q_power <- function(x, by = NULL) {
   }
   group <- as.character(group)
   if (any(!is.na(group) & !nzchar(trimws(group)))) cli::cli_abort("{marker} group labels must be nonempty or NA.")
-  levels <- unique(group[!is.na(group)])
+  levels <- .formula_groups(group, data)
   index <- match(group, levels, nomatch = 0L)
   active <- .q_observation_support(data)
   if ("is_proj" %in% names(data)) active <- active & !data$is_proj

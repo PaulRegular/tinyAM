@@ -33,22 +33,23 @@ with \code{~ 1} for a constant baseline. Ordinary covariates are read from
 modeled age; their values at older ages may be \code{NA}. Covariates refer to the
 recruitment year. Construct lagged or standardized columns explicitly.
 Covariate coefficients are estimated; \code{offset()} terms are not supported.
-Projections hold observed covariate columns at their terminal values and
-announce that assumption. Registered measured covariates instead follow
-their specified process; see \code{\link[=prepare_tam]{prepare_tam()}}.
+Supply future values at the youngest modeled age in rows with
+\code{is_proj = TRUE}. With no supplied value, projections use the terminal
+value. Registered latent covariates follow their process. See \code{\link[=prepare_tam]{prepare_tam()}}.
 Add a centered \link[=smooth_formulas]{smooth} such as \code{s(temperature, k = 5)}
 to model a nonlinear effect of an observed annual covariate on log median
 recruitment. It can accompany a stock-recruit curve under deterministic
 recruitment or with IID or AR1 residuals.
-The smooth uses the eligible historical recruitment years and holds its
-terminal contribution during projections.
+The smooth uses the eligible historical recruitment years to fit the
+curve and evaluates it at each projected covariate value.
 
 \code{bh(ssb)} rises toward a plateau; \code{ricker(ssb)} can decline at high spawning
 biomass. Either curve supports deterministic recruitment or IID/AR1 residuals. These curves describe
 median recruitment, not the arithmetic mean, and use the model's existing
 SSB at \code{data$maturity$spawn_time} (start-of-year by default) and supplied
 weight/maturity units. Spawning timing may vary by year and age, changes
-both reported and parent SSB, and uses terminal age-specific values in projections.
+both reported and parent SSB, and defaults to terminal age-specific values
+in projections.
 With parent biomass \eqn{S_{y-\ell}}, their definitions are
 \deqn{g_{BH}(S)=\alpha S/(1+\beta S),\qquad
 g_{Ricker}(S)=\alpha S\exp(-\beta S),\quad \alpha,\beta>0.}
@@ -83,7 +84,7 @@ still give uncertain recruitment; no direct recruitment noise is drawn.
 An annual \code{factor(year)} or \code{as.factor(year)} effect is fitted only to eligible
 historical years. Projections reuse its terminal historical coefficient rather
 than introducing future-year coefficients. Numeric year trends continue to be
-evaluated at the projected year; other covariates retain their terminal values.
+evaluated at the projected year.
 
 First-year \code{log_r0} and additional recruitment years whose parent SSB precedes
 the modeled period (\code{log_r_init}) have no initial density. With

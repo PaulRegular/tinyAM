@@ -118,7 +118,8 @@ that term to centre slopes on zero. No common slope, covariate centring,
 sign restriction or covariate transformation is added automatically.
 Supplied covariates remain external inputs, not functions recalculated from
 the fitted population. Simulation draws one slope per group before drawing
-the M states. Forecast covariates retain the existing terminal-value rule.
+the M states. Supply future M covariates in \code{pop_covariates} rows with
+\code{is_proj = TRUE}. Otherwise projections use terminal values.
 
 This combination is experimental. Persistent covariates may be difficult to
 distinguish from persistent M deviations. Fitting and \code{\link[=check_tam]{check_tam()}} flag it,

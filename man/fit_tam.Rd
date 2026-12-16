@@ -41,7 +41,9 @@ object or plain list can be used. Supply \code{index$obs} for each survey, year
 and age in the survey's units, such as fish per tow. The weight table may
 distinguish complete stock and catch weights with \code{type};
 stock weights supply both purposes when catch weights are absent.
-See \link{cod_obs} for an example.}
+To supply future values, mark those rows with \code{is_proj = TRUE} and
+historical rows with \code{FALSE}. See \code{\link[=make_tam_data]{make_tam_data()}} for the input rules
+and \code{\link[=prepare_tam]{prepare_tam()}} for a projection example.}
 
 \item{years}{Consecutive historical model years (at least two).
 Inferred from observed data (non-projection) if \code{NULL}.}
@@ -290,8 +292,11 @@ To project, supply a list with the following entries.
 \item \code{n_proj}: required number of years to project (a non-negative integer).
 \item \code{n_mean}: number of recent historical years (default \code{3}) used to average each weight type and
 maturity by age. Catch/index observations in projection years are missing.
-Ordinary supplied columns are copied from the last available year in each
-table; registered latent covariates follow their process. Numeric-year
+By default, other fixed inputs use the last available table year.
+Supply rows with \code{is_proj = TRUE} to change individual values, including
+weights, maturity and timing. Use \code{FALSE} for historical rows in the
+same table. See \code{\link[=make_tam_data]{make_tam_data()}}. Latent covariates follow their process.
+Future assumptions do not change fishing selectivity. Numeric-year
 recruitment trends continue and annual-factor recruitment uses the terminal
 fitted coefficient; see \link{recruitment_formulas}.
 \item \code{F_mult}: multiplier of terminal historical F (default \code{1}, status quo).

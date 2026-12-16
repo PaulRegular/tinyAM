@@ -93,7 +93,8 @@
 #' sign restriction or covariate transformation is added automatically.
 #' Supplied covariates remain external inputs, not functions recalculated from
 #' the fitted population. Simulation draws one slope per group before drawing
-#' the M states. Forecast covariates retain the existing terminal-value rule.
+#' the M states. Supply future M covariates in `pop_covariates` rows with
+#' `is_proj = TRUE`. Otherwise projections use terminal values.
 #'
 #' This combination is experimental. Persistent covariates may be difficult to
 #' distinguish from persistent M deviations. Fitting and [check_tam()] flag it,
@@ -206,7 +207,7 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
   is.finite(data$obs) & data$obs > 0
 }
 
-.parse_q_formula <- function(formula, data, fixed_design = stats::model.matrix, scope = NULL) {
+.parse_q_formula <- function(formula, data, fixed_design = .projection_model_matrix, scope = NULL) {
   if (!inherits(formula, "formula")) cli::cli_abort("{.arg q_form} must be a formula.")
   if (.contains_scope(formula)) return(.scoped_q_design(formula,data,fixed_design,scope))
   if (any(c("bh", "ricker") %in% all.names(formula))) {
@@ -330,6 +331,13 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
   design
 }
 
+# Keep coefficient order independent of projected rows between observed ages.
+.formula_groups <- function(group, data) {
+  if (is.factor(group)) return(levels(droplevels(group)))
+  if (any(data$is_proj)) group <- group[order(data$is_proj)]
+  unique(group[!is.na(group)])
+}
+
 .make_q_term <- function(spec, data) {
   x <- data[[spec$variable]]
   if (!is.atomic(x) || !is.null(dim(x)) || anyNA(x) ||
@@ -360,7 +368,7 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
   historical <- if (is.null(data$is_proj)) rep(TRUE, nrow(data)) else !data$is_proj
   observed <- historical & .q_observation_support(data)
   id <- paste(c(spec$type, spec$variable, spec$by), collapse = "_")
-  groups <- lapply(unique(by), function(group) {
+  groups <- lapply(.formula_groups(by, data), function(group) {
     rows <- which(by == group)
     past <- rows[historical[rows]]
     support <- rows[observed[rows] & multiplier[rows] != 0]
@@ -376,6 +384,10 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
       ))
     }
     if (temporal && is.numeric(x)) {
+      if (spec$variable != "year" &&
+          any(x[rows] < min(x[past]) | x[rows] > max(x[past]))) {
+        cli::cli_abort("{id}: projection values of {spec$variable} must stay within the historical range for group {group}. Use year to extend an annual process.")
+      }
       levels <- seq.int(min(x[past]), max(x[rows]))
       past_levels <- levels[levels <= max(x[past])]
     } else if (temporal) {
@@ -912,10 +924,13 @@ mono <- function(x, by = NULL) {
   if (!is.atomic(group) || !is.null(dim(group)) || anyNA(group)) {
     cli::cli_abort("mono() {.arg by} must be a categorical column with no missing values.")
   }
-  groups <- if (is.factor(group)) levels(droplevels(group)) else unique(group)
+  groups <- .formula_groups(group, data)
   matrices <- steps <- vector("list", length(groups))
   for (i in seq_along(groups)) {
     rows <- which(group == groups[i])
+    if (any(data$is_proj) && !all(x[rows] %in% x[rows[!data$is_proj[rows]]])) {
+      cli::cli_abort("mono() cannot estimate a new level of {spec$variable} in projection years.")
+    }
     lev <- ordered_levels[ordered_levels %in% x[rows]]
     if (length(lev) < 2L) {
       cli::cli_abort("mono() needs at least two observed levels in each group ({groups[i]}).")
@@ -969,6 +984,12 @@ mono <- function(x, by = NULL) {
   out
 }
 
+# M, q and observation SDs use all rows in their own table or scope.
+.projection_model_matrix <- function(formula, data) {
+  if (!any(data$is_proj)) return(stats::model.matrix(formula, data))
+  .fixed_mean_design(formula, data, !data$is_proj, label = deparse1(formula))$matrix
+}
+
 # Fit ordinary bases to historical support, then reuse their terms and contrasts.
 .fixed_mean_design <- function(formula, data, historical, active = rep(TRUE, nrow(data)),
                                carry_terminal = FALSE, carry_year_factors = FALSE, label) {
@@ -1009,6 +1030,14 @@ mono <- function(x, by = NULL) {
   full <- stats::model.matrix(terms, projected, contrasts.arg = attr(design, "contrasts"))
   if (nrow(full) != sum(active) || any(!is.finite(full))) {
     cli::cli_abort("{label} needs finite covariates at every active year and age, including projections.")
+  }
+  # Nested, data-dependent expressions may recompute e.g. the mean on all years.
+  if (any(future) && !isTRUE(all.equal(full[historical[active], , drop = FALSE],
+                                    design, check.attributes = FALSE, tolerance = 1e-12))) {
+    cli::cli_abort(c(
+      "{label} changes the historical design when evaluated with projection rows.",
+      "i" = "Use a transformation such as scale() or poly() directly, or prepare the transformed column from historical data."
+    ))
   }
   list(matrix = full, historical = design, frame = frame)
 }
@@ -1074,7 +1103,7 @@ mono <- function(x, by = NULL) {
   fixed_design <- if (component == "F") function(formula, data) {
     .fixed_mean_design(formula, data, !data$is_proj, carry_terminal = TRUE,
       label = "F_settings$mu_form")$matrix
-  } else stats::model.matrix
+  } else .projection_model_matrix
   design <- .parse_q_formula(formula, d, fixed_design, scope=if(component == "F") "fleet" else NULL)
   terms <- design$q_terms
   has_smooth <- any(vapply(terms,function(x)x$type == "smooth",logical(1)))

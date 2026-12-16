@@ -280,8 +280,11 @@ To project, supply a list with the following entries.
 \item \code{n_proj}: required number of years to project (a non-negative integer).
 \item \code{n_mean}: number of recent historical years (default \code{3}) used to average each weight type and
 maturity by age. Catch/index observations in projection years are missing.
-Ordinary supplied columns are copied from the last available year in each
-table; registered latent covariates follow their process. Numeric-year
+By default, other fixed inputs use the last available table year.
+Supply rows with \code{is_proj = TRUE} to change individual values, including
+weights, maturity and timing. Use \code{FALSE} for historical rows in the
+same table. See \code{\link[=make_tam_data]{make_tam_data()}}. Latent covariates follow their process.
+Future assumptions do not change fishing selectivity. Numeric-year
 recruitment trends continue and annual-factor recruitment uses the terminal
 fitted coefficient; see \link{recruitment_formulas}.
 \item \code{F_mult}: multiplier of terminal historical F (default \code{1}, status quo).
@@ -340,6 +343,7 @@ likelihood observations.
 \item mean-level placeholders: \code{log_mu_f} and/or \code{mu_m} (or \code{log_mu_supplied_m})
 \item process settings: \code{N_settings}, \code{R_settings}, \code{F_settings}, \code{M_settings}, \code{catch_settings}, \code{index_settings}
 \item projection settings: \code{proj_settings}
+\item \code{projection_inputs} — user-supplied future rows, grouped by table
 \item Active age and year correlation groups for F
 }
 }
@@ -388,12 +392,19 @@ available terms, restrictions and data sources.
 
 \strong{Projections}
 
-\code{proj_settings} appends future years and marks them with \code{is_proj} in the
-prepared grid and tables. Stock and catch weights and maturity use recent
-averages by biological age. Spawning time and unregistered covariates retain
-their terminal historical values. Registered latent covariates follow their
-fitted processes. See \link{tinyAM-model} for forecasting and initial-state
-equations, and \code{\link[=fit_hindcast]{fit_hindcast()}} for held-out-data evaluation.
+Set \code{proj_settings$n_proj} to append future years. To change a default,
+supply rows marked \code{is_proj = TRUE} as described in \code{\link[=make_tam_data]{make_tam_data()}}.
+Each supplied value replaces the default at its own year, age and series.
+The model uses historical data to fit transformations and smooths.
+For example, \code{~ scale(temperature)} uses the historical mean and SD
+in all years. Use a separate column for transformations that require
+other summaries of the historical data.
+
+Keep covariates in their original tables. Changing a predictor of
+historical F does not change projected selectivity. Changing maturity
+in the biological table can change projected spawning stock biomass.
+See \link{tinyAM-model} for equations and \code{\link[=fit_hindcast]{fit_hindcast()}} for forecasts
+based on historical data alone.
 }
 \examples{
 dat <- prepare_tam(
@@ -418,6 +429,17 @@ dat <- prepare_tam(
   index_settings = list(sd_form = ~1, q_form = ~q_block),
   proj_settings = list(n_proj = 3, n_mean = 3, F_mult = 1)
 )
+
+# Change maturity at one age in the first projection year.
+# The second year still uses the recent mean.
+x <- cod_obs
+x$maturity$is_proj <- FALSE
+future <- subset(x$maturity, year == 2025 & age == 4)
+x$maturity <- rbind(x$maturity,
+  transform(future, year = 2026, obs = 0.6, is_proj = TRUE))
+dat <- prepare_tam(x, years = 1983:2025, ages = 2:14,
+  proj_settings = list(n_proj = 2, n_mean = 3))
+dat$P[c("2026", "2027"), "4"]
 
 }
 \seealso{

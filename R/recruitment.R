@@ -117,9 +117,11 @@
   smooth <- .population_smooth_design(fixed_form, data, past, active, "R", type)
   dat$R_terms <- if (is.null(smooth)) list() else smooth$terms
   if (!is.null(smooth)) fixed_form <- smooth$formula
-  if (type == "off" || !is.null(smooth)) {
-    fixed_design <- .fixed_mean_design(fixed_form, data, past, active,
-      carry_year_factors = TRUE, label = "R_settings$mu_form")
+  if (type == "off" || !is.null(smooth) || any(dat$is_proj)) {
+    # Stochastic ordinary designs include the first year, which anchors a RW.
+    if (type != "off" && is.null(smooth)) active[] <- TRUE
+    fixed_design <- .fixed_mean_design(fixed_form, data, active & !dat$is_proj, active,
+      carry_year_factors = type == "off" || !is.null(smooth), label = "R_settings$mu_form")
     matrix <- matrix(0, length(dat$years), ncol(fixed_design$matrix),
       dimnames = list(NULL, colnames(fixed_design$matrix)))
     matrix[active, ] <- fixed_design$matrix
@@ -141,7 +143,7 @@
   if (!is.null(curve)) matrix <- matrix[, colnames(matrix) != "(Intercept)", drop = FALSE]
   if (!is.null(smooth)) matrix <- cbind(matrix, smooth$fixed)
   if (rec$type == "rw") {
-    constant <- vapply(seq_len(ncol(matrix)), function(j) all(diff(matrix[, j]) == 0), logical(1))
+    constant <- vapply(seq_len(ncol(matrix)), function(j) all(diff(matrix[!dat$is_proj, j]) == 0), logical(1))
     removed <- colnames(matrix)[constant & colnames(matrix) != "(Intercept)"]
     if (length(removed)) cli::cli_warn("Constant recruitment RW covariates cancel from increments and are removed: {paste(removed, collapse = ', ')}.")
     matrix <- matrix[, !constant, drop = FALSE]
@@ -173,11 +175,21 @@
     (type != "off" && is.null(rec$sd) && fixed_parameters >= n)) {
     cli::cli_abort("Recruitment fixed effects are redundant or saturated; simplify R_settings$mu_form.")
   }
-  held <- setdiff(variables, "year")
-  if (any(dat$is_proj) && length(held)) cli::cli_inform("Recruitment projections hold terminal covariate values: {paste(held, collapse = ', ')}.")
+  covariates <- setdiff(variables, "year")
+  if (any(dat$is_proj) && length(covariates)) {
+    future <- dat$projection_inputs$pop_covariates
+    held <- covariates
+    if (!is.null(future)) {
+      supplied <- vapply(covariates, function(name) {
+        any(future$age == min(dat$ages) & !is.na(future[[name]]))
+      }, logical(1))
+      held <- covariates[!supplied]
+    }
+    if (length(held)) cli::cli_inform("Recruitment projections hold terminal covariate values: {paste(held, collapse = ', ')}.")
+  }
   dat$rec <- c(rec, list(
     matrix = matrix, eligible = eligible, historical = historical,
-    boundary = seq_len(first - 1L), data = data, covariates = held,
+    boundary = seq_len(first - 1L), data = data, covariates = covariates,
     curve = curve, fixed_form = fixed_form,
     terms = terms, contrasts = contrasts, xlevels = xlevels
   ))
@@ -200,22 +212,23 @@
 #' modeled age; their values at older ages may be `NA`. Covariates refer to the
 #' recruitment year. Construct lagged or standardized columns explicitly.
 #' Covariate coefficients are estimated; `offset()` terms are not supported.
-#' Projections hold observed covariate columns at their terminal values and
-#' announce that assumption. Registered measured covariates instead follow
-#' their specified process; see [prepare_tam()].
+#' Supply future values at the youngest modeled age in rows with
+#' `is_proj = TRUE`. With no supplied value, projections use the terminal
+#' value. Registered latent covariates follow their process. See [prepare_tam()].
 #' Add a centered [smooth][smooth_formulas] such as `s(temperature, k = 5)`
 #' to model a nonlinear effect of an observed annual covariate on log median
 #' recruitment. It can accompany a stock-recruit curve under deterministic
 #' recruitment or with IID or AR1 residuals.
-#' The smooth uses the eligible historical recruitment years and holds its
-#' terminal contribution during projections.
+#' The smooth uses the eligible historical recruitment years to fit the
+#' curve and evaluates it at each projected covariate value.
 #'
 #' `bh(ssb)` rises toward a plateau; `ricker(ssb)` can decline at high spawning
 #' biomass. Either curve supports deterministic recruitment or IID/AR1 residuals. These curves describe
 #' median recruitment, not the arithmetic mean, and use the model's existing
 #' SSB at `data$maturity$spawn_time` (start-of-year by default) and supplied
 #' weight/maturity units. Spawning timing may vary by year and age, changes
-#' both reported and parent SSB, and uses terminal age-specific values in projections.
+#' both reported and parent SSB, and defaults to terminal age-specific values
+#' in projections.
 #' With parent biomass \eqn{S_{y-\ell}}, their definitions are
 #' \deqn{g_{BH}(S)=\alpha S/(1+\beta S),\qquad
 #' g_{Ricker}(S)=\alpha S\exp(-\beta S),\quad \alpha,\beta>0.}
@@ -250,7 +263,7 @@
 #' An annual `factor(year)` or `as.factor(year)` effect is fitted only to eligible
 #' historical years. Projections reuse its terminal historical coefficient rather
 #' than introducing future-year coefficients. Numeric year trends continue to be
-#' evaluated at the projected year; other covariates retain their terminal values.
+#' evaluated at the projected year.
 #'
 #' First-year `log_r0` and additional recruitment years whose parent SSB precedes
 #' the modeled period (`log_r_init`) have no initial density. With

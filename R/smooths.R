@@ -59,7 +59,10 @@
 #'
 #' Bases use historical covariates and are rebuilt in every fold. Temporal
 #' smooth contributions hold the terminal training year in projections.
-#' Observed population covariates carry forward from the terminal year.
+#' Supply future population, catchability or observation dispersion covariates
+#' in rows with `is_proj = TRUE` to evaluate the fitted smooth at those values.
+#' Omitted values default to the terminal year. Fishing mortality projections
+#' retain terminal selectivity.
 #' The [rw()]/[ar1()] q effects follow their own process definitions. Warm starts
 #' are retained only for compatible bases. Simulation draws each penalized
 #' coefficient once per realization and applies the same function throughout
@@ -168,6 +171,7 @@ NULL
     if (!is.null(spec$by)) {
       x <- d[[spec$by]]
       if (!(is.factor(x) || is.character(x) || is.logical(x)) || anyNA(x)) cli::cli_abort("Smooth by must be a complete categorical column; numeric by is not supported.")
+      if (!all(x %in% x[historical])) cli::cli_abort("{spec$label} cannot estimate new smooth groups in projection years.")
       if (!is.factor(x)) x <- factor(x)
       d[[spec$by]] <- x
     }

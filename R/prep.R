@@ -318,12 +318,19 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'
 #' **Projections**
 #'
-#' `proj_settings` appends future years and marks them with `is_proj` in the
-#' prepared grid and tables. Stock and catch weights and maturity use recent
-#' averages by biological age. Spawning time and unregistered covariates retain
-#' their terminal historical values. Registered latent covariates follow their
-#' fitted processes. See [tinyAM-model] for forecasting and initial-state
-#' equations, and [fit_hindcast()] for held-out-data evaluation.
+#' Set `proj_settings$n_proj` to append future years. To change a default,
+#' supply rows marked `is_proj = TRUE` as described in [make_tam_data()].
+#' Each supplied value replaces the default at its own year, age and series.
+#' The model uses historical data to fit transformations and smooths.
+#' For example, `~ scale(temperature)` uses the historical mean and SD
+#' in all years. Use a separate column for transformations that require
+#' other summaries of the historical data.
+#'
+#' Keep covariates in their original tables. Changing a predictor of
+#' historical F does not change projected selectivity. Changing maturity
+#' in the biological table can change projected spawning stock biomass.
+#' See [tinyAM-model] for equations and [fit_hindcast()] for forecasts
+#' based on historical data alone.
 #'
 #' @param data A list of tidy observation data.frames: `catch`, `index`,
 #'   `weight`, and `maturity`. See **Details**.
@@ -573,8 +580,11 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' - `n_proj`: required number of years to project (a non-negative integer).
 #' - `n_mean`: number of recent historical years (default `3`) used to average each weight type and
 #'   maturity by age. Catch/index observations in projection years are missing.
-#'   Ordinary supplied columns are copied from the last available year in each
-#'   table; registered latent covariates follow their process. Numeric-year
+#'   By default, other fixed inputs use the last available table year.
+#'   Supply rows with `is_proj = TRUE` to change individual values, including
+#'   weights, maturity and timing. Use `FALSE` for historical rows in the
+#'   same table. See [make_tam_data()]. Latent covariates follow their process.
+#'   Future assumptions do not change fishing selectivity. Numeric-year
 #'   recruitment trends continue and annual-factor recruitment uses the terminal
 #'   fitted coefficient; see [recruitment_formulas].
 #' - `F_mult`: multiplier of terminal historical F (default `1`, status quo).
@@ -613,6 +623,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' - mean-level placeholders: `log_mu_f` and/or `mu_m` (or `log_mu_supplied_m`)
 #' - process settings: `N_settings`, `R_settings`, `F_settings`, `M_settings`, `catch_settings`, `index_settings`
 #' - projection settings: `proj_settings`
+#' - `projection_inputs` — user-supplied future rows, grouped by table
 #' - Active age and year correlation groups for F
 #'
 #' @example inst/examples/example_dat_default.R
@@ -629,6 +640,17 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   index_settings = list(sd_form = ~1, q_form = ~q_block),
 #'   proj_settings = list(n_proj = 3, n_mean = 3, F_mult = 1)
 #' )
+#'
+#' # Change maturity at one age in the first projection year.
+#' # The second year still uses the recent mean.
+#' x <- cod_obs
+#' x$maturity$is_proj <- FALSE
+#' future <- subset(x$maturity, year == 2025 & age == 4)
+#' x$maturity <- rbind(x$maturity,
+#'   transform(future, year = 2026, obs = 0.6, is_proj = TRUE))
+#' dat <- prepare_tam(x, years = 1983:2025, ages = 2:14,
+#'   proj_settings = list(n_proj = 2, n_mean = 3))
+#' dat$P[c("2026", "2027"), "4"]
 #'
 #' @importFrom stats model.frame model.matrix
 #'
@@ -654,9 +676,11 @@ prepare_tam <- function(
 ) {
   settings <- .complete_settings(mget(.settings_names))
   list2env(settings, envir = environment())
-  obs <- data
+  check_tam_data(data, quiet = TRUE)
+  obs <- .historical_inputs(data)
   dat <- mget(setdiff(names(formals(prepare_tam)), "data"))
   dat$obs <- obs
+  dat$projection_inputs <- .projection_inputs(data)
 
   for (component in c("N", "F", "M")) {
     setting <- paste0(component, "_settings")
@@ -673,8 +697,6 @@ prepare_tam <- function(
       "i" = "Use {.code ~ 1} for an estimated common mean or {.code ~ factor(age)} for age-specific means."
     ))
   }
-
-  check_tam_data(obs, quiet = TRUE)
 
   for (nm in c("years", "ages")) {
     x <- get(nm)
@@ -737,6 +759,9 @@ prepare_tam <- function(
   }
 
   ## Add projection dat
+  if (length(dat$projection_inputs) && (is.null(proj_settings) || !proj_settings$n_proj)) {
+    cli::cli_abort("Supply a positive proj_settings$n_proj for rows marked is_proj = TRUE.")
+  }
   if (!is.null(proj_settings) && proj_settings$n_proj > 0) {
     dat$obs <- .add_proj_rows(dat$obs, n_proj = proj_settings$n_proj, n_mean = proj_settings$n_mean)
     years_plus <- sort(unique(unlist(lapply(dat$obs, `[[`, "year"))))
@@ -757,12 +782,15 @@ prepare_tam <- function(
     }
   }
 
+  # F uses the terminal fishing pattern. Keep its grid separate from any
+  # catch covariates supplied for the observation distribution.
+  dat <- .prepare_fleets(dat)
+  if (length(dat$projection_inputs)) dat <- .apply_projection_inputs(dat)
   dat$pop_data <- if (is.null(dat$obs$pop_covariates)) {
     expand.grid(year = dat$years, age = dat$ages)
   } else {
     dat$obs$pop_covariates
   }
-  dat <- .prepare_fleets(dat)
   dat <- .prepare_f_blocks(dat)
   dat <- .prepare_f_cor(dat)
 
@@ -966,7 +994,9 @@ prepare_tam <- function(
     dat$M_modmat <- 0
   }
   if (!is.null(dat$M_settings$mu_supplied)) {
-    dat$log_mu_supplied_m <- .log_supplied(dat$M_settings$mu_supplied, .population_data(dat, dat$M_settings$mu_supplied, "M_settings$mu_supplied"), "M mu_supplied")
+    m_data <- .population_data(dat, dat$M_settings$mu_supplied, "M_settings$mu_supplied")
+    m_data$is_proj <- m_data$year %in% dat$proj_years
+    dat$log_mu_supplied_m <- .log_supplied(dat$M_settings$mu_supplied, m_data, "M mu_supplied")
   } else {
     dat$log_mu_supplied_m <- 0
   }
@@ -1043,11 +1073,21 @@ prepare_tam <- function(
 
 # Evaluate positive offsets without silently dropping missing observation rows.
 .log_supplied <- function(formula, data, label) {
+  projecting <- any(data$is_proj) && length(all.vars(formula)) > 0L
+  if (projecting) {
+    historical <- stats::model.frame(formula, data[!data$is_proj, , drop = FALSE],
+      na.action = stats::na.pass)
+    formula <- attr(historical, "terms")
+  }
   x <- stats::model.frame(formula, data = data, na.action = stats::na.pass)
   if (ncol(x) != 1L || !is.numeric(x[[1L]]) ||
       !nrow(x) %in% c(1L, nrow(data)) || any(!is.finite(x[[1L]])) ||
       any(x[[1L]] <= 0)) {
     cli::cli_abort("{label} must supply one positive finite value, or one per observation row.")
+  }
+  if (projecting && nrow(x) > 1L && !isTRUE(all.equal(
+    as.numeric(historical[[1L]]), as.numeric(x[[1L]][!data$is_proj])))) {
+    cli::cli_abort("{label} changes historical values during projection. Calculate the predictor from historical data first.")
   }
   log(x[[1L]])
 }

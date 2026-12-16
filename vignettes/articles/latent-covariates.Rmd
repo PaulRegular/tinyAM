@@ -175,6 +175,12 @@ which also links lower capelin availability to higher cod mortality
 
 ## Does the capelin effect improve forecasts?
 
+In a projection, the latent capelin index follows its fitted process.
+For a covariate treated as known, you can instead supply future values in
+[input rows marked `is_proj = TRUE`](../reference/make_tam_data.html).
+Hindcasts exclude these rows so that future assumptions cannot affect the
+forecast comparison.
+
 Make a one-year forecast for each year from 2006 to 2025. Each hindcast
 fits through the preceding year. It withholds the target year's fall
 research-vessel (RV) survey index at age and spring capelin measurement.
