@@ -1,3 +1,69 @@
+# Keep future assumptions separate from the historical observations.
+.projection_inputs <- function(data) {
+  future <- list()
+  for (nm in names(data)) {
+    x <- data[[nm]]
+    if (!is.data.frame(x) || !"is_proj" %in% names(x)) next
+    if (!is.logical(x$is_proj) || anyNA(x$is_proj)) {
+      cli::cli_abort("{nm}$is_proj must be TRUE for projections and FALSE for historical rows.")
+    }
+    if (any(x$is_proj)) future[[nm]] <- x[x$is_proj, , drop = FALSE]
+  }
+  future
+}
+
+.historical_inputs <- function(data) {
+  for (nm in names(data)) {
+    x <- data[[nm]]
+    if (!is.data.frame(x) || !"is_proj" %in% names(x)) next
+    x <- x[!x$is_proj, , drop = FALSE]
+    x$is_proj <- NULL
+    data[[nm]] <- x
+  }
+  data
+}
+
+.projection_keys <- function(x, nm) {
+  c("year", "age", switch(nm, catch = intersect("fleet", names(x)),
+    index = "survey", weight = intersect(c("type", "fleet"), names(x))))
+}
+
+.projection_key <- function(x, keys) {
+  do.call(paste, c(lapply(x[keys], function(z) ifelse(is.na(z), "<shared>", as.character(z))), sep = "\r"))
+}
+
+.check_projection_input <- function(d, history, nm) {
+  keys <- .projection_keys(d, nm)
+  if (any(!is.finite(d$year)) || any(d$year != trunc(d$year)) ||
+      any(!is.finite(d$age)) || any(d$age != trunc(d$age))) {
+    cli::cli_abort("Projection years and ages in {nm} must be finite whole numbers.")
+  }
+  if (anyDuplicated(d[keys])) {
+    cli::cli_abort("Duplicate projection rows in {nm}. Supply one row per {paste(keys, collapse = ', ')}.")
+  }
+  if (any(!.projection_key(d, keys[-1L]) %in% .projection_key(history, keys[-1L]))) {
+    cli::cli_abort("Projection rows in {nm} must use historical combinations of {paste(keys[-1L], collapse = ', ')}.")
+  }
+  if (nm %in% c("catch", "index") && any(!is.na(d$obs))) {
+    cli::cli_abort("Set {nm}$obs to NA in projection rows. Future observations cannot enter the fit.")
+  }
+  for (field in names(d)) {
+    x <- d[[field]]
+    if (is.numeric(x) && any(is.nan(x) | is.infinite(x))) {
+      cli::cli_abort("Projection values in {nm}${field} must be finite or NA.")
+    }
+  }
+  if (nm == "weight" && any(d$obs < 0, na.rm = TRUE)) {
+    cli::cli_abort("Projected weights must be non-negative.")
+  }
+  fractions <- switch(nm, maturity = c("obs", "spawn_time"), index = "samp_time")
+  for (field in intersect(fractions, names(d))) {
+    if (any(d[[field]] < 0 | d[[field]] > 1, na.rm = TRUE)) {
+      cli::cli_abort("Projection values in {nm}${field} must be between 0 and 1.")
+    }
+  }
+}
+
 # Projection controls retain calendar-year names after preparation.
 .projection_vector <- function(x, years, label) {
   if (!is.numeric(x) || !length(x) || any(!is.finite(x)) || any(x < 0)) {

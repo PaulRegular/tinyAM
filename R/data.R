@@ -356,6 +356,10 @@ check_tam_data <- function(data, quiet = FALSE) {
     ))
   }
 
+  # Scenario rows are sparse. Only historical rows define the required grids.
+  future <- .projection_inputs(obs)
+  obs <- .historical_inputs(obs)
+
   # helper: integerish (allow numeric with no fractional part)
   .is_integerish <- function(x) is.numeric(x) && all(is.finite(x)) && all(x == as.integer(x))
 
@@ -505,6 +509,7 @@ check_tam_data <- function(data, quiet = FALSE) {
     }
   }
 
+  for (nm in names(future)) .check_projection_input(future[[nm]], obs[[nm]], nm)
   units <- .data_units(obs)
   .check_age_compositions(obs, units, quiet)
   if (!quiet) {
