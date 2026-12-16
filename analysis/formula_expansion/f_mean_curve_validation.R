@@ -40,7 +40,12 @@ f_curve_truth <- function(dat, curve, stress = "none") {
     p[[term$a50_parameter]][] <- if (stress == "limited_age") 1 else 4.5
     p[[term$slope_parameter]][] <- log(1.1)
   }
-  if (dat$F_settings$process == "ar1") p$logit_phi_f[] <- qlogis(c(.3, .5))
+  if (dat$F_settings$process == "cor_ar1") {
+    p$logit_rho_f[] <- qlogis(.3)
+    p$logit_phi_f[] <- qlogis(.5)
+    # Express the original age-year covariance on the annual SD scale.
+    p$log_sd_f <- log(.15 / sqrt(1 - .3^2))
+  }
   p$log_q[] <- c(log(.7), log(.8 / .7))
   p$log_f[] <- matrix(
     drop(dat$F_modmat %*% p$log_mu_f) +
@@ -69,12 +74,13 @@ f_curve_isolated <- function(curve, process, stress, seed) {
   residual <- if (process == "iid") {
     matrix(rnorm(50 * 8, 0, .15), 50, 8)
   } else {
-    rprocess_ar1(50, 8, c(.3, .5), .15)
+    rprocess_cor_ar1(50, 8, phi = plogis(truth$logit_phi_f),
+      rho = plogis(truth$logit_rho_f), sd = exp(truth$log_sd_f))
   }
   observed <- truth$log_f + residual
   full <- make_par(dat)
   keys <- c(
-    "log_mu_f", "dmu_f", "log_sd_f", "logit_phi_f",
+    "log_mu_f", "dmu_f", "log_sd_f", "logit_phi_f", "logit_rho_f",
     grep("^(F_a50_|log_F_slope_)", names(full), value = TRUE)
   )
   p <- full[intersect(keys, names(full))]
@@ -86,7 +92,8 @@ f_curve_isolated <- function(curve, process, stress, seed) {
     if (process == "iid") {
       -sum(RTMB::dnorm(observed - mean, 0, exp(p$log_sd_f), log = TRUE))
     } else {
-      -dprocess_ar1(observed - mean, plogis(p$logit_phi_f), exp(p$log_sd_f))
+      -dprocess_cor_ar1(observed - mean, phi = plogis(p$logit_phi_f),
+        rho = plogis(p$logit_rho_f), sd = exp(p$log_sd_f))
     }
   }, p, silent = TRUE)
   lower <- rep(-Inf, length(obj$par))
@@ -147,7 +154,7 @@ run_f_curve_validation <- function(n_isolated = 100L, n_full = 30L, n_stress = 2
   attempts <- list()
   for (kind in c("isolated", "full")) {
     for (curve in c("mono", "logistic")) {
-      for (process in c("iid", "ar1")) {
+      for (process in c("iid", "cor_ar1")) {
         for (stress in c("none", if (curve == "mono") "plateau" else "limited_age")) {
           n <- if (stress != "none") n_stress else if (kind == "isolated") n_isolated else n_full
           for (i in seq_len(n)) {

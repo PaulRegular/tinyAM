@@ -39,7 +39,7 @@ covariate, with differences between groups partially pooled toward a common
 slope. AR1 deviations describe the remaining mortality variation.
 
 ```{r specification, echo=TRUE, eval=FALSE}
-M_settings = list(process = "ar1", mu_supplied = ~ I(.3),
+M_settings = list(process = "cor_ar1", mu_supplied = ~ I(.3),
   mu_form = ~ 0 + capelin + iid(M_age_group, by = capelin))
 ```
 
@@ -61,11 +61,13 @@ both allowed. The residual matrix retains tinyAM's stationary age/year AR1:
 
 \[
 \operatorname{Cov}(\eta_{t,b},\eta_{s,c})=
-\frac{\sigma_M^2\phi_A^{|b-c|}\phi_T^{|t-s|}}
-     {(1-\phi_A^2)(1-\phi_T^2)}.
+\frac{\sigma_M^2\rho^{|b-c|}\phi^{|t-s|}}
+     {1-\phi^2}.
 \]
 
-Here \(\sigma_M\) is the existing innovation-scale SD. One slope is drawn per
+Here \(\sigma_M\) is the annual innovation SD for one age block,
+\(\rho\) is the correlation between adjacent blocks and \(\phi\) is the
+annual persistence. One slope is drawn per
 group, independently of this residual process, and reused across all years.
 The integrated log-mortality covariance is
 \(\tau^2ZZ^\mathsf{T}+C_{\mathrm{AR1}}\), where each row of \(Z\) places that
@@ -82,7 +84,8 @@ completed attempt are retained in the ignored results folder.
 The reported run used R 4.4.1 and RTMB 2.0; numerical stopping behaviour can
 vary between runtime versions.
 
-True values are a common slope of −0.25, slope SD 0.15, M innovation SD 0.06,
+True values are a common slope of −0.25, slope SD 0.15, annual M innovation
+SD \(0.06 / \sqrt{1 - 0.25^2} \approx 0.062\),
 age correlation 0.25 and year correlation 0.6 (0.9 in the persistent case).
 Independent Normal covariates are used in the first two scenarios; the stress
 case uses an AR1 covariate with correlation 0.95. Study covariates are explicitly
