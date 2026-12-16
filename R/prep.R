@@ -318,12 +318,19 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'
 #' **Projections**
 #'
-#' `proj_settings` appends future years and marks them with `is_proj` in the
-#' prepared grid and tables. Stock and catch weights and maturity use recent
-#' averages by biological age. Spawning time and unregistered covariates retain
-#' their terminal historical values. Registered latent covariates follow their
-#' fitted processes. See [tinyAM-model] for forecasting and initial-state
-#' equations, and [fit_hindcast()] for held-out-data evaluation.
+#' Set `proj_settings$n_proj` to append future years. To change a default,
+#' supply rows marked `is_proj = TRUE` as described in [make_tam_data()].
+#' Each supplied value replaces the default at its own year, age and series.
+#' The model uses historical data to fit transformations and smooths.
+#' For example, `~ scale(temperature)` uses the historical mean and SD
+#' in all years. Use a separate column for transformations that require
+#' other summaries of the historical data.
+#'
+#' Keep covariates in their original tables. Changing a predictor of
+#' historical F does not change projected selectivity. Changing maturity
+#' in the biological table can change projected spawning stock biomass.
+#' See [tinyAM-model] for equations and [fit_hindcast()] for forecasts
+#' based on historical data alone.
 #'
 #' @param data A list of tidy observation data.frames: `catch`, `index`,
 #'   `weight`, and `maturity`. See **Details**.
@@ -573,8 +580,11 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' - `n_proj`: required number of years to project (a non-negative integer).
 #' - `n_mean`: number of recent historical years (default `3`) used to average each weight type and
 #'   maturity by age. Catch/index observations in projection years are missing.
-#'   Ordinary supplied columns are copied from the last available year in each
-#'   table; registered latent covariates follow their process. Numeric-year
+#'   By default, other fixed inputs use the last available table year.
+#'   Supply rows with `is_proj = TRUE` to change individual values, including
+#'   weights, maturity and timing. Use `FALSE` for historical rows in the
+#'   same table. See [make_tam_data()]. Latent covariates follow their process.
+#'   Future assumptions do not change fishing selectivity. Numeric-year
 #'   recruitment trends continue and annual-factor recruitment uses the terminal
 #'   fitted coefficient; see [recruitment_formulas].
 #' - `F_mult`: multiplier of terminal historical F (default `1`, status quo).
@@ -613,6 +623,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' - mean-level placeholders: `log_mu_f` and/or `mu_m` (or `log_mu_supplied_m`)
 #' - process settings: `N_settings`, `R_settings`, `F_settings`, `M_settings`, `catch_settings`, `index_settings`
 #' - projection settings: `proj_settings`
+#' - `projection_inputs` — user-supplied future rows, grouped by table
 #' - Active age and year correlation groups for F
 #'
 #' @example inst/examples/example_dat_default.R
@@ -629,6 +640,17 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   index_settings = list(sd_form = ~1, q_form = ~q_block),
 #'   proj_settings = list(n_proj = 3, n_mean = 3, F_mult = 1)
 #' )
+#'
+#' # Change maturity at one age in the first projection year.
+#' # The second year still uses the recent mean.
+#' x <- cod_obs
+#' x$maturity$is_proj <- FALSE
+#' future <- subset(x$maturity, year == 2025 & age == 4)
+#' x$maturity <- rbind(x$maturity,
+#'   transform(future, year = 2026, obs = 0.6, is_proj = TRUE))
+#' dat <- prepare_tam(x, years = 1983:2025, ages = 2:14,
+#'   proj_settings = list(n_proj = 2, n_mean = 3))
+#' dat$P[c("2026", "2027"), "4"]
 #'
 #' @importFrom stats model.frame model.matrix
 #'

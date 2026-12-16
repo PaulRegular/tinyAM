@@ -265,7 +265,9 @@
 #'   and age in the survey's units, such as fish per tow. The weight table may
 #'   distinguish complete stock and catch weights with `type`;
 #'   stock weights supply both purposes when catch weights are absent.
-#'   See [cod_obs] for an example.
+#'   To supply future values, mark those rows with `is_proj = TRUE` and
+#'   historical rows with `FALSE`. See [make_tam_data()] for the input rules
+#'   and [prepare_tam()] for a projection example.
 #' @param interval Level in `(0, 1)` to use to generate confidence intervals,
 #'   where applicable; default `0.95.`
 #' @param silent Logical; if `TRUE`, disables tracing information.
@@ -561,6 +563,10 @@ fit_tam <- function(
 #' values. Formulas and vectors are replaced in full. Explicit `NULL` clears
 #' optional entries; `proj_settings = NULL` disables projections. An empty list
 #' changes nothing. Initial fits instead fill omitted settings from package defaults.
+#'
+#' Supplied future rows carry over with the original data. To replace a
+#' scenario, supply updated `data`. Setting `proj_settings = NULL` or
+#' `n_proj = 0` removes future rows from the original inputs.
 #'
 #' @param object A fitted `tam_fit` object.
 #' @param ... Named arguments to change in the original fit. For settings lists,

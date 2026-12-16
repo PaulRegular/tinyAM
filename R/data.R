@@ -221,9 +221,36 @@ as_tam_data <- function(data) {
 #' covariates are read at the youngest modeled age. Population process-SD
 #' designs must be constant across years and within shared M age blocks.
 #' For a model plus group, use the covariate row at its terminal age; covariates
-#' are not summed or averaged. Projections carry ordinary supplied covariates
-#' forward by age. Registered measured covariates follow their fitted processes;
-#' see [prepare_tam()]. SSB is calculated inside the model.
+#' are not summed or averaged. SSB is calculated inside the model.
+#'
+#' @section Future assumptions:
+#' To change a projection, append rows to the relevant table. Set `is_proj`
+#' to `FALSE` for historical rows and `TRUE` for the new rows. Tables without
+#' this column contain historical data only. Supply `proj_settings$n_proj`
+#' in [fit_tam()] or [prepare_tam()]. Each future year must fall within that
+#' horizon. Only historical rows define the data range and required grids.
+#'
+#' Use the same keys as in the historical table. Supply only the combinations
+#' of years, ages and series that you want to change. Use the modeled plus
+#' age for predictors and the original ages for weight and maturity. Leave
+#' `catch$obs` and `index$obs` as `NA`, including for unfished ages.
+#' Missing rows and `NA` values keep the default for that year. A value in
+#' one projection year does not replace the default in later years.
+#'
+#' - Use `weight` and `maturity` to change weight, maturity or spawning time.
+#' - Use `pop_covariates` to change predictors of recruitment, cohort survival
+#'   or natural mortality. Supply recruitment predictors at the youngest age.
+#' - Use `index` to change survey timing, catchability or dispersion predictors.
+#' - Use `catch` to change observation dispersion predictors. Projections
+#'   retain each fleet's terminal selectivity even if a predictor of F changes.
+#'
+#' Use existing fleets, surveys and factor levels. Only `year` can extend
+#' the range of numeric coordinates in `rw()` and `ar1()` terms.
+#' Do not supply future measurements or measurement SDs for registered
+#' latent covariates.
+#' Their fitted processes extend into projection years. The model treats
+#' other supplied future values as fixed assumptions. Compare scenarios
+#' to assess sensitivity to those values.
 #'
 #' @section Units:
 #' Optional character `unit` columns label catch numbers, individual weights and
@@ -267,6 +294,17 @@ as_tam_data <- function(data) {
 #' dat$pop_covariates$age_group <- factor(dat$pop_covariates$age)
 #' check_tam_data(dat)
 #' check_tam_data(dat, quiet = TRUE)
+#'
+#' # Assume natural mortality of 0.3 for ages 5 to 14+ in 2026.
+#' # In 2027 the model again uses the terminal historical assumptions.
+#' dat$pop_covariates$is_proj <- FALSE
+#' future <- subset(dat$pop_covariates, year == 2025 & age %in% 5:14)
+#' dat$pop_covariates <- rbind(dat$pop_covariates,
+#'   transform(future, year = 2026, allometric_M_assumption = 0.3, is_proj = TRUE))
+#' d <- prepare_tam(dat, years = 1983:2025, ages = 2:14,
+#'   M_settings = list(mu_supplied = ~ allometric_M_assumption),
+#'   proj_settings = list(n_proj = 2))
+#' subset(d$pop_data, year >= 2025 & age == 6)
 #' @seealso [cod_obs], [sim_cod_obs], [prepare_tam()], [fit_tam()]
 #' @export
 make_tam_data <- function(catch, index, weight, maturity, pop_covariates = NULL) {

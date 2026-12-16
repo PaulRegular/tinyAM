@@ -84,7 +84,8 @@ these forecasts are conditional on observed removals.
 \details{
 Only observed years determine folds. Historical references have no
 forecasts. Each fold fits catch numbers at age and survey indices in its
-training years. Forecast biology uses training years and \code{n_mean}.
+training years. The refits exclude rows marked \code{is_proj = TRUE} in
+the original input. Forecast biology uses training years and \code{n_mean}.
 
 \strong{Forecast assumptions.} The hindcast default \code{catch = "observed"} conditions
 each forecast on total catch biomass in the held-out year. tinyAM calculates

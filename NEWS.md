@@ -1,5 +1,11 @@
 # tinyAM 0.1.1.9003
 
+* Supply future covariates, weights, maturity or timing in input rows marked
+  `is_proj = TRUE`. Missing values keep the usual projection defaults.
+  Fishing mortality retains terminal selectivity. Retrospectives and
+  hindcasts exclude these scenario rows. Transformations such as `scale()`
+  and `poly()` use historical data to define the predictor in all years.
+
 * For N, F and M, `"iid"`, `"rw"` and `"ar1"` now describe independent age
   trajectories. Use `"cor_iid"`, `"cor_rw"` or `"cor_ar1"` to correlate annual
   innovations across ages or age blocks. All three report the annual

@@ -70,6 +70,10 @@ test_that("maturity and weight overrides are sparse and retain native ages in a 
   expect_equal(d$P_plus_input["2026", "9"], 0.7)
   expect_equal(d$W_plus_input["2026", "9"], 2.4)
   expect_equal(d$spawn_time_plus["2026", "9"], 0.6)
+  text <- paste(.model_description_projections(d)$prose, collapse = " ")
+  expect_match(text, "supply projection rows")
+  expect_match(text, "terminal selectivity")
+  expect_match(paste(.model_structure_spec(d)$cards$ssb, collapse = " "), "Supplied projection rows")
 })
 
 test_that("future survey inputs can restore a survey absent in the terminal year", {
@@ -100,4 +104,46 @@ test_that("a catch predictor can change observation SD without changing projecte
   expect_equal(as.numeric(r$F["2027", ]), 0.75 * as.numeric(r$F["2025", ]))
   expect_equal(exp(d$log_sd_catch_supplied[d$obs$catch$is_proj & d$obs$catch$age == 3]),
     c(0.17, (sin(2025) + 3) / 100))
+})
+
+test_that("changing future biology affects SSB without changing the historical objective", {
+  x <- cod_obs
+  x$maturity$is_proj <- FALSE
+  row <- subset(x$maturity, year == 2025 & age == 4)
+  x$maturity <- rbind(x$maturity, transform(row, year = 2026, obs = 1, is_proj = TRUE))
+  run <- function(data) {
+    d <- prepare_tam(data, years = 2015:2025, ages = 2:8, N_settings = list(process = "off"),
+      proj_settings = list(n_proj = 2))
+    p <- make_par(d)
+    RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)
+  }
+  base <- run(cod_obs)
+  changed <- run(x)
+  expect_equal(changed$fn(), base$fn())
+  expect_equal(changed$gr(), base$gr())
+  a <- base$report()
+  b <- changed$report()
+  expect_equal(b$F, a$F)
+  expect_equal(b$N, a$N)
+  increment <- a$N["2026", "4"] * a$W["2026", "4"] * (1 - a$P["2026", "4"])
+  expect_gt(increment, 0)
+  expect_equal(unname(b$S_total - a$S_total), c(rep(0, 11), increment, 0))
+})
+
+test_that("a fleet catch weight changes only its own projection input and respects the total target", {
+  x <- sim_cod_obs
+  x$weight$is_proj <- FALSE
+  row <- subset(x$weight, year == 7 & age == 4 & type == "catch" & fleet == "Trawl")
+  x$weight <- rbind(x$weight, transform(row, year = 8, obs = 1.2, is_proj = TRUE))
+  d <- prepare_tam(x, years = 1:7, ages = 2:8, index_settings = list(q_form = ~ survey),
+    proj_settings = list(n_proj = 1, catch = 1))
+  p <- make_par(d)
+  p$log_r0 <- log(1e5)
+  p$log_r[] <- log(1e5)
+  p$log_n[] <- log(1e4)
+  r <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)$report()
+  expect_equal(r$W_catch_fleet["8", "4", "Trawl"], 1.2)
+  expected <- mean(subset(x$weight, year %in% 5:7 & age == 4 & fleet == "Gillnet")$obs)
+  expect_equal(r$W_catch_fleet["8", "4", "Gillnet"], expected)
+  expect_equal(as.numeric(r$total_yield_pred[d$is_proj]), 1, tolerance = 1e-8)
 })
