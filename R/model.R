@@ -7,17 +7,18 @@
 #' variation in the measurements. This reference specifies the model fitted by
 #' [fit_tam()] and simulated by [sim_tam()].
 #'
-#' Choose process assumptions to express biological hypotheses. `"iid"` allows
-#' independent departures, `"ar1"` allows departures to be similar in adjacent
-#' years and ages, and `"rw"` allows departures to accumulate over time without
-#' returning to a mean. These choices make different assumptions, even when
-#' they produce similar fitted curves. N, F and M can also have their process
-#' switched `"off"`. Recruitment defaults to a temporal random walk;
-#' `R_settings$mu_form` can describe stock-recruit relationships and covariates.
+#' Choose a process to describe how departures from the model prediction
+#' change over time. With `"iid"`, departures vary independently between years.
+#' With `"rw"`, they accumulate over time. With `"ar1"`, they tend to persist
+#' from one year to the next but return towards zero.
 #'
-#' Neighbouring ages can experience similar annual changes in fishing mortality.
-#' `F_settings$process = "cor_rw"` models those changes together; `"rw"`
-#' retains independent changes between ages.
+#' For N, F and M, add the `cor_` prefix to allow correlation between
+#' neighbouring ages or age blocks in the same year. For example,
+#' `N_settings = list(process = "cor_iid")` allows a good year for survival
+#' to affect several ages without carrying the effect into the next year.
+#' Use `"off"` to remove the process deviations. Recruitment defaults to
+#' a temporal random walk. `R_settings$mu_form` can describe stock-recruit
+#' relationships and covariates.
 #'
 #' `sd_form` in N, F and M settings describes process variation at each age.
 #' For example, `~ age_group` estimates shared SDs for groups supplied in
@@ -211,8 +212,9 @@
 #' \eqn{\mathbf u_j\sim N(0,\sigma_{h,j}^2 I)}, including its normalization. Its SD depends
 #' on the retained basis scale and is distinct from F residual-process SD.
 #' Factor groups and tensor penalties have separate coefficient blocks.
-#' F smooths support off/IID/AR1 residual processes; overlapping mean/residual
-#' patterns require experimental-combination and uncertainty checks.
+#' F smooths support deterministic means and IID or AR(1) residuals,
+#' including their age-correlated variants. Check uncertainty when the
+#' smooth and the process can explain similar patterns.
 #'
 #' With `F_settings$process = "off"`, historical \eqn{F=\mu^F}.
 #' No F latent states, process SD or correlations are created. Projection
@@ -262,39 +264,46 @@
 #'
 #' ## Process distributions
 #'
-#' The following distributions apply separately to the matrices
-#' \eqn{\eta_N}, \eqn{\eta_F}, and \eqn{\eta_M}; each has its own SD and,
-#' for AR1, two correlations. Processes are independent of one another and
-#' of recruitment and initial-age innovations before population recursion.
+#' The following model applies separately to deviations in cohort survival,
+#' fishing mortality and natural mortality. Each component has its own
+#' parameters. Their innovations are independent of one another and of
+#' recruitment and initial abundance before the population recursion.
+#' Write \eqn{a} for the position of an age or block among active states.
+#' Within a fishery, count steps between ordered states. A block of several
+#' ages counts as one state. Fleet processes are independent, even when
+#' they share parameters.
 #'
-#' * **IID:** \eqn{\eta_{a,y}\sim N(0,\sigma_{\eta,a}^2)} independently.
-#' * **RW:** successive-row differences are independent
-#'   \eqn{\Delta\eta_{a,y}=\eta_{a,y}-\eta_{a,y-1}
-#'   \sim N(0,\sigma_{\eta,a}^2)}, independently across ages or age blocks.
-#'   The first residual year, \eqn{y_*}, is unpenalized. Conditional on
-#'   \eqn{\eta_{a,y_*}}, its expectation stays at that starting value and
+#' For each year after the first process year,
+#' \deqn{\eta_{a,y}=\phi\eta_{a,y-1}+\epsilon_{a,y},\qquad
+#' \boldsymbol\epsilon_y\sim\mathcal{N}(\mathbf{0},\boldsymbol\Sigma).}
+#' The autoregressive coefficient \eqn{\phi} determines how much of the
+#' previous year's deviation persists.
+#' Innovations are independent across years. The process SD
+#' \eqn{\sigma_{\eta,a}} measures the variation in one age's deviation
+#' given previous years. It has the same meaning for all six processes.
+#' For independent ages, \eqn{\boldsymbol\Sigma} is diagonal with entries
+#' \eqn{\sigma_{\eta,a}^2}. With the `cor_` prefix,
+#' \deqn{\Sigma_{a,a'}=\sigma_{\eta,a}\sigma_{\eta,a'}\rho^{|a-a'|},}
+#' where \eqn{\rho} is the correlation between innovations in adjacent states.
+#'
+#' * **Independent years** (`"iid"`, `"cor_iid"`). With \eqn{\phi=0}, all deviations,
+#'   including those in the first year, follow the innovation distribution.
+#' * **Random walk** (`"rw"`, `"cor_rw"`). With \eqn{\phi=1}, the innovations are
+#'   annual increments. The first process year \eqn{y_*} has no increment
+#'   penalty. Conditional on the starting state, the covariance is
 #'   \eqn{\operatorname{Cov}(\eta_{a,y},\eta_{a',y'})=
-#'   \mathbb{1}(a=a')\sigma_{\eta,a}^2\min(y-y_*,y'-y_*)}.
-#'   This defines a density of increments, not a proper prior over all levels.
-#' * **Correlated F RW:** `process = "cor_rw"` uses independent annual
-#'   increment vectors with covariance
-#'   \eqn{\operatorname{Cov}(\Delta\eta_{a,y},\Delta\eta_{a',y})=
-#'   \sigma_{\eta,a}\sigma_{\eta,a'}\rho^{|a-a'|}}. Its first row is
-#'   unpenalized, as for RW. The signed correlation \eqn{-1<\rho<1} is
-#'   estimated through `tanh(atanh_rho_f)`. Here SD describes each age's
-#'   annual increment, without the AR1 variance inflation below.
-#' * **AR1:** the deviations have a stationary zero-mean Gaussian density with
+#'   \Sigma_{a,a'}\min(y-y_*,y'-y_*)}. The increment likelihood leaves
+#'   the initial level unconstrained.
+#' * **Stationary AR(1)** (`"ar1"`, `"cor_ar1"`). The model estimates
+#'   \eqn{\phi} with \eqn{0\leq\phi<1}. At a given age, \eqn{\phi} equals the
+#'   correlation between deviations in consecutive years. The first deviations have a
+#'   multivariate Normal distribution with zero mean and covariance
+#'   \eqn{\boldsymbol\Sigma/(1-\phi^2)}. For any pair of years,
 #'   \deqn{\operatorname{Cov}(\eta_{a,y},\eta_{a',y'})=
-#'   \frac{\sigma_{\eta,a}\sigma_{\eta,a'}}{(1-\phi_a^2)(1-\phi_y^2)}
-#'   \phi_a^{|a-a'|}\phi_y^{|y-y'|}.}
-#'   Here \eqn{\sigma_{\eta,a}} is an innovation scale. With one common
-#'   scale \eqn{\sigma_\eta}, column-stacked year-by-age matrices have covariance
-#'   \eqn{\sigma_\eta^2(C_a\otimes C_y)/[(1-\phi_a^2)(1-\phi_y^2)]},
-#'   where \eqn{(C_a)_{ij}=\phi_a^{|i-j|}} and
-#'   \eqn{(C_y)_{ij}=\phi_y^{|i-j|}}. Marginal SD is larger when
-#'   correlations are positive.
-#'   Correlation between age blocks uses their index distance, not block widths.
-#'   The same ordered-state distance is used by correlated F RW.
+#'   \frac{\Sigma_{a,a'}}{1-\phi^2}\phi^{|y-y'|}.}
+#'   The marginal SD at age \eqn{a} is
+#'   \eqn{\sigma_{\eta,a}/\sqrt{1-\phi^2}}. It depends on annual persistence
+#'   and does not depend on age correlation.
 #'
 #' Scalar SDs use `exp(log_sd_*)`.
 #' Ordinary age-based `sd_form` formulas replace scalar SDs with
@@ -315,18 +324,13 @@
 #' does not establish support for every SD group; inspect [check_tam()],
 #' uncertainty and simpler sharing structures, especially when estimating M.
 #'
-#' For stationary AR1, standardize each age by its innovation SD before
-#' evaluating the same separable correlation density, including the scale
-#' Jacobian. Its marginal SD remains
-#' \eqn{\sigma_{\eta,a}/\sqrt{(1-\phi_a^2)(1-\phi_y^2)}}.
-#'
-#' Fitted AR1 correlations use `plogis(logit_phi_*)` and are restricted to positive correlations less than
-#' one. A singleton matrix axis has its correlation fixed at zero, since it
-#' cannot be distinguished from the variance scale. The standalone AR1 helpers
-#' also accept negative correlations with absolute value below one.
-#' Recruitment and measured covariates use one-dimensional processes rather
-#' than age-by-year matrices. Their boundary-state conventions are described
-#' above and in [recruitment_formulas].
+#' For N, F and M, fitted annual AR(1) correlations and the age correlations
+#' in `"cor_iid"` and `"cor_ar1"` use the inverse logit and lie between zero
+#' and one. The age correlation in `"cor_rw"` uses `tanh()` and can be negative
+#' (\eqn{-1<\rho<1}). Estimating age correlation requires at least two
+#' active states. A fleet with only one block has no age correlation.
+#' Recruitment and measured covariates use one-dimensional processes.
+#' See the sections above and [recruitment_formulas] for their initial states.
 #'
 #' An independent random walk has no correlation parameters. With only one row
 #' of states, the SD stays fixed because there are no increments. The effect
@@ -504,10 +508,11 @@
 #' The process SD and any correlations carry into the forecast. [tidy_par()]
 #' reports the resulting absolute abundance and its uncertainty.
 #'
-#' Active AR1 M states already extend into projection years. Their conditional
-#' log-scale forecast is \eqn{\log\mu^M_{b,Y+h}+\phi_y^h\eta_{M,b,Y}};
-#' simulation includes conditional innovations with the existing age covariance
-#' and innovation SD normalization. This is not an immediate reset to mean M.
+#' Active M processes continue into projection years. For AR(1), the
+#' conditional log-scale forecast at age \eqn{a} in block \eqn{b(a)} is
+#' \eqn{\log\mu^M_{a,Y+h}+\phi^h\eta_{M,b(a),Y}}. Random walks carry forward
+#' the terminal deviation. Independent years return to the log mean.
+#' Simulations use the same annual innovation covariance as the fitted model.
 #'
 #' Weight and maturity use age-specific arithmetic
 #' means over the requested recent historical years. Unregistered supplied
@@ -568,7 +573,7 @@
 #' absolute log-F state; its realized F is repeated across member ages. Ages
 #' below the first boundary have exactly zero F. Explicit boundaries are
 #' left-closed and right-open and must end at the oldest modeled age plus one.
-#' Process densities and correlated-RW distances operate on unique ordered
+#' Process densities and age correlations apply to unique ordered
 #' blocks. Initial states, SD interpretations and correlation transformations
 #' otherwise retain their existing conventions. Zero-F ages create no latent F
 #' states or catch residuals; their catch predictions are exactly zero. Survey
@@ -615,6 +620,6 @@
 #' make_par(dat)$sd_beta_f
 #'
 #' @seealso [prepare_tam()], [make_par()], [nll_fun()], [fit_tam()], [sim_tam()],
-#'   [dprocess_ar1()], [dprocess_rw()], [dprocess_cor_rw()], [mono()]
+#'   [dprocess()], [rprocess()], [mono()]
 #' @name tinyAM-model
 NULL

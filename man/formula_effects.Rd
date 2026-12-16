@@ -99,7 +99,7 @@ mean-only M and add residual variation only when supported by the data.
 Warnings do not change the fitted model or establish non-identifiability.
 \subsection{M covariate slopes with AR1 residuals}{
 
-\code{M_settings$process = "ar1"} also permits one
+M process \code{"ar1"} or \code{"cor_ar1"} also permits one
 \code{iid(age_group, by = covariate)} mean term. Each age-defined group receives
 one slope, reused across years; the numeric covariate multiplies it.
 Store both columns in \code{data$pop_covariates}. Group membership must be constant

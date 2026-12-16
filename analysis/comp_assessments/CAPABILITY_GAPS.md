@@ -83,8 +83,8 @@ translation work.
 
 ## Historical 23-assessment capability inventory
 
-**Process-expansion follow-up:** F now supports AR1 age-correlated RW increments
-(`cor_rw`), and N/F/M support ordinary age-based log-SD sharing formulas.
+**Process-expansion follow-up:** N, F and M support age-correlated innovations
+(`cor_iid`, `cor_rw` and `cor_ar1`) and age-based formulas for log annual innovation SDs.
 Age/year-specific spawning-time SSB is also available. The prevalence counts below
 remain those of the source review; these three rows now describe supported
 options requiring source-definition checks, rather than absent features. See

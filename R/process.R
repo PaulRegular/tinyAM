@@ -1,232 +1,147 @@
-#' Separable AR1 process: density and simulation
-#'
-#' @title Separable AR1 process error: density and simulation
+#' Annual process deviations in recruitment, cohort survival and mortality
 #'
 #' @description
-#' Describe process deviations that are correlated across both years and ages.
-#' Separable correlation means that the age and year correlations multiply.
-#' tinyAM uses these helpers only for `process = "ar1"`;
-#' IID processes use Normal densities and draws directly.
+#' Use `dprocess()` to calculate the joint log density of process deviations.
+#' Use `rprocess()` to simulate deviations with the same assumptions.
+#' Rows represent years and columns represent ordered ages or age blocks.
 #'
-#' - [dprocess_ar1()] returns the log-density contribution for a given matrix `x`.
-#' - [rprocess_ar1()] draws a matrix with the requested correlations.
+#' @param x Numeric matrix of log-scale process deviations.
+#' @param ny,na Positive integers giving the number of years and age states.
+#'   By default `rprocess()` simulates one time series.
+#' @param sd Positive SD of the annual innovation at one age. Supply one
+#'   value for all ages or one per column.
+#' @param phi Autoregressive coefficient across years. Use `0` for independent
+#'   years (default), `1` for a random walk or a value strictly between
+#'   -1 and 1 for a stationary AR(1) process.
+#' @param rho Correlation between annual innovations in adjacent columns.
+#'   Supply one value strictly between -1 and 1. The default `0` gives
+#'   independent ages.
 #'
 #' @details
-#' Let \eqn{\boldsymbol\eta \in \mathbb{R}^{n_y \times n_a}} store process
-#' deviations \eqn{\eta_{a,y}}, with years in rows and ages in columns.
-#' It follows a stationary separable AR(1) in both dimensions with correlations
-#' \eqn{\phi_a} (columns) and \eqn{\phi_y} (rows), each strictly between -1 and 1.
+#' In [fit_tam()], these deviations describe departures from predicted
+#' log recruitment (R), log abundance of surviving cohorts (N) or mean
+#' log mortality (F or M). Recruitment has one state per year.
+#' The settings `"iid"`, `"rw"` and `"ar1"` specify how deviations change
+#' across years. For N, F and M the `cor_` prefix allows correlation across
+#' ages. These helpers also accept negative coefficients for direct calculations.
 #'
-#' The implied covariance is
-#' \deqn{\operatorname{Cov}\{\operatorname{vec}(\boldsymbol\eta)\} =
-#'       \frac{\sigma_\eta^2}{(1-\phi_a^2)(1-\phi_y^2)}
-#'       (C_a \otimes C_y),}
+#' For a deviation \eqn{\eta_{a,y}} at age \eqn{a} in year \eqn{y}, the
+#' annual innovation is
+#' \deqn{\epsilon_{a,y} = \eta_{a,y} - \phi\eta_{a,y-1}.}
+#' Innovations are independent across years. Within each year they have
+#' a multivariate Normal distribution with mean zero and covariance
+#' \deqn{\Sigma_{a,a'}=\sigma_a\sigma_{a'}\rho^{|a-a'|}.}
+#' Distances count steps between ordered columns.
 #'
-#' where \eqn{\operatorname{vec}} stacks matrix columns. The correlation
-#' matrices have entries \eqn{(C_a)_{ij}=\phi_a^{|i-j|}} and
-#' \eqn{(C_y)_{ij}=\phi_y^{|i-j|}}. Distances use row and column positions.
+#' **First year.** For \eqn{|\phi|<1}, the first row has mean zero and
+#' covariance \eqn{\Sigma/(1-\phi^2)}. At a given age, \eqn{\phi} equals
+#' the correlation between deviations in consecutive years.
 #'
-#' @param x A numeric matrix (\eqn{n_y \times n_a}) of process residuals
-#'   for [dprocess_ar1()].
-#' @param ny,na Positive integers: numbers of years and ages for
-#'   [rprocess_ar1()].
-#' @param phi Length-2 numeric vector \code{c(phi_age, phi_year)} with
-#'   values in \eqn{(-1, 1)} for AR(1); zero gives independence.
-#' @param sd Positive innovation-scale SD \eqn{\sigma_\eta}; the marginal SD is
-#'   \eqn{\sigma_\eta/\sqrt{(1-\phi_a^2)(1-\phi_y^2)}}.
+#' For a random walk (`phi = 1`), `dprocess()` conditions on the first row
+#' and scores only the increments. A single row gives a log density of zero.
+#' `rprocess()` sets the first row to zero and draws `ny - 1` increments.
+#' To start elsewhere, add the desired starting value to each column.
+#' [sim_tam()] retains the fitted starting states for random walks.
 #'
-#' @return
-#' - [dprocess_ar1()]: a single numeric log-density value.
-#' - [rprocess_ar1()]: a numeric matrix of dimension \eqn{n_y \times n_a}.
+#' **RTMB.** Pass a fixed numeric `phi = 1` to specify a random walk.
+#' When estimating `phi`, keep it strictly between -1 and 1, for example
+#' with `tanh()`. An estimated coefficient always uses the stationary
+#' first-year distribution.
+#'
+#' @return `dprocess()` returns a single log density and supports RTMB
+#'   automatic differentiation. `rprocess()` returns a `ny` by `na` matrix.
 #'
 #' @examples
-#' # Simulate then calculate log-density
 #' set.seed(1)
-#' X_ar1 <- rprocess_ar1(ny = 10, na = 8, sd = 0.3, phi = c(0.5, 0.9))
-#' dprocess_ar1(X_ar1, sd = 0.3, phi = c(0.5, 0.9))
+#' x <- rprocess(ny = 10, na = 3, sd = 0.2, phi = 0.6, rho = 0.4)
+#' dprocess(x, sd = 0.2, phi = 0.6, rho = 0.4)
 #'
-#' @seealso
-#' [RTMB::dseparable()], [RTMB::dautoreg()], [MASS::mvrnorm()]
+#' # A random walk with correlated increments and a different SD at each age
+#' s <- c(0.2, 0.3, 0.4)
+#' walk <- rprocess(ny = 10, na = 3, sd = s, phi = 1, rho = 0.6)
+#' dprocess(walk, sd = s, phi = 1, rho = 0.6)
 #'
+#' # Shift the starting level of each age without changing the increments
+#' shifted <- sweep(walk, 2, c(-1, 0, 1), "+")
+#' dprocess(shifted, sd = s, phi = 1, rho = 0.6)
+#'
+#' @seealso [prepare_tam()], [process_residuals()], [tinyAM-model]
 #' @import RTMB
-#' @rdname process_ar1
+#' @rdname process_density
 #' @export
-dprocess_ar1 <- function(x, phi = c(0, 0), sd = 1) {
-  phi_age <- phi[1]
-  phi_year <- phi[2]
-  fa <- function(z) dautoreg(z, phi = phi_age, log = TRUE)
-  fy <- function(z) dautoreg(z, phi = phi_year, log = TRUE)
-  var <- sd^2 / ((1 - phi_age^2) * (1 - phi_year^2))
-  dseparable(fy, fa)(x, scale = sqrt(var))
+dprocess <- function(x, sd = 1, phi = 0, rho = 0) {
+  process <- .process_from_args(x, sd, phi, rho)
+  .dprocess_scaled(x, sd, process, phi, rho)
 }
 
-#' @rdname process_ar1
+#' @rdname process_density
 #' @export
-rprocess_ar1 <- function(ny, na, phi = c(0, 0), sd = 1) {
-  phi_age <- phi[1]
-  phi_year <- phi[2]
-
-  ar1_cor <- function(n, phi) stats::toeplitz(phi^(0:(n - 1L)))
-  C_age <- ar1_cor(na, phi_age) # columns
-  C_year <- ar1_cor(ny, phi_year) # rows
-
-  var <- sd^2 / ((1 - phi_age^2) * (1 - phi_year^2))
-  Sigma <- var * kronecker(C_age, C_year)
-
-  z <- MASS::mvrnorm(1L, mu = rep(0, ny * na), Sigma = Sigma)
-  return(matrix(z, ny, na))
-}
-
-
-#' Temporal random-walk process: density and simulation
-#'
-#' @description
-#' A random walk allows process deviations to persist and change from one year
-#' to the next, independently for each age or age block. There is no tendency
-#' to return to a mean and no correlation between ages.
-#'
-#' @details
-#' For a year by age matrix `x`, increments
-#' `x[y, a] - x[y - 1, a]` are independent Normal variables with mean zero
-#' and standard deviation `sd`. The first row has no increment density.
-#' [rprocess_rw()] keeps that starting row and simulates subsequent rows
-#' conditionally. In tinyAM these helpers act on process deviations from the
-#' existing mean surfaces (F/M) or cohort predictions (N).
-#'
-#' @param x A numeric matrix with years in rows and ages or age blocks in columns.
-#'   For simulation, only the first row supplies starting values.
-#' @param sd Positive scalar standard deviation of year-to-year increments.
-#' @return [dprocess_rw()] returns the summed log density of increments;
-#'   [rprocess_rw()] returns a matrix with the dimensions and names of `x`.
-#' @examples
-#' x <- matrix(0, 5, 2)
-#' set.seed(1)
-#' x <- rprocess_rw(x, sd = 0.2)
-#' dprocess_rw(x, sd = 0.2)
-#' @rdname process_rw
-#' @export
-dprocess_rw <- function(x, sd = 1) {
-  if (nrow(x) < 2L) {
-    return(0)
-  }
-  increments <- x[-1, , drop = FALSE] - x[-nrow(x), , drop = FALSE]
-  sum(RTMB::dnorm(increments, 0, sd, log = TRUE))
-}
-
-#' @rdname process_rw
-#' @export
-rprocess_rw <- function(x, sd = 1) {
-  if (nrow(x) > 1L) {
-    for (y in 2:nrow(x)) {
-      x[y, ] <- x[y - 1L, ] + stats::rnorm(ncol(x), 0, sd)
+rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0) {
+  for (n in list(ny, na)) {
+    if (length(n) != 1L || !is.numeric(n) || !is.finite(n) || n < 1L || n != floor(n)) {
+      cli::cli_abort("{.arg ny} and {.arg na} must be positive integers.")
     }
   }
-  x
+  x <- matrix(0, ny, na)
+  process <- .process_from_args(x, sd, phi, rho)
+  .rprocess_scaled(x, sd, process, phi, rho)
 }
 
-
-#' Random walk with age-correlated increments: density and simulation
-#'
-#' @description
-#' A random walk whose annual changes are correlated between neighbouring ages.
-#' Changes are independent between years, with no tendency to return to a mean.
-#' tinyAM uses this process for `F_settings$process = "cor_rw"`.
-#'
-#' @details
-#' For a year-by-age matrix `x` storing deviations \eqn{\eta_{a,y}}, each
-#' annual increment vector \eqn{\eta_{a,y}-\eta_{a,y-1}} has a multivariate
-#' Normal distribution with mean zero and covariance
-#' \eqn{\Sigma_{a,a'}=\sigma_{\eta,a}\sigma_{\eta,a'}\rho^{|a-a'|}}.
-#' Distance is measured by column position, not by numerical age labels.
-#' Each `sd` is a marginal increment SD; correlation does not inflate it.
-#' At `rho = 0`, increments are independent between ages, as in [dprocess_rw()].
-#'
-#' The first row has no density contribution. [rprocess_cor_rw()] retains it
-#' and simulates later rows conditionally. In tinyAM, `x` contains deviations
-#' from the log-F mean, rather than the absolute latent log-F states.
-#' [dprocess_cor_rw()] supports RTMB automatic differentiation.
-#'
-#' @param x Numeric matrix with years in rows and ordered ages in columns.
-#'   For simulation, only the first row supplies starting values.
-#' @param sd Positive marginal SD of annual increments: a scalar shared by all
-#'   ages, or a vector with one value per column of `x`.
-#' @param rho Correlation between adjacent columns, strictly between -1 and 1.
-#'   Negative values allow alternating changes between neighbouring ages.
-#' @return [dprocess_cor_rw()] returns the summed log density of annual
-#'   increment vectors (zero for one row). [rprocess_cor_rw()] returns a matrix
-#'   with the dimensions and names of `x`, leaving its first row unchanged.
-#' @examples
-#' x <- matrix(0, 6, 3, dimnames = list(2000:2005, 2:4))
-#' set.seed(1)
-#' draw <- rprocess_cor_rw(x, sd = c(0.2, 0.3, 0.4), rho = 0.6)
-#' dprocess_cor_rw(draw, sd = c(0.2, 0.3, 0.4), rho = 0.6)
-#' @seealso [dprocess_rw()], [dprocess_ar1()], [tinyAM-model]
-#' @rdname process_cor_rw
-#' @export
-dprocess_cor_rw <- function(x, sd = 1, rho = 0) {
-  if (nrow(x) < 2L) {
-    return(0)
+.process_from_args <- function(x, sd, phi, rho) {
+  if (!is.matrix(x) || any(dim(x) < 1L) || !(is.numeric(x) || inherits(x, "advector"))) {
+    cli::cli_abort("{.arg x} must be a nonempty numeric matrix with years in rows and ages in columns.")
   }
-  increment <- x[-1, , drop = FALSE] - x[-nrow(x), , drop = FALSE]
-  sd <- rep(sd, length.out = ncol(x))
-  standardized <- sweep(increment, 2, sd, "/")
-  dprocess_ar1(standardized, phi = c(rho, 0), sd = sqrt(1 - rho^2)) -
-    nrow(increment) * sum(log(sd))
+  if (!length(sd) %in% c(1L, ncol(x)) ||
+      (!inherits(sd, "advector") && (!is.numeric(sd) || any(!is.finite(sd) | sd <= 0)))) {
+    cli::cli_abort("Supply one positive {.arg sd} for all ages or one per column.")
+  }
+  # A taped coefficient can change during optimization, even if it starts
+  # at zero. Only fixed values can select a walk or remove an axis.
+  fixed_phi <- !inherits(phi, "advector")
+  fixed_rho <- !inherits(rho, "advector")
+  if (length(phi) != 1L || (fixed_phi && (!is.numeric(phi) || !is.finite(phi) || phi <= -1 || phi > 1))) {
+    cli::cli_abort("{.arg phi} must be a single value greater than -1 and at most 1.")
+  }
+  if (length(rho) != 1L || (fixed_rho && (!is.numeric(rho) || !is.finite(rho) || abs(rho) >= 1))) {
+    cli::cli_abort("{.arg rho} must be a single correlation strictly between -1 and 1.")
+  }
+  type <- if (fixed_phi && phi == 1) "rw" else if (fixed_phi && phi == 0) "iid" else "ar1"
+  if (fixed_rho && rho == 0) type else paste0("cor_", type)
 }
 
-#' @rdname process_cor_rw
-#' @export
-rprocess_cor_rw <- function(x, sd = 1, rho = 0) {
-  if (nrow(x) < 2L) {
-    return(x)
-  }
-  sd <- rep(sd, length.out = ncol(x))
-  for (y in 2:nrow(x)) {
-    z <- stats::rnorm(ncol(x))
-    if (ncol(x) > 1L) {
-      for (a in 2:ncol(x)) {
-        z[a] <- rho * z[a - 1L] + sqrt(1 - rho^2) * z[a]
-      }
-    }
-    x[y, ] <- x[y - 1L, ] + sd * z
-  }
-  x
-}
-
-.cor_rw_advisories <- function(fit) {
+.age_correlation_advisories <- function(fit) {
   out <- data.frame(issue = character(), detail = character())
-  if (!identical(fit$dat$F_settings$process, "cor_rw")) {
-    return(out)
-  }
   sdr <- fit[["sdrep"]]
-  if (!is.list(sdr)) {
-    return(out)
-  }
+  if (!is.list(sdr)) return(out)
   # RTMB repeats the parameter name in the order of the active groups.
-  indices <- which(names(sdr$par.fixed) == "atanh_rho_f")
-  groups <- fit$dat$F_cor$age$levels
-  for (j in seq_along(indices)) {
-    i <- indices[j]
-    group <- if (length(groups) && !identical(groups, "shared")) paste0(" for group ", groups[j]) else ""
-    rho <- tanh(sdr$par.fixed[i])
-    if (is.finite(rho) && abs(rho) > .95) {
-      out <- rbind(out, data.frame(
-        issue = "F_increment_correlation_boundary",
-        detail = paste0("F increment age correlation", group, " is within 0.05 of -1 or 1. Examine uncertainty and compare independent increments.")
-      ))
-    }
-    variance <- if (is.matrix(sdr$cov.fixed)) sdr$cov.fixed[i, i] else NA_real_
-    if (is.finite(variance) && variance >= 0 &&
-        diff(tanh(sdr$par.fixed[i] + c(-1, 1) * stats::qnorm(.975) * sqrt(variance))) > .8) {
-      out <- rbind(out, data.frame(
-        issue = "F_increment_correlation_uncertainty",
-        detail = paste0("The 95% F increment age-correlation interval", group, " spans more than 0.8. Age dependence is imprecise. Compare independent increments.")
-      ))
+  for (component in c("N", "F", "M")) {
+    process <- fit$dat[[paste0(component, "_settings")]]$process
+    if (!length(process) || !.process_cor(process)) next
+    walk <- process == "cor_rw"
+    name <- paste0(if (walk) "atanh_rho_" else "logit_rho_", tolower(component))
+    transform <- if (walk) tanh else stats::plogis
+    indices <- which(names(sdr$par.fixed) == name)
+    groups <- if (component == "F") fit$dat$F_cor$age$levels
+    prefix <- paste0(component, if (walk) "_increment" else "_innovation", "_correlation_")
+    for (j in seq_along(indices)) {
+      i <- indices[j]
+      group <- if (length(groups) && !identical(groups, "shared")) paste0(" for group ", groups[j]) else ""
+      label <- paste0(component, " age correlation", group)
+      rho <- transform(sdr$par.fixed[i])
+      if (is.finite(rho) && abs(rho) > .95) {
+        out <- rbind(out, data.frame(issue = paste0(prefix, "boundary"),
+          detail = paste0(label, " is close to ", sign(rho), ". Examine uncertainty and compare independent ages.")))
+      }
+      variance <- if (is.matrix(sdr$cov.fixed)) sdr$cov.fixed[i, i] else NA_real_
+      if (is.finite(variance) && variance >= 0 && is.finite(rho) &&
+          diff(transform(sdr$par.fixed[i] + c(-1, 1) * stats::qnorm(.975) * sqrt(variance))) > .8) {
+        out <- rbind(out, data.frame(issue = paste0(prefix, "uncertainty"),
+          detail = paste0("The 95% interval for ", label, " spans more than 0.8. Compare independent ages.")))
+      }
     }
   }
   out
 }
-
 
 .parse_process_sd <- function(dat, component) {
   settings <- dat[[paste0(component, "_settings")]]
@@ -314,42 +229,70 @@ rprocess_cor_rw <- function(x, sd = 1, rho = 0) {
   )
 }
 
-# Standardization retains the existing AR1 innovation interpretation.
-.dprocess_scaled <- function(x, sd, process, phi = c(0, 0)) {
-  if (length(sd) == 1L) sd <- rep(sd, ncol(x))
-  if (process == "rw") {
-    if (nrow(x) < 2L) {
-      return(0)
-    }
-    x <- x[-1L, , drop = FALSE] - x[-nrow(x), , drop = FALSE]
+.process_type <- function(process) sub("^cor_", "", process)
+.process_cor <- function(process) startsWith(process, "cor_")
+
+# Recover independent standard Normal innovations for the likelihood and
+# diagnostics. Remove persistence across years, scale by SD, then remove
+# the correlation between adjacent ages or blocks.
+.standardized_innovations <- function(x, sd, process, phi = 0, rho = 0) {
+  "[<-" <- RTMB::ADoverload("[<-")
+  type <- .process_type(process)
+  if (type == "rw") x <- x[-1L, , drop = FALSE] - x[-nrow(x), , drop = FALSE]
+  if (type == "ar1") {
+    if (nrow(x) > 1L) x[-1L, ] <- x[-1L, , drop = FALSE] - phi * x[-nrow(x), , drop = FALSE]
+    x[1L, ] <- x[1L, ] * sqrt(1 - phi^2)
   }
-  z <- sweep(x, 2, sd, "/")
-  density <- if (process == "ar1") dprocess_ar1(z, phi = phi, sd = 1) else sum(RTMB::dnorm(z, 0, 1, log = TRUE))
-  density - nrow(x) * sum(log(sd))
+  z <- if (length(sd) == 1L) x / sd else sweep(x, 2L, sd, "/")
+  if (.process_cor(process) && ncol(z) > 1L) {
+    z[, -1L] <- (z[, -1L, drop = FALSE] - rho * z[, -ncol(z), drop = FALSE]) / sqrt(1 - rho^2)
+  }
+  z
 }
 
-.cohort_log_density <- function(x, sd, process, phi, default_sd) {
-  if (!default_sd) return(.dprocess_scaled(x, sd, process, phi))
-  switch(process,
-    iid = sum(RTMB::dnorm(x, 0, sd, log = TRUE)),
-    rw = dprocess_rw(x, sd = sd),
-    ar1 = dprocess_ar1(x, sd = sd, phi = phi)
-  )
+.dprocess_scaled <- function(x, sd, process, phi = 0, rho = 0) {
+  type <- .process_type(process)
+  if (!nrow(x) || (type == "rw" && nrow(x) == 1L)) return(0)
+  # For one series, let dnorm apply the SD to each innovation. This keeps
+  # the original recruitment summation order near variance boundaries.
+  if (ncol(x) == 1L) {
+    z <- .standardized_innovations(x, 1, process, phi)
+    density_sd <- sd
+    log_jac <- 0
+  } else {
+    z <- .standardized_innovations(x, sd, process, phi, rho)
+    density_sd <- 1
+    log_jac <- -nrow(z) * sum(log(rep(sd, length.out = ncol(z))))
+  }
+  if (type == "ar1") log_jac <- log_jac + ncol(z) * log1p(-phi^2) / 2
+  if (.process_cor(process) && ncol(z) > 1L) {
+    log_jac <- log_jac - nrow(z) * (ncol(z) - 1L) * log1p(-rho^2) / 2
+  }
+  sum(RTMB::dnorm(z, 0, density_sd, log = TRUE)) + log_jac
 }
 
-.rprocess_scaled <- function(x, sd, process, phi = c(0, 0)) {
-  if (process == "rw") {
-    if (nrow(x) > 1L) for (y in 2:nrow(x)) x[y, ] <- x[y - 1L, ] + stats::rnorm(ncol(x), 0, sd)
+.rprocess_scaled <- function(x, sd, process, phi = 0, rho = 0) {
+  type <- .process_type(process)
+  walk <- type == "rw"
+  ny <- nrow(x) - as.integer(walk)
+  if (ny < 1L) return(x)
+  # Draw innovations within each year before accumulating them over time.
+  z <- matrix(stats::rnorm(ny * ncol(x)), ny, ncol(x), byrow = walk)
+  if (.process_cor(process) && ncol(x) > 1L) {
+    scale <- sqrt(1 - rho^2)
+    for (a in 2:ncol(x)) z[, a] <- rho * z[, a - 1L] + scale * z[, a]
+  }
+  eta <- if (length(sd) == 1L) sd * z else sweep(z, 2L, sd, "*")
+  if (walk) {
+    for (y in 2:nrow(x)) x[y, ] <- x[y - 1L, ] + eta[y - 1L, ]
     return(x)
   }
-  z <- if (process == "ar1") {
-    rprocess_ar1(nrow(x), ncol(x), phi = phi, sd = 1)
-  } else {
-    matrix(stats::rnorm(length(x)), nrow(x), ncol(x))
+  if (type == "ar1") {
+    eta[1L, ] <- eta[1L, ] / sqrt(1 - phi^2)
+    if (ny > 1L) for (y in 2:ny) eta[y, ] <- phi * eta[y - 1L, ] + eta[y, ]
   }
-  out <- sweep(z, 2, sd, "*")
-  dimnames(out) <- dimnames(x)
-  out
+  dimnames(eta) <- dimnames(x)
+  eta
 }
 
 .process_sd_advisories <- function(dat) {
@@ -358,9 +301,7 @@ rprocess_cor_rw <- function(x, sd = 1, rho = 0) {
     design <- dat$process_sd[[component]]
     if (is.null(design) || design$default) next
     settings <- dat[[paste0(component, "_settings")]]
-    rows <- if (component == "M") {
-      sum(settings$years %in% dat$years[!dat$is_proj])
-    } else sum(!dat$is_proj) - as.integer(component == "N")
+    rows <- .historical_process_rows(dat, component)
     if (settings$process %in% c("rw", "cor_rw")) rows <- rows - 1L
     support <- colSums(design$matrix != 0) * rows
     if (any(support < 5L)) {

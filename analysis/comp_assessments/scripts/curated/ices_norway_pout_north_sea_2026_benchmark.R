@@ -206,7 +206,7 @@ dat <- tinyAM::prepare_tam(
   data = obs, years = years, ages = ages, N_settings = list(
     process = "iid",
     init = "exp"
-  ), F_settings = list(process = "ar1", mu_form = ~ factor(age), mean_ages = 1:2), M_settings = list(
+  ), F_settings = list(process = "cor_ar1", mu_form = ~ factor(age), mean_ages = 1:2), M_settings = list(
     process = "off",
     mu_form = NULL, mu_supplied = ~ M_assumption
   ), catch_settings = list(sd_form = ~ 0 + sd_block),

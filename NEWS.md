@@ -1,3 +1,21 @@
+# tinyAM 0.1.1.9003
+
+* For N, F and M, `"iid"`, `"rw"` and `"ar1"` now describe independent age
+  trajectories. Use `"cor_iid"`, `"cor_rw"` or `"cor_ar1"` to correlate annual
+  innovations across ages or age blocks. All three report the annual
+  innovation SD at one age.
+* Refit saved models. To retain an earlier age–year AR1 structure, change
+  `"ar1"` to `"cor_ar1"` when there are multiple age states. Divide old
+  AR1 SDs by `sqrt(1 - rho^2)` using the old age correlation `rho`. Check
+  SD sharing when fleets have different age correlations. With `sd_form = ~ 1`,
+  `"cor_ar1"` preserves the original starting covariance automatically.
+* Use `dprocess()` and `rprocess()` in place of the process-specific helpers.
+  Set `phi = 0` for independent years, `phi = 1` for a random walk, or
+  `abs(phi) < 1` for a stationary AR(1). Use `rho` for age correlation.
+  Random walks start at zero in `rprocess()`. The log density conditions
+  on the first row of the supplied matrix. Fitted-model simulations
+  retain their starting states.
+
 # tinyAM 0.1.1.9002
 
 * Use `process_residuals()` to extract joint-sample population process

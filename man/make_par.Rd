@@ -40,7 +40,11 @@ For each active N, F or M process, the default \code{sd_form = ~ 1} gives one
 \verb{sd_beta_*} coefficients on the log-SD scale. The corresponding \code{sd_N},
 \code{sd_F} or \code{sd_M} profile reports process SDs by age or block with uncertainty.
 
-Most numeric parameters start at \code{0}. Monotonic increments \code{dq} and \code{dmu_f}
+Most numeric parameters start at \code{0}. With \code{process = "cor_ar1"} and the
+default \code{sd_form = ~ 1}, the annual SD starts at \code{1 / sqrt(1 - 0.5^2)}
+to preserve the starting covariance of the original age-year model.
+This initial value does not constrain the fitted SD or age correlation.
+Monotonic increments \code{dq} and \code{dmu_f}
 start at \code{0.05}; \code{d_n0} starts at 0.2 per age step for \code{mono}, or cumulative
 0.2 steps from r0 for \code{capped}. Logistic curves start from the coordinate range. \code{log_m}
 and F curve states start at their log means so initial process residuals
@@ -84,7 +88,9 @@ See \code{\link[=prepare_tam]{prepare_tam()}} for the choices and weak-identific
 \itemize{
 \item \code{mu_n}: signed log-cohort mean coefficients when \code{N_settings$mu_form} is supplied.
 \item \code{log_sd_n} or \code{sd_beta_n} for an active N process, depending on \code{sd_form}.
-\item \code{logit_phi_n} length 2 (if \code{process == "ar1"})
+\item \code{logit_phi_n} for annual persistence under \code{"ar1"} or \code{"cor_ar1"}.
+\code{logit_rho_n} gives age correlation under \code{"cor_iid"} or \code{"cor_ar1"}.
+\code{atanh_rho_n} gives signed age correlation under \code{"cor_rw"}.
 \item \code{log_n} matrix (\code{year[-1]} × \code{age[-1]}) if \code{process != "off"}.
 Catch-controlled projections retain only historical years here.
 \item \code{eta_n_proj}: zero-start log-abundance innovations for projected years
@@ -96,13 +102,10 @@ and \code{age[-1]} under catch control. Historical \code{log_n} remains absolute
 \item \code{log_f} for an active F process has one row per historical year and
 one column per active age or age block in each fleet. Unfished ages
 have no latent F entries.
-\item For \code{"ar1"}, \code{logit_phi_f} has one entry per active age correlation group
-followed by one per active year correlation group. \code{F_settings$cor_form}
-controls sharing across fleets. A fleet with a single active age or
-block needs only a year correlation.
-\item For \code{"cor_rw"}, \code{atanh_rho_f} has one entry per active age correlation
-group. The signed age correlation of annual F increments is reported as
-\code{rho_f} through \code{tanh()}.
+\item \code{logit_phi_f} for annual persistence under \code{"ar1"} or \code{"cor_ar1"}.
+\code{logit_rho_f} gives age correlation under \code{"cor_iid"} or \code{"cor_ar1"}.
+\code{atanh_rho_f} gives signed age correlation under \code{"cor_rw"}.
+Each parameter has one entry per active group in \code{F_settings$cor_form}.
 \item \code{log_mu_f} coefficients (length \code{ncol(dat$F_modmat)}) if a mean structure was supplied
 \item \code{dmu_f}: directly fitted non-negative log-mean-F increments for \code{\link[=mono]{mono()}}
 \item \verb{F_a50_*}, \verb{log_F_slope_*}: midpoint and log positive slope for \code{\link[=logistic]{logistic()}}
@@ -113,7 +116,9 @@ giving zero residuals.
 \item \strong{Natural mortality (M)}
 \itemize{
 \item \code{log_sd_m} or \code{sd_beta_m} for an active M process, depending on \code{sd_form}.
-\item \code{logit_phi_m} length 2 (if \code{process == "ar1"})
+\item \code{logit_phi_m} for annual persistence under \code{"ar1"} or \code{"cor_ar1"}.
+\code{logit_rho_m} gives age correlation under \code{"cor_iid"} or \code{"cor_ar1"}.
+\code{atanh_rho_m} gives signed age correlation under \code{"cor_rw"}.
 \item \code{mu_m} coefficients (length \code{ncol(dat$M_modmat)}) if a mean structure was supplied; these act on log-\eqn{M} but are named without the \code{log_} prefix because they may be positive or negative
 \item \code{log_m} matrix (\code{M_settings$years} × \code{age_block}) if \code{process != "off"}, with
 \code{age_block = levels(dat$M_settings$age_blocks)}
@@ -179,9 +184,10 @@ Estimated positive SD and dispersion scales use log parameters. Regression
 coefficients that describe log scales remain signed coefficients.
 Positive population, Gaussian-formula and ordinary lognormal observation
 AR1 correlations use logit parameters, transformed by \code{plogis()}.
-Correlated F RW increments and
-measured-covariate AR1 processes instead use signed correlations transformed
-by \code{tanh()} from \code{atanh_rho_f} and \verb{atanh_cov_phi_<name>}, respectively.
+The age correlations of random-walk increments and the annual correlations
+of measured covariates use \code{tanh()} on \verb{atanh_rho_*} and \verb{atanh_cov_phi_<name>}.
+For N, F and M, SDs measure the size of an annual innovation at one age
+given previous years. Age correlation does not inflate this SD.
 Independent random walks have no correlation parameters. Their first process
 row supplies a conditional starting state during simulation and has no
 increment penalty. See \code{\link[=fit_tam]{fit_tam()}} for mean coefficients or SDs held fixed

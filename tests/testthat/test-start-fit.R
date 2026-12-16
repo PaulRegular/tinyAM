@@ -45,16 +45,28 @@ test_that("catch projection innovations are random without supplying historical 
     cli::cli_abort("Parameter setup complete.")
   })
   for (process in c("rw", "ar1")) {
-    expect_error(fit_tam(cod_obs, years = 1983:1984, ages = 2:3,
+    years <- if (process == "rw") 1983:1985 else 1983:1984
+    expect_error(fit_tam(cod_obs, years = years, ages = 2:3,
       N_settings = list(process = process), R_settings = list(process = "off", mu_form = ~ 1),
       F_settings = list(process = "off", mu_form = ~ 1), index_settings = list(q_form = ~ 1),
       proj_settings = list(n_proj = 3, catch = 1), silent = TRUE), "Parameter setup complete")
     expect_true(all(c("log_n", "eta_n_proj") %in% setup$random))
-    expect_identical(dim(setup$parameters$log_n), c(1L, 1L))
+    expect_identical(dim(setup$parameters$log_n), c(length(years) - 1L, 1L))
     expect_identical(dim(setup$parameters$eta_n_proj), c(3L, 1L))
-    name <- if (process == "rw") "log_sd_n" else "logit_phi_n"
-    expect_true(all(is.na(setup$map[[name]])))
+    if (process == "rw") {
+      expect_null(setup$map$log_sd_n)
+    } else {
+      expect_null(setup$parameters$logit_phi_n)
+    }
   }
+  # The first level alone carries no information on the RW innovation SD.
+  short <- function(projection) fit_tam(cod_obs, years = 1983:1984, ages = 2:3,
+    N_settings = list(process = "rw"), R_settings = list(process = "off", mu_form = ~ 1),
+    F_settings = list(process = "off", mu_form = ~ 1), index_settings = list(q_form = ~ 1),
+    proj_settings = projection, silent = TRUE)
+  expect_error(short(NULL), "Parameter setup complete")
+  expect_identical(is.na(setup$map$log_sd_n), TRUE)
+  expect_error(short(list(n_proj = 3, catch = 1)), "one historical increment")
 })
 
 test_that("fit starts do not treat source forecasts as historical N states", {

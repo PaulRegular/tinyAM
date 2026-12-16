@@ -42,17 +42,6 @@
 
 .f_blocked <- function(dat) isTRUE(dat$has_fleet) || !is.null(dat$F_settings$age_breaks)
 
-.f_phi <- function(par) {
-  "[<-" <- RTMB::ADoverload("[<-")
-  value <- par$logit_phi_f
-  phi <- c(age = 0, year = 0)
-  if ("age" %in% names(value)) phi[1L] <- plogis(value[["age"]])
-  if ("year" %in% names(value)) phi[2L] <- plogis(value[["year"]])
-  phi
-}
-
-.f_rho <- function(par) if (is.null(par$atanh_rho_f)) 0 else tanh(par$atanh_rho_f)
-
 .check_f_blocks <- function(dat) {
   if (!.f_blocked(dat)) return(invisible(NULL))
   parts <- dat$F_modmat

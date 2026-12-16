@@ -9,7 +9,7 @@ fleet_recovery_configs <- function() {
     coverage="full",process="cor_rw",correlation=c("shared","separate"),seed_group=5:6))
   full <- rbind(full,data.frame(id=c("smooth_off","smooth_iid","smooth_ar1","smooth_ar1_weak"),
     family="smooth",shape="smooth",coverage=c("full","full","full","weak_separation"),
-    process=c("off","iid","ar1","ar1"),correlation="shared",seed_group=7:10))
+    process=c("off","iid","cor_ar1","cor_ar1"),correlation="shared",seed_group=7:10))
   isolated <- data.frame(id=c("logistic","double_logistic","double_logistic_reversed"),
     family="curve",shape=c("logistic","double_logistic","reversed"),coverage="full",seed_group=1:3)
   isolated <- rbind(isolated,data.frame(id=c("smooth_tp","smooth_cr","smooth_by","smooth_tensor"),
@@ -98,11 +98,14 @@ fleet_recovery_configs <- function() {
   if (config$process != "off") {
     design <- dat$process_sd$F
     desired <- log(ifelse(dat$F_states$fleet == "Trawl",.1,.14))
+    if (config$process == "cor_ar1") {
+      rho <- if (config$coverage == "weak_separation") .7 else .2
+      p$logit_rho_f[] <- stats::qlogis(rho)
+      p$logit_phi_f[] <- stats::qlogis(if (config$coverage == "weak_separation") .9 else .4)
+      # Preserve each fleet's generating covariance on the annual SD scale.
+      desired <- desired - .5 * log1p(-rho^2)
+    }
     p[[design$parameter]][] <- if (design$default)log(.12) else qr.solve(design$matrix,desired)
-    if (config$process == "ar1") p$logit_phi_f[] <- stats::qlogis(
-      ifelse(grepl("age",names(p$logit_phi_f)),
-        if(config$coverage == "weak_separation").7 else .2,
-        if(config$coverage == "weak_separation").9 else .4))
   }
   set.seed(seed)
   draw <- tinyAM::nll_fun(p,dat,simulate=TRUE)

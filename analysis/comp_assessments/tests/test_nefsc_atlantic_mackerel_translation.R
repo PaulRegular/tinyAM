@@ -61,7 +61,7 @@ stopifnot(
   all(translated$obs$pop_covariates$M_assumption == 0.2),
   all(abs(translated$obs$index$samp_time - 95.7 / 365) < 1e-12),
   identical(dat$N_settings$process, "iid"),
-  identical(dat$F_settings$process, "ar1"),
+  identical(dat$F_settings$process, "cor_ar1"),
   identical(dat$F_settings$mean_ages, 6:10),
   identical(dat$M_settings$process, "off"),
   all(is.finite(par$log_n)),

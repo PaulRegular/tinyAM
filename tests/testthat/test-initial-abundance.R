@@ -166,7 +166,6 @@ test_that("fits, summaries, updates and conditional simulations honor N0 roles",
     }
     # A controlled random draw isolates the redraw switch without refitting.
     par$log_sd_f <- par$log_sd_n <- par$log_sd_r <- log(0.05)
-    fit$dat$logit_phi_f <- qlogis(c(0, 0))
     for (redraw in c(FALSE, TRUE)) {
       set.seed(18)
       sim <- tinyAM:::.sim_obs(fit, function(fit) par, redraw_random = redraw)

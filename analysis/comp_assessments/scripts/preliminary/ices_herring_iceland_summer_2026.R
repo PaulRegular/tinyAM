@@ -36,7 +36,7 @@ settings <- list(
   N_settings = list(process = "iid", init = "exp"),
   R_settings = list(process = "iid", mu_form = ~1),
   F_settings = list(
-    process = "ar1", mu_form = ~0 + F_age_block, mean_ages = 5:10
+    process = "cor_ar1", mu_form = ~0 + F_age_block, mean_ages = 5:10
   ),
   M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
   catch_settings = list(sd_form = ~1),

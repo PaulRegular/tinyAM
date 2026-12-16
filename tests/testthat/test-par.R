@@ -23,9 +23,10 @@ test_that("make_par builds shapes and zeros consistent with dat", {
   expect_true("log_sd_n" %in% names(par))
   expect_equal(dim(par$log_n), c(length(dat$years) - 1L, length(dat$ages) - 1))
 
-  # AR1 for F => logit_phi_f present (length 2)
+  # Temporal AR1 has one persistence parameter per group
   expect_true("logit_phi_f" %in% names(par))
-  expect_length(par$logit_phi_f, 2)
+  expect_identical(names(par$logit_phi_f), "year")
+  expect_null(par$logit_rho_f)
 
   # M process iid => log_sd_m present; mu_form => mu_m present with right length
   expect_true("log_sd_m" %in% names(par))
@@ -103,7 +104,8 @@ test_that("make_par adds AR1 parameters only for processes set to ar1", {
   par <- make_par(dat)
 
   expect_true("logit_phi_n" %in% names(par))
-  expect_length(par$logit_phi_n, 2)
+  expect_identical(names(par$logit_phi_n), "year")
+  expect_null(par$logit_rho_n)
   expect_false("logit_phi_f" %in% names(par))
   expect_false("logit_phi_m" %in% names(par))
 })

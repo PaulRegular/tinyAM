@@ -41,7 +41,7 @@ stopifnot(
   ),
   setequal(unique(translated$obs$index$samp_time), c(.25, .75)),
   identical(dat$N_settings$process, "iid"),
-  identical(dat$F_settings$process, "ar1"),
+  identical(dat$F_settings$process, "cor_ar1"),
   identical(dat$F_settings$mean_ages, 4),
   identical(dat$M_settings$process, "off"),
   identical(dim(par$log_n), c(34L, 7L)),

@@ -13,9 +13,9 @@ cod_obs$index$smith_sound_year <- as.integer(cod_obs$index$year %in% 1995:2005)
 
 ## Questions:
 ## How should the random processes be modeled?
-## - Should N deviations be iid or ar1?
-## - Should M deviations be iid or ar1?
-## - Should F deviations be approx rw or ar1?
+## - Should N deviations be iid or cor_ar1?
+## - Should M deviations be iid or cor_ar1?
+## - Should F deviations be approx rw or cor_ar1?
 ## All comparisons use the same exp N0 initialization and the
 ## same baseline M assumption.
 
@@ -23,6 +23,7 @@ dir.create("analysis/comp_retro/outputs", recursive = TRUE, showWarnings = FALSE
 
 ## Conventions:
 ## Naming by deviation_process_deviation_process, e.g.:
+## The short ar1 labels denote AR(1) correlation across ages and years (cor_ar1).
 ## - N_iid_F_rw ~ SAM style model
 ## - M_ar1_F_rw ~ NCAM style model
 
@@ -65,7 +66,7 @@ N_iid_F_ar1 <- update(
     process = "iid"
   ),
   F_settings = list(
-    process = "ar1",
+    process = "cor_ar1",
     mu_form = ~ F_a_block + F_y_block,
     mean_ages = 5:14
   )
@@ -75,7 +76,7 @@ N_iid_F_ar1
 N_ar1_F_rw <- update(
   N_iid_F_rw,
   N_settings = list(
-    process = "ar1"
+    process = "cor_ar1"
   )
 )
 N_ar1_F_rw
@@ -91,7 +92,7 @@ M_ar1_F_rw <- update(
     mean_ages = 5:14
   ),
   M_settings = list(
-    process = "ar1",
+    process = "cor_ar1",
     mu_form = NULL,
     mu_supplied = ~ I(0.3),
     age_breaks = c(3, 5, 7, 9, 11, 14), # Coupling ages to avoid convergence issues
@@ -106,7 +107,7 @@ M_ar1_F_ar1 <- update(
     process = "off"
   ),
   F_settings = list(
-    process = "ar1",
+    process = "cor_ar1",
     mu_form = ~ F_a_block + F_y_block,
     mean_ages = 5:14
   )

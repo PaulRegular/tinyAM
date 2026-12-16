@@ -38,6 +38,11 @@ with missing SEs and limits. Parameter names identify their transformations:
 \item \code{atanh_} → \code{tanh()} for signed correlations (and the prefix is dropped).
 }
 
+For N, F and M, \verb{phi_*} measures persistence between years and \verb{rho_*}
+measures the correlation of annual innovations in adjacent age states.
+A component reports only the correlations it uses. Process SDs such as
+\code{sd_f} refer to the annual innovation at one age.
+
 An exception is \code{logit_q}: formula coefficients, confidence limits and SEs
 remain on the fitted logit scale (\code{se_scale = "logit"}). A slope or contrast
 is not an absolute q and must not be inverse-logit transformed on its own.

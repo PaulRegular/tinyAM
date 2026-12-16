@@ -194,8 +194,9 @@ the survey covers.
 
 Both models calculate cohort survival from mortality and let recruitment
 follow a random walk. Natural mortality has a reference rate of 0.3 per year
-and an autoregressive (AR1) process. This process correlates deviations
-across ages and years. In the simulation, realized M for ages 5–10 averages
+and an autoregressive process (`"ar1"`). Ages 2–14+ share one annual
+deviation, which can persist into the next year. In the simulation,
+realized M for ages 5–10 averages
 `r sprintf("%.3f", m_by_period[["Before"]])` before the trawl reduction and
 `r sprintf("%.3f", m_by_period[["After"]])` afterwards.
 Setting `ages = 1:14` combines catch and survey observations from ages 14–20
@@ -207,7 +208,7 @@ multifleet <- fit_tam(
   fleet_dat, ages = 1:14,
   N_settings = list(process = "off", init = "exp"),
   R_settings = list(process = "rw"),
-  F_settings = list(process = "ar1", mu_form = fishing,
+  F_settings = list(process = "cor_ar1", mu_form = fishing,
                     sd_form = ~ 1, mean_ages = 5:10),
   M_settings = list(process = "ar1", mu_supplied = ~ I(0.3), mean_ages = 5:10),
   catch_settings = list(sd_form = ~ 0 + fleet),
@@ -215,8 +216,9 @@ multifleet <- fit_tam(
 )
 ```
 
-Within each fleet, F can depart from the mean curve. The AR1 process
-correlates these deviations across ages and years. Fleets share the process
+Within each fleet, F can depart from the mean curve. The `"cor_ar1"` process
+allows deviations to persist over time and correlates annual innovations
+across ages. Fleets share the process
 parameters, but each has its own catch observation standard deviation (SD).
 Each survey also has its own observation SD. The Baranov catch equation uses
 the fleet's F and total mortality across fleets, $Z = M + \sum_f F_f$.
@@ -246,7 +248,7 @@ pooled_weight <- transform(pooled_weight,
 aggregate_dat$weight <- rbind(stock_weight, pooled_weight[names(stock_weight)])
 ```
 
-The aggregate model uses a logistic age curve for mean F. An AR1 process
+The aggregate model uses a logistic age curve for mean F. The same `"cor_ar1"` process
 allows departures from the curve to persist across years and neighbouring
 ages. The model estimates the timing of changes from the combined catches
 and survey indices.
@@ -256,7 +258,7 @@ aggregate_fit <- fit_tam(
   aggregate_dat, ages = 1:14,
   N_settings = list(process = "off", init = "exp"),
   R_settings = list(process = "rw"),
-  F_settings = list(process = "ar1", mu_form = ~ logistic(age), mean_ages = 5:10),
+  F_settings = list(process = "cor_ar1", mu_form = ~ logistic(age), mean_ages = 5:10),
   M_settings = list(process = "ar1", mu_supplied = ~ I(0.3), mean_ages = 5:10),
   index_settings = list(q_form = catchability, sd_form = ~ 0 + survey)
 )
@@ -354,7 +356,7 @@ if (nzchar(dashboard_cache)) {
   saveRDS(list(models = list(MultiFleet = multifleet, Aggregate = aggregate_fit),
     inputs = sim_cod_obs, truth = sim_cod_truth,
     background = paste("### Simulated cod fisheries and surveys",
-      "SimSurvey teaching data with three fleets, two regional surveys and one declining population. The trawl F target is reduced from year 11. Both fits use an AR1 process for M around 0.3 per year and pool ages 14 and older. MultiFleet estimates an AR1 F process for each fleet. Aggregate fits an AR1 process to total F using pooled catches. Both estimate a normal catchability curve for Sentinel, and MultiFleet estimates a normal selectivity curve for Gillnet.",
+      "SimSurvey teaching data with three fleets, two regional surveys and one declining population. The trawl F target is reduced from year 11. Both fits use an AR1 process for M around 0.3 per year and pool ages 14 and older. Both fits allow F deviations to persist over time and correlate annual innovations across ages. MultiFleet estimates a separate process for each fleet. Aggregate fits one process to total F using pooled catches. Both estimate a normal catchability curve for Sentinel, and MultiFleet estimates a normal selectivity curve for Gillnet.",
       "### Comparison with generating values",
       paste(knitr::kable(errors, digits = c(0, 2, 2, 2, 3, 3), row.names = FALSE), collapse = "\n"),
       "See the [guide](https://paulregular.github.io/tinyAM/articles/multiple-fisheries-surveys.html) for the assumptions and comparisons.",

@@ -15,30 +15,57 @@ description_population_text <- function(section) {
 
 test_that("population descriptions distinguish every supported process distribution", {
   kinds <- c(off = "systematic prediction", iid = "mathcal N",
-             rw = "\\Delta", ar1 = "\\operatorname{Cov}")
+             rw = "\\Delta", ar1 = "annual AR(1)", cor_iid = "independent between years",
+             cor_rw = "correlated random walk", cor_ar1 = "separable age")
   rec_kinds <- c(off = "systematic prediction", iid = "mathcal N",
                  rw = "Random-walk recruitment", ar1 = "stationary annual AR(1)")
   for (kind in names(kinds)) {
-    form <- if (kind == "rw") NULL else ~ 1
+    temporal <- sub("^cor_", "", kind)
+    form <- if (temporal == "rw") NULL else ~ 1
     d <- description_population_fixture(
       N_settings = list(process = kind),
-      R_settings = list(process = kind, mu_form = form),
+      R_settings = list(process = temporal, mu_form = form),
       F_settings = list(process = kind, mu_form = form),
       M_settings = list(process = kind, mu_supplied = ~ I(0.3), age_breaks = c(2, 4, 7))
     )
     sections <- .model_description_population(d)
     for (component in c("population", "fishing", "natural")) {
       expect_length(sections[[component]]$missing, 0L)
-      expect_match(description_population_text(sections[[component]]), kinds[[kind]], fixed = TRUE)
+      txt <- description_population_text(sections[[component]])
+      expect_match(txt, kinds[[kind]], fixed = TRUE)
+      expect_identical(grepl("\\rho_", txt, fixed = TRUE), startsWith(kind, "cor_"))
+      expect_identical(grepl("\\phi_", txt, fixed = TRUE), temporal == "ar1")
+      expect_identical(grepl("\\operatorname{Cov}", txt, fixed = TRUE), startsWith(kind, "cor_"))
+      expect_identical(grepl("\\Delta", txt, fixed = TRUE), temporal == "rw")
     }
     expect_length(sections$recruitment$missing, 0L)
-    expect_match(description_population_text(sections$recruitment), rec_kinds[[kind]], fixed = TRUE)
+    expect_match(description_population_text(sections$recruitment), rec_kinds[[temporal]], fixed = TRUE)
   }
   d <- description_population_fixture(F_settings = list(process = "cor_rw", mu_form = NULL))
   fishing <- .model_description_population(d)$fishing
   expect_length(fishing$missing, 0L)
   expect_match(description_population_text(fishing), "correlated random walk", fixed = TRUE)
   expect_match(description_population_text(fishing), "\\rho_{F}^{d(a,a')}", fixed = TRUE)
+})
+
+test_that("projection years never supply historical transitions in descriptions", {
+  d <- description_population_fixture(years = 2000:2001,
+    N_settings = list(process = "cor_ar1"),
+    M_settings = list(process = "off"),
+    proj_settings = list(n_proj = 2, n_mean = 1, F_mult = 1))
+  n <- description_population_text(.model_description_population(d)$population)
+  expect_match(n, "annual AR(1) correlation is zero", fixed = TRUE)
+  expect_match(n, "\\rho_{N}", fixed = TRUE)
+  expect_false(grepl("\\phi_{N}", n, fixed = TRUE))
+})
+
+test_that("a single historical walk state has no increment penalty or age parameter", {
+  d <- description_population_fixture(years = 2000:2001,
+    N_settings = list(process = "cor_ar1"),
+    M_settings = list(process = "cor_rw", first_dev_year = 2001, age_breaks = c(2, 4, 7)))
+  m <- description_population_text(.model_description_population(d)$natural)
+  expect_match(m, "no increment penalty", fixed = TRUE)
+  expect_false(grepl("\\rho_{M}", m, fixed = TRUE))
 })
 
 test_that("population descriptions identify all older-age and recruitment initializations", {
@@ -85,7 +112,7 @@ test_that("mortality descriptions preserve fleet scopes, structural zeros and bl
   obs$catch <- rbind(trawl, transform(obs$catch, fleet = "Gillnet", obs = obs * 0.4))
   d <- description_population_fixture(
     data = obs,
-    F_settings = list(process = "ar1",
+    F_settings = list(process = "cor_ar1",
       mu_form = ~ 0 + for_fleet("Trawl", ~ 1) + for_fleet("Gillnet", ~ age),
       age_breaks = list(Trawl = c(3, 7), Gillnet = NULL),
       cor_form = list(age = ~ fleet, year = ~ 1), sd_form = ~ fleet,

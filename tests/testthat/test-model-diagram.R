@@ -64,7 +64,7 @@ test_that("model diagrams retain fleet, survey and shared block definitions", {
     F_settings = list(process = "off", mu_form = ~ 0 +
       for_fleet("Trawl", ~ factor(year) + logistic(age)) +
       for_fleet("Gillnet", ~ factor(year) + double_logistic(age))),
-    M_settings = list(process = "ar1", age_breaks = c(2, 5, 9)))
+    M_settings = list(process = "cor_ar1", age_breaks = c(2, 5, 9)))
   fit <- structure(list(dat = dat), class = "tam_fit")
   html <- htmltools::renderTags(plot_model(fit))$html
   expect_match(html, "Fleets: Gillnet, Trawl", fixed = TRUE)
@@ -73,6 +73,17 @@ test_that("model diagrams retain fleet, survey and shared block definitions", {
   expect_match(html, "double_logistic", fixed = TRUE)
   expect_match(html, "Age blocks: 2-4, 5-8", fixed = TRUE)
   expect_match(html, "Shared age blocks share actual M", fixed = TRUE)
+  expect_match(html, "Stochastic AR1 (correlated ages)", fixed = TRUE)
+})
+
+test_that("diagram correlation groups follow active axes", {
+  for (process in c("ar1", "cor_ar1", "cor_iid", "cor_rw")) {
+    d <- make_test_dat(years = 2000:2007, ages = 2:8,
+      F_settings = list(process = process, mu_form = if (process == "cor_rw") NULL else ~ 1))
+    lines <- .model_structure_spec(d)$cards$fishing$lines
+    expect_identical(any(grepl("Correlation groups (age)", lines, fixed = TRUE)), startsWith(process, "cor_"))
+    expect_identical(any(grepl("Correlation groups (year)", lines, fixed = TRUE)), endsWith(process, "ar1"))
+  }
 })
 
 test_that("model selectors handle references and independent escaped containers", {

@@ -72,7 +72,7 @@ if (do_fit) {
     data = obs, years = years, ages = ages,
     N_settings = list(process = "off", init = "exp"),
     R_settings = list(process = "iid", mu_form = ~ 1),
-    F_settings = list(process = "ar1", mu_form = ~ logistic(age)),
+    F_settings = list(process = "cor_ar1", mu_form = ~ logistic(age)),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 0, sd_supplied = ~ relative_sd),
     index_settings = list(

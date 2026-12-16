@@ -72,11 +72,11 @@ test_that("RW means retain identifiable drift and reject temporal redundancy", {
     dimnames = dimnames(report$mu_F)
   )
   expect_equal(log(report$mu_F), expected)
-  density <- dprocess_rw
+  density <- .dprocess_scaled
   residual <- NULL
-  local_mocked_bindings(dprocess_rw = function(x, sd = 1) {
-    residual <<- x
-    density(x, sd)
+  local_mocked_bindings(.dprocess_scaled = function(x, sd, process, ...) {
+    if (process == "rw") residual <<- x
+    density(x, sd, process, ...)
   })
   nll_fun(par, dat)
   expect_equal(residual, par$log_f - expected)

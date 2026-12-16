@@ -184,7 +184,7 @@ plot_model <- function(..., model_list = NULL) {
 .model_structure_spec <- function(dat) {
   form <- function(x) if (is.null(x)) "None" else paste(deparse(x, width.cutoff = 90L), collapse = " ")
   process <- function(x) if (identical(x, "off")) "Deterministic (process off)" else
-    paste("Stochastic process:", if (is.null(x)) "unspecified" else toupper(x))
+    paste("Stochastic process:", if (is.null(x)) "unspecified" else x)
   block_text <- function(x) {
     if (is.null(x)) return("Not specified")
     if (is.list(x)) return(paste(vapply(names(x), function(nm)
@@ -211,8 +211,10 @@ plot_model <- function(..., model_list = NULL) {
     variables <- intersect(setdiff(variables, c("obs", exclude, names(dat$covariates))), names(data))
     if (length(variables)) paste0(table, ": ", paste(variables, collapse = ", ")) else ""
   }
-  correlation <- if (inherits(dat$F_settings$cor_form, "formula"))
-    list(dat$F_settings$cor_form) else dat$F_settings$cor_form
+  axes <- names(Filter(function(axis) length(axis$levels) > 0L, dat$F_cor))
+  correlation <- dat$F_settings$cor_form
+  if (inherits(correlation, "formula")) correlation <- list(age = correlation, year = correlation)
+  correlation <- correlation[axes]
   inputs <- c(
     recruitment = predictors(list(dat$R_settings$mu_form), "pop_covariates",
       dat$pop_data, exclude = "ssb"),
@@ -221,7 +223,7 @@ plot_model <- function(..., model_list = NULL) {
       "pop_covariates", dat$pop_data),
     fishing = predictors(c(list(dat$F_settings$mu_form),
       if (dat$F_settings$process != "off") list(dat$F_settings$sd_form),
-      if (dat$F_settings$process %in% c("ar1", "cor_rw")) correlation),
+      correlation),
       "catch", dat$F_data),
     natural = predictors(list(dat$M_settings$mu_form, dat$M_settings$mu_supplied,
       if (dat$M_settings$process != "off") dat$M_settings$sd_form),
@@ -262,7 +264,8 @@ plot_model <- function(..., model_list = NULL) {
     fishing = card("Fishing mortality", c(process(dat$F_settings$process),
       paste("Mean:", form(dat$F_settings$mu_form)),
       if (!identical(dat$F_settings$process, "off")) paste("SD:", form(dat$F_settings$sd_form)),
-      if (dat$F_settings$process %in% c("ar1", "cor_rw")) paste("Correlation groups:", form(dat$F_settings$cor_form)),
+      if (length(correlation)) paste0("Correlation groups (", axes, "): ",
+                                     vapply(correlation, form, character(1))),
       paste("Fleets:", paste(fleets, collapse = ", ")),
       paste("Age blocks:", block_text(if (isTRUE(dat$has_fleet)) dat$F_blocks else dat$F_settings$age_blocks)),
       if (any(dat$F_settings$state_index == 0L)) "F is exactly zero outside the declared fishing-age blocks.",
@@ -322,7 +325,8 @@ plot_model <- function(..., model_list = NULL) {
     stochastic <- length(status) && !is.na(status) && status != "off"
     state <- if (is.na(status)) "neutral" else if (stochastic) "stochastic" else "deterministic"
     annotation <- if (is.na(status)) "" else if (stochastic)
-      paste("Stochastic", toupper(status)) else "Deterministic: process off"
+      paste0("Stochastic ", toupper(.process_type(status)),
+             if (.process_cor(status)) " (correlated ages)") else "Deterministic: process off"
     input <- spec$inputs[id]
     htmltools::tags$div(class = "tam-model-node-wrap", style = paste0("grid-area:", id),
       if (length(input) && !is.na(input) && nzchar(input)) htmltools::tags$div(

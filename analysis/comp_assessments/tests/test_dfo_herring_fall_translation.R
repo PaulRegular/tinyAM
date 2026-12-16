@@ -65,7 +65,7 @@ stopifnot(
   )),
   identical(translated$settings$N_settings$init, "exp"),
   identical(translated$settings$F_settings$process, "cor_rw"),
-  identical(translated$settings$M_settings$process, "ar1"),
+  identical(translated$settings$M_settings$process, "cor_ar1"),
   !"start_par" %in% names(translated$fit_call),
   all(c("numbers_at_age", "fishing_mortality_at_age", "SSB") %in%
     unique(translated$comparison_outputs$measure)),

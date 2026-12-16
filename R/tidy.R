@@ -659,6 +659,11 @@ tidy_pop <- function(fit, interval = 0.95) {
 #' - `logit_` → `plogis()` (and the `logit_` prefix is dropped, e.g. `logit_phi_f` → `phi_f`)
 #' - `atanh_` → `tanh()` for signed correlations (and the prefix is dropped).
 #'
+#' For N, F and M, `phi_*` measures persistence between years and `rho_*`
+#' measures the correlation of annual innovations in adjacent age states.
+#' A component reports only the correlations it uses. Process SDs such as
+#' `sd_f` refer to the annual innovation at one age.
+#'
 #' An exception is `logit_q`: formula coefficients, confidence limits and SEs
 #' remain on the fitted logit scale (`se_scale = "logit"`). A slope or contrast
 #' is not an absolute q and must not be inverse-logit transformed on its own.
@@ -1121,16 +1126,17 @@ stack_nested <- function(x, label = "model",
   par <- .tam_parameter_summary(fit, "Estimate")
   out <- list()
   table <- function(x, process, block = FALSE) {
-    if (process %in% c("rw", "cor_rw")) {
+    x <- x[rownames(x) %in% dat$years[!dat$is_proj], , drop = FALSE]
+    walk <- .process_type(process) == "rw"
+    if (walk) {
       if (nrow(x) < 2L) return(NULL)
       x <- x[-1L, , drop = FALSE] - x[-nrow(x), , drop = FALSE]
     }
     names(dimnames(x)) <- c("year", if (block) "age_block" else "age")
     d <- tidy_array(x, value_name = "est")
     if (block) d$age_block <- as.character(d$age_block)
-    d$is_proj <- d$year %in% dat$years[dat$is_proj]
-    d <- d[!d$is_proj, , drop = FALSE]
-    d$kind <- if (process %in% c("rw", "cor_rw")) "Annual log increment" else "Log deviation from mean"
+    d$is_proj <- FALSE
+    d$kind <- if (walk) "Annual log increment" else "Log deviation from mean"
     d
   }
   if (!is.null(par[["log_f"]])) {
@@ -1153,7 +1159,7 @@ stack_nested <- function(x, label = "model",
                                      mortality_final = TRUE)
     out$N <- table(log(fit$rep$N[-1L, -1L, drop = FALSE]) -
                      population$pred_log_N[-1L, -1L, drop = FALSE], dat$N_settings$process)
-    if (!is.null(out$N) && dat$N_settings$process != "rw") out$N$kind <- "Log deviation from cohort prediction"
+    if (!is.null(out$N) && .process_type(dat$N_settings$process) != "rw") out$N$kind <- "Log deviation from cohort prediction"
   }
   Filter(function(x) is.data.frame(x) && nrow(x), out)
 }

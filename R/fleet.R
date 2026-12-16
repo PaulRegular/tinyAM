@@ -149,9 +149,14 @@
       z
     }, character(1))
     counts <- if (dat$has_fleet) table(dat$F_states$fleet)[dat$fleets] else length(dat$F_settings$age_block_start)
-    applicable <- if (dimension == "age") counts > 1L else rep(sum(!dat$is_proj) > 1L, length(dat$fleets))
+    process <- dat$F_settings$process
+    applicable <- if (dimension == "age") {
+      .process_cor(process) & counts > 1L
+    } else {
+      .process_type(process) == "ar1" & rep(sum(!dat$is_proj) > 1L, length(dat$fleets))
+    }
     levels <- unique(unname(groups[applicable]))
-    list(group = groups, levels = levels, index = match(groups, levels))
+    list(group = groups, levels = levels, index = ifelse(applicable, match(groups, levels), NA_integer_))
   })
   names(dat$F_cor) <- c("age", "year")
   dat
@@ -163,20 +168,7 @@
   stats::setNames(numeric(length(groups)), if (!dat$has_fleet || (length(groups) == 1L && identical(groups, "shared"))) dimension else paste(dimension, groups, sep = " / "))
 }
 
-.fleet_phi <- function(par, dat, f) {
-  "[<-" <- RTMB::ADoverload("[<-")
-  values <- c(0, 0)
-  for (i in seq_along(values)) {
-    d <- c("age", "year")[i]
-    spec <- dat$F_cor[[d]]; j <- spec$index[f]
-    if (is.na(j)) next
-    key <- names(.f_cor_parameters(dat, d))[j]
-    values[i] <- plogis(par$logit_phi_f[[key]])
-  }
-  values
-}
-
-# Independent densities per fleet, with the existing innovation normalization.
+# Fleet processes are independent even when they share correlation parameters.
 .fleet_F_process <- function(states, mean, par, dat, simulate = FALSE) {
   "[<-" <- RTMB::ADoverload("[<-")
   type <- dat$F_settings$process
@@ -187,25 +179,11 @@
     mu <- .f_state_mean(mean[!dat$is_proj, , drop = FALSE], dat)[, columns, drop = FALSE]
     x <- states[, columns, drop = FALSE] - mu
     scale <- if (length(sd) == 1L) sd else sd[columns]
-    phi <- if (type == "ar1") .fleet_phi(par, dat, f) else c(0, 0)
-    rho <- if (type == "cor_rw" && length(columns) > 1L) {
-      tanh(par$atanh_rho_f[dat$F_cor$age$index[f]])
-    } else 0
+    cor <- .process_correlations(par, dat, "F", f)
     if (simulate) {
-      draw <- if (!dat$process_sd$F$default && type != "cor_rw") {
-        .rprocess_scaled(x, scale, type, phi)
-      } else switch(type, rw = rprocess_rw(x, scale),
-        cor_rw = rprocess_cor_rw(x, scale, rho),
-        iid = matrix(stats::rnorm(length(x), 0, scale), nrow(x)),
-        ar1 = rprocess_ar1(nrow(x), ncol(x), sd = scale, phi = phi))
-      states[, columns] <- mu + draw
+      states[, columns] <- mu + .rprocess_scaled(x, scale, type, cor$phi, cor$rho)
     } else {
-      result <- result + if (!dat$process_sd$F$default && type != "cor_rw") {
-        .dprocess_scaled(x, scale, type, phi)
-      } else switch(type, rw = dprocess_rw(x, scale),
-        cor_rw = dprocess_cor_rw(x, scale, rho),
-        iid = sum(RTMB::dnorm(x, 0, scale, log = TRUE)),
-        ar1 = dprocess_ar1(x, sd = scale, phi = phi))
+      result <- result + .dprocess_scaled(x, scale, type, cor$phi, cor$rho)
     }
   }
   if (simulate) states else result

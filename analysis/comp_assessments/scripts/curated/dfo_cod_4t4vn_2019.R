@@ -137,7 +137,7 @@ if (do_fit) {
     years = years,
     ages = ages,
     N_settings = list(process = "off", init = "exp"),
-    F_settings = list(process = "ar1", mu_form = ~ 0 + age_blocks),
+    F_settings = list(process = "cor_ar1", mu_form = ~ 0 + age_blocks),
     M_settings = list(process = "iid", mu_form = NULL, mu_supplied = ~ M_prior_mean, age_breaks = c(
       3,
       5, 9, 12
@@ -154,7 +154,7 @@ if (do_fit) {
     years = years,
     ages = ages,
     N_settings = list(process = "off", init = "exp"),
-    F_settings = list(process = "ar1", mu_form = ~ 0 + age_blocks),
+    F_settings = list(process = "cor_ar1", mu_form = ~ 0 + age_blocks),
     M_settings = list(process = "rw", mu_form = NULL, mu_supplied = ~ M_prior_mean, age_breaks = c(
       3,
       5, 9, 12

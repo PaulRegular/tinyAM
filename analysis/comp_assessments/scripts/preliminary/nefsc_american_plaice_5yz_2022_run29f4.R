@@ -93,7 +93,7 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "iid", init = "free"),
     R_settings = list(process = "iid", mu_form = ~ 1),
-    F_settings = list(process = "ar1", mu_form = ~ logistic(age), mean_ages = 6:9),
+    F_settings = list(process = "cor_ar1", mu_form = ~ logistic(age), mean_ages = 6:9),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 1),
     index_settings = list(

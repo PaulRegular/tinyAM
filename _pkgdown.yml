@@ -108,7 +108,5 @@ reference:
 - title: Process mathematics
 - contents:
   - nll_fun
-  - dprocess_rw
-  - dprocess_ar1
-  - dprocess_cor_rw
+  - dprocess
 

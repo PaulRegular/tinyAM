@@ -354,7 +354,7 @@ Examples:
 
 Model specification is different. It includes decisions such as:
 
-- whether N process deviations are IID, RW, AR1, or off;
+- the temporal process for N deviations and any age correlation;
 - how F is represented;
 - how M is represented;
 - how q is parameterized;
@@ -925,14 +925,21 @@ Review source assumptions concerning:
 - correlation through age/year;
 - first-year abundance treatment.
 
-Possible current tinyAM process options:
+N, F and M use the same process options. Choose `off` to omit process
+deviations. Otherwise, select the temporal process and decide whether
+innovations in the same year are correlated across ages.
 
-``` text
-off
-iid
-rw
-ar1
-```
+| Across years | Independent ages | Correlated ages |
+|---|---|---|
+| Independent draws | `iid` | `cor_iid` |
+| Random walk | `rw` | `cor_rw` |
+| Stationary AR(1) | `ar1` | `cor_ar1` |
+
+The `cor_` prefix adds AR(1) correlation between ordered age states within
+each process. Shared age blocks each count as one state. The process SD
+measures the annual innovation at one age, given previous years. For a
+random walk this is the SD of annual increments. For AR(1), distinguish
+the annual innovation SD from the stationary SD in the source model.
 
 Initialization options:
 
@@ -988,16 +995,8 @@ Review:
 - age correlations;
 - F-state sharing.
 
-Then choose among current tinyAM:
-
-``` text
-iid
-rw
-cor_rw
-ar1
-```
-
-and an optional mean-F formula.
+Choose a process from the table in section 12. Supply a mean F formula
+unless the process is `rw` or `cor_rw`.
 
 Mean formulas can include `iid()`, `rw()` or `ar1()` effects, for example
 `mu_form = ~ factor(age) + rw(year)` with an IID residual F process. Follow the
@@ -1009,9 +1008,9 @@ each annual F profile. These static curves cancel from RW increments and are
 not supported with RW/correlated-RW residuals. They do not reproduce fleet-specific
 or double-logistic selectivity automatically.
 
-`cor_rw` provides AR1 age correlation between annual F increments; its SDs are
-marginal increment SDs. Use it only when that covariance matches the source
-assumption. N, F and M can have ordinary age-based `sd_form` terms. F sharing covariates
+`cor_rw` correlates changes in F across ages within each fleet. Sharing
+correlation parameters across fleets leaves their innovations independent.
+N, F and M can have ordinary age-based `sd_form` terms. F sharing covariates
 belong in `catch`; N and M sharing covariates belong in `pop_covariates`. Designs must be constant across years at each
 active age; M sharing must also be constant within fitted M state blocks.
 Recruitment SD remains separate; no initial-abundance SD is estimated. Inspect group uncertainty
@@ -1042,7 +1041,7 @@ Then determine:
 
 - supplied baseline/mean M;
 - whether `process = "off"` is most faithful;
-- whether an IID/RW/AR1 M process is warranted;
+- which temporal process and age correlation to use for M deviations;
 - age blocks;
 - first deviation year.
 

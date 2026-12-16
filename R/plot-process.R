@@ -7,8 +7,9 @@
 #' @param out A result from [tidy_tam()].
 #' @param component Either `"NFM"` for selectable N/F/M matrices or bubbles,
 #'   or `"Recruitment"` for a recruitment line plot.
-#' @details Fitted deviations retain their original log scale: departures from
-#' cohort/mean predictions for IID/AR1 and annual increments for RW/cor_rw.
+#' @details Fitted deviations retain their original log scale. IID and AR(1)
+#' show departures from the cohort prediction or process mean. Random walks
+#' show annual increments. These definitions apply with or without age correlation.
 #' Recruitment retains the residual definition in [tidy_recruitment()]. Available
 #' recruitment intervals describe fitted deviations, not diagnostic draws.
 #'

@@ -1,27 +1,50 @@
-test_that("whitening matches every process likelihood and stationary boundary", {
+test_that("standardized innovations match every process likelihood and stationary start", {
   x <- matrix(sin(1:20), 5, 4, dimnames = list(2000:2004, 2:5))
   sd <- c(.2, .4, .3, .6)
-  for (process in c("iid", "rw", "cor_rw", "ar1")) {
-    for (phi in list(c(0, .6), c(.4, 0), c(.4, .6))) {
-      density <- function(x) {
-        if (process == "cor_rw") dprocess_cor_rw(x, sd, .5) else
-          .dprocess_scaled(x, sd, process, phi)
-      }
-      z <- .process_whiten(x, sd, process, phi, rho = .5)
+  for (process in c("iid", "rw", "ar1", "cor_iid", "cor_rw", "cor_ar1")) {
+    walk <- process %in% c("rw", "cor_rw")
+    for (pair in list(c(0, .6), c(.4, 0), c(.4, .6))) {
+      rho <- if (startsWith(process, "cor_")) pair[1] else 0
+      phi <- if (walk) 1 else if (endsWith(process, "ar1")) pair[2] else 0
+      density <- function(x) .dprocess_scaled(x, sd, process, phi, rho)
+      z <- .standardized_innovations(x, sd, process, phi, rho)
+      innovation <- if (walk) diff(x) else
+        rbind(x[1L, ] * sqrt(1 - phi^2), x[-1L, ] - phi * x[-nrow(x), ])
+      covariance <- outer(sd, sd) * toeplitz(rho^(0:3))
+      expected <- t(forwardsolve(t(chol(covariance)), t(innovation)))
+      expect_equal(unname(z), unname(expected), tolerance = 1e-10)
       expect_equal(sum(z^2) / 2, as.numeric(density(x * 0) - density(x)), tolerance = 1e-10)
-      expect_equal(nrow(z), nrow(x) - (process %in% c("rw", "cor_rw")))
+      expect_equal(nrow(z), nrow(x) - walk)
     }
   }
-  expect_equal(.process_whiten(x[, 1, drop = FALSE], .2, "ar1", c(0, .6))[1, 1], x[1, 1] * .8 / .2)
+  expect_equal(.standardized_innovations(x[, 1, drop = FALSE], .2, "ar1", .6)[1, 1], x[1, 1] * .8 / .2)
 })
 
-.diagnostic_fixture <- function(process = "ar1", rec = "rw", start = 1986,
+test_that("standardizing simulated processes recovers the original independent Normal draws", {
+  sd <- c(.2, .5, .3)
+  ny <- 8L
+  na <- length(sd)
+  for (process in c("iid", "rw", "ar1", "cor_iid", "cor_rw", "cor_ar1")) {
+    walk <- endsWith(process, "rw")
+    phi <- if (walk) 1 else if (endsWith(process, "ar1")) .7 else 0
+    rho <- if (startsWith(process, "cor_")) .4 else 0
+    x <- withr::with_seed(739, rprocess(ny, na, sd, phi, rho))
+    # Walks draw increments year by year, starting from a fixed first row.
+    if (walk) expect_identical(x[1, ], numeric(na))
+    rows <- ny - walk
+    expected <- withr::with_seed(739, matrix(rnorm(rows * na), rows, na, byrow = walk))
+    z <- .standardized_innovations(x, sd, process, phi, rho)
+    expect_equal(z, expected, tolerance = 1e-12, info = process)
+  }
+})
+
+.diagnostic_fixture <- function(process = "cor_ar1", rec = "rw", start = 1986,
                                 curve = FALSE, mapped = FALSE, age_sd = FALSE) {
   d <- prepare_tam(cod_obs, years = 1983:1991, ages = 2:5,
     N_settings = list(process = process, sd_form = if (age_sd) ~I(age >= 4) else ~1),
     R_settings = list(process = rec, mu_form = if (curve) ~bh(ssb, lag = 2) else if (rec == "rw") NULL else ~1),
-    F_settings = list(process = if (process == "rw") "cor_rw" else process,
-      mu_form = if (process == "rw") NULL else ~1, sd_form = if (age_sd) ~I(age >= 4) else ~1),
+    F_settings = list(process = process,
+      mu_form = if (endsWith(process, "rw")) NULL else ~1, sd_form = if (age_sd) ~I(age >= 4) else ~1),
     M_settings = list(process = process, first_dev_year = start, age_breaks = c(2, 4, 5),
       sd_form = if (age_sd) ~I(age >= 4) else ~1),
     proj_settings = list(n_proj = 2))
@@ -29,6 +52,11 @@ test_that("whitening matches every process likelihood and stationary boundary", 
   p$log_f[] <- sin(seq_along(p$log_f)) / 4
   p$log_n[] <- p$log_n + cos(seq_along(p$log_n)) / 10
   p$log_m[] <- log(.2) + cos(seq_along(p$log_m)) / 4
+  if (process == "cor_rw") {
+    p$atanh_rho_n[] <- atanh(-.3)
+    p$atanh_rho_f[] <- atanh(.4)
+    p$atanh_rho_m[] <- atanh(.2)
+  }
   if (age_sd) for (component in c("n", "f", "m")) p[[paste0("sd_beta_", component)]] <- c(log(.3), .7)
   map <- if (mapped) list(log_sd_n = factor(NA)) else list()
   obj <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, map = map, silent = TRUE)
@@ -77,7 +105,7 @@ test_that("AD joint propagation agrees with directional differences of shared pr
 })
 
 test_that("shared predictions handle recruitment, plus groups, M start and maps", {
-  for (process in c("iid", "rw", "ar1")) for (rec in c("iid", "rw", "ar1")) {
+  for (process in c("iid", "rw", "ar1", "cor_iid", "cor_rw", "cor_ar1")) for (rec in c("iid", "rw", "ar1")) {
     fit <- .diagnostic_fixture(process, rec, curve = rec != "rw", mapped = TRUE)
     mode <- fit$obj$env$last.par
     uncertainty <- serialize(fit$sdrep, NULL)
@@ -85,12 +113,12 @@ test_that("shared predictions handle recruitment, plus groups, M start and maps"
     expect_equal(x$status$status, "ok")
     expect_identical(fit$obj$env$last.par, mode)
     expect_identical(serialize(fit$sdrep, NULL), uncertainty)
-    expect_true(all(x$M$year >= 1986 + (process == "rw")))
+    expect_true(all(x$M$year >= 1986 + endsWith(process, "rw")))
     expect_equal(length(unique(x$M$age_block)), ncol(fit$obj$env$parList(par = fit$parameter_values)$log_m))
     expect_false(any(x$M$is_proj))
     expect_false(any(x$F$is_proj))
     expect_true(all(x$N$age %in% fit$dat$ages[-1]))
-    expect_equal(min(x$N$year), 1984 + (process == "rw"))
+    expect_equal(min(x$N$year), 1984 + endsWith(process, "rw"))
     p <- fit$obj$env$parList(par = fit$parameter_values)
     pop <- .population_states(p, fit$dat, fit$rep$Z, F = fit$rep$F, M = fit$rep$M)
     i <- fit$dat$rec$eligible
@@ -100,6 +128,21 @@ test_that("shared predictions handle recruitment, plus groups, M start and maps"
       c(u[i[1]] * sqrt(1 - s$phi^2), u[i[-1]] - s$phi * u[i[-length(i)]]) / s$sd
     expect_equal(x$recruitment$fitted, unname(expected[!fit$dat$is_proj[i]]))
     expect_equal(x, .tidy_process_residuals(fit, 19L))
+  }
+})
+
+test_that("correlated N and M walks retain their own signed correlation and increment labels", {
+  fit <- .diagnostic_fixture("cor_rw")
+  z <- .tidy_process_residuals(fit, 19L)
+  fit$sdrep <- NULL
+  increments <- .tidy_process_deviations(fit)
+  rho <- c(N = -.3, F = .4, M = .2)
+  for (component in names(rho)) {
+    d <- increments[[component]]
+    expect_identical(unique(d$kind), "Annual log increment")
+    k <- length(unique(d$year))
+    expect_equal(z[[component]]$fitted[k + 1L],
+      (d$est[k + 1L] - rho[[component]] * d$est[1L]) / sqrt(1 - rho[[component]]^2))
   }
 })
 

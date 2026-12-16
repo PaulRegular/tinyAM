@@ -1,3 +1,31 @@
+# Forecast years cannot identify a persistence parameter or an increment SD.
+.historical_process_rows <- function(dat, component) {
+  if (component == "M") return(sum(dat$M_settings$years %in% dat$years[!dat$is_proj]))
+  sum(!dat$is_proj) - as.integer(component == "N")
+}
+
+# Random walks carry the entire previous deviation. Missing correlation
+# parameters on other axes (including singleton fleets) imply independence.
+.process_correlations <- function(par, dat, component, fleet = 1L) {
+  suffix <- tolower(component)
+  year <- age <- 1L
+  if (component == "F") {
+    year <- dat$F_cor$year$index[fleet]
+    age <- dat$F_cor$age$index[fleet]
+  }
+  time <- par[[paste0("logit_phi_", suffix)]]
+  process <- dat[[paste0(component, "_settings")]]$process
+  signed <- process == "cor_rw"
+  across_age <- par[[paste0(if (signed) "atanh_rho_" else "logit_rho_", suffix)]]
+  phi <- switch(.process_type(process),
+    rw = 1,
+    ar1 = if (is.null(time) || is.na(year)) 0 else plogis(time[[year]]),
+    0
+  )
+  rho <- if (is.null(across_age) || is.na(age)) 0 else if (signed) tanh(across_age[[age]]) else plogis(across_age[[age]])
+  list(phi = phi, rho = rho)
+}
+
 #' Initialize parameter list for TAM
 #'
 #' @description
@@ -22,7 +50,11 @@
 #' `sd_beta_*` coefficients on the log-SD scale. The corresponding `sd_N`,
 #' `sd_F` or `sd_M` profile reports process SDs by age or block with uncertainty.
 #'
-#' Most numeric parameters start at `0`. Monotonic increments `dq` and `dmu_f`
+#' Most numeric parameters start at `0`. With `process = "cor_ar1"` and the
+#' default `sd_form = ~ 1`, the annual SD starts at `1 / sqrt(1 - 0.5^2)`
+#' to preserve the starting covariance of the original age-year model.
+#' This initial value does not constrain the fitted SD or age correlation.
+#' Monotonic increments `dq` and `dmu_f`
 #' start at `0.05`; `d_n0` starts at 0.2 per age step for `mono`, or cumulative
 #' 0.2 steps from r0 for `capped`. Logistic curves start from the coordinate range. `log_m`
 #' and F curve states start at their log means so initial process residuals
@@ -63,7 +95,9 @@
 #' - **Abundance states and process variability (N)**
 #'   - `mu_n`: signed log-cohort mean coefficients when `N_settings$mu_form` is supplied.
 #'   - `log_sd_n` or `sd_beta_n` for an active N process, depending on `sd_form`.
-#'   - `logit_phi_n` length 2 (if `process == "ar1"`)
+#'   - `logit_phi_n` for annual persistence under `"ar1"` or `"cor_ar1"`.
+#'     `logit_rho_n` gives age correlation under `"cor_iid"` or `"cor_ar1"`.
+#'     `atanh_rho_n` gives signed age correlation under `"cor_rw"`.
 #'   - `log_n` matrix (`year[-1]` × `age[-1]`) if `process != "off"`.
 #'     Catch-controlled projections retain only historical years here.
 #'   - `eta_n_proj`: zero-start log-abundance innovations for projected years
@@ -74,13 +108,10 @@
 #'   - `log_f` for an active F process has one row per historical year and
 #'     one column per active age or age block in each fleet. Unfished ages
 #'     have no latent F entries.
-#'   - For `"ar1"`, `logit_phi_f` has one entry per active age correlation group
-#'     followed by one per active year correlation group. `F_settings$cor_form`
-#'     controls sharing across fleets. A fleet with a single active age or
-#'     block needs only a year correlation.
-#'   - For `"cor_rw"`, `atanh_rho_f` has one entry per active age correlation
-#'     group. The signed age correlation of annual F increments is reported as
-#'     `rho_f` through `tanh()`.
+#'   - `logit_phi_f` for annual persistence under `"ar1"` or `"cor_ar1"`.
+#'     `logit_rho_f` gives age correlation under `"cor_iid"` or `"cor_ar1"`.
+#'     `atanh_rho_f` gives signed age correlation under `"cor_rw"`.
+#'     Each parameter has one entry per active group in `F_settings$cor_form`.
 #'   - `log_mu_f` coefficients (length `ncol(dat$F_modmat)`) if a mean structure was supplied
 #'   - `dmu_f`: directly fitted non-negative log-mean-F increments for [mono()]
 #'   - `F_a50_*`, `log_F_slope_*`: midpoint and log positive slope for [logistic()]
@@ -90,7 +121,9 @@
 #'
 #' - **Natural mortality (M)**
 #'   - `log_sd_m` or `sd_beta_m` for an active M process, depending on `sd_form`.
-#'   - `logit_phi_m` length 2 (if `process == "ar1"`)
+#'   - `logit_phi_m` for annual persistence under `"ar1"` or `"cor_ar1"`.
+#'     `logit_rho_m` gives age correlation under `"cor_iid"` or `"cor_ar1"`.
+#'     `atanh_rho_m` gives signed age correlation under `"cor_rw"`.
 #'   - `mu_m` coefficients (length `ncol(dat$M_modmat)`) if a mean structure was supplied; these act on log-\eqn{M} but are named without the `log_` prefix because they may be positive or negative
 #'   - `log_m` matrix (`M_settings$years` × `age_block`) if `process != "off"`, with
 #'     `age_block = levels(dat$M_settings$age_blocks)`
@@ -152,9 +185,10 @@
 #' coefficients that describe log scales remain signed coefficients.
 #' Positive population, Gaussian-formula and ordinary lognormal observation
 #' AR1 correlations use logit parameters, transformed by `plogis()`.
-#' Correlated F RW increments and
-#' measured-covariate AR1 processes instead use signed correlations transformed
-#' by `tanh()` from `atanh_rho_f` and `atanh_cov_phi_<name>`, respectively.
+#' The age correlations of random-walk increments and the annual correlations
+#' of measured covariates use `tanh()` on `atanh_rho_*` and `atanh_cov_phi_<name>`.
+#' For N, F and M, SDs measure the size of an annual innovation at one age
+#' given previous years. Age correlation does not inflate this SD.
 #' Independent random walks have no correlation parameters. Their first process
 #' row supplies a conditional starting state during simulation and has no
 #' increment penalty. See [fit_tam()] for mean coefficients or SDs held fixed
@@ -193,20 +227,23 @@ make_par <- function(dat) {
   if (ncol(dat$rec$matrix)) par$rec_beta <- setNames(numeric(ncol(dat$rec$matrix)), colnames(dat$rec$matrix))
   if (dat$rec$type == "ar1" && is.null(dat$rec$phi)) par$logit_phi_r <- c(year = 0)
   if (ncol(dat$N_modmat)) par$mu_n <- setNames(numeric(ncol(dat$N_modmat)), colnames(dat$N_modmat))
-  if (dat$F_settings$process != "off") par$log_sd_f <- 0
-  if (dat$F_settings$process == "cor_rw" && length(dat$F_cor$age$levels)) {
-    par$atanh_rho_f <- .f_cor_parameters(dat, "age")
-    if (!dat$has_fleet && identical(dat$F_cor$age$levels, "shared")) par$atanh_rho_f <- 0
-  }
-  if (!is.null(dat$F_settings$mu_form)) {
-    par$log_mu_f <- numeric(ncol(dat$F_modmat))
-    names(par$log_mu_f) <- colnames(dat$F_modmat)
-  }
-  if (dat$N_settings$process != "off") {
-    par$log_sd_n <- 0
-  }
-  if (dat$M_settings$process != "off") {
-    par$log_sd_m <- 0
+  # Keep the signed walk correlation next to its SD. Changing parameter
+  # order can affect numerical Hessians when a variance is close to zero.
+  for (component in c("F", "N", "M")) {
+    process <- dat[[paste0(component, "_settings")]]$process
+    suffix <- tolower(component)
+    if (process != "off") {
+      # Preserve the original initial covariance at age correlation 0.5.
+      par[[paste0("log_sd_", suffix)]] <- if (process == "cor_ar1") -0.5 * log1p(-0.5^2) else 0
+    }
+    if (process == "cor_rw" && .historical_process_rows(dat, component) > 1L) {
+      par[[paste0("atanh_rho_", suffix)]] <-
+        if (component == "F") .f_cor_parameters(dat, "age") else c(age = 0)
+    }
+    if (component == "F" && !is.null(dat$F_settings$mu_form)) {
+      par$log_mu_f <- numeric(ncol(dat$F_modmat))
+      names(par$log_mu_f) <- colnames(dat$F_modmat)
+    }
   }
   for (component in names(dat$process_sd)) {
     design <- dat$process_sd[[component]]
@@ -218,14 +255,17 @@ make_par <- function(dat) {
     par$mu_m <- numeric(ncol(dat$M_modmat))
     names(par$mu_m) <- colnames(dat$M_modmat)
   }
-  if (dat$N_settings$process == "ar1") {
-    par$logit_phi_n <- c("age" = 0, "year" = 0)
-  }
-  if (dat$F_settings$process == "ar1") {
-    par$logit_phi_f <- c(.f_cor_parameters(dat, "age"), .f_cor_parameters(dat, "year"))
-  }
-  if (dat$M_settings$process == "ar1") {
-    par$logit_phi_m <- c("age" = 0, "year" = 0)
+  for (component in c("N", "F", "M")) {
+    process <- dat[[paste0(component, "_settings")]]$process
+    rows <- .historical_process_rows(dat, component)
+    if (process %in% c("cor_iid", "cor_ar1")) {
+      par[[paste0("logit_rho_", tolower(component))]] <-
+        if (component == "F") .f_cor_parameters(dat, "age") else c(age = 0)
+    }
+    if (.process_type(process) == "ar1" && rows > 1L) {
+      par[[paste0("logit_phi_", tolower(component))]] <-
+        if (component == "F") .f_cor_parameters(dat, "year") else c(year = 0)
+    }
   }
   par$log_sd_catch <- numeric(ncol(dat$sd_catch_modmat))
   names(par$log_sd_catch) <- colnames(dat$sd_catch_modmat)

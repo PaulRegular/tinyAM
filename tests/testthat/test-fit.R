@@ -44,14 +44,14 @@ test_that("check_tam detects a fit with a failed Hessian check", {
   expect_false(check_tam(bad_fit)$is_converged)
 })
 
-test_that("fit_tam works when an survey does not provide an index for all ages", {
+test_that("fit_tam works when a survey does not provide an index for all ages", {
   obs <- cod_obs
   sub_ages <- 2:10
   obs$index <- obs$index[obs$index$age %in% sub_ages, ]
   fit <- update(
     default_fit,
     data = obs,
-    F_settings = list(process = "ar1", mu_form = ~1),
+    F_settings = list(process = "cor_ar1", mu_form = ~1),
     silent = TRUE
   )
   expect_equal(range(fit$obs_pred$index$age), range(sub_ages))

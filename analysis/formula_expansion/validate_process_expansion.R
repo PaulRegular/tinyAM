@@ -23,23 +23,15 @@ isolated <- function(component, grouped, seed) {
   design <- if (grouped) model.matrix(~ factor(rep(c("young", "old"), each = 4))) else matrix(1, 8, 1)
   beta <- if (grouped) c(log(.20), log(.08 / .20)) else log(.15)
   sd <- drop(exp(design %*% beta))
-  x <- matrix(0, 81, 8)
-  rho <- .6
-  process <- if (component == "F") "cor_rw" else "iid"
-  x <- if (process == "cor_rw") {
-    tinyAM::rprocess_cor_rw(x, sd, rho)
-  } else {
-    tinyAM:::.rprocess_scaled(x, sd, "iid")
-  }
+  phi <- if (component == "F") 1 else 0
+  rho <- if (component == "F") .6 else 0
+  x <- tinyAM::rprocess(81, 8, sd = sd, phi = phi, rho = rho)
   p <- list(beta = rep(log(.12), ncol(design)))
   if (component == "F") p$atanh_rho <- 0
   obj <- RTMB::MakeADFun(function(p) {
     scale <- exp(drop(design %*% p$beta))
-    if (process == "cor_rw") {
-      -tinyAM::dprocess_cor_rw(x, scale, tanh(p$atanh_rho))
-    } else {
-      -tinyAM:::.dprocess_scaled(x, scale, "iid")
-    }
+    correlation <- if (component == "F") tanh(p$atanh_rho) else 0
+    -tinyAM::dprocess(x, sd = scale, phi = phi, rho = correlation)
   }, p, silent = TRUE)
   opt <- stats::nlminb(obj$par, obj$fn, obj$gr)
   obj$fn(opt$par)

@@ -103,8 +103,9 @@ Natural mortality stays fixed
 ### NCAM-inspired fit
 
 Keep deterministic cohort survival and use a random walk for recruitment.
-Use AR1 processes for fishing and natural mortality so their deviations can
-persist from year to year. Fish in the same age block share natural mortality
+Use `"cor_ar1"` for fishing and natural mortality. Deviations persist from
+year to year, and neighbouring ages or age blocks have correlated annual
+innovations. Fish in the same age block share natural mortality
 ([Cadigan 2016](https://doi.org/10.1139/cjfas-2015-0047)).
 
 ```{r ncam-model, eval=FALSE}

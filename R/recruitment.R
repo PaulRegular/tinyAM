@@ -238,7 +238,8 @@
 #' (\mathbf{X}_{R,y}-\mathbf{X}_{R,y-1})^{\top}\boldsymbol{\beta}_R+\epsilon_{R,y}.}
 #' Constant columns cancel and are removed. `sd` is estimated unless supplied;
 #' estimated AR1 correlation is positive, or a fixed `phi` in `[0, 1)` can be
-#' supplied. See [formula_effects] for these process conventions.
+#' supplied. See [formula_effects] for these process conventions, [dprocess()]
+#' for the density and [process_residuals()] for the standardized innovations.
 #'
 #' With `process = "off"`, an explicit `mu_form` determines eligible recruitment
 #' exactly, without an annual random state, process SD or residual density.
@@ -310,28 +311,26 @@ ricker <- function(ssb, lag = NULL) {
 .rec_scale <- function(par, dat) {
   list(
     sd = if (dat$rec$type == "off") 0 else if (is.null(dat$rec$sd)) exp(par$log_sd_r) else dat$rec$sd,
-    phi = if (dat$rec$type == "ar1") {
-      if (is.null(dat$rec$phi)) plogis(par$logit_phi_r) else dat$rec$phi
-    } else {
+    phi = switch(dat$rec$type,
+      rw = 1,
+      ar1 = if (is.null(dat$rec$phi)) plogis(par$logit_phi_r) else dat$rec$phi,
       0
-    }
+    )
   )
+}
+
+# A walk needs the preceding level for its first increment. IID and AR1
+# start at the first eligible year, after any stock-recruit lag.
+.rec_deviations <- function(log_r, mean, rec, rows = rec$eligible) {
+  if (rec$type == "rw") rows <- c(rows[1L] - 1L, rows)
+  matrix((log_r - mean)[rows], ncol = 1L)
 }
 
 .rec_nll <- function(log_r, mean, par, dat) {
   if (dat$rec$type == "off") return(0)
-  i <- dat$rec$eligible
+  eta_R <- .rec_deviations(log_r, mean, dat$rec)
   scale <- .rec_scale(par, dat)
-  u <- log_r - mean
-  if (dat$rec$type == "rw") {
-    return(-sum(RTMB::dnorm(u[i] - u[i - 1L], 0, scale$sd, log = TRUE)))
-  }
-  if (dat$rec$type == "iid") {
-    return(-sum(RTMB::dnorm(u[i], 0, scale$sd, log = TRUE)))
-  }
-  nll <- -RTMB::dnorm(u[i[1L]], 0, scale$sd / sqrt(1 - scale$phi^2), log = TRUE)
-  if (length(i) > 1L) nll <- nll - sum(RTMB::dnorm(u[i[-1L]], scale$phi * u[i[-length(i)]], scale$sd, log = TRUE))
-  nll
+  -.dprocess_scaled(eta_R, scale$sd, dat$rec$type, scale$phi)
 }
 
 # One chronological population construction for estimation and simulation.
@@ -355,10 +354,10 @@ ricker <- function(ssb, lag = NULL) {
     state_rows <- if (is.null(eta_n_proj)) -1L else which(!dat$is_proj)[-1L]
     log_N[state_rows, older] <- par$log_n
   }
-  if (!is.null(eta_n_proj)) {
-    proj_rows <- which(dat$is_proj)
-    carry <- switch(dat$N_settings$process, iid = 0, rw = 1, ar1 = plogis(par$logit_phi_n[2L]))
-  }
+  n_process <- dat$N_settings$process
+  n_type <- .process_type(n_process)
+  n_cor <- .process_correlations(par, dat, "N")
+  if (!is.null(eta_n_proj)) proj_rows <- which(dat$is_proj)
   initial <- switch(dat$N_settings$init,
     free = par$log_n0, latent = par$log_n0,
     mono = par$log_r0 - cumsum(par$d_n0),
@@ -382,13 +381,8 @@ ricker <- function(ssb, lag = NULL) {
     cohort_mean <- if (is.null(cohort_mean)) extra else cohort_mean + extra
   }
   eta_log_N <- matrix(0, T - 1L, A - 1L)
-  if (simulate && dat$N_settings$process != "off" && !dat$process_sd$N$default && dat$N_settings$process != "rw") {
-    eta_log_N <- .rprocess_scaled(eta_log_N, .process_sd(par, dat, "N"), dat$N_settings$process,
-      phi = if (dat$N_settings$process == "ar1") stats::plogis(par$logit_phi_n) else c(0, 0)
-    )
-  } else {
-    if (simulate && dat$N_settings$process == "iid") eta_log_N[] <- stats::rnorm(length(eta_log_N), 0, exp(par$log_sd_n))
-    if (simulate && dat$N_settings$process == "ar1") eta_log_N <- rprocess_ar1(T - 1L, A - 1L, sd = exp(par$log_sd_n), phi = stats::plogis(par$logit_phi_n))
+  if (simulate && n_type %in% c("iid", "ar1")) {
+    eta_log_N <- .rprocess_scaled(eta_log_N, .process_sd(par, dat, "N"), n_process, n_cor$phi, n_cor$rho)
   }
   W <- dat$W
   W_catch <- if (is.null(dat$W_catch)) W else dat$W_catch
@@ -415,7 +409,7 @@ ricker <- function(ssb, lag = NULL) {
       if (y %in% state_years) {
         if (!simulate) {
           effect[state_ages] <- 0
-        } else if (dat$M_settings$process == "rw") {
+        } else if (.process_type(dat$M_settings$process) == "rw") {
           if (y == state_years[1L]) effect[state_ages] <- 0 else effect <- effect - rw_anchor
         }
       }
@@ -440,20 +434,16 @@ ricker <- function(ssb, lag = NULL) {
       pred_log_N[y, older] <- log_N[y - 1L, older - 1L] - Z[y - 1L, older - 1L]
       pred_log_N[y, A] <- RTMB::logspace_add(pred_log_N[y, A], log_N[y - 1L, A] - Z[y - 1L, A])
       if (!is.null(cohort_mean)) pred_log_N[y, older] <- pred_log_N[y, older] + cohort_mean[y, older]
-      if (simulate && dat$N_settings$process == "rw" && y == 2L) {
+      if (simulate && n_type == "rw" && y == 2L) {
         eta_log_N[1L, ] <- par$log_n[1L, ] - pred_log_N[y, older]
-        eta_log_N <- if (dat$process_sd$N$default) {
-          rprocess_rw(eta_log_N, sd = exp(par$log_sd_n))
-        } else {
-          .rprocess_scaled(eta_log_N, .process_sd(par, dat, "N"), "rw")
-        }
+        eta_log_N <- .rprocess_scaled(eta_log_N, .process_sd(par, dat, "N"), n_process, n_cor$phi, n_cor$rho)
       }
       if (dat$N_settings$process == "off" || simulate) {
         log_N[y, older] <- pred_log_N[y, older] + eta_log_N[y - 1L, ]
       } else if (!is.null(eta_n_proj) && dat$is_proj[y]) {
         deviation <- eta_n_proj[y - proj_rows[1L] + 1L, ]
-        if (dat$N_settings$process != "iid") {
-          deviation <- deviation + carry * (log_N[y - 1L, older] - pred_log_N[y - 1L, older])
+        if (n_type != "iid") {
+          deviation <- deviation + n_cor$phi * (log_N[y - 1L, older] - pred_log_N[y - 1L, older])
         }
         log_N[y, older] <- pred_log_N[y, older] + deviation
       }
@@ -524,7 +514,7 @@ ricker <- function(ssb, lag = NULL) {
       }
       density_effect[y, ] <- effect
       M[y, ] <- adjusted_M(y, effect)
-      if (simulate && dat$M_settings$process == "rw" && y == state_years[1L]) {
+      if (simulate && .process_type(dat$M_settings$process) == "rw" && y == state_years[1L]) {
         rw_anchor[state_ages] <- effect[state_ages]
       }
       Z[y, ] <- F[y, ] + M[y, ]
@@ -563,8 +553,8 @@ ricker <- function(ssb, lag = NULL) {
   }
   if (simulate && !is.null(eta_n_proj)) {
     eta_n_proj[,] <- eta_log_N[proj_rows - 1L, , drop = FALSE]
-    if (dat$N_settings$process != "iid") {
-      eta_n_proj[,] <- eta_n_proj - carry * eta_log_N[proj_rows - 2L, , drop = FALSE]
+    if (n_type != "iid") {
+      eta_n_proj[,] <- eta_n_proj - n_cor$phi * eta_log_N[proj_rows - 2L, , drop = FALSE]
     }
   }
   names(log_R) <- dat$years

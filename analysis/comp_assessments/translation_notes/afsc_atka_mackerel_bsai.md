@@ -27,7 +27,7 @@ not the source's age-1 Beverton–Holt relationship with fixed steepness 0.8.
 The current working fit uses:
 
 ```r
-F_settings = list(process = "ar1", mu_form = ~ logistic(age))
+F_settings = list(process = "cor_ar1", mu_form = ~ logistic(age))
 ```
 
 This is **not** the previous `cor_rw` candidate and not a fixed

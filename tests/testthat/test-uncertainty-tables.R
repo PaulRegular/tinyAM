@@ -1,6 +1,6 @@
 test_that("tidy uncertainty keeps SE scales explicit without changing estimates or CIs", {
   par <- list(
-    log_q = c(baseline = log(2)), logit_phi_f = c(age = qlogis(.7)),
+    log_q = c(baseline = log(2)), logit_phi_f = c(year = qlogis(.7)),
     mu_m = c(effect = -.2), dq = c(step = .3)
   )
   obj <- RTMB::MakeADFun(function(p) {

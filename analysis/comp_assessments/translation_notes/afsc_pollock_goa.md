@@ -18,7 +18,7 @@ than the previous tinyAM recruitment RW. The first recruitment state in
 tinyAM remains an unpenalized fixed anchor, and exact official initial-age
 construction is not reproduced.
 
-Fishing mortality now uses `F_settings$process = "ar1"` with a rising logistic
+Fishing mortality now uses `F_settings$process = "cor_ar1"` with a rising logistic
 mean-at-age (`mu_form = ~ logistic(age)`) and reporting ages 3–10. This
 regularizes an age/year log-F surface around a static smooth mean rather than
 using independent random walks at each age. It is an approximation to the

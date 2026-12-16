@@ -64,7 +64,7 @@ The exact fitted structure in the accompanying `dfo_canary_bc_2022.R` is:
 ```r
 N_settings = list(process = "off", init = "exp")
 R_settings = list(process = "iid", mu_form = ~ 1, sd = 0.9)
-F_settings = list(process = "ar1", mu_form = ~ logistic(age))
+F_settings = list(process = "cor_ar1", mu_form = ~ logistic(age))
 M_settings = list(
   process = "off",
   mu_form = ~ 0 + iid(M_prior_group, sd = 0.3),
@@ -79,7 +79,7 @@ index_settings = list(
 ```
 
 The fitted F surface combines a **static rising logistic mean by age** with a
-**correlated residual process across age and year** (`ar1`). This is not the
+**correlated residual process across age and year** (`cor_ar1`). This is not the
 superseded specification with a year-specific mean RW plus IID residuals; nor
 is it simply `logistic(age) + factor(year)` with deterministic F. Unlike the
 accepted assessment's two separately catch-conditioned F surfaces, tinyAM

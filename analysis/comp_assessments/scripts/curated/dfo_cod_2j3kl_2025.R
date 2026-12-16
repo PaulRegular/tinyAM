@@ -91,7 +91,7 @@ if (do_fit) {
     N_settings = list(process = "off", init = "exp"),
     F_settings = list(process = "rw", mu_form = NULL, mean_ages = 5:14),
     M_settings = list(
-      process = "ar1", mu_form = NULL, mu_supplied = ~ M_assumption, first_dev_year = 1984,
+      process = "cor_ar1", mu_form = NULL, mu_supplied = ~ M_assumption, first_dev_year = 1984,
       age_breaks = c(3, 5, 7, 9, 11, 14), mean_ages = 5:14
     ),
     catch_settings = list(sd_form = ~ 1),

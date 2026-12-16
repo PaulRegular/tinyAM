@@ -128,10 +128,10 @@ test_that("singleton AR1 axes are not estimated as redundant variance multiplier
     N_settings = list(process = "ar1", init = "exp"),
     M_settings = list(process = "ar1", mu_supplied = ~ I(.2))
   ), "captured parameter map")
-  expect_true(all(is.na(captured$map$logit_phi_n)))
-  expect_true(all(is.na(captured$map$logit_phi_m)))
-  expect_equal(unname(plogis(captured$par$logit_phi_n)), c(0, 0))
-  expect_equal(unname(plogis(captured$par$logit_phi_m)), c(0, 0))
+  expect_null(captured$par$logit_phi_n)
+  expect_null(captured$par$logit_phi_m)
+  expect_null(captured$par$logit_rho_n)
+  expect_null(captured$par$logit_rho_m)
 })
 
 test_that("parameter plots allow negative effects and large estimates", {

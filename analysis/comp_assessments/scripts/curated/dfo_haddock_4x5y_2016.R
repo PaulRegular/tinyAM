@@ -62,7 +62,7 @@ if (do_fit) {
     years = years,
     ages = ages,
     N_settings = list(process = "off", init = "exp"),
-    F_settings = list(process = "ar1", mu_form = ~ 0 + factor(age), mean_ages = 6:10),
+    F_settings = list(process = "cor_ar1", mu_form = ~ 0 + factor(age), mean_ages = 6:10),
     M_settings = list(
       process = "off", mu_form = NULL,
       mu_supplied = ~ M_assumption

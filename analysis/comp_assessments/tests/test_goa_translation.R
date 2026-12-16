@@ -43,7 +43,7 @@ stopifnot(
 stopifnot(
   identical(translated$settings$N_settings$process, "off"),
   identical(translated$settings$N_settings$init, "exp"),
-  identical(translated$settings$F_settings$process, "ar1"),
+  identical(translated$settings$F_settings$process, "cor_ar1"),
   identical(translated$settings$index_settings$q_link, "logit"),
   all(c("survey", "sel_age", "survey_type", "environmental_effect", "year", "adfg_indicator") %in%
     all.vars(translated$settings$index_settings$q_form)),

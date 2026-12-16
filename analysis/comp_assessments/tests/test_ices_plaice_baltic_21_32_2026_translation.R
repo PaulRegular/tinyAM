@@ -36,7 +36,7 @@ stopifnot(
   identical(translated$settings$N_settings$process, "iid"),
   identical(translated$settings$N_settings$init, "exp"),
   identical(translated$settings$R_settings$process, "rw"),
-  identical(translated$settings$F_settings$process, "ar1"),
+  identical(translated$settings$F_settings$process, "cor_ar1"),
   identical(translated$settings$F_settings$mean_ages, 3:5),
   identical(translated$settings$M_settings$process, "off"),
   is.null(translated$warm_call),

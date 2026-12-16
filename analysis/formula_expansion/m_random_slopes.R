@@ -37,7 +37,7 @@ make_case <- function(config, seed) {
   settings <- list(years = years, ages = ages,
     N_settings = list(process = "off", init = "exp"),
     F_settings = list(process = "iid", mu_form = ~ factor(age)),
-    M_settings = list(process = "ar1", mu_supplied = ~ I(.3), first_dev_year = min(years),
+    M_settings = list(process = "cor_ar1", mu_supplied = ~ I(.3), first_dev_year = min(years),
       age_breaks = seq.int(min(ages), max(ages), by = 2L),
       mu_form = ~ 0 + capelin + iid(M_age_group, by = capelin)),
     catch_settings = list(sd_form = ~ 0, sd_supplied = ~ relative_sd),
@@ -47,8 +47,10 @@ make_case <- function(config, seed) {
   p <- make_par(dat)
   p$mu_m[] <- -.25
   p[[term$sd_parameter]][] <- log(.15)
-  p$log_sd_m[] <- log(.06)
-  p$logit_phi_m[] <- qlogis(c(.25, config$persistence))
+  # Preserve the generating covariance when expressing SD per year.
+  p$log_sd_m[] <- log(.06 / sqrt(1 - .25^2))
+  p$logit_rho_m[] <- qlogis(.25)
+  p$logit_phi_m[] <- qlogis(config$persistence)
   list(dat = dat, par = p, term = term, settings = settings, config = config)
 }
 
@@ -56,9 +58,9 @@ intervals <- function(fixed, covariance, case) {
   specifications <- list(
     beta = list(name = "mu_m", index = 1L, truth = -.25, link = identity),
     slope_sd = list(name = case$term$sd_parameter, index = 1L, truth = .15, link = exp),
-    residual_sd = list(name = "log_sd_m", index = 1L, truth = .06, link = exp),
-    phi_age = list(name = "logit_phi_m", index = 1L, truth = .25, link = plogis),
-    phi_year = list(name = "logit_phi_m", index = 2L, truth = case$config$persistence, link = plogis))
+    residual_sd = list(name = "log_sd_m", index = 1L, truth = exp(case$par$log_sd_m), link = exp),
+    phi_age = list(name = "logit_rho_m", index = 1L, truth = .25, link = plogis),
+    phi_year = list(name = "logit_phi_m", index = 1L, truth = case$config$persistence, link = plogis))
   do.call(rbind, lapply(names(specifications), function(parameter) {
     s <- specifications[[parameter]]
     i <- which(names(fixed) == s$name)[s$index]
@@ -75,7 +77,8 @@ starting_values <- function(p, term) {
   p[[term$parameter]][] <- 0
   p[[term$sd_parameter]][] <- log(.1)
   p$log_sd_m[] <- log(.1)
-  p$logit_phi_m[] <- qlogis(c(.3, .5))
+  p$logit_rho_m[] <- qlogis(.3)
+  p$logit_phi_m[] <- qlogis(.5)
   p
 }
 
@@ -89,18 +92,21 @@ isolated_trial <- function(case) {
   x <- dat$pop_data$capelin[rows]
   nb <- ncol(z)
   phi <- plogis(p$logit_phi_m)
-  covariance <- .06^2 / prod(1 - phi^2) * kronecker(
-    phi[1]^abs(outer(seq_len(nb), seq_len(nb), `-`)),
-    phi[2]^abs(outer(seq_len(ny), seq_len(ny), `-`)))
+  rho <- plogis(p$logit_rho_m)
+  covariance <- exp(2 * p$log_sd_m) / (1 - phi^2) * kronecker(
+    rho^abs(outer(seq_len(nb), seq_len(nb), `-`)),
+    phi^abs(outer(seq_len(ny), seq_len(ny), `-`)))
   b <- rnorm(nb, 0, .15)
   residual <- drop(t(chol(covariance)) %*% rnorm(nrow(z)))
   truth <- -.25 * x + drop(z %*% b) + residual
   y <- log(.3) + truth
-  p <- starting_values(p[c("mu_m", term$parameter, term$sd_parameter, "log_sd_m", "logit_phi_m")], term)
+  p <- starting_values(p[c("mu_m", term$parameter, term$sd_parameter,
+    "log_sd_m", "logit_rho_m", "logit_phi_m")], term)
   obj <- RTMB::MakeADFun(function(p) {
     effect <- tinyAM:::.mean_effects(p, dat, "M")
-    eta <- matrix(y - log(.3) - p$mu_m * x - effect$contribution[rows], ny, nb)
-    effect$nll - dprocess_ar1(eta, phi = plogis(p$logit_phi_m), sd = exp(p$log_sd_m))
+    eta <- RTMB::matrix(y - log(.3) - p$mu_m * x - effect$contribution[rows], ny, nb)
+    effect$nll - dprocess(eta, phi = RTMB::plogis(p$logit_phi_m),
+      rho = RTMB::plogis(p$logit_rho_m), sd = exp(p$log_sd_m))
   }, p, random = term$parameter, silent = TRUE)
   opt <- nlminb(obj$par, obj$fn, obj$gr, control = list(iter.max = 1000, eval.max = 1000))
   obj$fn(opt$par)

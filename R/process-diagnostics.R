@@ -13,37 +13,14 @@
   list(rows = seq_along(state), value = state - expected, sd = scales)
 }
 
-# Linear recurrences work on numeric and RTMB AD values alike.
-.process_whiten <- function(x, sd, process, phi = c(0, 0), rho = 0) {
-  if (process %in% c("rw", "cor_rw")) x <- x[-1L, , drop = FALSE] - x[-nrow(x), , drop = FALSE]
-  z <- sweep(x, 2L, rep(sd, length.out = ncol(x)), "/")
-  if (process == "ar1") {
-    y <- z
-    if (nrow(z) > 1L) y[-1L, ] <- z[-1L, , drop = FALSE] - phi[2L] * z[-nrow(z), , drop = FALSE]
-    y[1L, ] <- z[1L, ] * sqrt(1 - phi[2L]^2)
-    z <- y
-    if (ncol(y) > 1L) z[, -1L] <- y[, -1L, drop = FALSE] - phi[1L] * y[, -ncol(y), drop = FALSE]
-    z[, 1L] <- y[, 1L] * sqrt(1 - phi[1L]^2)
-  }
-  if (process == "cor_rw" && ncol(z) > 1L) {
-    y <- z
-    z[, -1L] <- (y[, -1L, drop = FALSE] - rho * y[, -ncol(y), drop = FALSE]) / sqrt(1 - rho^2)
-  }
-  z
-}
-
 .process_innovations <- function(par, dat, population, log_F, log_mu_F, log_mu_M) {
   out <- list()
   historical <- as.character(dat$years[!dat$is_proj])
   rec <- dat$rec
-  if (rec$type != "off" && length(rec$eligible)) {
-    i <- rec$eligible
-    u <- population$log_R - population$log_mu_R
+  if (rec$type != "off" && length(rec$historical)) {
+    eta_R <- .rec_deviations(population$log_R, population$log_mu_R, rec, rec$historical)
     scale <- .rec_scale(par, dat)
-    z <- if (rec$type == "rw") u[i] - u[i - 1L] else u[i]
-    if (rec$type == "ar1") z <- c(u[i[1L]] * sqrt(1 - scale$phi^2),
-      if (length(i) > 1L) u[i[-1L]] - scale$phi * u[i[-length(i)]])
-    out$recruitment <- z[!dat$is_proj[i]] / scale$sd
+    out$recruitment <- .standardized_innovations(eta_R, scale$sd, rec$type, scale$phi)
   }
   states <- list(
     N = if (!is.null(par[["log_n"]])) population$log_N[-1L, -1L, drop = FALSE] - population$pred_log_N[-1L, -1L, drop = FALSE],
@@ -53,28 +30,25 @@
   for (component in names(states)) {
     x <- states[[component]]
     process <- dat[[paste0(component, "_settings")]]$process
-    if (is.null(x) || process == "off" || (process %in% c("rw", "cor_rw") && nrow(x) < 2L)) next
-    suffix <- tolower(component)
+    if (is.null(x) || process == "off") next
+    x <- x[rownames(x) %in% historical, , drop = FALSE]
+    walk <- .process_type(process) == "rw"
+    if (nrow(x) <= as.integer(walk)) next
+    sd <- .process_sd(par, dat, component)
     if (component == "F" && dat$has_fleet) {
-      z <- if (process %in% c("rw", "cor_rw")) x[-1L, , drop = FALSE] else x
-      sd <- .process_sd(par, dat, "F")
+      z <- if (walk) x[-1L, , drop = FALSE] else x
       "[<-" <- RTMB::ADoverload("[<-")
       for (f in seq_along(dat$fleets)) {
         columns <- which(dat$F_states$fleet == dat$fleets[f])
-        z[, columns] <- .process_whiten(x[, columns, drop = FALSE],
-          if (length(sd) == 1L) sd else sd[columns], process,
-          phi = if (process == "ar1") .fleet_phi(par, dat, f) else c(0, 0),
-          rho = if (process == "cor_rw" && length(columns) > 1L) tanh(par$atanh_rho_f[dat$F_cor$age$index[f]]) else 0)
+        cor <- .process_correlations(par, dat, component, f)
+        z[, columns] <- .standardized_innovations(x[, columns, drop = FALSE],
+          if (length(sd) == 1L) sd else sd[columns], process, cor$phi, cor$rho)
       }
-      out[[component]] <- z[rownames(z) %in% historical, , drop = FALSE]
-      next
+      out[[component]] <- z
+    } else {
+      cor <- .process_correlations(par, dat, component)
+      out[[component]] <- .standardized_innovations(x, sd, process, cor$phi, cor$rho)
     }
-    z <- .process_whiten(x, .process_sd(par, dat, component), process,
-      phi = if (process == "ar1") {
-        if (component == "F") .f_phi(par) else plogis(par[[paste0("logit_phi_", suffix)]])
-      } else c(0, 0),
-      rho = if (process == "cor_rw") .f_rho(par) else 0)
-    out[[component]] <- z[rownames(z) %in% historical, , drop = FALSE]
   }
   do.call(c, lapply(out, as.vector))
 }
@@ -82,14 +56,13 @@
 .process_layout <- function(par, dat) {
   out <- list()
   if (dat$rec$type != "off") {
-    i <- dat$rec$eligible
-    out$recruitment <- data.frame(year = dat$years[i[!dat$is_proj[i]]])
+    out$recruitment <- data.frame(year = dat$years[dat$rec$historical])
   }
   for (component in c("N", "F", "M")) {
     x <- par[[paste0("log_", tolower(component))]]
     process <- dat[[paste0(component, "_settings")]]$process
     if (is.null(x) || process == "off") next
-    if (process %in% c("rw", "cor_rw")) x <- x[-1L, , drop = FALSE]
+    if (.process_type(process) == "rw") x <- x[-1L, , drop = FALSE]
     x <- x[rownames(x) %in% as.character(dat$years[!dat$is_proj]), , drop = FALSE]
     d <- expand.grid(year = as.numeric(rownames(x)), coordinate = colnames(x), stringsAsFactors = FALSE)
     if (component == "M" || (component == "F" && .f_blocked(dat))) {
@@ -179,9 +152,10 @@
 #'
 #' @details
 #' A process innovation is the difference between a state and its prediction
-#' under the process model. tinyAM scales the innovations by the fitted process
-#' standard deviations and removes the age and year correlations specified
-#' by the process. Random walks use annual increments.
+#' under the process model. tinyAM divides annual innovations by their fitted
+#' SDs. Random walks use annual increments. AR(1) processes use the stationary
+#' SD for the first deviation. For a `cor_` process, tinyAM then removes
+#' correlation between neighbouring ages or age blocks within each year.
 #'
 #' The calculation adapts the single conditional draw diagnostic of Thygesen
 #' et al. (2017). For each model, tinyAM draws one Gaussian perturbation of
