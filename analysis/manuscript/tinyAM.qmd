@@ -402,7 +402,7 @@ These settings enable the exploration of a range of observation assumptions: Are
 
 #### Projection settings {#sec-projection-settings}
 
-Future population trajectories can be projected using `proj_settings`, which specifies the number of projection years (`n_proj`) and the number of recent historical years used to average weight and maturity inputs (`n_mean`). Fishing mortality can be controlled by applying a multiplier (`F_mult`) to the terminal historical year's fishing mortality at age, or by specifying annual catch biomass targets (`catch`), for which the required fishing mortality multiplier is calculated internally. `F_mult` or `catch` can be specified as a single value or separately for each projected year. Recruitment, cohort survival, and natural mortality follow their specified population processes.
+Future population trajectories can be projected using `proj_settings`, which specifies the number of projection years (`n_proj`) and the number of recent historical years used by default to average weight and maturity inputs (`n_mean`). Fishing mortality can be controlled by applying a multiplier (`F_mult`) to the terminal historical year's fishing mortality at age, or by specifying annual catch biomass targets (`catch`), for which the required fishing mortality multiplier is calculated internally. Fishing mortality multipliers and catch targets can vary by projection year and fleet. Recruitment, cohort survival, and natural mortality follow their specified population processes.
 
 ### Diagnostics and model comparison {#sec-model-diagnostics}
 
