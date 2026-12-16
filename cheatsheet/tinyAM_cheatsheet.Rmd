@@ -136,7 +136,7 @@ dat <- make_tam_data(
 \panelnote{Latent initial abundance and recruitment, independent cohort deviations, random-walk recruitment, and correlated random walks in F.}\par\vspace{1mm}
 \inputcode{sam}\par\vfill
 \smallkey{NCAM-inspired \enspace Time-varying F and M}\par\vspace{.5mm}
-\panelnote{Deterministic survival, random-walk recruitment and AR1 processes for F and age-blocked M.}\par\vspace{1mm}
+\panelnote{Deterministic survival, random-walk recruitment and age–year AR1 processes for F and M.}\par\vspace{1mm}
 \inputcode{ncam}
 \end{minipage}\hfill
 \begin{minipage}[t][163mm][s]{.27\linewidth}\vspace{0pt}\RaggedRight
@@ -226,7 +226,7 @@ F_{a,y}&=\sum_f F_{a,y,f},\\
 \epsilon_y&\sim\mathcal N(0,\sigma^2).
 \end{aligned}
 \]
-\micro{Population AR1 processes can correlate deviations across ages and years. For F, \texttt{"cor\_rw"} correlates annual increments among ages or ordered blocks, with correlation $\rho^{|a-b|}$ for states $a,b$. Set \texttt{sd\_form} for supported age effects on the process SD.}
+\micro{For N, F and M, add \texttt{cor\_} to correlate annual innovations across ages or blocks (\texttt{"cor\_iid"}, \texttt{"cor\_rw"}, \texttt{"cor\_ar1"}). The correlation is $\rho^{|a-b|}$ for states $a,b$. Use \texttt{sd\_form} to vary the annual innovation SD by age.}
 \end{mathbox}\vfill
 \begin{mathbox}{Structured effects}
 \micro{\texttt{logistic(age)}, \texttt{double\_logistic(age)} and \texttt{normal(age)} define selectivity or catchability curves. \texttt{mono(q\_block)} lets catchability rise or stay level with age.}

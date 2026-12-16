@@ -16,8 +16,8 @@ check_tam_data(data)
 # mean_ages controls the reported average M, not the ages receiving the effect.
 fixed_slope <- fit_tam(data, years = 1983:2025, ages = 2:14,
   N_settings = list(process = "off"),
-  F_settings = list(process = "ar1", mu_form = ~ 1, mean_ages = 5:14),
-  M_settings = list(process = "ar1", mu_supplied = ~ I(.3),
+  F_settings = list(process = "cor_ar1", mu_form = ~ 1, mean_ages = 5:14),
+  M_settings = list(process = "cor_ar1", mu_supplied = ~ I(.3),
     mu_form = ~ 0 + log_cap_per_cod, age_breaks = breaks, mean_ages = 5:14),
   index_settings = list(sd_form = ~ 1, q_form = ~ mono(q_block)))
 random_slopes <- update(fixed_slope, M_settings = list(

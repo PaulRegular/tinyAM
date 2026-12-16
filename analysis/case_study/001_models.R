@@ -28,8 +28,8 @@ sam <- update(
 ncam <- update(
   scaa,
   R_settings = list(process = "rw", mu_form = NULL),
-  F_settings = list(process = "ar1", mu_form = ~ 1),
-  M_settings = list(process = "ar1", age_breaks = c(2, 5, 8, 14))
+  F_settings = list(process = "cor_ar1", mu_form = ~ 1),
+  M_settings = list(process = "cor_ar1", age_breaks = c(2, 5, 8, 14))
 )
 
 ## ---- print-results
