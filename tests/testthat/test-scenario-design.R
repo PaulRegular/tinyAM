@@ -66,6 +66,24 @@ test_that("projection formulas reject new coefficients and changes to historical
   expect_error(.parse_q_formula(~ I(x - mean(x)), d), "changes the historical design")
 })
 
+test_that("projection coordinates cannot change the state grid of a non-year process", {
+  d <- data.frame(year = 2000:2006, block = c(1:6, 0), obs = 1,
+    is_proj = c(rep(FALSE, 6), TRUE))
+  expect_error(.parse_q_formula(~ ar1(block), d), "historical range")
+  d$block[7] <- 1000000
+  expect_error(.parse_q_formula(~ rw(block), d), "historical range")
+  term <- .parse_q_formula(~ rw(year), d)$q_terms[[1L]]
+  expect_equal(term$groups[[1L]]$levels, 2000:2006)
+})
+
+test_that("supplied M cannot rescale historical years on the default population grid", {
+  x <- cod_obs
+  x$pop_covariates <- NULL
+  expect_error(prepare_tam(x, years = 2010:2025, ages = 2:6,
+    M_settings = list(mu_supplied = ~ I(exp(scale(year)))),
+    proj_settings = list(n_proj = 3)), "changes historical values")
+})
+
 test_that("projection rows do not reorder estimated group coefficients", {
   d <- data.frame(year = c(1, 2, 1, 1), group = c("a", "c", "b", "c"),
     obs = c(1, NA, 2, 3), is_proj = c(FALSE, TRUE, FALSE, FALSE))

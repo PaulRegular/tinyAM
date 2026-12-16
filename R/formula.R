@@ -384,6 +384,10 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
       ))
     }
     if (temporal && is.numeric(x)) {
+      if (spec$variable != "year" &&
+          any(x[rows] < min(x[past]) | x[rows] > max(x[past]))) {
+        cli::cli_abort("{id}: projection values of {spec$variable} must stay within the historical range for group {group}. Use year to extend an annual process.")
+      }
       levels <- seq.int(min(x[past]), max(x[rows]))
       past_levels <- levels[levels <= max(x[past])]
     } else if (temporal) {

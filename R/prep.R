@@ -972,7 +972,9 @@ prepare_tam <- function(
     dat$M_modmat <- 0
   }
   if (!is.null(dat$M_settings$mu_supplied)) {
-    dat$log_mu_supplied_m <- .log_supplied(dat$M_settings$mu_supplied, .population_data(dat, dat$M_settings$mu_supplied, "M_settings$mu_supplied"), "M mu_supplied")
+    m_data <- .population_data(dat, dat$M_settings$mu_supplied, "M_settings$mu_supplied")
+    m_data$is_proj <- m_data$year %in% dat$proj_years
+    dat$log_mu_supplied_m <- .log_supplied(dat$M_settings$mu_supplied, m_data, "M mu_supplied")
   } else {
     dat$log_mu_supplied_m <- 0
   }
