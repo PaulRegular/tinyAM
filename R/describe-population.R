@@ -5,9 +5,11 @@
     iid = .model_description_iid,
     rw = .model_description_rw,
     ar1 = .model_description_population_ar1,
+    arima = .model_description_arima,
     cor_iid = .model_description_iid,
     cor_rw = .model_description_rw,
-    cor_ar1 = .model_description_population_ar1
+    cor_ar1 = .model_description_population_ar1,
+    cor_arima = .model_description_arima
   )
   list(
     N_init = list(
@@ -53,7 +55,8 @@
         prose = "Recruitment deviations follow a stationary annual AR(1) process from the first eligible year.",
         equations = r"(\eta_{R,y}=\phi_R\eta_{R,y-1}+\epsilon_{R,y},\quad
 \epsilon_{R,y}\sim\mathcal N(0,\sigma_{\eta,R}^2),\quad
-\operatorname{Var}(\eta_{R,y})=\frac{\sigma_{\eta,R}^{2}}{1-\phi_R^2}.)")
+\operatorname{Var}(\eta_{R,y})=\frac{\sigma_{\eta,R}^{2}}{1-\phi_R^2}.)"),
+      arima = .model_description_arima
     )
   )
 }
@@ -127,6 +130,51 @@
                  x$state, x$scale, x$correlation)))
 }
 
+.model_description_arima <- function(x) {
+  p <- x$order[1L]
+  difference <- x$order[2L] == 1L
+  q <- x$order[3L]
+  if (difference && identical(x$has_steps, FALSE)) {
+    return(list(prose = "ARIMA(0, 1, 0) has a single historical deviation with no increment penalty.",
+                equations = character()))
+  }
+  state <- if (difference) "w" else r"(\eta)"
+  # Keep the year index explicit, including when a fleet index follows it.
+  lag_term <- function(n, coefficient, variable, i) {
+    if (!n) return(NULL)
+    lag <- if (n == 1L) "1" else i
+    previous <- sub(",y", paste0(",y-", lag), x$state, fixed = TRUE)
+    paste0(if (n > 1L) sprintf(r"(\sum_{%s=1}^{%d})", i, n),
+           coefficient, "_{", x$correlation, ",", lag, "}",
+           variable, "_{", previous, "}")
+  }
+  terms <- c(lag_term(p, r"(\phi)", state, "i"),
+             sprintf(r"(\epsilon_{%s})", x$state),
+             lag_term(q, r"(\theta)", r"(\epsilon)", "j"))
+  list(
+    prose = c(
+      sprintf("The %s deviations follow an ARIMA(%s) process.", x$label, paste(x$order, collapse = ", ")),
+      if (difference)
+        "Annual changes start in their stationary distribution. The starting level has no process penalty."
+      else "The deviations start in their stationary distribution.",
+      if (x$age_correlation)
+        "Annual innovations are jointly normal with mean zero and independent between years."
+      else if (x$label == "recruitment") "Annual innovations are independent between years."
+      else "Annual innovations are independent between ages and years."),
+    notation = c(
+      if (difference) sprintf(r"(The annual change in the deviation is $w_{%s}$.)", x$state),
+      sprintf(r"(The annual innovation is $\epsilon_{%s}$.)", x$state),
+      if (p == 1L) sprintf(r"(The autoregressive coefficient $\phi_{%s,1}$ weights the previous year's value.)", x$correlation)
+      else if (p) sprintf(r"(The autoregressive coefficient $\phi_{%s,i}$ weights the value $i$ years earlier.)", x$correlation),
+      if (q == 1L) sprintf(r"(The moving-average coefficient $\theta_{%s,1}$ weights the previous year's innovation.)", x$correlation)
+      else if (q) sprintf(r"(The moving-average coefficient $\theta_{%s,j}$ weights the innovation $j$ years earlier.)", x$correlation),
+      x$age_notation),
+    equations = c(
+      if (difference) sprintf(r"(w_{%1$s}=\eta_{%1$s}-\eta_{%2$s}.)", x$state, x$previous),
+      sprintf("%s_{%s}=%s.", state, x$state, paste(terms, collapse = "+")),
+      .model_description_innovation(x, r"(\epsilon)")))
+}
+
 .model_description_state_context <- function(dat, component, age, fleets = FALSE) {
   other_age <- paste0(age, "'")
   fleet <- if (fleets) ",f" else ""
@@ -135,9 +183,10 @@
                               if (!isTRUE(dat$process_sd[[component]]$default)) paste0(",", a, fleet))
   distance <- if (age == "b") "The distance $d(b,b')$ counts steps between the ordered age groups."
   else "The distance $d(a,a')$ counts steps between the ordered ages."
-  age_correlation <- .process_cor(dat[[paste0(component, "_settings")]]$process)
+  settings <- dat[[paste0(component, "_settings")]]
+  age_correlation <- .process_cor(settings$process)
   correlation <- paste0(component, fleet)
-  list(name = paste0(component, " process"), correlation = correlation,
+  list(name = paste0(component, " process"), correlation = correlation, order = settings$order,
        label = switch(component, N = "cohort survival", F = "fishing mortality", M = "natural mortality"),
        state = state(age, "y"), previous = state(age, "y-1"),
        same_year = state(other_age, "y"),
@@ -153,7 +202,7 @@
 .model_description_process_scale <- function(dat, component, context, process) {
   design <- dat$process_sd[[component]]
   if (is.null(design)) return(list(prose = character(), equations = character()))
-  if (.process_type(process) == "rw" && !context$has_steps) {
+  if (.is_integrated(dat[[paste0(component, "_settings")]]) && !context$has_steps) {
     return(list(prose = "A single process year leaves the increment SD fixed at its starting value.",
                 equations = character()))
   }
@@ -268,11 +317,17 @@
   R <- dat$R_settings
   selected <- dat$rec
   process <- handlers$R_process[[selected$type]]
+  if (is.function(process)) {
+    process <- process(list(order = R$order, label = "recruitment", correlation = "R",
+                            state = "R,y", previous = "R,y-1", scale = "\\eta,R",
+                            age_correlation = FALSE))
+  }
   initial <- handlers$R_init[[R$init]]
   curve <- if (!is.null(selected$curve)) handlers$recruitment_curve[[selected$curve$type]]
   terms <- .model_description_terms(dat, "R")
   predictor <- c(if (!is.null(curve)) r"(\log g(S_{y-\ell}))",
                  .model_description_predictor("R", "y", selected$matrix, terms))
+  level_only <- .is_arima(R) && .is_integrated(R) && !length(predictor)
   .model_description_section("Recruitment", c(
     paste0("Recruitment $R_y=N_{a_R,y}$ enters the population at age ", min(dat$ages), "."),
     paste0("Boundary years ", .model_description_range(dat$years[selected$boundary]), "."),
@@ -294,10 +349,11 @@
     if (selected$type == "ar1")
       if (is.null(selected$phi)) "The fit estimates the annual recruitment correlation."
       else paste0("The annual recruitment correlation is fixed at ", .model_description_number(selected$phi), ".")),
-    c(if (length(predictor)) paste(r"(\log\mu^R_y=)", paste(predictor, collapse = "+"))
+    c(if (level_only) r"(\log R_y=\eta_{R,y}.)"
+      else if (length(predictor)) paste(r"(\log\mu^R_y=)", paste(predictor, collapse = "+"))
       else if (selected$type == "rw") r"(\Delta\log\mu^R_y=0.)"
-      else if (selected$type %in% c("off", "iid", "ar1")) r"(\log\mu^R_y=0.)",
-      if (selected$type %in% c("off", "iid", "ar1"))
+      else if (selected$type %in% c("off", "iid", "ar1", "arima")) r"(\log\mu^R_y=0.)",
+      if (!level_only && selected$type %in% c("off", "iid", "ar1", "arima"))
         paste0(r"(\log R_y=\log\mu^R_y)", if (selected$type != "off") r"(+\eta_{R,y})", "."),
       curve$equation, terms$equations, process$equations),
     help = "recruitment_formulas",
@@ -306,14 +362,15 @@
                 if (!is.null(selected$curve) && is.null(curve)) paste("Recruitment curve", selected$curve$type),
                 terms$missing),
     notation = c(
-      "The systematic recruitment prediction is $\\mu^R_y$ for year $y$.",
+      if (!level_only) "The systematic recruitment prediction is $\\mu^R_y$ for year $y$.",
       if (!is.null(curve))
         "The function $g$ relates recruitment to spawning stock biomass $S$ using positive parameters $\\alpha$ and $\\beta$.",
-      .model_description_predictor_notation(predictor, selected$type %in% c("iid", "ar1")),
+      .model_description_predictor_notation(predictor, selected$type %in% c("iid", "ar1", "arima")),
       if (selected$type != "off")
         "The recruitment process SD is $\\sigma_{\\eta,R}$.",
       if (selected$type %in% c("rw", "ar1")) "The annual innovation is $\\epsilon_{R,y}$.",
       if (selected$type == "ar1") "The annual correlation is $\\phi_R$.",
+      process$notation,
       terms$notation))
 }
 
@@ -339,7 +396,8 @@
     members <- vapply(groups, function(fleets) paste(vapply(fleets, .model_description_code, ""), collapse = ", "), "")
     inactive <- setdiff(names(fit_group$group), active)
     c(if (length(active) && has_fleet)
-        paste0("Fleets sharing an estimated ", dimension, " correlation ", paste(
+        paste0(if (dimension == "year" && .is_arima(F)) "Fleets sharing ARIMA coefficients "
+               else paste0("Fleets sharing an estimated ", dimension, " correlation "), paste(
           paste0(vapply(intersect(names(members), fit_group$levels), .model_description_code, ""),
                  " (", members[intersect(names(members), fit_group$levels)], ")"), collapse = "; "), "."),
       if (length(inactive))
@@ -356,9 +414,12 @@
     if (has_fleet) "Total fishing mortality sums the rates from all fleets. Fleet process deviations are independent even when fleets share correlation parameters.",
     if (!is.null(F$mu_form)) paste("The mean formula", .model_description_population_formula(F$mu_form),
                                   "uses predictors from the catch table on the log scale."),
-    if (is.null(F$mu_form)) "The mean log fishing mortality is zero, and the random walk determines its level.",
+    if (is.null(F$mu_form)) {
+      if (.is_arima(F)) "The process starts at the estimated initial log fishing mortality in each active age state."
+      else "The mean log fishing mortality is zero, and the random walk determines its level."
+    },
     if (length(dat$F_scopes)) "Scoped formulas have separate coefficients for their fleet. Formula terms outside scopes share coefficients across fleets.",
-    if (.process_type(F$process) == "rw" && length(predictor))
+    if (.is_integrated(F) && length(predictor))
       "Mean covariates enter through changes between successive years. Constant directions cancel from the increments.",
     unlist(ranges, use.names = FALSE),
     terms$prose, process$prose, unlist(sharing, use.names = FALSE), scale$prose),

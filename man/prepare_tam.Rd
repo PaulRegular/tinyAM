@@ -9,14 +9,15 @@ prepare_tam(
   years = NULL,
   ages = NULL,
   N_settings = list(process = "iid", init = "exp", mu_form = NULL,
-    sd_form = ~1),
+    sd_form = ~1, order = NULL),
   R_settings = list(process = "rw", init = "free", mu_form = NULL,
-    sd = NULL, phi = NULL),
+    sd = NULL, phi = NULL, order = NULL),
   F_settings = list(process = "rw", mu_form = NULL, sd_form = ~1,
-    age_breaks = NULL, cor_form = ~1, mean_ages = NULL),
+    age_breaks = NULL, cor_form = ~1, mean_ages = NULL,
+    order = NULL),
   M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~I(0.2),
     sd_form = ~1, age_breaks = NULL, first_dev_year = NULL,
-    mean_ages = NULL),
+    mean_ages = NULL, order = NULL),
   catch_settings = list(sd_form = ~1, sd_supplied = NULL,
     cor_str = "independent", family = lognormal()),
   index_settings = list(sd_form = ~1, sd_supplied = NULL,
@@ -49,9 +50,11 @@ weight and maturity are retained for abundance-based aggregation inside
 departures from predicted log abundance are independent each year.
 Use \code{"rw"} to accumulate annual changes or \code{"ar1"} for departures that
 persist but tend to return to zero. Each age has its own trajectory.
-Use \code{"cor_iid"}, \code{"cor_rw"} or \code{"cor_ar1"} to correlate annual innovations
+Use \code{"arima"} for other annual patterns. Use \code{"cor_iid"}, \code{"cor_rw"},
+\code{"cor_ar1"} or \code{"cor_arima"} to correlate annual innovations
 across neighbouring ages. For example, \code{"cor_iid"} can describe a shock
 that affects several ages in one year. See \link{tinyAM-model}.
+\item \code{order}: ARIMA order across years, shared by all destination ages.
 \item \code{init}: \code{"exp"} (default), \code{"free"}, \code{"latent"}, \code{"mono"} or \code{"capped"}, independently of
 \code{process}. All use first-year recruitment \code{log_r0} as the starting
 anchor. \code{"exp"} uses deterministic survivorship; \code{"free"} estimates fixed
@@ -63,10 +66,10 @@ default \code{NULL}. Covariates come from \code{pop_covariates} at the destinati
 year and older age, after survivors are combined (including the plus group).
 Recruitment and initialization are unaffected. These effects do not
 identify immigration separately from mortality or observation changes.
-RW residuals require independent temporal mean contrasts; constant
+RW and integrated ARIMA residuals require independent temporal mean contrasts. Constant
 directions cancel and are rejected. See \link{tinyAM-model}.
 Univariate \code{s()} terms can describe observed numeric predictors from
-\code{pop_covariates} with off/IID/AR1 residuals; see \link{smooth_formulas}.
+\code{pop_covariates} with no process or stationary residuals. See \link{smooth_formulas}.
 \item \code{sd_form}: ordinary formula for log annual innovation SD at older ages,
 default \code{~ 1}. Use \code{~ factor(age)} or a supplied age-sharing column in
 \code{data$pop_covariates}. Its design must be constant across years. Recruitment
@@ -77,21 +80,22 @@ separate SD. Random-effect SD terms are not enabled.
 \item{R_settings}{A list controlling recruitment separately from cohort survival:
 \itemize{
 \item \code{process}: \code{"off"} for recruitment exactly following its mean formula,
-or \code{"rw"} (default), \code{"iid"}, or \code{"ar1"} for annual log-recruitment
+or \code{"rw"} (default), \code{"iid"}, \code{"ar1"} or \code{"arima"} for annual log-recruitment
 residuals. Boundary recruitment states are controlled by \code{init}.
+\item \code{order}: annual ARIMA order. Recruitment has one trajectory.
 \item \code{init}: \code{"free"} (default) estimates first-year recruitment and additional
 pre-parent-SSB boundary states as fixed parameters; \code{"latent"} integrates
 them without an initial density or separate SD. Independent of \code{process},
 including \code{"off"}, and of older-age \code{N_settings$init}. Simulations condition
 on these states; joint uncertainty draws can vary them. See \link{recruitment_formulas}.
-\item \code{mu_form}: one-sided formula for the expected log recruitment. \code{NULL} is
-allowed for RW; off/IID/AR1 require an explicit formula, such as \code{~ 1} for a
-constant mean. Use \code{\link[=bh]{bh()}} or \code{\link[=ricker]{ricker()}} for a median stock-recruit curve
-with no residuals or IID/AR1 residuals. Ordinary covariates come from \code{data$pop_covariates}
-at the youngest modeled age. Use an observed-covariate \link[=smooth_formulas]{smooth}
-with off, IID or AR1. See \link{recruitment_formulas}.
+\item \code{mu_form}: one-sided formula for expected log recruitment. RW and
+integrated ARIMA allow \code{NULL}. Other processes require a formula, such
+as \code{~ 1} for a constant mean. Use \code{\link[=bh]{bh()}} or \code{\link[=ricker]{ricker()}} for a median
+stock-recruit curve. Ordinary covariates come from \code{data$pop_covariates}
+at the youngest modeled age. Stock-recruit curves and \link[=smooth_formulas]{smooths}
+require no process or stationary residuals. See \link{recruitment_formulas}.
 \item \code{sd}: positive fixed recruitment SD, or \code{NULL} to estimate it. This is
-an innovation SD for RW/AR1 and a marginal SD for IID. Must be \code{NULL}
+an innovation SD for RW, AR1 and ARIMA and a marginal SD for IID. Must be \code{NULL}
 when process is off.
 \item \code{phi}: fixed AR1 correlation in \verb{[0, 1)}, or \code{NULL} to estimate it.
 Must be \code{NULL} for other processes. Estimated correlations are positive.
@@ -100,10 +104,11 @@ Must be \code{NULL} for other processes. Estimated correlations are positive.
 \item{F_settings}{A list with elements:
 \itemize{
 \item \code{process}: \code{"off"} makes historical F equal its mean. Use \code{"iid"},
-\code{"rw"} (default) or \code{"ar1"} for independent age trajectories of
-departures from mean log F. The corresponding \code{"cor_iid"}, \code{"cor_rw"}
-and \code{"cor_ar1"} processes correlate annual innovations across age
+\code{"rw"} (default), \code{"ar1"} or \code{"arima"} for independent age trajectories of
+departures from mean log F. The corresponding \code{"cor_iid"}, \code{"cor_rw"},
+\code{"cor_ar1"} and \code{"cor_arima"} processes correlate annual innovations across age
 states within each fleet. See \code{\link[=dprocess]{dprocess()}} and \code{\link[=rprocess]{rprocess()}}.
+\item \code{order}: annual ARIMA order, shared across ages and fleets.
 \item \code{sd_form}: ordinary age-based formula for log annual innovation SD,
 default \code{~ 1}, evaluated on \code{data$catch}. Fleets can share an SD
 without sharing states.
@@ -120,14 +125,15 @@ With fleet labels, supply a common vector or a named list covering all
 fleets; \code{NULL} entries retain separate states by age within that fleet.
 \item \code{cor_form}: categorical correlation groups constant within each fleet.
 Default \code{~ 1} shares correlations; \code{~ fleet} estimates separate values.
-For \code{"cor_ar1"}, \code{list(age = ~ fleet, year = ~ 1)} allows different sharing by
-dimension. A single formula applies to both dimensions. Sharing parameters
+For \code{"cor_ar1"} and \code{"cor_arima"}, \code{list(age = ~ fleet, year = ~ 1)}
+shares all temporal coefficients but estimates a separate age correlation
+per fleet. A single formula applies to both dimensions. Sharing parameters
 never correlates innovations between fleets. Unused groups are omitted.
 \item \code{mu_form}: an optional formula for mean-\eqn{F} (coefficients estimated as
-\strong{log-scale} parameters \code{log_mu_f}), evaluated on \code{data$catch}. Required except for random walks,
-use \code{~ 1} for one estimated mean level or \code{~ factor(age)} for age-specific
-means. Both \code{"rw"} and \code{"cor_rw"} allow \code{NULL}. Time-invariant mean columns
-cancel from RW increments and are removed with a warning. Remaining
+\strong{log-scale} parameters \code{log_mu_f}), evaluated on \code{data$catch}. Use \code{~ 1}
+for one estimated mean level or \code{~ factor(age)} for age-specific means.
+Only random walks and integrated ARIMA allow \code{NULL}. For these processes,
+constant mean columns cancel from annual changes. The model drops them with a warning. Remaining
 columns must be identifiable from historical year-to-year differences.
 Ordinary F mean designs use historical support only; projection rows carry
 the terminal historical design by age. No future-year coefficients are fitted.
@@ -136,9 +142,9 @@ e.g. \code{~ factor(age) + rw(year)}. Temporal mean terms must have disjoint
 support, for example one per fleet; overlapping temporal mean terms and
 structured means with temporal residual processes are not enabled.
 \code{\link[=mono]{mono()}} and \code{\link[=logistic]{logistic()}} can instead describe a rising mean age curve
-with no residual process or with IID/AR1 residuals, e.g. \code{~ logistic(age)}. Ordinary terms supply
-baseline F; realized F can depart from the rising mean. Static curves are
-not identifiable with RW/correlated-RW residuals. See \link{catchability_curves}.
+with no residual process or with stationary residuals, e.g. \code{~ logistic(age)}.
+Ordinary terms supply baseline F. Realized F can depart from the rising mean.
+See \link{catchability_curves}.
 \code{\link[=normal]{normal()}} supplies a symmetric two-parameter dome and \code{\link[=double_logistic]{double_logistic()}}
 supplies WHAM's four-parameter dome.
 Catch covariates must be available even where observations are missing.
@@ -150,7 +156,7 @@ each fleet has its own F states; total F is their sum for survival and Z.
 scopes share their coefficients. Each inner formula includes an intercept
 unless removed explicitly; avoid redundant global and scoped baselines.
 \link{smooth_formulas} adds penalized \code{s()} and age-year \code{t2()} relationships.
-Smooth means support \code{"off"}, IID and AR1 (including age correlation). These
+Smooth means support \code{"off"} and stationary residuals (including age correlation). These
 combinations are experimental and require mean/process separation checks.
 \item \code{mean_ages}: optional vector of ages to include in population weighted
 average F (\code{F_bar}) calculations. All ages used if absent.
@@ -159,10 +165,11 @@ average F (\code{F_bar}) calculations. All ages used if absent.
 \item{M_settings}{A list with elements:
 \itemize{
 \item \code{process}: \code{"off"} (default) uses only the supplied or estimated mean M.
-Use \code{"iid"}, \code{"rw"} or \code{"ar1"} for departures from mean log M in each
-age block. Use \code{"cor_iid"}, \code{"cor_rw"} or \code{"cor_ar1"} to correlate annual
+Use \code{"iid"}, \code{"rw"}, \code{"ar1"} or \code{"arima"} for departures from mean log M in each
+age block. Use \code{"cor_iid"}, \code{"cor_rw"}, \code{"cor_ar1"} or \code{"cor_arima"} to correlate annual
 innovations across neighbouring blocks. Supply at least two active blocks
 with \code{age_breaks} for these options.
+\item \code{order}: annual ARIMA order, shared across M age blocks.
 \item \code{sd_form}: ordinary age-based formula for log annual innovation SD, default \code{~ 1}.
 Evaluated on \code{data$pop_covariates} and required to be constant within each fitted M
 age block and across years. Use finer age_breaks for distinct state SDs.
@@ -176,7 +183,7 @@ dropped (warning) so supplied levels act as fixed offsets.
 or the residual process off. Use \code{~ 0 + rw(year)} to vary supplied M through
 time. All mean components must be constant within fitted M age blocks.
 Univariate \code{s()} terms can describe observed numeric population covariates
-with off/IID/AR1 residuals, subject to these same age-block requirements;
+with no process or stationary residuals, subject to these same age-block requirements;
 see \link{smooth_formulas}.
 \code{\link[=density_dependent]{density_dependent()}} can link mean M to January 1 abundance or biomass
 at age (\code{N}, \code{B}) or across the stock (\code{N_total}, \code{B_total}).
@@ -273,7 +280,7 @@ near one. q can approach a boundary with large coefficients and SEs.
 }}
 
 \item{proj_settings}{Set \code{proj_settings = NULL} (the default) to disable
-projections. A random walk for N, F or M needs at least one historical
+projections. A random walk or integrated ARIMA for N, F or M needs at least one historical
 increment to estimate its innovation SD before projection.
 To project, supply a list with the following entries.
 \itemize{
@@ -383,6 +390,24 @@ Formulas and vectors replace whole entries. Set optional formulas, offsets
 or age selections to \code{NULL} to clear them. In N, F and M settings,
 \code{sd_form = NULL} restores \code{~ 1}. In \code{catch_settings} and \code{index_settings},
 use \code{sd_form = ~ 1} explicitly. Required entries cannot be \code{NULL}.
+
+\strong{ARIMA processes}
+
+With \code{process = "arima"} or \code{"cor_arima"}, supply \code{order = c(p, d, q)}.
+The order applies to annual deviations from the model prediction.
+Use \code{d = 0} for stationary deviations or \code{d = 1} for stationary annual
+changes. The model uses the previous \code{p} values and the previous \code{q}
+innovations. For example, \code{R_settings = list(process = "arima", mu_form = ~ 1, order = c(2, 0, 0))} fits two recruitment lags around a constant log mean.
+There is no automatic drift. With \code{d = 1}, the same starting levels and
+mean restrictions apply as for a random walk.
+
+Choose the order before fitting. With at least one AR or MA lag, allow
+at least \code{p + q + 2} historical process years (annual differences for
+\code{d = 1}), one fewer with a fixed recruitment SD. This minimum does not
+ensure precise estimates. Moving-average terms can increase computation
+time and memory use, especially with many ages and years. Start with
+short orders and check \code{\link[=check_tam]{check_tam()}} for weakly identified terms.
+See \link{tinyAM-model} for the equations.
 
 \strong{Inputs and preparation}
 

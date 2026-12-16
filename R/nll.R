@@ -127,7 +127,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     } else if (F_settings$process != "off") {
       mu_f <- .f_state_mean(log_mu_F[!is_proj, , drop = FALSE], dat)
       cor <- .process_correlations(par, dat, "F")
-      log_f[] <- mu_f + .rprocess_scaled(log_f - mu_f, sd_f, F_settings$process, cor$phi, cor$rho)
+      log_f[] <- mu_f + .rprocess_scaled(log_f - mu_f, sd_f, F_settings$process, cor$phi, cor$rho, cor$arima)
     }
     if (M_settings$process != "off") {
       iy <- rownames(log_m)
@@ -135,7 +135,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
       mu_m_process <- log_mu_M[iy, ia, drop = FALSE]
       cor <- .process_correlations(par, dat, "M")
       log_m[] <- mu_m_process + .rprocess_scaled(log_m - mu_m_process, .process_sd(par, dat, "M"),
-        M_settings$process, cor$phi, cor$rho)
+        M_settings$process, cor$phi, cor$rho, cor$arima)
     }
   }
 
@@ -269,7 +269,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     eta_log_N <- log_N[n_state_rows, -1L, drop = FALSE] - pred_log_N[n_state_rows, -1L, drop = FALSE]
     sd_n <- .process_sd(par, dat, "N")
     cor <- .process_correlations(par, dat, "N")
-    jnll <- jnll - .dprocess_scaled(eta_log_N, sd_n, N_settings$process, cor$phi, cor$rho)
+    jnll <- jnll - .dprocess_scaled(eta_log_N, sd_n, N_settings$process, cor$phi, cor$rho, cor$arima)
     if (!is.null(projection_innovations)) {
       # The recursion has already removed temporal dependence. Each future
       # innovation, including the first one, retains its within-year covariance.
@@ -286,7 +286,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     eta_log_m <- log_m - log_mu_M[iy, ia, drop = FALSE]
     sd_m <- .process_sd(par, dat, "M")
     cor <- .process_correlations(par, dat, "M")
-    jnll <- jnll - .dprocess_scaled(eta_log_m, sd_m, M_settings$process, cor$phi, cor$rho)
+    jnll <- jnll - .dprocess_scaled(eta_log_m, sd_m, M_settings$process, cor$phi, cor$rho, cor$arima)
   }
 
   ## F process ----
@@ -296,7 +296,7 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   } else if (F_settings$process != "off") {
     eta_log_f <- log_f - .f_state_mean(log_mu_F[!is_proj, , drop = FALSE], dat)
     cor <- .process_correlations(par, dat, "F")
-    jnll <- jnll - .dprocess_scaled(eta_log_f, sd_f, F_settings$process, cor$phi, cor$rho)
+    jnll <- jnll - .dprocess_scaled(eta_log_f, sd_f, F_settings$process, cor$phi, cor$rho, cor$arima)
   }
 
   ## Observations ----
@@ -630,9 +630,17 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     ADREPORT(log_sd_M)
   }
 
+  arima_coef <- .arima_report(par, dat)
+  if (length(arima_coef)) {
+    REPORT(arima_coef)
+    ADREPORT(arima_coef)
+  }
   rec_log_mean <- log_mu_R[dat$rec$eligible]
   rec_log_prediction <- log_pred_R[dat$rec$eligible]
   rec_residual <- if (dat$rec$type == "rw") eta_R[dat$rec$eligible] else eta_R_state[dat$rec$eligible]
+  if (dat$rec$type == "arima" && dat$rec$integrated) {
+    rec_residual <- eta_R_state[dat$rec$eligible] - eta_R_state[dat$rec$eligible - 1L]
+  }
   rec_innovation <- eta_R[dat$rec$eligible]
   REPORT(rec_log_mean)
   REPORT(rec_log_prediction)

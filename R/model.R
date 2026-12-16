@@ -10,7 +10,10 @@
 #' Choose a process to describe how departures from the model prediction
 #' change over time. With `"iid"`, departures vary independently between years.
 #' With `"rw"`, they accumulate over time. With `"ar1"`, they tend to persist
-#' from one year to the next but return towards zero.
+#' from one year to the next but return towards zero. With `"arima"`, you can
+#' model effects that persist for several years. For example,
+#' `R_settings = list(process = "arima", order = c(2, 0, 0), mu_form = ~ 1)`
+#' lets the previous two recruitment deviations help predict the next one.
 #'
 #' For N, F and M, add the `cor_` prefix to allow correlation between
 #' neighbouring ages or age blocks in the same year. For example,
@@ -71,20 +74,21 @@
 #'
 #' ## Recruitment and initial abundance
 #'
-#' Recruitment is \eqn{R_y=N_{a_R,y}}. The first log recruitment `log_r0` is an
-#' estimated fixed state with no process penalty. By default, subsequent `log_r` states obey
+#' Recruitment is \eqn{R_y=N_{a_R,y}}. The first log recruitment `log_r0` has
+#' no process penalty. The default model estimates this level as a fixed effect.
+#' Subsequent `log_r` states then follow
 #' \deqn{\log R_y=\log R_{y-1}+\epsilon_{R,y},\qquad
 #' \epsilon_{R,y}\stackrel{ind}{\sim}N(0,\sigma_R^2),\quad y>y_0.}
-#' Alternative [recruitment_formulas] allow deterministic recruitment, IID/AR1 residuals, fixed covariates,
-#' and Beverton-Holt or Ricker curves. For a curve,
+#' Alternative [recruitment_formulas] allow deterministic recruitment or IID,
+#' AR(1) or ARIMA deviations. The prediction can include covariates and a
+#' Beverton-Holt or Ricker curve. For a curve,
 #' \deqn{\log R_y=\log g(S_{y-\ell})+
 #' \mathbf X_{R,y}^{\mathsf T}\boldsymbol\beta_R+h_{R,y}+\eta_{R,y}.}
 #' SSB is mature biomass at the configured spawning time, defined below.
-#' Lag defaults to the
-#' youngest modeled age. Additional early years without in-window parent SSB
-#' use free fixed recruitment states without a process penalty. Curve-plus-RW
-#' residuals are not supported. Curves describe medians, not arithmetic means.
-#' AR1 starts at its first eligible year with a stationary residual distribution.
+#' Lag defaults to the youngest modeled age. Additional early years without parent SSB
+#' use boundary recruitment states without a process penalty. Stock-recruit
+#' curves describe medians and require deterministic recruitment or stationary
+#' deviations. Stationary processes start at the first eligible year.
 #' See [recruitment_formulas] for the equations, units and zero-lag restrictions.
 #'
 #' Initial older-age abundance is chosen independently of the subsequent N
@@ -126,8 +130,9 @@
 #' With the N process off, \eqn{\eta_{N,a,y}=0}; any supplied covariate effect
 #' still modifies survival. Otherwise `log_n` contains the realized log states
 #' after the initial year and excludes recruitment. The deviation from the
-#' systematic log prediction is \eqn{\eta_N}. An N random walk acts on these
-#' cohort deviations. See below for the catch-controlled projection coordinates.
+#' systematic log prediction is \eqn{\eta_N}. Annual lags compare these
+#' deviations at the same destination age in different years.
+#' See below for the catch-controlled projection coordinates.
 #'
 #' ## Weight and maturity within a shortened plus group
 #'
@@ -197,12 +202,13 @@
 #' actual M. Ordinary terms supply any common slope; without them the slopes
 #' are centred on zero. See [formula_effects] for the equations and cautions.
 #'
-#' F mean curves with no residual process or with IID/AR1 residuals add cumulative non-negative log-F
+#' F mean curves with no residual process or with stationary deviations add cumulative non-negative log-F
 #' increments for [mono()], or \eqn{\log s(a)} for [logistic()],
 #' [normal()] or [double_logistic()]. Parametric curves multiply the
 #' ordinary mean F by selectivity, without extra peak normalization. These are fixed curve
 #' parameters, separate from Gaussian mean effects and latent F states. Static
-#' curves cancel from RW increments and are not supported there.
+#' curves cancel from annual differences, so random walks and integrated
+#' ARIMA processes exclude them.
 #'
 #' Penalized [smooth_formulas] contribute
 #' \eqn{h_i^{smooth}=\sum_j\mathbf b_{j,i}^{\mathsf T}\mathbf u_j} to a supported
@@ -212,7 +218,7 @@
 #' \eqn{\mathbf u_j\sim N(0,\sigma_{h,j}^2 I)}, including its normalization. Its SD depends
 #' on the retained basis scale and is distinct from F residual-process SD.
 #' Factor groups and tensor penalties have separate coefficient blocks.
-#' F smooths support deterministic means and IID or AR(1) residuals,
+#' F smooths support deterministic means and stationary deviations,
 #' including their age-correlated variants. Check uncertainty when the
 #' smooth and the process can explain similar patterns.
 #'
@@ -264,23 +270,22 @@
 #'
 #' ## Process distributions
 #'
-#' The following model applies separately to deviations in cohort survival,
-#' fishing mortality and natural mortality. Each component has its own
-#' parameters. Their innovations are independent of one another and of
-#' recruitment and initial abundance before the population recursion.
+#' The following model applies separately to deviations in recruitment,
+#' cohort survival, fishing mortality and natural mortality. Each component
+#' has its own parameters. Innovations are independent across components.
+#' Omit the age subscript for recruitment.
 #' Write \eqn{a} for the position of an age or block among active states.
 #' Within a fishery, count steps between ordered states. A block of several
 #' ages counts as one state. Fleet processes are independent, even when
 #' they share parameters.
 #'
-#' For each year after the first process year,
+#' For IID, random walk and AR(1) processes, each year after the first follows
 #' \deqn{\eta_{a,y}=\phi\eta_{a,y-1}+\epsilon_{a,y},\qquad
 #' \boldsymbol\epsilon_y\sim\mathcal{N}(\mathbf{0},\boldsymbol\Sigma).}
 #' The autoregressive coefficient \eqn{\phi} determines how much of the
 #' previous year's deviation persists.
-#' Innovations are independent across years. The process SD
-#' \eqn{\sigma_{\eta,a}} measures the variation in one age's deviation
-#' given previous years. It has the same meaning for all six processes.
+#' Innovations are independent across years. In all processes, the SD
+#' \eqn{\sigma_{\eta,a}} measures the size of new annual shocks at one age.
 #' For independent ages, \eqn{\boldsymbol\Sigma} is diagonal with entries
 #' \eqn{\sigma_{\eta,a}^2}. With the `cor_` prefix,
 #' \deqn{\Sigma_{a,a'}=\sigma_{\eta,a}\sigma_{\eta,a'}\rho^{|a-a'|},}
@@ -305,6 +310,32 @@
 #'   \eqn{\sigma_{\eta,a}/\sqrt{1-\phi^2}}. It depends on annual persistence
 #'   and does not depend on age correlation.
 #'
+#' ### ARIMA processes
+#'
+#' For `"arima"` and `"cor_arima"`, supply `order = c(p, d, q)` as in
+#' [stats::arima()]. The autoregressive order \eqn{p} counts past values.
+#' The moving-average order \eqn{q} counts past innovations. Set \eqn{d=0}
+#' to model deviations directly, or \eqn{d=1} to model their annual changes.
+#' \deqn{w_{a,y}=\eta_{a,y}-d\,\eta_{a,y-1}.}
+#' \deqn{w_{a,y}=\sum_{i=1}^p\phi_i w_{a,y-i}
+#' +\epsilon_{a,y}+\sum_{j=1}^q\theta_j\epsilon_{a,y-j}.}
+#' The coefficients \eqn{\phi_i} and \eqn{\theta_j} can have either sign.
+#' The model constrains the autoregressive part to be stationary and the
+#' moving-average part to be invertible. The process for \eqn{w} starts
+#' in its stationary distribution. When \eqn{d=1}, the starting level has
+#' no process penalty and mean terms enter through annual changes. The
+#' model adds no automatic drift.
+#'
+#' The order applies across years. Within a year, `"cor_arima"` uses the same
+#' age covariance \eqn{\boldsymbol\Sigma} as above. The temporal coefficients
+#' are common to all active ages or blocks within a component or fleet.
+#' Use `F_settings$cor_form` to share coefficients between fleets.
+#' Orders `c(0, 0, 0)`, `c(0, 1, 0)` and `c(1, 0, 0)` give IID, random walk and
+#' AR(1) processes at matching parameter values. Short histories can give
+#' imprecise estimates, especially if AR and MA effects nearly cancel.
+#'
+#' ### Process scales and correlations
+#'
 #' Scalar SDs use `exp(log_sd_*)`.
 #' Ordinary age-based `sd_form` formulas replace scalar SDs with
 #' \eqn{\log\sigma_{\eta,a}=\mathbf X_{\sigma_\eta,a}^{\mathsf T}
@@ -326,7 +357,7 @@
 #'
 #' For N, F and M, fitted annual AR(1) correlations and the age correlations
 #' in `"cor_iid"` and `"cor_ar1"` use the inverse logit and lie between zero
-#' and one. The age correlation in `"cor_rw"` uses `tanh()` and can be negative
+#' and one. The age correlation in `"cor_rw"` and `"cor_arima"` uses `tanh()` and can be negative
 #' (\eqn{-1<\rho<1}). Estimating age correlation requires at least two
 #' active states. A fleet with only one block has no age correlation.
 #' Recruitment and measured covariates use one-dimensional processes.
@@ -335,8 +366,9 @@
 #' An independent random walk has no correlation parameters. With only one row
 #' of states, the SD stays fixed because there are no increments. The effect
 #' of a mean term on RW increments depends on its year-to-year changes.
+#' The same rules apply to ARIMA processes with \eqn{d=1}.
 #' [prepare_tam()] rejects N mean designs with linearly dependent changes.
-#' For F (`"rw"` or `"cor_rw"`), it first drops time-invariant columns with a
+#' For F, it first drops time-invariant columns with a
 #' warning, then rejects any remaining dependence among changes. For M,
 #' [fit_tam()] fixes a mean coefficient at its starting value if it cancels
 #' from every increment and affects no cells outside the M process.
@@ -457,8 +489,10 @@
 #' nothing. The response-scale Jacobian \eqn{-\sum_{i:Y_i>0}\log Y_i} is
 #' omitted because it is constant for the same positive observations. Comparisons
 #' still need matching observations and likelihood measures; see [information_criteria].
-#' Population states use log coordinates; their process-residual transformations
-#' have unit triangular Jacobians.
+#' Population states use log coordinates. Subtracting the conditional prediction
+#' from each log state gives a triangular transformation with unit diagonal.
+#' The ARIMA likelihood uses the prediction error variance for each year.
+#' This accounts for uncertainty about innovations before the time series began.
 #'
 #' [fit_tam()] integrates active population states, Gaussian formula effects,
 #' penalized smooth coefficients and registered covariate states using RTMB's
@@ -471,14 +505,15 @@
 #' from subsequent recruitment innovations. Powers remain fixed effects.
 #' Other estimated parameters are fixed effects optimized by `nlminb`:
 #' regression and curve coefficients, observation and process scales,
-#' correlations, detection scales, distribution shapes and free `log_n0`.
+#' correlations, AR and MA coefficients, detection scales, distribution shapes and free `log_n0`.
 #' The `dq` increments have a zero lower bound. Uncertainty is a
 #' local Gaussian approximation from curvature, with delta-method uncertainty
 #' for reported quantities. Boundary steps can have unreliable symmetric Wald
 #' intervals. Convergence checks assess gradients (accounting for active step
 #' bounds) and positive-definite curvature, not biological identifiability.
-#' Inspect optimizer status as well. Intrinsic RW starting levels require care
-#' when comparing likelihoods with models having proper initial distributions.
+#' Inspect optimizer status as well. Unpenalized latent starting levels in
+#' random walks or integrated ARIMA processes require care when comparing
+#' likelihoods with models having proper initial distributions.
 #'
 #' ## Projection and simulation
 #'
@@ -490,7 +525,9 @@
 #' Z_{a,y}=M_{a,y}+\sum_f F_{a,y,f}.}
 #' Different multipliers can change the age pattern of total F. Projections
 #' have no new F process states. Recruitment, N and active M processes continue
-#' under the fitted equations.
+#' under the fitted equations. ARIMA projections use the fitted history,
+#' including information about past innovations. Uncertainty in those
+#' innovations affects the forecast when moving-average terms are present.
 #'
 #' Supply multipliers directly with `proj_settings$F_mult` or specify catch
 #' biomass targets with `proj_settings$catch`. A number or annual vector sets
@@ -515,7 +552,7 @@
 #' is rejected because F and recruitment depend on each other.
 #'
 #' When the N process is active, catch-controlled projections use `eta_n_proj`
-#' for new log-scale cohort innovations. The IID, random walk or AR1 process
+#' for new log-scale cohort innovations. The selected process
 #' converts each innovation into a cohort deviation. The model adds the deviation
 #' to predicted log abundance before solving that year's fishing mortality.
 #' The process SD and any correlations carry into the forecast. [tidy_par()]
@@ -544,9 +581,9 @@
 #' [nll_fun()] simulation first draws mortality and then advances abundance
 #' chronologically. Recruitment uses parent SSB from that same realization,
 #' including updated biology within a shortened plus group. Predictions and
-#' observation draws then use each row's SD. Initial RW
-#' states are retained: F/M walks start from the supplied first latent row;
-#' the N walk retains its first `log_n` row and computes that row's residual
+#' observation draws then use each row's SD. For random walks and integrated
+#' ARIMA processes, F and M start from the supplied first latent row.
+#' The N process retains its first `log_n` row and computes that row's residual
 #' against the newly generated cohort prediction. Initial older-age abundance,
 #' first recruitment and additional early recruitment boundaries retain their
 #' supplied values, including when integrated with `init = "latent"`.

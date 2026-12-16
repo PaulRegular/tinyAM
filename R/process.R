@@ -10,9 +10,14 @@
 #'   By default `rprocess()` simulates one time series.
 #' @param sd Positive SD of the annual innovation at one age. Supply one
 #'   value for all ages or one per column.
-#' @param phi Autoregressive coefficient across years. Use `0` for independent
-#'   years (default), `1` for a random walk or a value strictly between
-#'   -1 and 1 for a stationary AR(1) process.
+#' @param phi Annual autoregressive coefficients, in order from lag one.
+#'   Use `0` for independent years (default). With no MA terms and `d = 0`,
+#'   the single value `1` specifies a random walk. Otherwise the AR polynomial
+#'   must be stationary.
+#' @param theta Moving-average coefficients, in order from lag one. The MA
+#'   polynomial must be invertible. Signs follow [stats::arima()].
+#' @param d Use `0` for stationary deviations or `1` for stationary annual
+#'   differences. With `d = 1`, the first row is the starting level.
 #' @param rho Correlation between annual innovations in adjacent columns.
 #'   Supply one value strictly between -1 and 1. The default `0` gives
 #'   independent ages.
@@ -21,19 +26,19 @@
 #' In [fit_tam()], these deviations describe departures from predicted
 #' log recruitment (R), log abundance of surviving cohorts (N) or mean
 #' log mortality (F or M). Recruitment has one state per year.
-#' The settings `"iid"`, `"rw"` and `"ar1"` specify how deviations change
-#' across years. For N, F and M the `cor_` prefix allows correlation across
-#' ages. These helpers also accept negative coefficients for direct calculations.
+#' The settings `"iid"`, `"rw"`, `"ar1"` and `"arima"` specify how deviations
+#' change across years. For N, F and M the `cor_` prefix allows correlation
+#' across ages. The helpers accept signed coefficients.
 #'
-#' For a deviation \eqn{\eta_{a,y}} at age \eqn{a} in year \eqn{y}, the
-#' annual innovation is
+#' For IID, random walk and AR(1) deviations \eqn{\eta_{a,y}} at age
+#' \eqn{a} in year \eqn{y}, the annual innovation is
 #' \deqn{\epsilon_{a,y} = \eta_{a,y} - \phi\eta_{a,y-1}.}
 #' Innovations are independent across years. Within each year they have
 #' a multivariate Normal distribution with mean zero and covariance
 #' \deqn{\Sigma_{a,a'}=\sigma_a\sigma_{a'}\rho^{|a-a'|}.}
 #' Distances count steps between ordered columns.
 #'
-#' **First year.** For \eqn{|\phi|<1}, the first row has mean zero and
+#' **First year.** For an AR(1) with \eqn{|\phi|<1}, the first row has mean zero and
 #' covariance \eqn{\Sigma/(1-\phi^2)}. At a given age, \eqn{\phi} equals
 #' the correlation between deviations in consecutive years.
 #'
@@ -43,10 +48,17 @@
 #' To start elsewhere, add the desired starting value to each column.
 #' [sim_tam()] retains the fitted starting states for random walks.
 #'
+#' **ARIMA.** For higher orders, the AR and MA terms apply to the deviations
+#' or their first differences. The calculation uses the stationary covariance
+#' to account for unknown shocks before the series starts. This changes the
+#' prediction error SD in early years. The supplied `sd` still describes new
+#' annual shocks. See [tinyAM-model] for the equations.
+#'
 #' **RTMB.** Pass a fixed numeric `phi = 1` to specify a random walk.
-#' When estimating `phi`, keep it strictly between -1 and 1, for example
-#' with `tanh()`. An estimated coefficient always uses the stationary
-#' first-year distribution.
+#' When estimating a single AR coefficient, keep it strictly between -1 and
+#' 1, for example with `tanh()`. For higher orders the roots of the AR and
+#' MA polynomials must lie outside the unit circle. [fit_tam()] enforces
+#' these constraints during estimation.
 #'
 #' @return `dprocess()` returns a single log density and supports RTMB
 #'   automatic differentiation. `rprocess()` returns a `ny` by `na` matrix.
@@ -55,6 +67,10 @@
 #' set.seed(1)
 #' x <- rprocess(ny = 10, na = 3, sd = 0.2, phi = 0.6, rho = 0.4)
 #' dprocess(x, sd = 0.2, phi = 0.6, rho = 0.4)
+#'
+#' # Stationary ARMA(2, 1) changes in a time series
+#' x <- rprocess(ny = 20, phi = c(0.5, -0.2), theta = 0.3, d = 1)
+#' dprocess(x, phi = c(0.5, -0.2), theta = 0.3, d = 1)
 #'
 #' # A random walk with correlated increments and a different SD at each age
 #' s <- c(0.2, 0.3, 0.4)
@@ -69,22 +85,30 @@
 #' @import RTMB
 #' @rdname process_density
 #' @export
-dprocess <- function(x, sd = 1, phi = 0, rho = 0) {
-  process <- .process_from_args(x, sd, phi, rho)
-  .dprocess_scaled(x, sd, process, phi, rho)
+dprocess <- function(x, sd = 1, phi = 0, rho = 0, theta = numeric(), d = 0L) {
+  arima <- .process_order(phi, theta, d)
+  process <- .process_from_args(x, sd, if (is.null(arima)) phi else 0, rho)
+  .dprocess_scaled(x, sd, process, phi, rho, arima)
 }
 
 #' @rdname process_density
 #' @export
-rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0) {
+rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0, theta = numeric(), d = 0L) {
   for (n in list(ny, na)) {
     if (length(n) != 1L || !is.numeric(n) || !is.finite(n) || n < 1L || n != floor(n)) {
       cli::cli_abort("{.arg ny} and {.arg na} must be positive integers.")
     }
   }
   x <- matrix(0, ny, na)
-  process <- .process_from_args(x, sd, phi, rho)
-  .rprocess_scaled(x, sd, process, phi, rho)
+  arima <- .process_order(phi, theta, d)
+  process <- .process_from_args(x, sd, if (is.null(arima)) phi else 0, rho)
+  .rprocess_scaled(x, sd, process, phi, rho, arima)
+}
+
+.process_order <- function(phi, theta, d) {
+  if (length(phi) == 1L && is.null(dim(phi)) && is.numeric(theta) && !length(theta) &&
+      (identical(d, 0L) || identical(d, 0))) return(NULL)
+  .direct_arima(phi, theta, d)
 }
 
 .process_from_args <- function(x, sd, phi, rho) {
@@ -117,9 +141,10 @@ rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0) {
   for (component in c("N", "F", "M")) {
     process <- fit$dat[[paste0(component, "_settings")]]$process
     if (!length(process) || !.process_cor(process)) next
-    walk <- process == "cor_rw"
-    name <- paste0(if (walk) "atanh_rho_" else "logit_rho_", tolower(component))
-    transform <- if (walk) tanh else stats::plogis
+    walk <- .is_integrated(fit$dat[[paste0(component, "_settings")]])
+    signed <- process %in% c("cor_rw", "cor_arima")
+    name <- paste0(if (signed) "atanh_rho_" else "logit_rho_", tolower(component))
+    transform <- if (signed) tanh else stats::plogis
     indices <- which(names(sdr$par.fixed) == name)
     groups <- if (component == "F") fit$dat$F_cor$age$levels
     prefix <- paste0(component, if (walk) "_increment" else "_innovation", "_correlation_")
@@ -235,8 +260,12 @@ rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0) {
 # Recover independent standard Normal innovations for the likelihood and
 # diagnostics. Remove persistence across years, scale by SD, then remove
 # the correlation between adjacent ages or blocks.
-.standardized_innovations <- function(x, sd, process, phi = 0, rho = 0) {
+.standardized_innovations <- function(x, sd, process, phi = 0, rho = 0, arima = NULL) {
   "[<-" <- RTMB::ADoverload("[<-")
+  if (!is.null(arima)) {
+    filter <- .arima_filter(arima, nrow(x) - arima$d)
+    x <- .arima_errors(x, filter, arima$d)
+  }
   type <- .process_type(process)
   if (type == "rw") x <- x[-1L, , drop = FALSE] - x[-nrow(x), , drop = FALSE]
   if (type == "ar1") {
@@ -250,9 +279,16 @@ rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0) {
   z
 }
 
-.dprocess_scaled <- function(x, sd, process, phi = 0, rho = 0) {
+.dprocess_scaled <- function(x, sd, process, phi = 0, rho = 0, arima = NULL) {
   type <- .process_type(process)
   if (!nrow(x) || (type == "rw" && nrow(x) == 1L)) return(0)
+  if (!is.null(arima)) {
+    if (nrow(x) == arima$d) return(0)
+    filter <- .arima_filter(arima, nrow(x) - arima$d)
+    errors <- .arima_errors(x, filter, arima$d)
+    annual <- if (.process_cor(process)) "cor_iid" else "iid"
+    return(.dprocess_scaled(errors, sd, annual, rho = rho) - ncol(x) * sum(log(filter$scale)))
+  }
   # For one series, let dnorm apply the SD to each innovation. This keeps
   # the original recruitment summation order near variance boundaries.
   if (ncol(x) == 1L) {
@@ -271,9 +307,9 @@ rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0) {
   sum(RTMB::dnorm(z, 0, density_sd, log = TRUE)) + log_jac
 }
 
-.rprocess_scaled <- function(x, sd, process, phi = 0, rho = 0) {
+.rprocess_scaled <- function(x, sd, process, phi = 0, rho = 0, arima = NULL) {
   type <- .process_type(process)
-  walk <- type == "rw"
+  walk <- type == "rw" || isTRUE(arima$d == 1L)
   ny <- nrow(x) - as.integer(walk)
   if (ny < 1L) return(x)
   # Draw innovations within each year before accumulating them over time.
@@ -283,6 +319,14 @@ rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0) {
     for (a in 2:ncol(x)) z[, a] <- rho * z[, a - 1L] + scale * z[, a]
   }
   eta <- if (length(sd) == 1L) sd * z else sweep(z, 2L, sd, "*")
+  if (!is.null(arima)) {
+    filter <- .arima_filter(arima, ny)
+    for (i in seq_len(ny)) {
+      y <- i + arima$d
+      x[y, ] <- .arima_predict(filter, i, x, y) + filter$scale[i] * eta[i, ]
+    }
+    return(x)
+  }
   if (walk) {
     for (y in 2:nrow(x)) x[y, ] <- x[y - 1L, ] + eta[y - 1L, ]
     return(x)
@@ -302,7 +346,7 @@ rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0) {
     if (is.null(design) || design$default) next
     settings <- dat[[paste0(component, "_settings")]]
     rows <- .historical_process_rows(dat, component)
-    if (settings$process %in% c("rw", "cor_rw")) rows <- rows - 1L
+    if (.is_integrated(settings)) rows <- rows - 1L
     support <- colSums(design$matrix != 0) * rows
     if (any(support < 5L)) {
       out <- rbind(out, data.frame(

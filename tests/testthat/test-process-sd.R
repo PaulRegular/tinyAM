@@ -96,7 +96,7 @@ test_that("only a unit coefficient conditions on the first row", {
 
 test_that("density and simulation reject invalid SDs, correlations and dimensions", {
   x <- matrix(0, 3, 2)
-  expect_error(dprocess(x, phi = c(.2, .6)), "phi")
+  expect_error(dprocess(x, phi = c(.6, .6)), "phi")
   expect_error(rprocess(3, 2, phi = 1.01), "phi")
   expect_error(dprocess(x, phi = -1), "phi")
   expect_error(dprocess(x, rho = -1), "rho")

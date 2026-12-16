@@ -55,8 +55,9 @@ Catch and index smooths have separate coefficients and penalties.
 Ordinary terms provide intercepts, and \code{sd_supplied} supplies an offset on
 the corresponding log-dispersion scale.
 
-N, M, R and F smooths support \code{process = "off"}, \code{"iid"} or \code{"ar1"}.
-N, M and F also support \code{"cor_iid"} and \code{"cor_ar1"} with smooths.
+N, M, R and F smooths support \code{process = "off"}, \code{"iid"}, \code{"ar1"}
+or \code{"arima"} with \code{d = 0}. N, M and F also support the correlated
+variants of these stationary processes.
 Set the recruitment process explicitly when adding a smooth because
 recruitment defaults to a random walk. Smooth means with
 residual variation are experimental: both may describe the same pattern.

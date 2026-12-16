@@ -110,7 +110,8 @@ tinyAM uses the numeric coordinates in \code{x}.
 
 \subsection{Mean fishing mortality}{
 
-Mean F curves support \code{"off"}, \code{"iid"}, \code{"cor_iid"}, \code{"ar1"} or \code{"cor_ar1"}.
+Mean F curves support \code{"off"} and stationary residuals, including
+\code{"arima"} or \code{"cor_arima"} with \code{d = 0}.
 Ordinary terms provide the baseline F. One curve is allowed
 on each set of applicable rows; \code{\link[=for_fleet]{for_fleet()}} can give fleets different curves.
 Its numeric coordinate must be age or an age-derived catch-table column
@@ -126,7 +127,7 @@ own shape parameters separate from q curves. With the residual process off,
 F equals this mean. Otherwise realized F fluctuates around it.
 \code{mu_F} is the exponential of expected log F, rather than an arithmetic
 average over lognormal process draws.
-Static curves are rejected with RW/correlated-RW residuals because they
+Static curves are rejected with RW or integrated ARIMA residuals because they
 cancel from the increments. Gaussian structured mean terms retain their
 existing IID-residual or no-residual-process restriction, including with a curve.
 \code{dmu_f} has the same zero bounds and boundary-inference limitations as \code{dq}.
