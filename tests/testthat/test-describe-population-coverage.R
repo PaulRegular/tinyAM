@@ -48,6 +48,33 @@ test_that("population descriptions distinguish every supported process distribut
   expect_match(description_population_text(fishing), "\\rho_{F}^{d(a,a')}", fixed = TRUE)
 })
 
+test_that("ARIMA descriptions distinguish lags, differencing and age covariance", {
+  d <- description_population_fixture(
+    R_settings = list(process = "arima", order = c(2, 0, 1), mu_form = ~ bh(ssb)),
+    N_settings = list(process = "arima", order = c(0, 1, 1)),
+    F_settings = list(process = "cor_arima", order = c(1, 1, 0), mu_form = NULL),
+    M_settings = list(process = "cor_arima", order = c(2, 0, 0), age_breaks = c(2, 4, 7)),
+    proj_settings = list(n_proj = 2, n_mean = 1, F_mult = 1))
+  fit <- structure(list(dat = d), class = "tam_fit")
+  expect_length(.model_description_missing(fit), 0)
+  text <- lapply(.model_description_sections(fit), description_population_text)
+  expect_match(text$recruitment, "ARIMA(2, 0, 1)", fixed = TRUE)
+  expect_match(text$recruitment, r"(\log g(S_{y-\ell}))", fixed = TRUE)
+  expect_match(text$recruitment, r"(\sum_{i=1}^{2}\phi_{R,i}\eta_{R,y-i})", fixed = TRUE)
+  expect_match(text$recruitment, r"(\theta_{R,1}\epsilon_{R,y-1})", fixed = TRUE)
+  expect_match(text$population, r"(w_{N,a,y}=\eta_{N,a,y}-\eta_{N,a,y-1})", fixed = TRUE)
+  expect_false(grepl(r"(\rho_)", text$population, fixed = TRUE))
+  expect_false(grepl(r"(\phi_)", text$population, fixed = TRUE))
+  expect_match(text$fishing, r"(\phi_{F,1}w_{F,a,y-1})", fixed = TRUE)
+  expect_match(text$fishing, r"(\rho_{F}^{d(a,a')})", fixed = TRUE)
+  expect_false(grepl("random walk", text$fishing, fixed = TRUE))
+  expect_match(text$natural, r"(\phi_{M,i}\eta_{M,b,y-i})", fixed = TRUE)
+  expect_match(text$natural, r"(\rho_{M}^{d(b,b')})", fixed = TRUE)
+  expect_false(grepl(r"(\theta_)", text$natural, fixed = TRUE))
+  expect_match(text$projections, "ARIMA forecasts use the fitted process history", fixed = TRUE)
+  expect_match(text$projections, "fishing mortality process ends", fixed = TRUE)
+})
+
 test_that("projection years never supply historical transitions in descriptions", {
   d <- description_population_fixture(years = 2000:2001,
     N_settings = list(process = "cor_ar1"),
@@ -65,6 +92,12 @@ test_that("a single historical walk state has no increment penalty or age parame
     M_settings = list(process = "cor_rw", first_dev_year = 2001, age_breaks = c(2, 4, 7)))
   m <- description_population_text(.model_description_population(d)$natural)
   expect_match(m, "no increment penalty", fixed = TRUE)
+  expect_false(grepl("\\rho_{M}", m, fixed = TRUE))
+  d <- description_population_fixture(years = 2000:2001,
+    M_settings = list(process = "cor_arima", order = c(0, 1, 0),
+                      first_dev_year = 2001, age_breaks = c(2, 4, 7)))
+  m <- description_population_text(.model_description_population(d)$natural)
+  expect_match(m, "ARIMA(0, 1, 0) has a single historical deviation", fixed = TRUE)
   expect_false(grepl("\\rho_{M}", m, fixed = TRUE))
 })
 

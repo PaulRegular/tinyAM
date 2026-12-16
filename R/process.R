@@ -26,19 +26,19 @@
 #' In [fit_tam()], these deviations describe departures from predicted
 #' log recruitment (R), log abundance of surviving cohorts (N) or mean
 #' log mortality (F or M). Recruitment has one state per year.
-#' The settings `"iid"`, `"rw"` and `"ar1"` specify how deviations change
-#' across years. For N, F and M the `cor_` prefix allows correlation across
-#' ages. These helpers also accept negative coefficients for direct calculations.
+#' The settings `"iid"`, `"rw"`, `"ar1"` and `"arima"` specify how deviations
+#' change across years. For N, F and M the `cor_` prefix allows correlation
+#' across ages. The helpers accept signed coefficients.
 #'
-#' For a deviation \eqn{\eta_{a,y}} at age \eqn{a} in year \eqn{y}, the
-#' annual innovation is
+#' For IID, random walk and AR(1) deviations \eqn{\eta_{a,y}} at age
+#' \eqn{a} in year \eqn{y}, the annual innovation is
 #' \deqn{\epsilon_{a,y} = \eta_{a,y} - \phi\eta_{a,y-1}.}
 #' Innovations are independent across years. Within each year they have
 #' a multivariate Normal distribution with mean zero and covariance
 #' \deqn{\Sigma_{a,a'}=\sigma_a\sigma_{a'}\rho^{|a-a'|}.}
 #' Distances count steps between ordered columns.
 #'
-#' **First year.** For \eqn{|\phi|<1}, the first row has mean zero and
+#' **First year.** For an AR(1) with \eqn{|\phi|<1}, the first row has mean zero and
 #' covariance \eqn{\Sigma/(1-\phi^2)}. At a given age, \eqn{\phi} equals
 #' the correlation between deviations in consecutive years.
 #'
@@ -55,9 +55,10 @@
 #' annual shocks. See [tinyAM-model] for the equations.
 #'
 #' **RTMB.** Pass a fixed numeric `phi = 1` to specify a random walk.
-#' When estimating `phi`, keep it strictly between -1 and 1, for example
-#' with `tanh()`. An estimated coefficient always uses the stationary
-#' first-year distribution.
+#' When estimating a single AR coefficient, keep it strictly between -1 and
+#' 1, for example with `tanh()`. For higher orders the roots of the AR and
+#' MA polynomials must lie outside the unit circle. [fit_tam()] enforces
+#' these constraints during estimation.
 #'
 #' @return `dprocess()` returns a single log density and supports RTMB
 #'   automatic differentiation. `rprocess()` returns a `ny` by `na` matrix.

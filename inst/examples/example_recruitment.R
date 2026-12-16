@@ -16,6 +16,12 @@ beverton_holt <- update(base, N_settings = list(process = "off"), R_settings = l
 ricker_ar1 <- update(base, N_settings = list(process = "off"), R_settings = list(process = "ar1", mu_form = ~ ricker(ssb)),
                      start_par = start)
 
+## Change only the temporal pattern in recruitment ----
+ar2 <- update(base, R_settings = list(process = "arima", order = c(2, 0, 0), mu_form = ~ 1))
+arma11 <- update(base, R_settings = list(process = "arima", order = c(1, 0, 1), mu_form = ~ 1))
+check_tam(base, ar2, arma11)
+subset(tidy_par(ar2)$fixed, par == "phi_r")
+
 ## An illustrative covariate; replace with measured annual values ----
 data <- cod_obs
 data$pop_covariates$temperature <- NA_real_

@@ -1,5 +1,12 @@
 # tinyAM 0.1.1.9003
 
+* Use `process = "arima"` with `order = c(p, d, q)` to model annual
+  deviations in recruitment, cohort survival, fishing mortality or natural
+  mortality. Use `"cor_arima"` for correlated annual shocks across ages
+  or age blocks in N, F and M. Choose stationary deviations (`d = 0`) or
+  stationary annual changes (`d = 1`). Fishing projections still follow
+  the specified catch targets or F multipliers.
+
 * Set `proj_settings$F_mult` or `proj_settings$catch` for each fleet with
   a named list or a year-by-fleet matrix. A zero closes that fleet for
   the year. Joint catch projections account for removals by all fleets.

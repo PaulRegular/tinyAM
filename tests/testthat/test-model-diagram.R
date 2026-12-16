@@ -76,6 +76,18 @@ test_that("model diagrams retain fleet, survey and shared block definitions", {
   expect_match(html, "Stochastic AR1 (correlated ages)", fixed = TRUE)
 })
 
+test_that("diagram labels and cards include the fitted ARIMA orders", {
+  fit <- description_test_fit(
+    R_settings = list(process = "arima", order = c(0, 1, 1), mu_form = NULL),
+    F_settings = list(process = "cor_arima", order = c(2, 0, 1), mu_form = ~ 1))
+  html <- htmltools::renderTags(plot_model(fit))$html
+  expect_match(html, "Stochastic ARIMA(0, 1, 1)", fixed = TRUE)
+  expect_match(html, "Stochastic ARIMA(2, 0, 1) (correlated ages)", fixed = TRUE)
+  expect_match(html, "Stochastic process: cor_arima(2, 0, 1)", fixed = TRUE)
+  expect_match(html, "Annual coefficient groups: ~1", fixed = TRUE)
+  expect_false(grepl("Pandoc could not render", html, fixed = TRUE))
+})
+
 test_that("diagram correlation groups follow active axes", {
   for (process in c("ar1", "cor_ar1", "cor_iid", "cor_rw")) {
     d <- make_test_dat(years = 2000:2007, ages = 2:8,

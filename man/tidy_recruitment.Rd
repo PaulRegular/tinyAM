@@ -24,8 +24,9 @@ boundary recruitment states are excluded from process diagnostics.
 \details{
 Recruitment and curve estimates are medians with log-scale SEs.
 Residuals are signed log-scale deviations with SEs on their reported scale.
-RW residuals are increments; AR1 residuals are deviations from the baseline,
-while innovations remove the preceding residual's predicted contribution.
+For random walks and ARIMA with \code{d = 1}, residuals are annual changes in
+deviations from the baseline. For stationary models they are deviations
+from the baseline. Innovations are one-step prediction errors on the log scale.
 Deterministic recruitment has no residual/innovation tables; stock-recruit
 pairs retain missing residual values and available derived uncertainty.
 The curve uses median historical values for ordinary numeric covariates and

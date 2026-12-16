@@ -183,8 +183,13 @@ plot_model <- function(..., model_list = NULL) {
 
 .model_structure_spec <- function(dat) {
   form <- function(x) if (is.null(x)) "None" else paste(deparse(x, width.cutoff = 90L), collapse = " ")
-  process <- function(x) if (identical(x, "off")) "Deterministic (process off)" else
-    paste("Stochastic process:", if (is.null(x)) "unspecified" else x)
+  statuses <- vapply(list(recruitment = dat$R_settings, population = dat$N_settings,
+                          fishing = dat$F_settings, natural = dat$M_settings), function(settings) {
+    if (.is_arima(settings)) paste0(settings$process, "(", paste(settings$order, collapse = ", "), ")")
+    else settings$process
+  }, character(1))
+  process <- function(id) if (statuses[id] == "off") "Deterministic (process off)" else
+    paste("Stochastic process:", statuses[id])
   block_text <- function(x) {
     if (is.null(x)) return("Not specified")
     if (is.list(x)) return(paste(vapply(names(x), function(nm)
@@ -252,25 +257,27 @@ plot_model <- function(..., model_list = NULL) {
       paste("Recruitment boundary:", dat$R_settings$init),
       paste("Initial year:", min(dat$years)),
       "Initial parameters are separate from annual process deviations."), "recruitment_formulas"),
-    recruitment = card("Recruitment", c(process(dat$R_settings$process),
+    recruitment = card("Recruitment", c(process("recruitment"),
       paste("Mean:", form(dat$R_settings$mu_form)),
       if (!is.null(curve)) paste("Parent-SSB relationship:", curve$type, "; lag", curve$lag),
       "Covariates: pop_covariates."), "recruitment_formulas"),
-    population = card("Abundance and cohort survival", c(process(dat$N_settings$process),
+    population = card("Abundance and cohort survival", c(process("population"),
       paste("Mean:", form(dat$N_settings$mu_form)),
       if (!identical(dat$N_settings$process, "off")) paste("SD:", form(dat$N_settings$sd_form)),
       paste("Modeled ages:", paste(range(dat$ages), collapse = " to "), "; oldest age is the plus group."),
       "Apparent gains/losses do not identify migration separately from mortality."), "tinyAM-model"),
-    fishing = card("Fishing mortality", c(process(dat$F_settings$process),
+    fishing = card("Fishing mortality", c(process("fishing"),
       paste("Mean:", form(dat$F_settings$mu_form)),
       if (!identical(dat$F_settings$process, "off")) paste("SD:", form(dat$F_settings$sd_form)),
-      if (length(correlation)) paste0("Correlation groups (", axes, "): ",
-                                     vapply(correlation, form, character(1))),
+      if (length(correlation)) paste0(
+        ifelse(.is_arima(dat$F_settings) & axes == "year", "Annual coefficient groups",
+               paste0("Correlation groups (", axes, ")")),
+        ": ", vapply(correlation, form, character(1))),
       paste("Fleets:", paste(fleets, collapse = ", ")),
       paste("Age blocks:", block_text(if (isTRUE(dat$has_fleet)) dat$F_blocks else dat$F_settings$age_blocks)),
       if (any(dat$F_settings$state_index == 0L)) "F is exactly zero outside the declared fishing-age blocks.",
       "Total F is the sum of fleet F. Shared age blocks share actual F."), "for_fleet"),
-    natural = card("Natural mortality", c(process(dat$M_settings$process),
+    natural = card("Natural mortality", c(process("natural"),
       paste("Supplied mean:", form(dat$M_settings$mu_supplied)),
       paste("Mean effects:", form(dat$M_settings$mu_form)),
       if (!identical(dat$M_settings$process, "off")) paste("SD:", form(dat$M_settings$sd_form)),
@@ -306,9 +313,7 @@ plot_model <- function(..., model_list = NULL) {
   list(cards = cards, feedback = !is.null(curve),
     feedback_label = if (!is.null(curve)) paste0("Parent SSB: ", curve$type,
       ", lag ", curve$lag) else "", inputs = inputs, formula_labels = formula_labels,
-    statuses = c(recruitment = dat$R_settings$process,
-      population = dat$N_settings$process, fishing = dat$F_settings$process,
-      natural = dat$M_settings$process),
+    statuses = statuses,
     fleets = fleets, surveys = surveys)
 }
 

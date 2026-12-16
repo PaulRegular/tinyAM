@@ -193,6 +193,17 @@ row supplies a conditional starting state during simulation and has no
 increment penalty. See \code{\link[=fit_tam]{fit_tam()}} for mean coefficients or SDs held fixed
 when they have no effect on the RW likelihood.
 }
+\section{ARIMA parameters}{
+
+For each ARIMA process, \verb{raw_ar_*} and \verb{raw_ma_*} are unconstrained
+parameters grouped by temporal coefficient set and lag. Transformations
+ensure stationary AR and invertible MA polynomials. \code{\link[=tidy_par]{tidy_par()}} reports
+the resulting \verb{phi_*} and \verb{theta_*} coefficients. Pure AR or MA terms
+start at zero. Mixed models start with a first AR coefficient of 0.5
+to distinguish the initial AR and MA effects. With \code{"cor_arima"},
+\verb{atanh_rho_*} controls signed correlation across age states.
+}
+
 \examples{
 dat <- prepare_tam(
   cod_obs,

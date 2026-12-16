@@ -59,7 +59,7 @@ remain missing.
 if no model has these metadata.
 \item \strong{pop} — a named list of stacked data frames (e.g., \code{ssb}, \code{N}, \code{M}, \code{mu_M}, \code{F}, \code{mu_F}, \code{Z}, …);
 \item \strong{deviations} — signed N/F/M process tables, using annual increments for
-RW processes and mean deviations for IID/AR1. M rows represent unique state
+integrated processes and mean deviations for stationary processes. M rows represent unique state
 blocks. These point estimates exclude unpenalized RW boundary rows.
 \item \strong{process_residuals} — standardized joint-sample \code{recruitment}, \code{N}, \code{F}
 and \code{M} tables when available. \code{est} contains the diagnostic draw and

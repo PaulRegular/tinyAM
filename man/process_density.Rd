@@ -5,9 +5,9 @@
 \alias{rprocess}
 \title{Annual process deviations in recruitment, cohort survival and mortality}
 \usage{
-dprocess(x, sd = 1, phi = 0, rho = 0)
+dprocess(x, sd = 1, phi = 0, rho = 0, theta = numeric(), d = 0L)
 
-rprocess(ny, na = 1, sd = 1, phi = 0, rho = 0)
+rprocess(ny, na = 1, sd = 1, phi = 0, rho = 0, theta = numeric(), d = 0L)
 }
 \arguments{
 \item{x}{Numeric matrix of log-scale process deviations.}
@@ -15,13 +15,20 @@ rprocess(ny, na = 1, sd = 1, phi = 0, rho = 0)
 \item{sd}{Positive SD of the annual innovation at one age. Supply one
 value for all ages or one per column.}
 
-\item{phi}{Autoregressive coefficient across years. Use \code{0} for independent
-years (default), \code{1} for a random walk or a value strictly between
--1 and 1 for a stationary AR(1) process.}
+\item{phi}{Annual autoregressive coefficients, in order from lag one.
+Use \code{0} for independent years (default). With no MA terms and \code{d = 0},
+the single value \code{1} specifies a random walk. Otherwise the AR polynomial
+must be stationary.}
 
 \item{rho}{Correlation between annual innovations in adjacent columns.
 Supply one value strictly between -1 and 1. The default \code{0} gives
 independent ages.}
+
+\item{theta}{Moving-average coefficients, in order from lag one. The MA
+polynomial must be invertible. Signs follow \code{\link[stats:arima]{stats::arima()}}.}
+
+\item{d}{Use \code{0} for stationary deviations or \code{1} for stationary annual
+differences. With \code{d = 1}, the first row is the starting level.}
 
 \item{ny, na}{Positive integers giving the number of years and age states.
 By default \code{rprocess()} simulates one time series.}
@@ -39,19 +46,19 @@ Rows represent years and columns represent ordered ages or age blocks.
 In \code{\link[=fit_tam]{fit_tam()}}, these deviations describe departures from predicted
 log recruitment (R), log abundance of surviving cohorts (N) or mean
 log mortality (F or M). Recruitment has one state per year.
-The settings \code{"iid"}, \code{"rw"} and \code{"ar1"} specify how deviations change
-across years. For N, F and M the \code{cor_} prefix allows correlation across
-ages. These helpers also accept negative coefficients for direct calculations.
+The settings \code{"iid"}, \code{"rw"}, \code{"ar1"} and \code{"arima"} specify how deviations
+change across years. For N, F and M the \code{cor_} prefix allows correlation
+across ages. The helpers accept signed coefficients.
 
-For a deviation \eqn{\eta_{a,y}} at age \eqn{a} in year \eqn{y}, the
-annual innovation is
+For IID, random walk and AR(1) deviations \eqn{\eta_{a,y}} at age
+\eqn{a} in year \eqn{y}, the annual innovation is
 \deqn{\epsilon_{a,y} = \eta_{a,y} - \phi\eta_{a,y-1}.}
 Innovations are independent across years. Within each year they have
 a multivariate Normal distribution with mean zero and covariance
 \deqn{\Sigma_{a,a'}=\sigma_a\sigma_{a'}\rho^{|a-a'|}.}
 Distances count steps between ordered columns.
 
-\strong{First year.} For \eqn{|\phi|<1}, the first row has mean zero and
+\strong{First year.} For an AR(1) with \eqn{|\phi|<1}, the first row has mean zero and
 covariance \eqn{\Sigma/(1-\phi^2)}. At a given age, \eqn{\phi} equals
 the correlation between deviations in consecutive years.
 
@@ -61,15 +68,26 @@ and scores only the increments. A single row gives a log density of zero.
 To start elsewhere, add the desired starting value to each column.
 \code{\link[=sim_tam]{sim_tam()}} retains the fitted starting states for random walks.
 
+\strong{ARIMA.} For higher orders, the AR and MA terms apply to the deviations
+or their first differences. The calculation uses the stationary covariance
+to account for unknown shocks before the series starts. This changes the
+prediction error SD in early years. The supplied \code{sd} still describes new
+annual shocks. See \link{tinyAM-model} for the equations.
+
 \strong{RTMB.} Pass a fixed numeric \code{phi = 1} to specify a random walk.
-When estimating \code{phi}, keep it strictly between -1 and 1, for example
-with \code{tanh()}. An estimated coefficient always uses the stationary
-first-year distribution.
+When estimating a single AR coefficient, keep it strictly between -1 and
+1, for example with \code{tanh()}. For higher orders the roots of the AR and
+MA polynomials must lie outside the unit circle. \code{\link[=fit_tam]{fit_tam()}} enforces
+these constraints during estimation.
 }
 \examples{
 set.seed(1)
 x <- rprocess(ny = 10, na = 3, sd = 0.2, phi = 0.6, rho = 0.4)
 dprocess(x, sd = 0.2, phi = 0.6, rho = 0.4)
+
+# Stationary ARMA(2, 1) changes in a time series
+x <- rprocess(ny = 20, phi = c(0.5, -0.2), theta = 0.3, d = 1)
+dprocess(x, phi = c(0.5, -0.2), theta = 0.3, d = 1)
 
 # A random walk with correlated increments and a different SD at each age
 s <- c(0.2, 0.3, 0.4)
