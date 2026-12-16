@@ -654,9 +654,11 @@ prepare_tam <- function(
 ) {
   settings <- .complete_settings(mget(.settings_names))
   list2env(settings, envir = environment())
-  obs <- data
+  check_tam_data(data, quiet = TRUE)
+  obs <- .historical_inputs(data)
   dat <- mget(setdiff(names(formals(prepare_tam)), "data"))
   dat$obs <- obs
+  dat$projection_inputs <- .projection_inputs(data)
 
   for (component in c("N", "F", "M")) {
     setting <- paste0(component, "_settings")
@@ -673,8 +675,6 @@ prepare_tam <- function(
       "i" = "Use {.code ~ 1} for an estimated common mean or {.code ~ factor(age)} for age-specific means."
     ))
   }
-
-  check_tam_data(obs, quiet = TRUE)
 
   for (nm in c("years", "ages")) {
     x <- get(nm)
@@ -737,6 +737,9 @@ prepare_tam <- function(
   }
 
   ## Add projection dat
+  if (length(dat$projection_inputs) && (is.null(proj_settings) || !proj_settings$n_proj)) {
+    cli::cli_abort("Supply a positive proj_settings$n_proj for rows marked is_proj = TRUE.")
+  }
   if (!is.null(proj_settings) && proj_settings$n_proj > 0) {
     dat$obs <- .add_proj_rows(dat$obs, n_proj = proj_settings$n_proj, n_mean = proj_settings$n_mean)
     years_plus <- sort(unique(unlist(lapply(dat$obs, `[[`, "year"))))
@@ -757,12 +760,15 @@ prepare_tam <- function(
     }
   }
 
+  # F uses the terminal fishing pattern. Keep its grid separate from any
+  # catch covariates supplied for the observation distribution.
+  dat <- .prepare_fleets(dat)
+  if (length(dat$projection_inputs)) dat <- .apply_projection_inputs(dat)
   dat$pop_data <- if (is.null(dat$obs$pop_covariates)) {
     expand.grid(year = dat$years, age = dat$ages)
   } else {
     dat$obs$pop_covariates
   }
-  dat <- .prepare_fleets(dat)
   dat <- .prepare_f_blocks(dat)
   dat <- .prepare_f_cor(dat)
 
@@ -1043,11 +1049,21 @@ prepare_tam <- function(
 
 # Evaluate positive offsets without silently dropping missing observation rows.
 .log_supplied <- function(formula, data, label) {
+  projecting <- any(data$is_proj) && length(all.vars(formula)) > 0L
+  if (projecting) {
+    historical <- stats::model.frame(formula, data[!data$is_proj, , drop = FALSE],
+      na.action = stats::na.pass)
+    formula <- attr(historical, "terms")
+  }
   x <- stats::model.frame(formula, data = data, na.action = stats::na.pass)
   if (ncol(x) != 1L || !is.numeric(x[[1L]]) ||
       !nrow(x) %in% c(1L, nrow(data)) || any(!is.finite(x[[1L]])) ||
       any(x[[1L]] <= 0)) {
     cli::cli_abort("{label} must supply one positive finite value, or one per observation row.")
+  }
+  if (projecting && nrow(x) > 1L && !isTRUE(all.equal(
+    as.numeric(historical[[1L]]), as.numeric(x[[1L]][!data$is_proj])))) {
+    cli::cli_abort("{label} changes historical values during projection. Calculate the predictor from historical data first.")
   }
   log(x[[1L]])
 }

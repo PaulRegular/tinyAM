@@ -64,6 +64,87 @@
   }
 }
 
+.projection_predictors <- function(dat, nm) {
+  forms <- switch(nm,
+    pop_covariates = list(dat$N_settings$mu_form, dat$R_settings$mu_form,
+      dat$M_settings$mu_form, dat$M_settings$mu_supplied),
+    catch = dat$catch_settings[c("sd_form", "sd_supplied")],
+    index = dat$index_settings[c("q_form", "sd_form", "sd_supplied")])
+  unique(unlist(lapply(forms, .formula_input_variables), use.names = FALSE))
+}
+
+# A sparse survey can be absent in the last assessment year. Use the last
+# historical row for that survey and age as the default for a requested row.
+.extend_survey_projection <- function(x, d, keys) {
+  history <- x[!x$is_proj, , drop = FALSE]
+  history <- history[order(history$year, decreasing = TRUE), , drop = FALSE]
+  rows <- match(.projection_key(d, keys[-1L]), .projection_key(history, keys[-1L]))
+  if (anyNA(rows)) cli::cli_abort("Projected survey and age must occur in the fitted historical data.")
+  template <- history[rows, , drop = FALSE]
+  template$year <- d$year
+  template$obs <- NA_real_
+  template$is_proj <- TRUE
+  x <- rbind(x, template)
+  x[order(x$age, x$year), , drop = FALSE]
+}
+
+.apply_projection_inputs <- function(dat) {
+  latent <- names(dat$covariate_settings)
+  if (length(latent)) latent <- c(latent, paste0(latent, "_sd"))
+  for (nm in names(dat$projection_inputs)) {
+    d <- dat$projection_inputs[[nm]]
+    if (any(!d$year %in% dat$proj_years)) {
+      cli::cli_abort("Projection rows in {nm} must fall within {min(dat$proj_years)}-{max(dat$proj_years)}. Check years and proj_settings$n_proj.")
+    }
+    x <- dat$obs[[nm]]
+    keys <- .projection_keys(x, nm)
+    key <- .projection_key(d, keys)
+    target <- .projection_key(x, keys)
+    missing <- !key %in% target
+    if (nm == "index" && any(missing)) {
+      x <- .extend_survey_projection(x, d[missing, , drop = FALSE], keys)
+      target <- .projection_key(x, keys)
+    }
+    rows <- match(key, target)
+    if (anyNA(rows) || anyDuplicated(target[target %in% key])) {
+      cli::cli_abort("Each projection row in {nm} must match one modeled row. Use the plus age for predictors and native ages for weight and maturity.")
+    }
+    fields <- setdiff(names(d), c(keys, "is_proj"))
+    fields <- fields[vapply(d[fields], function(z) any(!is.na(z)), logical(1))]
+    if (any(fields %in% latent)) {
+      cli::cli_abort("Remove future values of {intersect(fields, latent)}. Registered latent covariates follow their fitted processes.")
+    }
+    if (nm == "catch") {
+      fixed <- intersect(fields, .formula_input_variables(dat$F_settings$mu_form))
+      if (length(fixed)) {
+        cli::cli_inform("Fishing mortality projections retain terminal selectivity. Future values of {fixed} do not affect projected fishing mortality.")
+      }
+    }
+    predictors <- .projection_predictors(dat, nm)
+    for (field in fields) {
+      keep <- !is.na(d[[field]])
+      value <- d[[field]][keep]
+      i <- rows[keep]
+      past <- x[[field]][!x$is_proj]
+      if (field == "unit" && any(value != x[[field]][i])) {
+        cli::cli_abort("Projection units must match historical units in {nm}.")
+      }
+      if ((is.factor(value) || is.character(value)) && any(!value %in% past)) {
+        cli::cli_abort("Use historical levels for {nm}${field} in projection rows.")
+      }
+      if (is.numeric(value) && field %in% predictors && any(is.finite(past))) {
+        bounds <- range(past, finite = TRUE)
+        if (any(value < bounds[1L] | value > bounds[2L])) {
+          cli::cli_warn("Projected {nm}${field} values extend outside the historical range ({bounds[1L]} to {bounds[2L]}). Check the extrapolation.")
+        }
+      }
+      x[[field]][i] <- value
+    }
+    dat$obs[[nm]] <- x
+  }
+  dat
+}
+
 # Projection controls retain calendar-year names after preparation.
 .projection_vector <- function(x, years, label) {
   if (!is.numeric(x) || !length(x) || any(!is.finite(x)) || any(x < 0)) {
