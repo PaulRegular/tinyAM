@@ -297,8 +297,10 @@ plot_model <- function(..., model_list = NULL) {
       "Predictions use each survey's sampling time; q may contain Gaussian effects."), "for_fleet"),
     ssb = card("Spawning biomass and projections", c(
       "SSB uses stock weights, maturity and spawning timing, retaining plus-group biology.",
-      if (is.null(dat$proj_settings) || !isTRUE(dat$proj_settings$n_proj > 0)) "Projections: none." else
-        paste("Projection settings:", form(dat$proj_settings)),
+      if (!isTRUE(dat$proj_settings$n_proj > 0)) "Projections: none."
+      else if (is.matrix(dat$proj_settings$F_mult)) "The Projections card lists F multipliers by fleet."
+      else if (is.matrix(dat$proj_settings$catch)) "The Projections card lists catch targets by fleet."
+      else paste("Projection settings:", form(dat$proj_settings)),
       if (length(dat$projection_inputs))
         paste("Supplied projection rows:", paste(names(dat$projection_inputs), collapse = ", "))), "tinyAM-model"))
   list(cards = cards, feedback = !is.null(curve),

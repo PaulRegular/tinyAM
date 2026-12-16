@@ -284,20 +284,39 @@ By default, other fixed inputs use the last available table year.
 Supply rows with \code{is_proj = TRUE} to change individual values, including
 weights, maturity and timing. Use \code{FALSE} for historical rows in the
 same table. See \code{\link[=make_tam_data]{make_tam_data()}}. Latent covariates follow their process.
-Future assumptions do not change fishing selectivity. Numeric-year
+Future covariates leave each fleet's terminal selectivity unchanged. Numeric-year
 recruitment trends continue and annual-factor recruitment uses the terminal
 fitted coefficient; see \link{recruitment_formulas}.
 \item \code{F_mult}: multiplier of terminal historical F (default \code{1}, status quo).
-Can be a value of length 1 or
-length = \code{n_proj}. When it is a vector of length one, that multiplier is recycled across all
-projection years.
+Each year uses the terminal year as its reference.
 \item \code{catch}: target catch biomass for each future year. tinyAM scales terminal
 fishing mortality to meet the target. Use catch-number times mean-weight
-units (e.g. tonnes for thousand fish and kg). Supply one value for all
-projection years or \code{n_proj} values, using either \code{catch} or \code{F_mult}.
+units (e.g. tonnes for thousand fish and kg).
 Use \code{catch = "observed"} in \code{\link[=fit_hindcast]{fit_hindcast()}} to condition on held-out
 removals. See \link{tinyAM-model} for the catch solver and feasibility safeguards.
-}}
+}
+
+\strong{Shared and fleet-specific controls}
+
+Choose either \code{F_mult} or \code{catch} for the whole projection. Supply
+non-negative values. One number applies to all years. A numeric vector
+gives one value per projection year, in order or named by calendar year.
+These inputs set one multiplier for all fleets or a total catch target.
+
+If \code{catch$fleet} identifies fleets, you can set a different value for
+each fleet. Supply a named list with one entry per fleet. Each entry
+takes the same scalar or annual vector as above. You can also supply a
+numeric matrix with projection years as row names and fleets as column
+names. Include each fleet and year exactly once. A zero in a fleet
+control closes that fleet for that year. A shared \code{catch = 0} closes
+all fleets. A shared \code{F_mult = 0} retains the approximation \code{1e-12}.
+
+For example, \code{list(n_proj = 2, F_mult = list(Trawl = c(0, 0.8), Gillnet = 1))}
+closes the trawl fishery for one year. It reopens at 80\% of its terminal
+F in the second year. Gillnet F stays at its terminal level in both years.
+Each fleet keeps its age pattern. The age pattern of total F can change.
+For fleet catch targets, the model solves for the multipliers together
+because all fleets remove fish from the same population.}
 
 \item{covariate_settings}{Named list of annual covariates measured with
 error. Each entry specifies a \code{process} ("iid", "rw", or "ar1") and
@@ -342,7 +361,8 @@ likelihood observations.
 \item design matrices: \code{sd_catch_modmat}, \code{sd_index_modmat}, \code{q_modmat}, and optionally \code{F_modmat}, \code{M_modmat}
 \item mean-level placeholders: \code{log_mu_f} and/or \code{mu_m} (or \code{log_mu_supplied_m})
 \item process settings: \code{N_settings}, \code{R_settings}, \code{F_settings}, \code{M_settings}, \code{catch_settings}, \code{index_settings}
-\item projection settings: \code{proj_settings}
+\item \code{proj_settings} — projection settings with annual vectors for shared
+controls or year-by-fleet matrices for fleet controls
 \item \code{projection_inputs} — user-supplied future rows, grouped by table
 \item Active age and year correlation groups for F
 }

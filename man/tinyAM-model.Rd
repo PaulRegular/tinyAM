@@ -494,24 +494,37 @@ when comparing likelihoods with models having proper initial distributions.
 
 \subsection{Projection and simulation}{
 
-For projection year \eqn{Y+h}, \eqn{F_{a,Y+h,f}=k_hF_{a,Y,f}}. Multipliers are
-relative to terminal historical F, not compounded across years. There are
-no projected F process states. Recruitment, N, and active M processes extend
-forward under the same equations. A zero F multiplier is replaced by
-\code{1e-12} with a warning because the catch equation is evaluated on the log scale.
-Alternatively, \code{proj_settings$catch} fixes annual catch biomass, and an
-AD-aware root solver chooses the nonnegative multiplier to satisfy
-\deqn{C^{mass}_y=\sum_{a,f}N_{a,y}W^{catch}_{a,y,f}
-\frac{k_hF_{a,Y,f}}{k_hF_{a,Y}+M_{a,y}}
-(1-e^{-(k_hF_{a,Y}+M_{a,y})}),\qquad y=Y+h.}
-Here \eqn{F_{a,Y}=\sum_f F_{a,Y,f}} and \eqn{C^{mass}_y} is catch biomass,
-rather than catch numbers. One multiplier scales all fleets.
-Catch targets use native abundance-times-weight units. They constrain modeled
-removals, not noisy simulated observation totals. Biology is updated within
-the plus group before solving each year. Zero catch gives exactly zero F;
-unattainable targets are errors, not reduced quotas. Fixed zero F has zero
-uncertainty on its reported scale. Catch control with zero-lag recruitment
-and spawning-time SSB is rejected because F and recruitment depend on each other.
+Each fleet keeps its age pattern of fishing mortality from the final
+historical year \eqn{Y}. In year \eqn{y=Y+h}, the multiplier \eqn{k_{h,f}}
+applies to fleet \eqn{f} at every age. It always scales the rate in year
+\eqn{Y}, even if fishing stopped in the previous projection year.
+\deqn{F_{a,y,f}=k_{h,f}F_{a,Y,f},\qquad
+Z_{a,y}=M_{a,y}+\sum_f F_{a,y,f}.}
+Different multipliers can change the age pattern of total F. Projections
+have no new F process states. Recruitment, N and active M processes continue
+under the fitted equations.
+
+Supply multipliers directly with \code{proj_settings$F_mult} or specify catch
+biomass targets with \code{proj_settings$catch}. A number or annual vector sets
+one multiplier for all fleets or one total catch target per year. A named
+list or matrix sets separate controls for each fleet. See \code{\link[=prepare_tam]{prepare_tam()}}.
+
+For fleet targets the model solves for all nonnegative multipliers together
+each year. The same total mortality enters the catch equation for every
+fleet. The target uses predicted catch numbers and fleet catch weights.
+\deqn{C^{mass}_{y,f}=\sum_a W^{catch}_{a,y,f} N_{a,y}
+\frac{F_{a,y,f}}{Z_{a,y}}(1-e^{-Z_{a,y}}).}
+For a total target, the model solves for one common multiplier \eqn{k_h}
+such that \eqn{\sum_f C^{mass}_{y,f}=C^{mass}_y}. Catch targets constrain
+modeled removals in abundance-times-weight units. Simulated observations can
+differ from those targets. The model updates plus-group biology before
+solving each year and reports an error for unattainable targets.
+
+A zero fleet multiplier or fleet catch target closes that fleet for the year.
+A zero total catch target closes all fleets. Fixed zero F has zero uncertainty
+on its reported scale. A shared F multiplier of zero gives a warning and
+uses \code{1e-12}. Catch control with zero-lag recruitment and spawning-time SSB
+is rejected because F and recruitment depend on each other.
 
 When the N process is active, catch-controlled projections use \code{eta_n_proj}
 for new log-scale cohort innovations. The IID, random walk or AR1 process

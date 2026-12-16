@@ -346,6 +346,39 @@ when trawling declined. The aggregate model must infer the change from the
 combined catches and surveys. Because the models use different catch
 observations, compare each fit with the known simulated values.
 
+## Project a change in fishing by fleet
+
+What if trawling stops and gillnet fishing increases? Set `F_mult` for
+each fleet. The following scenario keeps longline F at its year 20 level.
+Gillnet F increases by 10% in year 21 and 20% in year 22. Both changes
+are relative to year 20. Each fleet keeps its age pattern of F, but the
+age pattern of total F can change as the fleet mix changes.
+
+```{r fleet-multipliers, eval=FALSE}
+shift <- update(multifleet, proj_settings = list(
+  n_proj = 2,
+  F_mult = list(Trawl = 0, Longline = 1, Gillnet = c(1.1, 1.2))
+))
+subset(get_ssb(shift), is_proj)
+```
+
+To set annual catch targets in tonnes instead, use `catch`. The fleets
+fish the same population, so tinyAM solves for their F multipliers
+together. A zero target closes the fleet for that year.
+
+```{r fleet-targets, eval=FALSE}
+quotas <- update(multifleet, proj_settings = list(
+  n_proj = 2,
+  catch = list(Trawl = 0, Longline = 500, Gillnet = 250)
+))
+subset(get_ssb(quotas), is_proj)
+```
+
+Name every fleet once. A single value for a fleet applies in both years.
+For a total catch target of 750 tonnes, use `catch = 750`. This scales
+all fleets by the same multiplier, so the trawl fleet can still catch fish.
+See [projection settings](../reference/prepare_tam.html) for the input rules.
+
 ```{r dashboard-export, include=FALSE, cache=FALSE}
 dashboard_cache <- Sys.getenv("TINYAM_GUIDE_FITS")
 if (nzchar(dashboard_cache)) {

@@ -567,6 +567,9 @@ fit_tam <- function(
 #' Supplied future rows carry over with the original data. To replace a
 #' scenario, supply updated `data`. Setting `proj_settings = NULL` or
 #' `n_proj = 0` removes future rows from the original inputs.
+#' Supply a complete set of fleet values when changing a fleet control.
+#' Setting `catch` clears `F_mult` and setting `F_mult` clears `catch`.
+#' See [prepare_tam()] for the formats.
 #'
 #' @param object A fitted `tam_fit` object.
 #' @param ... Named arguments to change in the original fit. For settings lists,

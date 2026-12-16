@@ -427,8 +427,8 @@
 #'   Numeric catch targets and control vectors are not accepted in hindcasts.
 #'   Forecasts are shortened to available validation years. Ordinary
 #'   retrospectives reject projection settings. `NULL` uses hindcast defaults
-#'   when `hindcast = TRUE`. Ordinary model projections retain scalar/vector
-#'   numeric catch and F controls; see [prepare_tam()].
+#'   when `hindcast = TRUE`. [prepare_tam()] also supports fleet-specific
+#'   controls for ordinary projections. Hindcasts use a shared control.
 #' @param grad_tol Numerical check tolerance; defaults to each fit's stored value.
 #' @param progress Show progress using progressr?
 #' @param globals Global names passed to furrr workers. Configure your own future plan.

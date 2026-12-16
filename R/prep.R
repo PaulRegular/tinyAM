@@ -584,19 +584,38 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   Supply rows with `is_proj = TRUE` to change individual values, including
 #'   weights, maturity and timing. Use `FALSE` for historical rows in the
 #'   same table. See [make_tam_data()]. Latent covariates follow their process.
-#'   Future assumptions do not change fishing selectivity. Numeric-year
+#'   Future covariates leave each fleet's terminal selectivity unchanged. Numeric-year
 #'   recruitment trends continue and annual-factor recruitment uses the terminal
 #'   fitted coefficient; see [recruitment_formulas].
 #' - `F_mult`: multiplier of terminal historical F (default `1`, status quo).
-#'   Can be a value of length 1 or
-#'   length = `n_proj`. When it is a vector of length one, that multiplier is recycled across all
-#'   projection years.
+#'   Each year uses the terminal year as its reference.
 #' - `catch`: target catch biomass for each future year. tinyAM scales terminal
 #'   fishing mortality to meet the target. Use catch-number times mean-weight
-#'   units (e.g. tonnes for thousand fish and kg). Supply one value for all
-#'   projection years or `n_proj` values, using either `catch` or `F_mult`.
+#'   units (e.g. tonnes for thousand fish and kg).
 #'   Use `catch = "observed"` in [fit_hindcast()] to condition on held-out
 #'   removals. See [tinyAM-model] for the catch solver and feasibility safeguards.
+#'
+#' **Shared and fleet-specific controls**
+#'
+#' Choose either `F_mult` or `catch` for the whole projection. Supply
+#' non-negative values. One number applies to all years. A numeric vector
+#' gives one value per projection year, in order or named by calendar year.
+#' These inputs set one multiplier for all fleets or a total catch target.
+#'
+#' If `catch$fleet` identifies fleets, you can set a different value for
+#' each fleet. Supply a named list with one entry per fleet. Each entry
+#' takes the same scalar or annual vector as above. You can also supply a
+#' numeric matrix with projection years as row names and fleets as column
+#' names. Include each fleet and year exactly once. A zero in a fleet
+#' control closes that fleet for that year. A shared `catch = 0` closes
+#' all fleets. A shared `F_mult = 0` retains the approximation `1e-12`.
+#'
+#' For example, `list(n_proj = 2, F_mult = list(Trawl = c(0, 0.8), Gillnet = 1))`
+#' closes the trawl fishery for one year. It reopens at 80% of its terminal
+#' F in the second year. Gillnet F stays at its terminal level in both years.
+#' Each fleet keeps its age pattern. The age pattern of total F can change.
+#' For fleet catch targets, the model solves for the multipliers together
+#' because all fleets remove fish from the same population.
 #'
 #' @return
 #' A named list `dat` containing:
@@ -622,7 +641,8 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' - design matrices: `sd_catch_modmat`, `sd_index_modmat`, `q_modmat`, and optionally `F_modmat`, `M_modmat`
 #' - mean-level placeholders: `log_mu_f` and/or `mu_m` (or `log_mu_supplied_m`)
 #' - process settings: `N_settings`, `R_settings`, `F_settings`, `M_settings`, `catch_settings`, `index_settings`
-#' - projection settings: `proj_settings`
+#' - `proj_settings` — projection settings with annual vectors for shared
+#'   controls or year-by-fleet matrices for fleet controls
 #' - `projection_inputs` — user-supplied future rows, grouped by table
 #' - Active age and year correlation groups for F
 #'
