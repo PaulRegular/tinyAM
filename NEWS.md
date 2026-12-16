@@ -9,9 +9,12 @@
   AR1 SDs by `sqrt(1 - rho^2)` using the old age correlation `rho`. Check
   SD sharing when fleets have different age correlations. With `sd_form = ~ 1`,
   `"cor_ar1"` preserves the original starting covariance automatically.
-  The AR1 density
-  and simulation helpers now take a scalar year correlation `phi`. Use
-  `dprocess_cor_ar1()` or `rprocess_cor_ar1()` with `rho` for age correlation.
+* Use `dprocess()` and `rprocess()` in place of the process-specific helpers.
+  Set `phi = 0` for independent years, `phi = 1` for a random walk, or
+  `abs(phi) < 1` for a stationary AR(1). Use `rho` for age correlation.
+  Random walks start at zero in `rprocess()`. The log density conditions
+  on the first row of the supplied matrix. Fitted-model simulations
+  retain their starting states.
 
 # tinyAM 0.1.1.9002
 

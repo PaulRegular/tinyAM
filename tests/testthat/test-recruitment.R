@@ -3,6 +3,7 @@ test_that("default recruitment retains the original random-walk density and layo
   p <- make_par(d)
   r <- c(0, seq_len(length(d$years) - 1L) / 10)
   expect_equal(d$rec$type, "rw")
+  expect_equal(.rec_scale(p, d)$phi, 1)
   expect_equal(ncol(d$rec$matrix), 0L)
   expect_equal(names(p$log_r), as.character(d$years[-1L]))
   expect_false("rec_beta" %in% names(p))
@@ -20,6 +21,7 @@ test_that("recruitment IID and AR1 use normalized residual densities", {
     p$rec_beta[] <- 2
     r <- seq_len(length(d$years)) / 10
     u <- r[-1L] - 2
+    expect_equal(.rec_scale(p, d)$phi, if (type == "iid") 0 else .6)
     expected <- if (type == "iid") {
       -sum(dnorm(u, 0, .3, log = TRUE))
     } else {

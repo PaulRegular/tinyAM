@@ -12,7 +12,7 @@ test_that("M AR1 projection states already satisfy their conditional forecasts",
   expect_equal(unname(log(r$M[as.character(2006:2007), "3"]) - log(.2)), .4 * phi^(1:2))
   # Conditional mode of future log-M under the temporal density.
   x <- matrix(c(.4, .4 * phi, .4 * phi^2), 3, 1)
-  den <- function(v) -dprocess_ar1(matrix(c(.4, v), 3, 1), phi = phi, sd = .3)
+  den <- function(v) -dprocess(matrix(c(.4, v), 3, 1), phi = phi, sd = .3)
   fitted <- stats::optim(c(.1, .1), den, method = "BFGS", control = list(reltol = 1e-12))$par
   expect_equal(fitted, x[-1, 1], tolerance = 1e-5)
 })

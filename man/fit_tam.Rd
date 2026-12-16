@@ -113,7 +113,7 @@ Must be \code{NULL} for other processes. Estimated correlations are positive.
 \code{"rw"} (default) or \code{"ar1"} for independent age trajectories of
 departures from mean log F. The corresponding \code{"cor_iid"}, \code{"cor_rw"}
 and \code{"cor_ar1"} processes correlate annual innovations across age
-states within each fleet. See \code{\link[=dprocess_cor_ar1]{dprocess_cor_ar1()}}.
+states within each fleet. See \code{\link[=dprocess]{dprocess()}} and \code{\link[=rprocess]{rprocess()}}.
 \item \code{sd_form}: ordinary age-based formula for log annual innovation SD,
 default \code{~ 1}, evaluated on \code{data$catch}. Fleets can share an SD
 without sharing states.

@@ -56,11 +56,14 @@ test_that("all six process densities and gradients match direct Gaussian calcula
     }
     theta <- c(log(sd), .5, .3)
     obj <- RTMB::MakeADFun(function(p) {
-      .dprocess_scaled(x, exp(p$theta[1:2]), process, p$theta[3], p$theta[4])
+      phi <- switch(.process_type(process), iid = 0, rw = 1, ar1 = p$theta[3])
+      rho <- if (.process_cor(process)) p$theta[4] else 0
+      dprocess(x, exp(p$theta[1:2]), phi, rho)
     }, list(theta = theta), silent = TRUE)
     steps <- diag(4L) * 1e-6
     gradient <- apply(steps, 1L, function(h) (reference(theta + h) - reference(theta - h)) / 2e-6)
     expect_equal(obj$fn(), reference(theta), tolerance = 1e-10)
+    expect_equal(obj$fn(), .dprocess_scaled(x, sd, process, .5, .3))
     expect_equal(as.numeric(obj$gr()), gradient, tolerance = 1e-7)
     expect_true(all(is.finite(obj$he())))
     # A common SD and a constant age profile represent the same model.
@@ -69,29 +72,40 @@ test_that("all six process densities and gradients match direct Gaussian calcula
   }
 })
 
-test_that("zero age correlation and zero persistence recover their simpler models", {
+test_that("RTMB keeps estimated coefficients active when both start at zero", {
   x <- matrix(c(.1, .3, -.2, .4, .2, .8), 3, 2)
   sd <- c(.2, .7)
-  expect_equal(dprocess_cor_ar1(x, .6, sd, 0), dprocess_ar1(x, .6, sd))
-  expect_equal(dprocess_cor_ar1(x, 0, sd, .4), dprocess_cor_iid(x, sd, .4))
-  expect_equal(dprocess_cor_iid(x, sd, 0), sum(dnorm(x, sd = rep(sd, each = 3), log = TRUE)))
-  expect_equal(dprocess_cor_rw(x, sd, 0), dprocess_rw(x, sd))
-  expect_equal(dprocess_cor_ar1(x[1, , drop = FALSE], .6, sd, .4),
-    dprocess_cor_iid(x[1, , drop = FALSE], sd / sqrt(1 - .6^2), .4))
-  expect_equal(dprocess_cor_ar1(x[, 1, drop = FALSE], .6, .2, .4),
-    dprocess_ar1(x[, 1, drop = FALSE], .6, .2))
+  obj <- RTMB::MakeADFun(function(p) dprocess(x, sd, p$phi, p$rho),
+    list(phi = 0, rho = 0), silent = TRUE)
+  expect_equal(obj$fn(), sum(dnorm(x, sd = rep(sd, each = 3), log = TRUE)))
+  expect_true(all(abs(obj$gr()) > 1e-6))
+  for (phi in c(-.6, 0)) for (rho in c(0, -.4)) {
+    expect_equal(obj$fn(c(phi, rho)), dprocess(x, sd, phi, rho))
+  }
+})
+
+test_that("only a unit coefficient conditions on the first row", {
+  x <- matrix(c(.1, -.2), 1, 2)
+  sd <- c(.2, .7)
+  phi <- 1 - 1e-6
+  expect_equal(dprocess(x, sd, phi, .4), dprocess(x, sd / sqrt(1 - phi^2), rho = .4))
+  expect_equal(dprocess(x, sd, 1L, .4), 0)
+  expect_equal(dprocess(x[, 1, drop = FALSE], .2, .6, .4),
+    dprocess(x[, 1, drop = FALSE], .2, .6))
 })
 
 test_that("density and simulation reject invalid SDs, correlations and dimensions", {
   x <- matrix(0, 3, 2)
-  expect_error(dprocess_ar1(x, c(.2, .6)), "phi")
-  expect_error(rprocess_cor_ar1(3, 2, phi = 1), "phi")
-  expect_error(dprocess_cor_iid(x, rho = -1), "rho")
-  expect_error(rprocess_cor_rw(x, c(.3, 0)), "sd")
-  expect_error(dprocess_rw(x, rep(.2, 3)), "sd")
-  expect_error(rprocess_cor_iid(0, 2), "ny")
-  expect_error(rprocess_ar1(2, 1.5), "na")
-  expect_error(dprocess_cor_ar1(1:3), "matrix")
+  expect_error(dprocess(x, phi = c(.2, .6)), "phi")
+  expect_error(rprocess(3, 2, phi = 1.01), "phi")
+  expect_error(dprocess(x, phi = -1), "phi")
+  expect_error(dprocess(x, rho = -1), "rho")
+  expect_error(rprocess(3, 2, rho = 1), "rho")
+  expect_error(rprocess(3, 2, c(.3, 0), phi = 1), "sd")
+  expect_error(dprocess(x, rep(.2, 3), phi = 1), "sd")
+  expect_error(rprocess(0, 2), "ny")
+  expect_error(rprocess(2, 1.5), "na")
+  expect_error(dprocess(1:3), "matrix")
 })
 
 test_that("process SD guards reject unsupported or conflicting designs", {

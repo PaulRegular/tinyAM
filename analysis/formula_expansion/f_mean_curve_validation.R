@@ -74,7 +74,7 @@ f_curve_isolated <- function(curve, process, stress, seed) {
   residual <- if (process == "iid") {
     matrix(rnorm(50 * 8, 0, .15), 50, 8)
   } else {
-    rprocess_cor_ar1(50, 8, phi = plogis(truth$logit_phi_f),
+    rprocess(50, 8, phi = plogis(truth$logit_phi_f),
       rho = plogis(truth$logit_rho_f), sd = exp(truth$log_sd_f))
   }
   observed <- truth$log_f + residual
@@ -87,13 +87,13 @@ f_curve_isolated <- function(curve, process, stress, seed) {
   p$log_mu_f[] <- log(.3)
   p$log_sd_f <- log(.2)
   obj <- RTMB::MakeADFun(function(p) {
-    mean <- matrix(drop(dat$F_modmat %*% p$log_mu_f) +
+    mean <- RTMB::matrix(drop(dat$F_modmat %*% p$log_mu_f) +
       tinyAM:::.mean_effects(p, dat, "F")$contribution, 50, 8)
     if (process == "iid") {
       -sum(RTMB::dnorm(observed - mean, 0, exp(p$log_sd_f), log = TRUE))
     } else {
-      -dprocess_cor_ar1(observed - mean, phi = plogis(p$logit_phi_f),
-        rho = plogis(p$logit_rho_f), sd = exp(p$log_sd_f))
+      -dprocess(observed - mean, phi = RTMB::plogis(p$logit_phi_f),
+        rho = RTMB::plogis(p$logit_rho_f), sd = exp(p$log_sd_f))
     }
   }, p, silent = TRUE)
   lower <- rep(-Inf, length(obj$par))

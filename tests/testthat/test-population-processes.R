@@ -16,6 +16,8 @@ test_that("zero age correlation recovers each independent population model", {
       expect_identical(names(p[[rho]]), "age")
       p[[rho]][] <- if (type == "rw") 0 else -Inf
       expect_equal(length(p[[paste0("logit_phi_", component)]]), as.integer(type == "ar1"))
+      expect_equal(unname(.process_correlations(p, correlated, toupper(component))$phi),
+        switch(type, iid = 0, rw = 1, ar1 = .5))
       key <- paste0("log_", component)
       p[[key]][] <- seq(-.5, .5, length.out = length(p[[key]]))
     }

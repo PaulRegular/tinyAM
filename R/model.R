@@ -620,7 +620,6 @@
 #' make_par(dat)$sd_beta_f
 #'
 #' @seealso [prepare_tam()], [make_par()], [nll_fun()], [fit_tam()], [sim_tam()],
-#'   [dprocess_ar1()], [dprocess_rw()], [dprocess_cor_iid()],
-#'   [dprocess_cor_ar1()], [dprocess_cor_rw()], [mono()]
+#'   [dprocess()], [rprocess()], [mono()]
 #' @name tinyAM-model
 NULL

@@ -636,6 +636,5 @@ make_par(dat)$sd_beta_f
 }
 \seealso{
 \code{\link[=prepare_tam]{prepare_tam()}}, \code{\link[=make_par]{make_par()}}, \code{\link[=nll_fun]{nll_fun()}}, \code{\link[=fit_tam]{fit_tam()}}, \code{\link[=sim_tam]{sim_tam()}},
-\code{\link[=dprocess_ar1]{dprocess_ar1()}}, \code{\link[=dprocess_rw]{dprocess_rw()}}, \code{\link[=dprocess_cor_iid]{dprocess_cor_iid()}},
-\code{\link[=dprocess_cor_ar1]{dprocess_cor_ar1()}}, \code{\link[=dprocess_cor_rw]{dprocess_cor_rw()}}, \code{\link[=mono]{mono()}}
+\code{\link[=dprocess]{dprocess()}}, \code{\link[=rprocess]{rprocess()}}, \code{\link[=mono]{mono()}}
 }

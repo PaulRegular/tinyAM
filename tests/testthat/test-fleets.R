@@ -40,7 +40,7 @@ test_that("fleet inputs have complete explanatory grids and explicit routing", {
 })
 
 test_that("all fleet processes preserve Baranov catches and independent densities", {
-  for (process in c("off", "iid", "rw", "cor_rw", "ar1")) {
+  for (process in c("off", "iid", "rw", "cor_rw", "ar1", "cor_iid", "cor_ar1")) {
     d <- make_test_dat(data = fleet_test_data(), years = 2000:2005, ages = 2:6,
       F_settings = list(process = process, mu_form = if (process %in% c("rw", "cor_rw")) NULL else ~fleet))
     p <- make_par(d)
@@ -58,10 +58,12 @@ test_that("all fleet processes preserve Baranov catches and independent densitie
       expected <- sum(vapply(d$fleets, function(f) {
         columns <- d$F_states$fleet == f
         x <- p$log_f[, columns, drop = FALSE]
-        switch(process, iid = sum(dnorm(x, log = TRUE)), rw = dprocess_rw(x),
-          cor_rw = dprocess_cor_rw(x), ar1 = dprocess_ar1(x, phi = .5),
-          cor_iid = dprocess_cor_iid(x, rho = .5),
-          cor_ar1 = dprocess_cor_ar1(x, phi = .5, rho = .5))
+        switch(process, iid = sum(dnorm(x, log = TRUE)),
+          rw = dprocess(x, phi = 1),
+          cor_rw = dprocess(x, phi = 1, rho = 0),
+          ar1 = dprocess(x, phi = .5),
+          cor_iid = dprocess(x, rho = .5),
+          cor_ar1 = dprocess(x, sd = exp(p$log_sd_f), phi = .5, rho = .5))
       }, numeric(1)))
       expect_equal(as.numeric(.fleet_F_process(p$log_f, mean, p, d)), expected)
       expect_equal(dim(nll_fun(p, d, simulate = TRUE)$log_f), dim(p$log_f))

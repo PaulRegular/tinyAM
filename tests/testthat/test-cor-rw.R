@@ -9,34 +9,30 @@ test_that("correlated RW uses marginal increment SDs and the full Gaussian densi
         3 * log(2 * pi) + as.numeric(determinant(covariance)$modulus) +
           sum(z * solve(covariance, z)))
     }))
-    expect_equal(tinyAM::dprocess_cor_rw(x, sd, rho), expected, tolerance = 1e-10)
-    obj <- RTMB::MakeADFun(function(p) -tinyAM::dprocess_cor_rw(p$x, exp(p$sd), tanh(p$rho)),
+    expect_equal(tinyAM::dprocess(x, sd = sd, phi = 1, rho = rho), expected, tolerance = 1e-10)
+    obj <- RTMB::MakeADFun(
+      function(p) -tinyAM::dprocess(p$x, sd = exp(p$sd), phi = 1, rho = tanh(p$rho)),
       list(x = x, sd = log(sd), rho = atanh(rho)),
       silent = TRUE
     )
     expect_equal(obj$fn(), -expected, tolerance = 1e-10)
     expect_true(all(is.finite(obj$gr())))
   }
-  expect_equal(tinyAM::dprocess_cor_rw(x, .3, 0), dprocess_rw(x, .3))
-  expect_equal(tinyAM::dprocess_cor_rw(x[1, , drop = FALSE], sd, .6), 0)
+  expect_equal(dprocess(x, sd = .3, phi = 1, rho = 0), sum(dnorm(diff(x), sd = .3, log = TRUE)))
+  expect_equal(dprocess(x[1, , drop = FALSE], sd = sd, phi = 1, rho = .6), 0)
 })
 
-test_that("correlated RW simulation preserves starts and increment covariance", {
-  x <- matrix(0, 10001, 3, dimnames = list(NULL, c("2", "3", "4")))
-  x[1, ] <- c(-1, 2, 3)
+test_that("correlated RW draws start at zero and preserve increment covariance", {
   sd <- c(.2, .4, .7)
   rho <- -.5
-  set.seed(162)
-  draw <- tinyAM::rprocess_cor_rw(x, sd, rho)
-  expect_identical(draw[1, ], x[1, ])
-  expect_identical(dimnames(draw), dimnames(x))
+  draw <- withr::with_seed(162, tinyAM::rprocess(10001, 3, sd = sd, phi = 1, rho = rho))
+  expect_identical(draw[1, ], numeric(3))
   covariance <- outer(sd, sd) * rho^abs(outer(1:3, 1:3, "-"))
-  expect_lt(max(abs(cov(draw[-1, ] - draw[-nrow(draw), ]) - covariance)), .015)
-  expect_identical(
-    tinyAM::rprocess_cor_rw(x[1, , drop = FALSE], sd, rho),
-    x[1, , drop = FALSE]
-  )
-  expect_identical(x[1, ], c(`2` = -1, `3` = 2, `4` = 3))
+  expect_lt(max(abs(cov(diff(draw)) - covariance)), .015)
+  expect_identical(rprocess(1, 3, sd = sd, phi = 1, rho = rho), matrix(0, 1, 3))
+
+  first <- matrix(c(-1, 2, 3), 1, 3, dimnames = list(NULL, c("2", "3", "4")))
+  expect_identical(.rprocess_scaled(first, sd, "cor_rw", rho = rho), first)
 })
 
 test_that("correlated F RW is generative and retains the independent limit", {
@@ -47,8 +43,10 @@ test_that("correlated F RW is generative and retains the independent limit", {
   independent$F_settings$process <- "rw"
   expect_equal(nll_fun(par, dat), nll_fun(par[setdiff(names(par), "atanh_rho_f")], independent))
   par$atanh_rho_f <- atanh(.4)
+  par$log_f[1, ] <- -2
   set.seed(29)
   draw <- nll_fun(par, dat, simulate = TRUE)
+  expect_equal(draw$log_f[1, ], par$log_f[1, ])
   par[intersect(names(par), names(draw))] <- draw[intersect(names(par), names(draw))]
   obj <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, silent = TRUE)
   expect_equal(obj$report()$F[!dat$is_proj, ], exp(draw$log_f))

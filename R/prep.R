@@ -388,7 +388,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   `"rw"` (default) or `"ar1"` for independent age trajectories of
 #'   departures from mean log F. The corresponding `"cor_iid"`, `"cor_rw"`
 #'   and `"cor_ar1"` processes correlate annual innovations across age
-#'   states within each fleet. See [dprocess_cor_ar1()].
+#'   states within each fleet. See [dprocess()] and [rprocess()].
 #' - `sd_form`: ordinary age-based formula for log annual innovation SD,
 #'   default `~ 1`, evaluated on `data$catch`. Fleets can share an SD
 #'   without sharing states.

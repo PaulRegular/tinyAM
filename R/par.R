@@ -4,7 +4,8 @@
   sum(!dat$is_proj) - as.integer(component == "N")
 }
 
-# Missing axes (including singleton fleets) are independent.
+# Random walks carry the entire previous deviation. Missing correlation
+# parameters on other axes (including singleton fleets) imply independence.
 .process_correlations <- function(par, dat, component, fleet = 1L) {
   suffix <- tolower(component)
   year <- age <- 1L
@@ -13,9 +14,14 @@
     age <- dat$F_cor$age$index[fleet]
   }
   time <- par[[paste0("logit_phi_", suffix)]]
-  signed <- dat[[paste0(component, "_settings")]]$process == "cor_rw"
+  process <- dat[[paste0(component, "_settings")]]$process
+  signed <- process == "cor_rw"
   across_age <- par[[paste0(if (signed) "atanh_rho_" else "logit_rho_", suffix)]]
-  phi <- if (is.null(time) || is.na(year)) 0 else plogis(time[[year]])
+  phi <- switch(.process_type(process),
+    rw = 1,
+    ar1 = if (is.null(time) || is.na(year)) 0 else plogis(time[[year]]),
+    0
+  )
   rho <- if (is.null(across_age) || is.na(age)) 0 else if (signed) tanh(across_age[[age]]) else plogis(across_age[[age]])
   list(phi = phi, rho = rho)
 }

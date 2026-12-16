@@ -104,9 +104,9 @@ isolated_trial <- function(case) {
     "log_sd_m", "logit_rho_m", "logit_phi_m")], term)
   obj <- RTMB::MakeADFun(function(p) {
     effect <- tinyAM:::.mean_effects(p, dat, "M")
-    eta <- matrix(y - log(.3) - p$mu_m * x - effect$contribution[rows], ny, nb)
-    effect$nll - dprocess_cor_ar1(eta, phi = plogis(p$logit_phi_m),
-      rho = plogis(p$logit_rho_m), sd = exp(p$log_sd_m))
+    eta <- RTMB::matrix(y - log(.3) - p$mu_m * x - effect$contribution[rows], ny, nb)
+    effect$nll - dprocess(eta, phi = RTMB::plogis(p$logit_phi_m),
+      rho = RTMB::plogis(p$logit_rho_m), sd = exp(p$log_sd_m))
   }, p, random = term$parameter, silent = TRUE)
   opt <- nlminb(obj$par, obj$fn, obj$gr, control = list(iter.max = 1000, eval.max = 1000))
   obj$fn(opt$par)

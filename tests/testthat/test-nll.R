@@ -1,13 +1,13 @@
-test_that("temporal AR1 and correlated AR1 recover IID at zero correlation", {
-  x <- withr::with_seed(104, rprocess_ar1(1000, 4, sd = .5, phi = 0))
+test_that("process defaults give independent Gaussian deviations", {
+  x <- withr::with_seed(104, rprocess(1000, 4, sd = .5))
   expect_true(is.matrix(x))
   expect_equal(dim(x), c(1000L, 4L))
   expect_true(all(is.finite(x)))
   expect_lt(abs(var(c(x)) - .5^2), .01)
   expect_lt(max(abs(cor(x) - diag(4))), .05)
   expect_lt(max(abs(cor(x[-1, ], x[-nrow(x), ]))), .06)
-  expect_identical(x, withr::with_seed(104, rprocess_cor_ar1(1000, 4, sd = .5)))
-  expect_equal(dprocess_ar1(x, sd = .5), sum(dnorm(x, sd = .5, log = TRUE)))
+  expect_identical(x, withr::with_seed(104, matrix(rnorm(4000, sd = .5), 1000, 4)))
+  expect_equal(dprocess(x, sd = .5), sum(dnorm(x, sd = .5, log = TRUE)))
 })
 
 test_that("annual innovations retain their SDs as persistence and age correlation vary", {
@@ -15,25 +15,25 @@ test_that("annual innovations retain their SDs as persistence and age correlatio
   ny <- 12000L
   for (rho in c(0, .7)) {
     target <- outer(sd, sd) * toeplitz(rho^(0:2))
-    iid <- withr::with_seed(823, rprocess_cor_iid(ny, 3, sd, rho))
+    iid <- withr::with_seed(823, rprocess(ny, 3, sd, rho = rho))
     expect_lt(max(abs(cov(iid) - target)), .015)
-    for (phi in c(.2, .8)) {
-      x <- withr::with_seed(54, rprocess_cor_ar1(ny, 3, phi, sd, rho))
+    for (phi in c(-.5, .2, .8)) {
+      x <- withr::with_seed(54, rprocess(ny, 3, sd, phi, rho))
       innovations <- x[-1, ] - phi * x[-ny, ]
       expect_lt(max(abs(cov(innovations) - target)), .015)
       expect_lt(max(abs(cov(x) * (1 - phi^2) - target)), .025)
       expect_lt(max(abs(diag(cor(x[-1, ], x[-ny, ])) - phi)), .03)
-      expect_gt(dprocess_cor_ar1(x, phi, sd, rho), dprocess_ar1(x, sd = sd))
+      expect_gt(dprocess(x, sd, phi, rho), dprocess(x, sd))
     }
   }
 })
 
 test_that("one-row and one-column AR1 draws preserve the active correlation", {
-  one_year <- withr::with_seed(42, rprocess_cor_ar1(1, 200, rho = .5))
+  one_year <- withr::with_seed(42, rprocess(1, 200, rho = .5))
   expect_equal(dim(one_year), c(1L, 200L))
   expect_lt(abs(cor(one_year[, -200], one_year[, -1]) - .5), .2)
 
-  one_age <- withr::with_seed(42, rprocess_ar1(200, 1, phi = .4))
+  one_age <- withr::with_seed(42, rprocess(200, phi = .4))
   expect_equal(dim(one_age), c(200L, 1L))
   expect_lt(abs(cor(one_age[-200, 1], one_age[-1, 1]) - .4), .2)
 })

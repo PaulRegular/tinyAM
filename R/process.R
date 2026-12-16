@@ -1,154 +1,92 @@
 #' Annual process deviations in cohort survival and mortality
 #'
 #' @description
-#' Calculate a log density or simulate a year-by-age matrix of process
-#' deviations. The process name describes how deviations change over time.
-#' The `cor_` prefix adds correlation between annual innovations at neighbouring
-#' ages or age blocks. Each innovation is the unexpected part of the deviation
-#' given previous years.
+#' Use `dprocess()` to calculate the joint log density of process deviations.
+#' Use `rprocess()` to simulate deviations with the same assumptions.
+#' Rows represent years and columns represent ordered ages or age blocks.
 #'
-#' - Use `cor_iid` for a new pattern of deviations each year. For
-#'   independent years and ages, use [stats::dnorm()] and [stats::rnorm()].
-#' - Use `rw` or `cor_rw` for a random walk. Each year's deviation
-#'   starts at the previous year's value.
-#' - Use `ar1` or `cor_ar1` for deviations that tend to return to
-#'   zero. The annual correlation controls how long a deviation persists.
-#'
-#' @param x Numeric matrix of log-scale process deviations with years in rows
-#'   and ordered ages or age blocks in columns. For random-walk simulation,
-#'   only the first row supplies starting values.
-#' @param ny,na Positive integer numbers of years and age states.
+#' @param x Numeric matrix of log-scale process deviations.
+#' @param ny,na Positive integers giving the number of years and age states.
+#'   By default `rprocess()` simulates one time series.
 #' @param sd Positive SD of the annual innovation at one age. Supply one
 #'   value for all ages or one per column.
-#' @param phi Autoregressive coefficient for a stationary AR(1) process.
-#'   Supply a single value strictly between -1 and 1.
-#' @param rho Scalar correlation between innovations in neighbouring columns
-#'   in the same year, strictly between -1 and 1.
+#' @param phi Autoregressive coefficient across years. Use `0` for independent
+#'   years (default), `1` for a random walk or a value strictly between
+#'   -1 and 1 for a stationary AR(1) process.
+#' @param rho Correlation between annual innovations in adjacent columns.
+#'   Supply one value strictly between -1 and 1. The default `0` gives
+#'   independent ages.
 #'
 #' @details
 #' In [fit_tam()], these deviations describe departures from the predicted
 #' log abundance of surviving cohorts (N) or the mean log mortality (F or M).
-#' Fitted population processes use nonnegative correlations except for the
-#' signed age correlation in `cor_rw`. These low-level functions also
-#' accept negative correlations for direct calculations.
+#' The settings `"iid"`, `"rw"` and `"ar1"` specify how deviations change
+#' across years. The `cor_` prefix allows correlation across ages. These
+#' helpers also accept negative coefficients for direct calculations.
 #'
-#' Write \eqn{\eta_{a,y}} for the deviation at age \eqn{a} in year \eqn{y}.
-#' The annual innovation is
-#' \deqn{\epsilon_{a,y} = \eta_{a,y} - \phi\eta_{a,y-1},}
-#' where the autoregressive coefficient \eqn{\phi} is fixed at zero for
-#' independent years and at one for random walks. For a stationary AR(1)
-#' process, \eqn{\phi} equals the correlation between deviations at the
-#' same age in consecutive years. Annual innovation vectors are independent across
-#' years, with a multivariate Normal distribution, mean zero and covariance
+#' For a deviation \eqn{\eta_{a,y}} at age \eqn{a} in year \eqn{y}, the
+#' annual innovation is
+#' \deqn{\epsilon_{a,y} = \eta_{a,y} - \phi\eta_{a,y-1}.}
+#' Innovations are independent across years. Within each year they have
+#' a multivariate Normal distribution with mean zero and covariance
 #' \deqn{\Sigma_{a,a'}=\sigma_a\sigma_{a'}\rho^{|a-a'|}.}
-#' Distances count steps between ordered columns. Without the `cor_`
-#' prefix, the covariance between distinct ages is zero.
+#' Distances count steps between ordered columns.
 #'
-#' The first row of a random walk has no density contribution. Simulations
-#' retain this row. An AR(1) process starts in its stationary distribution
-#' with covariance \eqn{\Sigma/(1-\phi^2)}. The age correlation does not
-#' change the variance at an individual age.
+#' **First year.** For \eqn{|\phi|<1}, the first row has mean zero and
+#' covariance \eqn{\Sigma/(1-\phi^2)}. At a given age, \eqn{\phi} equals
+#' the correlation between deviations in consecutive years.
 #'
-#' @return The `dprocess_*` functions return a single log density
-#' and support RTMB automatic differentiation. The `rprocess_*`
-#' functions return a simulated matrix. Random walks keep the dimensions
-#' and names of `x`.
+#' For a random walk (`phi = 1`), `dprocess()` conditions on the first row
+#' and scores only the increments. A single row gives a log density of zero.
+#' `rprocess()` sets the first row to zero and draws `ny - 1` increments.
+#' To start elsewhere, add the desired starting value to each column.
+#' [sim_tam()] retains the fitted starting states for random walks.
+#'
+#' **RTMB.** Pass a fixed numeric `phi = 1` to specify a random walk.
+#' When estimating `phi`, keep it strictly between -1 and 1, for example
+#' with `tanh()`. An estimated coefficient always uses the stationary
+#' first-year distribution.
+#'
+#' @return `dprocess()` returns a single log density and supports RTMB
+#'   automatic differentiation. `rprocess()` returns a `ny` by `na` matrix.
 #'
 #' @examples
 #' set.seed(1)
-#' x <- rprocess_cor_ar1(ny = 10, na = 3, phi = 0.6, sd = 0.2, rho = 0.4)
-#' dprocess_cor_ar1(x, phi = 0.6, sd = 0.2, rho = 0.4)
-#' dprocess_ar1(x, phi = 0.6, sd = 0.2)
+#' x <- rprocess(ny = 10, na = 3, sd = 0.2, phi = 0.6, rho = 0.4)
+#' dprocess(x, sd = 0.2, phi = 0.6, rho = 0.4)
 #'
-#' start <- matrix(0, 10, 3)
-#' draw <- rprocess_cor_rw(start, sd = c(0.2, 0.3, 0.4), rho = 0.6)
-#' dprocess_cor_rw(draw, sd = c(0.2, 0.3, 0.4), rho = 0.6)
+#' # A random walk with correlated increments and a different SD at each age
+#' s <- c(0.2, 0.3, 0.4)
+#' walk <- rprocess(ny = 10, na = 3, sd = s, phi = 1, rho = 0.6)
+#' dprocess(walk, sd = s, phi = 1, rho = 0.6)
+#'
+#' # Shift the starting level of each age without changing the increments
+#' shifted <- sweep(walk, 2, c(-1, 0, 1), "+")
+#' dprocess(shifted, sd = s, phi = 1, rho = 0.6)
 #'
 #' @seealso [prepare_tam()], [process_residuals()], [tinyAM-model]
 #' @import RTMB
 #' @rdname process_density
 #' @export
-dprocess_cor_iid <- function(x, sd = 1, rho = 0) {
-  .check_process_args(x, sd, rho = rho)
-  .dprocess_scaled(x, sd, "cor_iid", rho = rho)
+dprocess <- function(x, sd = 1, phi = 0, rho = 0) {
+  process <- .process_from_args(x, sd, phi, rho)
+  .dprocess_scaled(x, sd, process, phi, rho)
 }
 
 #' @rdname process_density
 #' @export
-rprocess_cor_iid <- function(ny, na, sd = 1, rho = 0) {
-  x <- .process_matrix(ny, na)
-  .check_process_args(x, sd, rho = rho)
-  .rprocess_scaled(x, sd, "cor_iid", rho = rho)
-}
-
-#' @rdname process_density
-#' @export
-dprocess_rw <- function(x, sd = 1) {
-  .check_process_args(x, sd)
-  .dprocess_scaled(x, sd, "rw")
-}
-
-#' @rdname process_density
-#' @export
-rprocess_rw <- function(x, sd = 1) {
-  .check_process_args(x, sd)
-  .rprocess_scaled(x, sd, "rw")
-}
-
-#' @rdname process_density
-#' @export
-dprocess_cor_rw <- function(x, sd = 1, rho = 0) {
-  .check_process_args(x, sd, rho = rho)
-  .dprocess_scaled(x, sd, "cor_rw", rho = rho)
-}
-
-#' @rdname process_density
-#' @export
-rprocess_cor_rw <- function(x, sd = 1, rho = 0) {
-  .check_process_args(x, sd, rho = rho)
-  .rprocess_scaled(x, sd, "cor_rw", rho = rho)
-}
-
-#' @rdname process_density
-#' @export
-dprocess_ar1 <- function(x, phi = 0, sd = 1) {
-  .check_process_args(x, sd, phi)
-  .dprocess_scaled(x, sd, "ar1", phi)
-}
-
-#' @rdname process_density
-#' @export
-rprocess_ar1 <- function(ny, na, phi = 0, sd = 1) {
-  x <- .process_matrix(ny, na)
-  .check_process_args(x, sd, phi)
-  .rprocess_scaled(x, sd, "ar1", phi)
-}
-
-#' @rdname process_density
-#' @export
-dprocess_cor_ar1 <- function(x, phi = 0, sd = 1, rho = 0) {
-  .check_process_args(x, sd, phi, rho)
-  .dprocess_scaled(x, sd, "cor_ar1", phi, rho)
-}
-
-#' @rdname process_density
-#' @export
-rprocess_cor_ar1 <- function(ny, na, phi = 0, sd = 1, rho = 0) {
-  x <- .process_matrix(ny, na)
-  .check_process_args(x, sd, phi, rho)
-  .rprocess_scaled(x, sd, "cor_ar1", phi, rho)
-}
-
-.process_matrix <- function(ny, na) {
+rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0) {
   for (n in list(ny, na)) {
     if (length(n) != 1L || !is.numeric(n) || !is.finite(n) || n < 1L || n != floor(n)) {
       cli::cli_abort("{.arg ny} and {.arg na} must be positive integers.")
     }
   }
-  matrix(0, ny, na)
+  x <- matrix(0, ny, na)
+  process <- .process_from_args(x, sd, phi, rho)
+  .rprocess_scaled(x, sd, process, phi, rho)
 }
 
-.check_process_args <- function(x, sd, phi = 0, rho = 0) {
+.process_from_args <- function(x, sd, phi, rho) {
   if (!is.matrix(x) || any(dim(x) < 1L) || !(is.numeric(x) || inherits(x, "advector"))) {
     cli::cli_abort("{.arg x} must be a nonempty numeric matrix with years in rows and ages in columns.")
   }
@@ -156,13 +94,18 @@ rprocess_cor_ar1 <- function(ny, na, phi = 0, sd = 1, rho = 0) {
       (!inherits(sd, "advector") && (!is.numeric(sd) || any(!is.finite(sd) | sd <= 0)))) {
     cli::cli_abort("Supply one positive {.arg sd} for all ages or one per column.")
   }
-  for (name in c("phi", "rho")) {
-    value <- if (name == "phi") phi else rho
-    if (length(value) != 1L ||
-        (!inherits(value, "advector") && (!is.numeric(value) || !is.finite(value) || abs(value) >= 1))) {
-      cli::cli_abort("{.arg {name}} must be a single correlation strictly between -1 and 1.")
-    }
+  # A taped coefficient can change during optimization, even if it starts
+  # at zero. Only fixed values can select a walk or remove an axis.
+  fixed_phi <- !inherits(phi, "advector")
+  fixed_rho <- !inherits(rho, "advector")
+  if (length(phi) != 1L || (fixed_phi && (!is.numeric(phi) || !is.finite(phi) || phi <= -1 || phi > 1))) {
+    cli::cli_abort("{.arg phi} must be a single value greater than -1 and at most 1.")
   }
+  if (length(rho) != 1L || (fixed_rho && (!is.numeric(rho) || !is.finite(rho) || abs(rho) >= 1))) {
+    cli::cli_abort("{.arg rho} must be a single correlation strictly between -1 and 1.")
+  }
+  type <- if (fixed_phi && phi == 1) "rw" else if (fixed_phi && phi == 0) "iid" else "ar1"
+  if (fixed_rho && rho == 0) type else paste0("cor_", type)
 }
 
 .age_correlation_advisories <- function(fit) {

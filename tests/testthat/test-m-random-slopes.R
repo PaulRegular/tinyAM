@@ -107,7 +107,8 @@ test_that("random slope integration matches the unique-state AR1 covariance", {
   obj <- RTMB::MakeADFun(function(p) {
     effect <- tinyAM:::.mean_effects(p, dat, "M")
     residual <- matrix(y - log(.3) - x * p$mu_m - effect$contribution[rows], ny, nb)
-    effect$nll - dprocess_cor_ar1(residual, phi = plogis(p$logit_phi_m), rho = plogis(p$logit_rho_m), sd = exp(p$log_sd_m))
+    effect$nll - dprocess(residual, phi = plogis(p$logit_phi_m),
+      rho = plogis(p$logit_rho_m), sd = exp(p$log_sd_m))
   }, p, random = term$parameter, silent = TRUE)
   covariance <- .15^2 * tcrossprod(z) + .12^2 / (1 - .6^2) *
     kronecker(.25^abs(outer(seq_len(nb), seq_len(nb), `-`)),
@@ -146,7 +147,7 @@ test_that("unobserved AR1 M forecasts integrate out with the same group slopes",
     RTMB::MakeADFun(function(p) {
       effect <- tinyAM:::.mean_effects(p, dat, "M")
       mu <- matrix(log(.3) + p$mu_m * x + effect$contribution[rows], ny, nb)
-      effect$nll - dprocess_cor_ar1(p$log_m - mu,
+      effect$nll - dprocess(p$log_m - mu,
         phi = plogis(p$logit_phi_m), rho = plogis(p$logit_rho_m), sd = exp(p$log_sd_m)) -
         sum(RTMB::dnorm(y, p$log_m[history, ], .05, log = TRUE))
     }, p, random = c("log_m", term$parameter), silent = TRUE)

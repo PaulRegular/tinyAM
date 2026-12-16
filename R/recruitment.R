@@ -310,11 +310,11 @@ ricker <- function(ssb, lag = NULL) {
 .rec_scale <- function(par, dat) {
   list(
     sd = if (dat$rec$type == "off") 0 else if (is.null(dat$rec$sd)) exp(par$log_sd_r) else dat$rec$sd,
-    phi = if (dat$rec$type == "ar1") {
-      if (is.null(dat$rec$phi)) plogis(par$logit_phi_r) else dat$rec$phi
-    } else {
+    phi = switch(dat$rec$type,
+      rw = 1,
+      ar1 = if (is.null(dat$rec$phi)) plogis(par$logit_phi_r) else dat$rec$phi,
       0
-    }
+    )
   )
 }
 
@@ -358,10 +358,7 @@ ricker <- function(ssb, lag = NULL) {
   n_process <- dat$N_settings$process
   n_type <- .process_type(n_process)
   n_cor <- .process_correlations(par, dat, "N")
-  if (!is.null(eta_n_proj)) {
-    proj_rows <- which(dat$is_proj)
-    carry <- switch(n_type, iid = 0, rw = 1, ar1 = n_cor$phi)
-  }
+  if (!is.null(eta_n_proj)) proj_rows <- which(dat$is_proj)
   initial <- switch(dat$N_settings$init,
     free = par$log_n0, latent = par$log_n0,
     mono = par$log_r0 - cumsum(par$d_n0),
@@ -440,14 +437,14 @@ ricker <- function(ssb, lag = NULL) {
       if (!is.null(cohort_mean)) pred_log_N[y, older] <- pred_log_N[y, older] + cohort_mean[y, older]
       if (simulate && n_type == "rw" && y == 2L) {
         eta_log_N[1L, ] <- par$log_n[1L, ] - pred_log_N[y, older]
-        eta_log_N <- .rprocess_scaled(eta_log_N, .process_sd(par, dat, "N"), n_process, rho = n_cor$rho)
+        eta_log_N <- .rprocess_scaled(eta_log_N, .process_sd(par, dat, "N"), n_process, n_cor$phi, n_cor$rho)
       }
       if (dat$N_settings$process == "off" || simulate) {
         log_N[y, older] <- pred_log_N[y, older] + eta_log_N[y - 1L, ]
       } else if (!is.null(eta_n_proj) && dat$is_proj[y]) {
         deviation <- eta_n_proj[y - proj_rows[1L] + 1L, ]
         if (n_type != "iid") {
-          deviation <- deviation + carry * (log_N[y - 1L, older] - pred_log_N[y - 1L, older])
+          deviation <- deviation + n_cor$phi * (log_N[y - 1L, older] - pred_log_N[y - 1L, older])
         }
         log_N[y, older] <- pred_log_N[y, older] + deviation
       }
@@ -558,7 +555,7 @@ ricker <- function(ssb, lag = NULL) {
   if (simulate && !is.null(eta_n_proj)) {
     eta_n_proj[,] <- eta_log_N[proj_rows - 1L, , drop = FALSE]
     if (n_type != "iid") {
-      eta_n_proj[,] <- eta_n_proj - carry * eta_log_N[proj_rows - 2L, , drop = FALSE]
+      eta_n_proj[,] <- eta_n_proj - n_cor$phi * eta_log_N[proj_rows - 2L, , drop = FALSE]
     }
   }
   names(log_R) <- dat$years
