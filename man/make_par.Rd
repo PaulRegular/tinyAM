@@ -40,7 +40,11 @@ For each active N, F or M process, the default \code{sd_form = ~ 1} gives one
 \verb{sd_beta_*} coefficients on the log-SD scale. The corresponding \code{sd_N},
 \code{sd_F} or \code{sd_M} profile reports process SDs by age or block with uncertainty.
 
-Most numeric parameters start at \code{0}. Monotonic increments \code{dq} and \code{dmu_f}
+Most numeric parameters start at \code{0}. With \code{process = "cor_ar1"} and the
+default \code{sd_form = ~ 1}, the annual SD starts at \code{1 / sqrt(1 - 0.5^2)}
+to preserve the starting covariance of the original age-year model.
+This initial value does not constrain the fitted SD or age correlation.
+Monotonic increments \code{dq} and \code{dmu_f}
 start at \code{0.05}; \code{d_n0} starts at 0.2 per age step for \code{mono}, or cumulative
 0.2 steps from r0 for \code{capped}. Logistic curves start from the coordinate range. \code{log_m}
 and F curve states start at their log means so initial process residuals

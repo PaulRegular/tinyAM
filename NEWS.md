@@ -7,7 +7,9 @@
 * Refit saved models. To retain an earlier age–year AR1 structure, change
   `"ar1"` to `"cor_ar1"` when there are multiple age states. Divide old
   AR1 SDs by `sqrt(1 - rho^2)` using the old age correlation `rho`. Check
-  SD sharing when fleets have different age correlations. The AR1 density
+  SD sharing when fleets have different age correlations. With `sd_form = ~ 1`,
+  `"cor_ar1"` preserves the original starting covariance automatically.
+  The AR1 density
   and simulation helpers now take a scalar year correlation `phi`. Use
   `dprocess_cor_ar1()` or `rprocess_cor_ar1()` with `rho` for age correlation.
 

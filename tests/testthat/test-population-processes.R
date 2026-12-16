@@ -56,6 +56,26 @@ test_that("projection years cannot supply the only random walk increments", {
   }
 })
 
+test_that("default correlated AR1 starts preserve the initial covariance without fitted values", {
+  for (type in c("cor_ar1", "ar1", "cor_iid", "cor_rw")) {
+    d <- make_test_dat(years = 2000:2005, ages = 2:6,
+      N_settings = list(process = type),
+      F_settings = list(process = type, mu_form = if (type == "cor_rw") NULL else ~ 1),
+      M_settings = list(process = type, age_breaks = c(3, 5, 7)))
+    p <- make_par(d)
+    for (component in c("N", "F", "M")) {
+      sd <- .process_sd(p, d, component)
+      if (type == "cor_ar1") {
+        rho <- .process_correlations(p, d, component)$rho
+        expect_equal(unname(rho), 0.5)
+        expect_equal(unname(sd^2 * (1 - rho^2)), 1)
+      } else {
+        expect_equal(unname(sd), 1)
+      }
+    }
+  }
+})
+
 test_that("an age correlation shared among fleets is inactive in a singleton fleet", {
   d <- prepare_tam(sim_cod_obs, years = 1:8, ages = 2:6,
     F_settings = list(process = "cor_ar1", mu_form = ~ fleet,

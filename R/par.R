@@ -44,7 +44,11 @@
 #' `sd_beta_*` coefficients on the log-SD scale. The corresponding `sd_N`,
 #' `sd_F` or `sd_M` profile reports process SDs by age or block with uncertainty.
 #'
-#' Most numeric parameters start at `0`. Monotonic increments `dq` and `dmu_f`
+#' Most numeric parameters start at `0`. With `process = "cor_ar1"` and the
+#' default `sd_form = ~ 1`, the annual SD starts at `1 / sqrt(1 - 0.5^2)`
+#' to preserve the starting covariance of the original age-year model.
+#' This initial value does not constrain the fitted SD or age correlation.
+#' Monotonic increments `dq` and `dmu_f`
 #' start at `0.05`; `d_n0` starts at 0.2 per age step for `mono`, or cumulative
 #' 0.2 steps from r0 for `capped`. Logistic curves start from the coordinate range. `log_m`
 #' and F curve states start at their log means so initial process residuals
@@ -217,16 +221,21 @@ make_par <- function(dat) {
   if (ncol(dat$rec$matrix)) par$rec_beta <- setNames(numeric(ncol(dat$rec$matrix)), colnames(dat$rec$matrix))
   if (dat$rec$type == "ar1" && is.null(dat$rec$phi)) par$logit_phi_r <- c(year = 0)
   if (ncol(dat$N_modmat)) par$mu_n <- setNames(numeric(ncol(dat$N_modmat)), colnames(dat$N_modmat))
-  if (dat$F_settings$process != "off") par$log_sd_f <- 0
+  # At the initial age correlation of 0.5, a conditional age SD of one
+  # corresponds to this annual SD. Keep the same starting covariance.
+  initial_log_sd <- function(settings) {
+    if (settings$process == "cor_ar1") -0.5 * log1p(-0.5^2) else 0
+  }
+  if (dat$F_settings$process != "off") par$log_sd_f <- initial_log_sd(dat$F_settings)
   if (!is.null(dat$F_settings$mu_form)) {
     par$log_mu_f <- numeric(ncol(dat$F_modmat))
     names(par$log_mu_f) <- colnames(dat$F_modmat)
   }
   if (dat$N_settings$process != "off") {
-    par$log_sd_n <- 0
+    par$log_sd_n <- initial_log_sd(dat$N_settings)
   }
   if (dat$M_settings$process != "off") {
-    par$log_sd_m <- 0
+    par$log_sd_m <- initial_log_sd(dat$M_settings)
   }
   for (component in names(dat$process_sd)) {
     design <- dat$process_sd[[component]]
