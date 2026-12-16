@@ -1,4 +1,4 @@
-#' Annual process deviations in cohort survival and mortality
+#' Annual process deviations in recruitment, cohort survival and mortality
 #'
 #' @description
 #' Use `dprocess()` to calculate the joint log density of process deviations.
@@ -18,11 +18,12 @@
 #'   independent ages.
 #'
 #' @details
-#' In [fit_tam()], these deviations describe departures from the predicted
-#' log abundance of surviving cohorts (N) or the mean log mortality (F or M).
+#' In [fit_tam()], these deviations describe departures from predicted
+#' log recruitment (R), log abundance of surviving cohorts (N) or mean
+#' log mortality (F or M). Recruitment has one state per year.
 #' The settings `"iid"`, `"rw"` and `"ar1"` specify how deviations change
-#' across years. The `cor_` prefix allows correlation across ages. These
-#' helpers also accept negative coefficients for direct calculations.
+#' across years. For N, F and M the `cor_` prefix allows correlation across
+#' ages. These helpers also accept negative coefficients for direct calculations.
 #'
 #' For a deviation \eqn{\eta_{a,y}} at age \eqn{a} in year \eqn{y}, the
 #' annual innovation is
@@ -231,8 +232,10 @@ rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0) {
 .process_type <- function(process) sub("^cor_", "", process)
 .process_cor <- function(process) startsWith(process, "cor_")
 
-# Both the process likelihood and residuals use this triangular transformation.
-.process_whiten <- function(x, sd, process, phi = 0, rho = 0) {
+# Recover independent standard Normal innovations for the likelihood and
+# diagnostics. Remove persistence across years, scale by SD, then remove
+# the correlation between adjacent ages or blocks.
+.standardized_innovations <- function(x, sd, process, phi = 0, rho = 0) {
   "[<-" <- RTMB::ADoverload("[<-")
   type <- .process_type(process)
   if (type == "rw") x <- x[-1L, , drop = FALSE] - x[-nrow(x), , drop = FALSE]
@@ -250,15 +253,22 @@ rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0) {
 .dprocess_scaled <- function(x, sd, process, phi = 0, rho = 0) {
   type <- .process_type(process)
   if (!nrow(x) || (type == "rw" && nrow(x) == 1L)) return(0)
-  z <- .process_whiten(x, sd, process, phi, rho)
-  # Each innovation contributes a scale factor. Only the first AR row and
-  # the columns after the first have additional non-unit diagonal factors.
-  log_jac <- -nrow(z) * sum(log(rep(sd, length.out = ncol(z))))
+  # For one series, let dnorm apply the SD to each innovation. This keeps
+  # the original recruitment summation order near variance boundaries.
+  if (ncol(x) == 1L) {
+    z <- .standardized_innovations(x, 1, process, phi)
+    density_sd <- sd
+    log_jac <- 0
+  } else {
+    z <- .standardized_innovations(x, sd, process, phi, rho)
+    density_sd <- 1
+    log_jac <- -nrow(z) * sum(log(rep(sd, length.out = ncol(z))))
+  }
   if (type == "ar1") log_jac <- log_jac + ncol(z) * log1p(-phi^2) / 2
   if (.process_cor(process) && ncol(z) > 1L) {
     log_jac <- log_jac - nrow(z) * (ncol(z) - 1L) * log1p(-rho^2) / 2
   }
-  sum(RTMB::dnorm(z, 0, 1, log = TRUE)) + log_jac
+  sum(RTMB::dnorm(z, 0, density_sd, log = TRUE)) + log_jac
 }
 
 .rprocess_scaled <- function(x, sd, process, phi = 0, rho = 0) {

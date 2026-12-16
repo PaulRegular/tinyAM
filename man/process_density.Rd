@@ -3,7 +3,7 @@
 \name{dprocess}
 \alias{dprocess}
 \alias{rprocess}
-\title{Annual process deviations in cohort survival and mortality}
+\title{Annual process deviations in recruitment, cohort survival and mortality}
 \usage{
 dprocess(x, sd = 1, phi = 0, rho = 0)
 
@@ -36,11 +36,12 @@ Use \code{rprocess()} to simulate deviations with the same assumptions.
 Rows represent years and columns represent ordered ages or age blocks.
 }
 \details{
-In \code{\link[=fit_tam]{fit_tam()}}, these deviations describe departures from the predicted
-log abundance of surviving cohorts (N) or the mean log mortality (F or M).
+In \code{\link[=fit_tam]{fit_tam()}}, these deviations describe departures from predicted
+log recruitment (R), log abundance of surviving cohorts (N) or mean
+log mortality (F or M). Recruitment has one state per year.
 The settings \code{"iid"}, \code{"rw"} and \code{"ar1"} specify how deviations change
-across years. The \code{cor_} prefix allows correlation across ages. These
-helpers also accept negative coefficients for direct calculations.
+across years. For N, F and M the \code{cor_} prefix allows correlation across
+ages. These helpers also accept negative coefficients for direct calculations.
 
 For a deviation \eqn{\eta_{a,y}} at age \eqn{a} in year \eqn{y}, the
 annual innovation is

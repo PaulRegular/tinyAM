@@ -238,7 +238,8 @@
 #' (\mathbf{X}_{R,y}-\mathbf{X}_{R,y-1})^{\top}\boldsymbol{\beta}_R+\epsilon_{R,y}.}
 #' Constant columns cancel and are removed. `sd` is estimated unless supplied;
 #' estimated AR1 correlation is positive, or a fixed `phi` in `[0, 1)` can be
-#' supplied. See [formula_effects] for these process conventions.
+#' supplied. See [formula_effects] for these process conventions, [dprocess()]
+#' for the density and [process_residuals()] for the standardized innovations.
 #'
 #' With `process = "off"`, an explicit `mu_form` determines eligible recruitment
 #' exactly, without an annual random state, process SD or residual density.
@@ -318,20 +319,18 @@ ricker <- function(ssb, lag = NULL) {
   )
 }
 
+# A walk needs the preceding level for its first increment. IID and AR1
+# start at the first eligible year, after any stock-recruit lag.
+.rec_deviations <- function(log_r, mean, rec, rows = rec$eligible) {
+  if (rec$type == "rw") rows <- c(rows[1L] - 1L, rows)
+  matrix((log_r - mean)[rows], ncol = 1L)
+}
+
 .rec_nll <- function(log_r, mean, par, dat) {
   if (dat$rec$type == "off") return(0)
-  i <- dat$rec$eligible
+  eta_R <- .rec_deviations(log_r, mean, dat$rec)
   scale <- .rec_scale(par, dat)
-  u <- log_r - mean
-  if (dat$rec$type == "rw") {
-    return(-sum(RTMB::dnorm(u[i] - u[i - 1L], 0, scale$sd, log = TRUE)))
-  }
-  if (dat$rec$type == "iid") {
-    return(-sum(RTMB::dnorm(u[i], 0, scale$sd, log = TRUE)))
-  }
-  nll <- -RTMB::dnorm(u[i[1L]], 0, scale$sd / sqrt(1 - scale$phi^2), log = TRUE)
-  if (length(i) > 1L) nll <- nll - sum(RTMB::dnorm(u[i[-1L]], scale$phi * u[i[-length(i)]], scale$sd, log = TRUE))
-  nll
+  -.dprocess_scaled(eta_R, scale$sd, dat$rec$type, scale$phi)
 }
 
 # One chronological population construction for estimation and simulation.

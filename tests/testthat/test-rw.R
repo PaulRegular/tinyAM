@@ -156,7 +156,9 @@ test_that("likelihood and simulation use RW residuals and preserve model boundar
   par$log_n[] <- 2
   par$log_sd_f <- par$log_sd_m <- par$log_sd_n <- log(.1)
   expect_true(is.finite(nll_fun(par, dat)))
-  expect_equal(lapply(densities, dim), list(dim(par$log_n), dim(par$log_m), dim(par$log_f)))
+  expect_equal(lapply(densities, dim), list(c(length(dat$years), 1L),
+    dim(par$log_n), dim(par$log_m), dim(par$log_f)))
+  expect_equal(as.vector(densities[[1]]), unname(c(par$log_r0, par$log_r)))
   z <- local_observation_noise(dat)
   sims <- withr::with_seed(744, nll_fun(par, dat, simulate = TRUE))
   expect_equal(sims$log_f[1, ], par$log_f[1, ])

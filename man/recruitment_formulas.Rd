@@ -71,7 +71,8 @@ A RW instead obeys
 (\mathbf{X}_{R,y}-\mathbf{X}_{R,y-1})^{\top}\boldsymbol{\beta}_R+\epsilon_{R,y}.}
 Constant columns cancel and are removed. \code{sd} is estimated unless supplied;
 estimated AR1 correlation is positive, or a fixed \code{phi} in \verb{[0, 1)} can be
-supplied. See \link{formula_effects} for these process conventions.
+supplied. See \link{formula_effects} for these process conventions, \code{\link[=dprocess]{dprocess()}}
+for the density and \code{\link[=process_residuals]{process_residuals()}} for the standardized innovations.
 
 With \code{process = "off"}, an explicit \code{mu_form} determines eligible recruitment
 exactly, without an annual random state, process SD or residual density.

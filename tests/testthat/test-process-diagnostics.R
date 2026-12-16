@@ -1,13 +1,13 @@
-test_that("whitening matches every process likelihood and stationary boundary", {
+test_that("standardized innovations match every process likelihood and stationary start", {
   x <- matrix(sin(1:20), 5, 4, dimnames = list(2000:2004, 2:5))
   sd <- c(.2, .4, .3, .6)
   for (process in c("iid", "rw", "ar1", "cor_iid", "cor_rw", "cor_ar1")) {
     walk <- process %in% c("rw", "cor_rw")
     for (pair in list(c(0, .6), c(.4, 0), c(.4, .6))) {
       rho <- if (startsWith(process, "cor_")) pair[1] else 0
-      phi <- if (endsWith(process, "ar1")) pair[2] else 0
+      phi <- if (walk) 1 else if (endsWith(process, "ar1")) pair[2] else 0
       density <- function(x) .dprocess_scaled(x, sd, process, phi, rho)
-      z <- .process_whiten(x, sd, process, phi, rho)
+      z <- .standardized_innovations(x, sd, process, phi, rho)
       innovation <- if (walk) diff(x) else
         rbind(x[1L, ] * sqrt(1 - phi^2), x[-1L, ] - phi * x[-nrow(x), ])
       covariance <- outer(sd, sd) * toeplitz(rho^(0:3))
@@ -17,7 +17,25 @@ test_that("whitening matches every process likelihood and stationary boundary", 
       expect_equal(nrow(z), nrow(x) - walk)
     }
   }
-  expect_equal(.process_whiten(x[, 1, drop = FALSE], .2, "ar1", .6)[1, 1], x[1, 1] * .8 / .2)
+  expect_equal(.standardized_innovations(x[, 1, drop = FALSE], .2, "ar1", .6)[1, 1], x[1, 1] * .8 / .2)
+})
+
+test_that("standardizing simulated processes recovers the original independent Normal draws", {
+  sd <- c(.2, .5, .3)
+  ny <- 8L
+  na <- length(sd)
+  for (process in c("iid", "rw", "ar1", "cor_iid", "cor_rw", "cor_ar1")) {
+    walk <- endsWith(process, "rw")
+    phi <- if (walk) 1 else if (endsWith(process, "ar1")) .7 else 0
+    rho <- if (startsWith(process, "cor_")) .4 else 0
+    x <- withr::with_seed(739, rprocess(ny, na, sd, phi, rho))
+    # Walks draw increments year by year, starting from a fixed first row.
+    if (walk) expect_identical(x[1, ], numeric(na))
+    rows <- ny - walk
+    expected <- withr::with_seed(739, matrix(rnorm(rows * na), rows, na, byrow = walk))
+    z <- .standardized_innovations(x, sd, process, phi, rho)
+    expect_equal(z, expected, tolerance = 1e-12, info = process)
+  }
 })
 
 .diagnostic_fixture <- function(process = "cor_ar1", rec = "rw", start = 1986,

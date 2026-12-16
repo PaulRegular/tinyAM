@@ -17,14 +17,10 @@
   out <- list()
   historical <- as.character(dat$years[!dat$is_proj])
   rec <- dat$rec
-  if (rec$type != "off" && length(rec$eligible)) {
-    i <- rec$eligible
-    u <- population$log_R - population$log_mu_R
+  if (rec$type != "off" && length(rec$historical)) {
+    eta_R <- .rec_deviations(population$log_R, population$log_mu_R, rec, rec$historical)
     scale <- .rec_scale(par, dat)
-    z <- if (rec$type == "rw") u[i] - u[i - 1L] else u[i]
-    if (rec$type == "ar1") z <- c(u[i[1L]] * sqrt(1 - scale$phi^2),
-      if (length(i) > 1L) u[i[-1L]] - scale$phi * u[i[-length(i)]])
-    out$recruitment <- z[!dat$is_proj[i]] / scale$sd
+    out$recruitment <- .standardized_innovations(eta_R, scale$sd, rec$type, scale$phi)
   }
   states <- list(
     N = if (!is.null(par[["log_n"]])) population$log_N[-1L, -1L, drop = FALSE] - population$pred_log_N[-1L, -1L, drop = FALSE],
@@ -45,13 +41,13 @@
       for (f in seq_along(dat$fleets)) {
         columns <- which(dat$F_states$fleet == dat$fleets[f])
         cor <- .process_correlations(par, dat, component, f)
-        z[, columns] <- .process_whiten(x[, columns, drop = FALSE],
+        z[, columns] <- .standardized_innovations(x[, columns, drop = FALSE],
           if (length(sd) == 1L) sd else sd[columns], process, cor$phi, cor$rho)
       }
       out[[component]] <- z
     } else {
       cor <- .process_correlations(par, dat, component)
-      out[[component]] <- .process_whiten(x, sd, process, cor$phi, cor$rho)
+      out[[component]] <- .standardized_innovations(x, sd, process, cor$phi, cor$rho)
     }
   }
   do.call(c, lapply(out, as.vector))
@@ -60,8 +56,7 @@
 .process_layout <- function(par, dat) {
   out <- list()
   if (dat$rec$type != "off") {
-    i <- dat$rec$eligible
-    out$recruitment <- data.frame(year = dat$years[i[!dat$is_proj[i]]])
+    out$recruitment <- data.frame(year = dat$years[dat$rec$historical])
   }
   for (component in c("N", "F", "M")) {
     x <- par[[paste0("log_", tolower(component))]]

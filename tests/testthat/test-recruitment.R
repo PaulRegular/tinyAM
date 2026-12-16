@@ -11,6 +11,12 @@ test_that("default recruitment retains the original random-walk density and layo
     tinyAM:::.rec_nll(r, tinyAM:::.rec_mean(p, d), p, d),
     -sum(dnorm(diff(r), 0, exp(p$log_sd_r), log = TRUE))
   )
+
+  # Summing the log SD separately can shift the numerical Hessian in fits
+  # with a variance near zero. Preserve the per-increment density calculation.
+  p$log_sd_r <- log(.37)
+  expect_identical(.rec_nll(r, .rec_mean(p, d), p, d),
+    -sum(RTMB::dnorm(diff(r), 0, exp(p$log_sd_r), log = TRUE)))
 })
 
 test_that("recruitment IID and AR1 use normalized residual densities", {
@@ -56,7 +62,10 @@ test_that("Gaussian recruitment simulation keeps the anchor and residual convent
   for (type in c("iid", "ar1", "rw")) {
     spec <- list(process = type, mu_form = ~1, sd = .2, phi = if (type == "ar1") .5 else NULL)
     d <- make_test_dat(years = 2000:2006, ages = 2:6,
-      N_settings = list(process = "off"), R_settings = spec)
+      N_settings = list(process = "off"), R_settings = spec,
+      F_settings = list(process = "off", mu_form = ~ 1),
+      M_settings = list(process = "off", mu_supplied = ~ I(.3)),
+      proj_settings = list(n_proj = 2, F_mult = 1))
     p <- make_par(d)
     p$log_r0 <- 1
     if (!is.null(p$rec_beta)) p$rec_beta[] <- 2
@@ -74,6 +83,15 @@ test_that("Gaussian recruitment simulation keeps the anchor and residual convent
     expect_equal(unname(actual$log_R), expected, tolerance = 1e-12)
     expect_equal(unname(actual$log_N[, 1L]), expected, tolerance = 1e-12)
     expect_equal(actual$log_R[1L], c(`2000` = p$log_r0))
+
+    # The likelihood includes projections. Diagnostics recover only the
+    # historical draws, including the first increment of a random walk.
+    nll <- sum(noise^2 / 2 + log(.2 * sqrt(2 * pi)))
+    if (type == "ar1") nll <- nll - log(1 - .5^2) / 2
+    expect_equal(.rec_nll(actual$log_R, actual$log_mu_R, p, d), nll, tolerance = 1e-12)
+    p$log_r[] <- actual$log_R[d$rec$eligible]
+    d$.likelihood_component <- "process_innovations"
+    expect_equal(as.numeric(nll_fun(p, d)), noise[!d$is_proj[-1L]], tolerance = 1e-12)
   }
 })
 
