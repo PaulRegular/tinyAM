@@ -20,8 +20,8 @@
 #' @param ny,na Positive integer numbers of years and age states.
 #' @param sd Positive SD of the annual innovation at one age. Supply one
 #'   value for all ages or one per column.
-#' @param phi Scalar correlation between consecutive years for an AR(1)
-#'   process, strictly between -1 and 1.
+#' @param phi Autoregressive coefficient for a stationary AR(1) process.
+#'   Supply a single value strictly between -1 and 1.
 #' @param rho Scalar correlation between innovations in neighbouring columns
 #'   in the same year, strictly between -1 and 1.
 #'
@@ -34,9 +34,11 @@
 #'
 #' Write \eqn{\eta_{a,y}} for the deviation at age \eqn{a} in year \eqn{y}.
 #' The annual innovation is
-#' \deqn{\epsilon_{a,y} = \eta_{a,y} - b\eta_{a,y-1},}
-#' where \eqn{b} is zero for independent years, one for random walks and
-#' \eqn{\phi} for AR(1). Annual innovation vectors are independent across
+#' \deqn{\epsilon_{a,y} = \eta_{a,y} - \phi\eta_{a,y-1},}
+#' where the autoregressive coefficient \eqn{\phi} is fixed at zero for
+#' independent years and at one for random walks. For a stationary AR(1)
+#' process, \eqn{\phi} equals the correlation between deviations at the
+#' same age in consecutive years. Annual innovation vectors are independent across
 #' years, with a multivariate Normal distribution, mean zero and covariance
 #' \deqn{\Sigma_{a,a'}=\sigma_a\sigma_{a'}\rho^{|a-a'|}.}
 #' Distances count steps between ordered columns. Without the `cor_`

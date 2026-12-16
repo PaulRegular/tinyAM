@@ -274,8 +274,10 @@
 #' they share parameters.
 #'
 #' For each year after the first process year,
-#' \deqn{\eta_{a,y}=b\eta_{a,y-1}+\epsilon_{a,y},\qquad
+#' \deqn{\eta_{a,y}=\phi\eta_{a,y-1}+\epsilon_{a,y},\qquad
 #' \boldsymbol\epsilon_y\sim\mathcal{N}(\mathbf{0},\boldsymbol\Sigma).}
+#' The autoregressive coefficient \eqn{\phi} determines how much of the
+#' previous year's deviation persists.
 #' Innovations are independent across years. The process SD
 #' \eqn{\sigma_{\eta,a}} measures the variation in one age's deviation
 #' given previous years. It has the same meaning for all six processes.
@@ -284,16 +286,17 @@
 #' \deqn{\Sigma_{a,a'}=\sigma_{\eta,a}\sigma_{\eta,a'}\rho^{|a-a'|},}
 #' where \eqn{\rho} is the correlation between innovations in adjacent states.
 #'
-#' * **Independent years** (`"iid"`, `"cor_iid"`). Set \eqn{b=0}. All deviations,
+#' * **Independent years** (`"iid"`, `"cor_iid"`). With \eqn{\phi=0}, all deviations,
 #'   including those in the first year, follow the innovation distribution.
-#' * **Random walk** (`"rw"`, `"cor_rw"`). Set \eqn{b=1}. The innovations are
+#' * **Random walk** (`"rw"`, `"cor_rw"`). With \eqn{\phi=1}, the innovations are
 #'   annual increments. The first process year \eqn{y_*} has no increment
 #'   penalty. Conditional on the starting state, the covariance is
 #'   \eqn{\operatorname{Cov}(\eta_{a,y},\eta_{a',y'})=
 #'   \Sigma_{a,a'}\min(y-y_*,y'-y_*)}. The increment likelihood leaves
 #'   the initial level unconstrained.
-#' * **Stationary AR(1)** (`"ar1"`, `"cor_ar1"`). Set \eqn{b=\phi}, the
-#'   correlation between successive years. The first deviations have a
+#' * **Stationary AR(1)** (`"ar1"`, `"cor_ar1"`). The model estimates
+#'   \eqn{\phi} with \eqn{0\leq\phi<1}. At a given age, \eqn{\phi} equals the
+#'   correlation between deviations in consecutive years. The first deviations have a
 #'   multivariate Normal distribution with zero mean and covariance
 #'   \eqn{\boldsymbol\Sigma/(1-\phi^2)}. For any pair of years,
 #'   \deqn{\operatorname{Cov}(\eta_{a,y},\eta_{a',y'})=
