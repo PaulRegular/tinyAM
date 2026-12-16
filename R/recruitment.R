@@ -631,10 +631,15 @@ ricker <- function(ssb, lag = NULL) {
   }
   if (!dat$has_fleet && .f_blocked(dat)) F[, dat$ages < min(dat$F_settings$age_breaks)] <- 0
   if (any(dat$is_proj)) {
-    F[dat$is_proj, ] <- sweep(
-      F[rep(max(which(!dat$is_proj)), sum(dat$is_proj)), , drop = FALSE],
-      1L, if (is.null(dat$proj_settings$F_mult)) rep(1, sum(dat$is_proj)) else dat$proj_settings$F_mult, `*`
-    )
+    previous <- rep(max(which(!dat$is_proj)), sum(dat$is_proj))
+    k <- dat$proj_settings$F_mult
+    if (is.matrix(k)) {
+      rates[dat$is_proj, ] <- rates[previous, , drop = FALSE] * k[, dat$F_columns$fleet, drop = FALSE]
+      F <- .F_total(rates, dat)
+    } else {
+      if (is.null(k)) k <- rep(1, sum(dat$is_proj))
+      F[dat$is_proj, ] <- sweep(F[previous, , drop = FALSE], 1L, k, `*`)
+    }
   }
   # Calibration uses terminal F for starting projections. The fitted objective
   # subsequently enforces any catch target using its current population states.

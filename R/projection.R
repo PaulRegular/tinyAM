@@ -200,7 +200,7 @@
 }
 
 .projection_closed <- function(dat) {
-  closed <- matrix(FALSE, length(dat$years), length(dat$fleets),
+  closed <- base::matrix(FALSE, length(dat$years), length(dat$fleets),
     dimnames = list(year = dat$years, fleet = dat$fleets))
   if (any(dat$is_proj)) {
     values <- dat$proj_settings$catch
