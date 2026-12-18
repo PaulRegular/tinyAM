@@ -1,5 +1,16 @@
 # tinyAM 0.1.1.9003
 
+* Set `proj_settings$F_mult` or `proj_settings$catch` for each fleet with
+  a named list or a year-by-fleet matrix. A zero closes that fleet for
+  the year. Joint catch projections account for removals by all fleets.
+  Numeric vectors still control the whole fishery.
+
+* Supply future covariates, weights, maturity or timing in input rows marked
+  `is_proj = TRUE`. Missing values keep the usual projection defaults.
+  Fishing mortality retains terminal selectivity. Retrospectives and
+  hindcasts exclude these scenario rows. Transformations such as `scale()`
+  and `poly()` use historical data to define the predictor in all years.
+
 * Use `sample_tam()` to compare conditional Stan draws (`"mle-mcmc"`, the
   default, requires tmbstan) with a Gaussian approximation (`"mle-mvn"`).
   Both hold fitted fixed parameters constant. The annual getters,
@@ -23,17 +34,6 @@
   likelihood and estimate parameter bias from the Laplace approximation.
   This optional check supports historical lognormal fits without measured
   covariate processes. It leaves model fitting and convergence checks unchanged.
-
-* Set `proj_settings$F_mult` or `proj_settings$catch` for each fleet with
-  a named list or a year-by-fleet matrix. A zero closes that fleet for
-  the year. Joint catch projections account for removals by all fleets.
-  Numeric vectors still control the whole fishery.
-
-* Supply future covariates, weights, maturity or timing in input rows marked
-  `is_proj = TRUE`. Missing values keep the usual projection defaults.
-  Fishing mortality retains terminal selectivity. Retrospectives and
-  hindcasts exclude these scenario rows. Transformations such as `scale()`
-  and `poly()` use historical data to define the predictor in all years.
 
 * For N, F and M, `"iid"`, `"rw"` and `"ar1"` now describe independent age
   trajectories. Use `"cor_iid"`, `"cor_rw"` or `"cor_ar1"` to correlate annual
