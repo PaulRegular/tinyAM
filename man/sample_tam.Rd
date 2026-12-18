@@ -8,11 +8,12 @@
 sample_tam(
   fit,
   chains = 4L,
-  iter = 2000L,
-  warmup = floor(iter/2),
+  iter = if (method == "mle-mvn") 1000L else 2000L,
+  warmup = if (method == "mle-mvn") 0L else floor(iter/2),
   seed = 123456L,
   control = list(),
-  refresh = 100L
+  refresh = 100L,
+  method = c("mle-mcmc", "mle-mvn")
 )
 
 \method{print}{tam_samples}(x, ...)
@@ -20,11 +21,14 @@ sample_tam(
 \arguments{
 \item{fit}{One historical \code{tam_fit} with random effects.}
 
-\item{chains}{Number of Stan chains to run in sequence.}
+\item{chains}{Number of sequential Stan chains or batches of independent
+Gaussian samples.}
 
-\item{iter}{Iterations per chain, including warmup.}
+\item{iter}{Iterations per chain, including warmup. Defaults to 2,000 for
+Stan and 1,000 for Gaussian samples.}
 
-\item{warmup}{Iterations per chain used for adaptation and discarded.}
+\item{warmup}{Iterations used for adaptation in each Stan chain. The
+Gaussian method requires zero warmup.}
 
 \item{seed}{Non-negative integer seed. The caller's random stream is preserved.}
 
@@ -34,12 +38,18 @@ sample_tam(
 \item{refresh}{Number of iterations between progress updates. Use zero for
 quiet sampling. Stan warnings remain visible.}
 
+\item{method}{\code{"mle-mcmc"} (default) samples the conditional distribution
+with Stan. \code{"mle-mvn"} draws from its Gaussian approximation using the
+stored conditional mode and precision. Both use the same predictions.}
+
 \item{x}{A \code{tam_samples} object.}
 
 \item{...}{Unused.}
 }
 \value{
-A \code{tam_samples} object. \code{stanfit} contains the Stan fit.
+A \code{tam_samples} object. \code{method} identifies the sampling method.
+Gaussian samples store random effects in \code{states} by iteration, batch
+and parameter. For Stan samples, \code{stanfit} contains the Stan fit.
 \code{as.array(x$stanfit)} gives retained draws by iteration, chain and
 parameter. Matrix parameters use R's column order. The final column
 \code{lp__} contains the log density. \code{fixed} contains
@@ -51,22 +61,28 @@ applicable and summed survey indices. The last dimension follows the rows
 of \code{prediction_metadata}. Each draw uses the observation predictions from
 \code{\link[=tidy_obs_pred]{tidy_obs_pred()}}. Annual totals are calculated before taking quantiles.
 Intervals exclude future observation noise.
-\code{diagnostics} gives the number of divergent transitions and
+For Stan, \code{diagnostics} gives the number of divergent transitions and
 maximum tree depth reached per chain after warmup. Use \code{\link[=get_ssb]{get_ssb()}}
 and the other annual getters for medians and central intervals.
 }
 \description{
-Use Stan to examine uncertainty in population trajectories and other
-random effects. The sampler holds all fitted fixed parameters at their
+Use Stan or a Gaussian approximation to examine uncertainty in historical
+states and their predictions. The sampler holds all fixed parameters at their
 estimates, including process standard deviations and correlations.
 It samples the random effects jointly using the original model equations.
 }
 \details{
-This experimental diagnostic requires R 4.5 or later and the optional
+The experimental Stan method requires R 4.5 or later and the optional
 package \code{tmbstan}. It rebuilds the joint likelihood, fixes the parameters
 estimated by the outer optimizer and starts each chain at the conditional
 mode. Stan samples the remaining parameters with the No-U-Turn Sampler
 and the Laplace approximation disabled.
+
+The Gaussian method needs no Stan installation. It uses the random-effect
+block of the joint precision matrix, conditional on the same fixed estimates.
+It requires a valid stored precision matrix. Compare the two methods to
+investigate the effect of approximating the conditional distribution.
+Use \code{\link[=residuals.tam_fit]{residuals.tam_fit()}} with \code{draws} to examine one retained state.
 
 Review convergence warnings, divergent transitions, effective sample sizes
 and R-hat values before interpreting draws. Check that the conditional
@@ -87,7 +103,8 @@ if (getRversion() >= "4.5.0" && requireNamespace("tmbstan", quietly = TRUE)) {
   get_recruitment(draws, interval = 0.8)
   out <- tidy_tam(fit, draws)
   plot_draws(draws, variable = "ssb", n = 50)
-  vis_tam(fit, draws)
+  gaussian <- sample_tam(fit, method = "mle-mvn")
+  vis_tam(Fitted = fit, Gaussian = gaussian, Stan = draws)
 }
 }
 }

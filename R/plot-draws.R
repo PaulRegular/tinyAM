@@ -68,7 +68,8 @@ plot_draws <- function(x, variable = "ssb", n = 50, interval = 0.95) {
   keep <- floor((seq_len(n) - 0.5) * nrow(values) / n) + 1L
   paths <- values[keep, , drop = FALSE]
   id <- if (sampled) {
-    paste("Chain", (keep - 1L) %/% dim(a)[1L] + 1L, "draw", (keep - 1L) %% dim(a)[1L] + 1L)
+    group <- if (identical(x$method, "mle-mvn")) "Batch" else "Chain"
+    paste(group, (keep - 1L) %/% dim(a)[1L] + 1L, "draw", (keep - 1L) %% dim(a)[1L] + 1L)
   } else paste("Simulation", ids[keep])
 
   years <- data$year

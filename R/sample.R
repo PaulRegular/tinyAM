@@ -1,25 +1,37 @@
 #' Sample historical states conditional on fitted parameters
 #'
-#' Use Stan to examine uncertainty in population trajectories and other
-#' random effects. The sampler holds all fitted fixed parameters at their
+#' Use Stan or a Gaussian approximation to examine uncertainty in historical
+#' states and their predictions. The sampler holds all fixed parameters at their
 #' estimates, including process standard deviations and correlations.
 #' It samples the random effects jointly using the original model equations.
 #'
 #' @param fit One historical `tam_fit` with random effects.
-#' @param chains Number of Stan chains to run in sequence.
-#' @param iter Iterations per chain, including warmup.
-#' @param warmup Iterations per chain used for adaptation and discarded.
+#' @param method `"mle-mcmc"` (default) samples the conditional distribution
+#'   with Stan. `"mle-mvn"` draws from its Gaussian approximation using the
+#'   stored conditional mode and precision. Both use the same predictions.
+#' @param chains Number of sequential Stan chains or batches of independent
+#'   Gaussian samples.
+#' @param iter Iterations per chain, including warmup. Defaults to 2,000 for
+#'   Stan and 1,000 for Gaussian samples.
+#' @param warmup Iterations used for adaptation in each Stan chain. The
+#'   Gaussian method requires zero warmup.
 #' @param seed Non-negative integer seed. The caller's random stream is preserved.
 #' @param control Named list of Stan sampler controls, such as
 #'   `list(adapt_delta = 0.95, max_treedepth = 12)`.
 #' @param refresh Number of iterations between progress updates. Use zero for
 #'   quiet sampling. Stan warnings remain visible.
 #' @details
-#' This experimental diagnostic requires R 4.5 or later and the optional
+#' The experimental Stan method requires R 4.5 or later and the optional
 #' package `tmbstan`. It rebuilds the joint likelihood, fixes the parameters
 #' estimated by the outer optimizer and starts each chain at the conditional
 #' mode. Stan samples the remaining parameters with the No-U-Turn Sampler
 #' and the Laplace approximation disabled.
+#'
+#' The Gaussian method needs no Stan installation. It uses the random-effect
+#' block of the joint precision matrix, conditional on the same fixed estimates.
+#' It requires a valid stored precision matrix. Compare the two methods to
+#' investigate the effect of approximating the conditional distribution.
+#' Use [residuals.tam_fit()] with `draws` to examine one retained state.
 #'
 #' Review convergence warnings, divergent transitions, effective sample sizes
 #' and R-hat values before interpreting draws. Check that the conditional
@@ -28,7 +40,9 @@
 #' estimates remains. Differences from the fitted intervals can reflect
 #' this conditioning as well as the Gaussian approximation.
 #'
-#' @return A `tam_samples` object. `stanfit` contains the Stan fit.
+#' @return A `tam_samples` object. `method` identifies the sampling method.
+#'   Gaussian samples store random effects in `states` by iteration, batch
+#'   and parameter. For Stan samples, `stanfit` contains the Stan fit.
 #'   `as.array(x$stanfit)` gives retained draws by iteration, chain and
 #'   parameter. Matrix parameters use R's column order. The final column
 #'   `lp__` contains the log density. `fixed` contains
@@ -40,7 +54,7 @@
 #'   of `prediction_metadata`. Each draw uses the observation predictions from
 #'   [tidy_obs_pred()]. Annual totals are calculated before taking quantiles.
 #'   Intervals exclude future observation noise.
-#'   `diagnostics` gives the number of divergent transitions and
+#'   For Stan, `diagnostics` gives the number of divergent transitions and
 #'   maximum tree depth reached per chain after warmup. Use [get_ssb()]
 #'   and the other annual getters for medians and central intervals.
 #' @examples
@@ -55,14 +69,18 @@
 #'   get_recruitment(draws, interval = 0.8)
 #'   out <- tidy_tam(fit, draws)
 #'   plot_draws(draws, variable = "ssb", n = 50)
-#'   vis_tam(fit, draws)
+#'   gaussian <- sample_tam(fit, method = "mle-mvn")
+#'   vis_tam(Fitted = fit, Gaussian = gaussian, Stan = draws)
 #' }
 #' }
 #' @seealso [check_laplace()], [check_tam()], [get_ssb()], [tidy_tam()],
 #'   [vis_tam()], [plot_draws()]
 #' @export
-sample_tam <- function(fit, chains = 4L, iter = 2000L, warmup = floor(iter / 2),
-                       seed = 123456L, control = list(), refresh = 100L) {
+sample_tam <- function(fit, chains = 4L, iter = if (method == "mle-mvn") 1000L else 2000L,
+                       warmup = if (method == "mle-mvn") 0L else floor(iter / 2),
+                       seed = 123456L, control = list(), refresh = 100L,
+                       method = c("mle-mcmc", "mle-mvn")) {
+  method <- match.arg(method)
   .require_tam_fit(fit, "fit")
   if (is.null(fit$obj) || !length(fit$parameter_values)) {
     cli::cli_abort("Sampling requires the fitted objective and stored parameter values.")
@@ -82,14 +100,46 @@ sample_tam <- function(fit, chains = 4L, iter = 2000L, warmup = floor(iter / 2),
   }
   .validate_named_list(control, "control", allow_empty = TRUE)
   seed <- .validate_process_seed(seed, arg = "seed")
+  if (.has_unpenalized_states(fit$dat)) {
+    cli::cli_inform("Unpenalized starting states are sampled. Check that the data identify them.")
+  }
+  if (method == "mle-mvn") {
+    if (warmup != 0 || length(control)) {
+      cli::cli_abort("Gaussian sampling requires zero warmup and no Stan controls.")
+    }
+    random <- .fitted_random_indices(fit)
+    precision <- .diagnostic_joint_precision(fit)
+    factor <- .precision_factor(precision[random, random, drop = FALSE])
+    mode <- fit$parameter_values[random]
+    values <- .with_diagnostic_seed(seed, replicate(iter * chains,
+      mode + .precision_perturbation(factor), simplify = "matrix"))
+    states <- array(t(matrix(values, nrow = length(mode))), c(iter, chains, length(mode)),
+      dimnames = list(iterations = NULL, chains = paste0("batch:", seq_len(chains)),
+        parameters = .state_labels(fit)))
+    sampler <- list(states = states)
+  } else {
+    sampler <- .sample_stan(fit, chains, iter, warmup, seed, control, refresh)
+  }
+  .conditional_samples(fit, method, seed, sampler)
+}
+
+.conditional_samples <- function(fit, method, seed, sampler) {
+  out <- structure(c(list(method = method, seed = seed, fixed = fit$opt$par,
+    source = .sample_source(fit)), sampler), class = "tam_samples")
+  reports <- .sample_reports(fit, .sample_states(out))
+  out$metadata <- lapply(fit$pop[names(reports$population)], function(x) {
+    x[intersect(c("year", "is_proj", "unit", "spawn_time", "timing"), names(x))]
+  })
+  out[names(reports)] <- reports
+  out
+}
+
+.sample_stan <- function(fit, chains, iter, warmup, seed, control, refresh) {
   if (getRversion() < "4.5.0" || !requireNamespace("tmbstan", quietly = TRUE) ||
       utils::packageVersion("tmbstan") < "1.2.1" || !requireNamespace("rstan", quietly = TRUE)) {
     cli::cli_abort("Sampling requires R 4.5 or later and {.pkg tmbstan} 1.2.1 or later. Install it with {.code install.packages('tmbstan')}.")
   }
   target <- .conditional_objective(fit)
-  if (.has_unpenalized_states(fit$dat)) {
-    cli::cli_inform("Unpenalized starting states are sampled. Check that the data identify them.")
-  }
   # tmbstan temporarily sets R_PROFILE and restores an unset value as "".
   if (is.na(Sys.getenv("R_PROFILE", unset = NA_character_))) on.exit(Sys.unsetenv("R_PROFILE"))
   stanfit <- .with_diagnostic_seed(seed, tmbstan::tmbstan(target,
@@ -98,19 +148,11 @@ sample_tam <- function(fit, chains = 4L, iter = 2000L, warmup = floor(iter / 2),
   if (!identical(as.numeric(dim(stanfit)), c(iter - warmup, chains, length(target$par) + 1))) {
     cli::cli_abort("Stan did not return all requested draws. Review the sampler messages.")
   }
-  draws <- as.array(stanfit)
-  if (any(!is.finite(draws))) cli::cli_abort("Stan returned non-finite samples.")
-  reports <- .sample_reports(fit, .stan_states(draws, .state_labels(fit)))
   sampler <- rstan::get_sampler_params(stanfit, inc_warmup = FALSE)
   diagnostics <- data.frame(chain = seq_along(sampler),
     divergences = vapply(sampler, function(x) sum(x[, "divergent__"]), numeric(1)),
     max_depth = vapply(sampler, function(x) max(x[, "treedepth__"]), numeric(1)))
-  metadata <- lapply(fit$pop[names(reports$population)], function(x) {
-    x[intersect(c("year", "is_proj", "unit", "spawn_time", "timing"), names(x))]
-  })
-  structure(c(list(stanfit = stanfit, fixed = fit$opt$par, seed = seed, source = .sample_source(fit),
-    method = "mle-mcmc", diagnostics = diagnostics, metadata = metadata), reports),
-    class = "tam_samples")
+  list(stanfit = stanfit, diagnostics = diagnostics)
 }
 
 # Map every fitted fixed coefficient to its stored value, including coefficients
@@ -173,7 +215,9 @@ sample_tam <- function(fit, chains = 4L, iter = 2000L, warmup = floor(iter / 2),
     if (!requireNamespace("rstan", quietly = TRUE)) {
       cli::cli_abort("Install {.pkg rstan} to extract retained Stan states.")
     }
-    a <- .stan_states(as.array(draws$stanfit), labels)
+    a <- as.array(draws$stanfit)
+    if (any(!is.finite(a))) cli::cli_abort("Stan returned non-finite samples.")
+    a <- .stan_states(a, labels)
   } else {
     a <- draws$states
   }
@@ -216,6 +260,11 @@ sample_tam <- function(fit, chains = 4L, iter = 2000L, warmup = floor(iter / 2),
 #' @export
 print.tam_samples <- function(x, ...) {
   d <- dim(x$population$ssb)
+  if (identical(x$method, "mle-mvn")) {
+    cat(sprintf("%d independent conditional Gaussian draws at fitted fixed parameters (seed %d)\n",
+      d[1] * d[2], x$seed))
+    return(invisible(x))
+  }
   cat("Conditional Stan samples with fixed parameters held at fitted values\n")
   cat(sprintf("%d chains with %d retained draws each (seed %d)\n", d[2], d[1], x$seed))
   print(x$diagnostics, row.names = FALSE)

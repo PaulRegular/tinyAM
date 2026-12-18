@@ -1,10 +1,16 @@
 # tinyAM 0.1.1.9003
 
-* Use `sample_tam()` with the optional tmbstan package to draw historical
-  states conditional on fitted parameters. Compare annual posterior medians
-  and credible intervals with fitted estimates and confidence intervals
-  using the annual getters, `tidy_tam(fit, draws)` or `vis_tam(fit, draws)`.
-  The dashboard now includes annual biomass.
+* Use `sample_tam()` to compare conditional Stan draws (`"mle-mcmc"`, the
+  default, requires tmbstan) with a Gaussian approximation (`"mle-mvn"`).
+  Both hold fitted fixed parameters constant. The annual getters,
+  `tidy_tam(fit, draws)` and `vis_tam(fit, draws)` show medians and central
+  intervals. Predictions include catch and survey indices at age, annual
+  survey totals, and fleet and total yield. Trends include annual biomass.
+
+* Use `residuals(fit, draws = draws)` to evaluate quantile residuals at
+  one retained state across fisheries and surveys. Set `iteration` and
+  `chain` to inspect a particular draw. Dashboard residual plots identify
+  the selected state and include normal Q-Q plots.
 
 * Use `plot_draws()` to inspect individual population trajectories from
   `sample_tam()` or `sim_tam()`. The median and interval use all draws.
