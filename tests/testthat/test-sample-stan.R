@@ -63,4 +63,18 @@ test_that("Stan samples the exact conditional Gaussian distribution of survey ye
   expect_equal(out$obs_pred$catch$pred, exp(fit$rep$log_pred[dat$obs_map$type == "catch"]))
   expect_equal(out$pop$total_yield_pred$est, as.numeric(fit$rep$total_yield_pred))
   expect_equal(out$pop$total_index_pred$est, unname(apply(x$predictions$total_index_pred, 3, median)))
+
+  residual <- residuals(fit, method = "mle-mcmc", draws = x, chain = 2, iteration = 5)
+  d <- residual[residual$type == "index", ]
+  expect_equal(d$quantile_pred, x$predictions$index[5, 2, ])
+  expect_equal(d$residual[is.finite(d$residual)],
+    with(d, ((log(obs) - log(quantile_pred)) / quantile_sd)[is.finite(residual)]))
+  expect_identical(unique(d$quantile_method), "mle-mcmc")
+  both <- tidy_tam(Stan = x, Fitted = fit, process_residuals = FALSE)
+  paired <- both$obs_pred$index
+  paired <- paired[paired$model == "Stan", ]
+  meta <- attr(both$obs_pred, "quantile")$Stan
+  expect_equal(paired$quantile_pred, x$predictions$index[meta$iteration, meta$chain, ])
+  expect_equal(paired$pred, out$obs_pred$index$pred)
+  expect_true(all(is.na(paired$std_res)))
 })

@@ -22,7 +22,9 @@ add_residuals(
 \item{residual_seed}{Optional nonnegative integer for the Gaussian draw and
 randomization of observed zeros. Defaults to the stored seed or 123456.}
 
-\item{method}{Residual method, as in \code{\link[=residuals.tam_fit]{residuals.tam_fit()}}.}
+\item{method}{For quantile residuals use \code{"auto"}, \code{"mle-mvn"} or \code{"mle-eb"}.
+Use \code{\link[=residuals.tam_fit]{residuals.tam_fit()}} with \code{draws} to inspect retained Stan samples.
+For one-step-ahead residuals see \code{\link[=add_osa_residuals]{add_osa_residuals()}}.}
 }
 \value{
 A \code{tam_fit} with retained \code{quantile_res} or \code{osa_res} columns in

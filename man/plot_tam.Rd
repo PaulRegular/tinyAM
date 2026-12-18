@@ -31,7 +31,8 @@ plot_resid(
   x = ~year,
   xlab = "Year",
   residual_type = c("auto", "standardized", "osa", "quantile"),
-  ...
+  ...,
+  qq = FALSE
 )
 
 plot_trend(
@@ -90,6 +91,10 @@ A supplied \code{res} formula in \code{plot_bubbles()} bypasses these controls.}
 
 \item{xlab}{Label for the x-axis.}
 
+\item{qq}{If \code{TRUE}, \code{plot_resid()} compares ordered residuals with theoretical
+standard normal quantiles. It replaces \code{x} and ranks observations separately
+within each model and frame. The diagonal marks equal quantiles.}
+
 \item{add_intervals}{Logical; if \code{TRUE}, show confidence intervals when \code{lwr} and \code{upr} are present.}
 
 \item{add_buttons}{Logical; if \code{TRUE}, include buttons to toggle y-axis between Linear / Log and, if
@@ -121,6 +126,8 @@ they are not prediction intervals for future observations. Catch and survey
 predictions from \code{\link[=tidy_obs_pred]{tidy_obs_pred()}} are medians for default lognormal
 observations. They are arithmetic means for Gamma and generalized gamma,
 and means including zeros for delta and Tweedie families.
+For conditional samples, prediction lines show medians across draws.
+Hover over a prediction to see its central conditional interval.
 Subset to a single survey or supply a grouping aesthetic when combining surveys
 so distinct series are not connected. A log axis requires positive values.
 Both trend and observed/predicted plots accept an \code{x} formula and \code{xlab};

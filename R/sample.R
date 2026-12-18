@@ -100,7 +100,7 @@ sample_tam <- function(fit, chains = 4L, iter = 2000L, warmup = floor(iter / 2),
   }
   draws <- as.array(stanfit)
   if (any(!is.finite(draws))) cli::cli_abort("Stan returned non-finite samples.")
-  reports <- .sample_reports(fit, .stan_states(fit, draws))
+  reports <- .sample_reports(fit, .stan_states(draws, .state_labels(fit)))
   sampler <- rstan::get_sampler_params(stanfit, inc_warmup = FALSE)
   diagnostics <- data.frame(chain = seq_along(sampler),
     divergences = vapply(sampler, function(x) sum(x[, "divergent__"]), numeric(1)),
@@ -108,7 +108,7 @@ sample_tam <- function(fit, chains = 4L, iter = 2000L, warmup = floor(iter / 2),
   metadata <- lapply(fit$pop[names(reports$population)], function(x) {
     x[intersect(c("year", "is_proj", "unit", "spawn_time", "timing"), names(x))]
   })
-  structure(c(list(stanfit = stanfit, fixed = fit$opt$par, seed = seed,
+  structure(c(list(stanfit = stanfit, fixed = fit$opt$par, seed = seed, source = .sample_source(fit),
     method = "mle-mcmc", diagnostics = diagnostics, metadata = metadata), reports),
     class = "tam_samples")
 }
@@ -141,17 +141,59 @@ sample_tam <- function(fit, chains = 4L, iter = 2000L, warmup = floor(iter / 2),
   }, groups$values, groups$lengths), use.names = FALSE)
 }
 
-.stan_states <- function(fit, draws) {
-  labels <- .state_labels(fit)
+.stan_states <- function(draws, labels) {
   if (!identical(dimnames(draws)[[3L]], c(labels, "lp__"))) {
     cli::cli_abort("Stan draw columns do not match the fitted random effects.")
   }
   draws[, , seq_along(labels), drop = FALSE]
 }
 
+# Bind retained states to the likelihood and row order that generated them.
+.sample_source <- function(fit) {
+  list(mode = fit$parameter_values, map = fit$parameter_map,
+    labels = .state_labels(fit), rows = fit$dat$obs_map,
+    obs = fit$dat$obs_values, log_pred = fit$rep$log_pred, sd = fit$rep$sd_obs)
+}
+
+.validate_sample_fit <- function(fit, draws) {
+  if (!inherits(draws, "tam_samples") || !identical(fit$opt$par, draws$fixed) ||
+      !identical(.sample_source(fit), draws$source)) {
+    cli::cli_abort("Supply conditional samples generated from the same fitted model and observations.")
+  }
+  invisible(TRUE)
+}
+
+.sample_states <- function(draws) {
+  if (!inherits(draws, "tam_samples") || !is.character(draws$method) ||
+      length(draws$method) != 1L || !draws$method %in% c("mle-mcmc", "mle-mvn")) {
+    cli::cli_abort("Use samples from {.fn sample_tam} with a known sampling method.")
+  }
+  labels <- draws$source$labels
+  if (identical(draws$method, "mle-mcmc")) {
+    if (!requireNamespace("rstan", quietly = TRUE)) {
+      cli::cli_abort("Install {.pkg rstan} to extract retained Stan states.")
+    }
+    a <- .stan_states(as.array(draws$stanfit), labels)
+  } else {
+    a <- draws$states
+  }
+  if (length(dim(a)) != 3L || any(dim(a) < 1L) ||
+      !identical(dimnames(a)[[3L]], labels) || any(!is.finite(a))) {
+    cli::cli_abort("Retained draws must contain finite states in the fitted parameter order.")
+  }
+  a
+}
+
 # Keep observed rows in their original order, including unfished ages and gaps.
-.sample_observations <- function(draws, interval) {
+.sample_observations <- function(draws, interval, fits, seed) {
   out <- draws$prediction_metadata[c("catch", "index")]
+  matched <- Filter(function(x) inherits(x, "tam_fit") && identical(x$opt$par, draws$fixed) &&
+    identical(.sample_source(x), draws$source), fits)
+  if (length(matched)) {
+    sampled <- .draw_observation_quantiles(matched[[1L]], draws, seed)
+    attr(out, "quantile") <- attr(sampled, "quantile")
+    attr(out, "residual_seed") <- attr(sampled, "residual_seed")
+  }
   for (name in names(out)) {
     d <- out[[name]]
     if (!nrow(d)) next
@@ -159,6 +201,10 @@ sample_tam <- function(fit, chains = 4L, iter = 2000L, warmup = floor(iter / 2),
     names(stats)[1L] <- "pred"
     d$interval_type <- "conditional credible"
     d$pred_scale <- ifelse(d$family == "lognormal", "median", "mean")
+    if (length(matched)) {
+      fields <- grep("^quantile_", names(sampled[[name]]), value = TRUE)
+      d[fields] <- sampled[[name]][fields]
+    }
     out[[name]] <- cbind(d, stats)
   }
   out

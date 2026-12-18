@@ -55,6 +55,10 @@ residuals. Use \code{\link[=residuals.tam_fit]{residuals.tam_fit()}} to extract 
 For conditional samples, \code{pred} is the median of the observation
 predictions across draws. The central interval (\code{lwr}, \code{upr}) describes
 uncertainty in these predictions with fixed parameters held constant.
+When the original fit accompanies the samples, one retained state supplies
+the quantile residuals for all series. \code{quantile_pred} and \code{quantile_sd}
+identify the prediction and dispersion for that draw. Use \code{residual_seed}
+to reproduce its selection and any randomization of sampled zeros.
 When any fit uses a non-lognormal family, all-lognormal fits also get
 \code{family} and \code{pred_scale} labels. Their other family-specific columns
 remain missing.

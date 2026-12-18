@@ -1214,6 +1214,10 @@ stack_nested <- function(x, label = "model",
 #'   For conditional samples, `pred` is the median of the observation
 #'   predictions across draws. The central interval (`lwr`, `upr`) describes
 #'   uncertainty in these predictions with fixed parameters held constant.
+#'   When the original fit accompanies the samples, one retained state supplies
+#'   the quantile residuals for all series. `quantile_pred` and `quantile_sd`
+#'   identify the prediction and dispersion for that draw. Use `residual_seed`
+#'   to reproduce its selection and any randomization of sampled zeros.
 #'   When any fit uses a non-lognormal family, all-lognormal fits also get
 #'   `family` and `pred_scale` labels. Their other family-specific columns
 #'   remain missing.
@@ -1308,7 +1312,8 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
 
   pop_list <- .population_tables(fits_info$fits, interval)
   pop <- stack_nested(pop_list, label = id_col, label_type = label_type)
-  sampled_obs <- lapply(samples, .sample_observations, interval = interval)
+  sampled_obs <- lapply(samples, .sample_observations, interval = interval,
+    fits = model_list, seed = residual_seed)
   if (!length(model_list)) {
     out <- list(pop = pop)
     if (length(sampled_obs)) {
