@@ -30,11 +30,12 @@ get_m(..., model_list = NULL, interval = 0.95)
 }
 \arguments{
 \item{...}{One or more fitted \code{tam_fit} models or \code{tam_ref} reporting
-references, or one named list of these objects.}
+references, or one named list of these objects. Annual getters also
+accept conditional draws from \code{\link[=sample_tam]{sample_tam()}}.}
 
 \item{model_list}{A named list of models, instead of \code{...}.}
 
-\item{interval}{Confidence level in \verb{(0, 1)}, default \code{0.95}. Fitted summaries
+\item{interval}{Interval level in \verb{(0, 1)}, default \code{0.95}. Fitted summaries
 are rebuilt when their cached interval differs. Reference uncertainty is
 retained as supplied, because it cannot be recalculated from a reporting
 reference.}
@@ -64,6 +65,13 @@ named-list inputs add \code{model}, using the supplied names. Missing reference
 quantities are omitted rather than reconstructed. Explicit reference
 \code{comparison_scales} follow \code{\link[=tidy_tam]{tidy_tam()}}'s conversion rules; otherwise known
 incompatible units must be converted before combining models.
+
+For conditional samples, \code{est} is the median, \code{lwr} and \code{upr} are central
+quantiles and \code{se} is the sample standard deviation on the reported scale.
+These credible intervals exclude uncertainty in fitted fixed parameters.
+When samples are present, \code{interval_type} identifies the interpretation
+of each annual series. Reference intervals are retained as supplied.
+For example, use \code{get_ssb(Fitted = fit, Conditional = draws)}.
 
 These are lightweight selectors. They never refit models or calculate
 observation OSA residuals or joint-sample process diagnostics. Supplied

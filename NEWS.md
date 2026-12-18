@@ -1,5 +1,14 @@
 # tinyAM 0.1.1.9003
 
+* Use `sample_tam()` with the optional tmbstan package to draw historical
+  states conditional on fitted parameters. Compare annual posterior medians
+  and credible intervals with fitted estimates and confidence intervals
+  using the annual getters, `tidy_tam(fit, draws)` or `vis_tam(fit, draws)`.
+  The dashboard now includes annual biomass.
+
+* Use `plot_draws()` to inspect individual population trajectories from
+  `sample_tam()` or `sim_tam()`. The median and interval use all draws.
+
 * Use `check_laplace()` to check agreement between simulation and the
   likelihood and estimate parameter bias from the Laplace approximation.
   This optional check supports historical lognormal fits without measured

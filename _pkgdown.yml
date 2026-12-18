@@ -69,6 +69,7 @@ reference:
   - update.tam_fit
   - check_tam
   - check_laplace
+  - sample_tam
   - information_criteria
   - tam_fit_summary
   - fit_retro
@@ -83,6 +84,7 @@ reference:
   - describe_model
   - plot_covariate
   - plot_tam
+  - plot_draws
   - plot_age_year
   - plot_matrix
   - plot_process_deviations

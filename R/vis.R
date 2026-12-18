@@ -1,8 +1,8 @@
 #' Explore model fits in an HTML dashboard
 #'
 #' @inheritParams tidy_tam
-#' @param model_list   A **named list** of fitted `tam_fit` objects or precomputed
-#'                     reference objects of class `tam_ref`. Names label models.
+#' @param model_list   A **named list** of fits, references and optional
+#'                     conditional samples. Names label each series.
 #' @param output_file  Name of file to export using [rmarkdown::render()].
 #'                     If `NULL`, a temporary HTML file is rendered.
 #'                     The file opens in your browser only when `open_file = TRUE`.
@@ -14,6 +14,7 @@
 #'   selected automatically; interactive sessions offer a chooser for several
 #'   models. Scripts must specify a model when several are available.
 #' @param ...          One or more tinyAM fits or reporting references.
+#'                     Conditional samples from [sample_tam()] can accompany fits.
 #'                     Supply these or `model_list`, not both. When supplying models
 #'                     through `...`, their object names are used to label models
 #'                     (even when a single model is supplied).
@@ -46,6 +47,14 @@
 #' randomization at observed zeros.
 #'
 #' ### Parameters and population quantities
+#' Use `vis_tam(fit, draws)` to compare fitted estimates and confidence
+#' intervals with conditional posterior medians and central credible intervals.
+#' The Trends page and output tables include annual abundance, biomass, SSB,
+#' recruitment, average F and average M. Credible intervals exclude uncertainty
+#' in fitted fixed parameters. Differences in width alone cannot establish bias
+#' in the Laplace approximation. Check sampler diagnostics before interpreting
+#' the comparison. Use [plot_draws()] separately to inspect individual paths.
+#'
 #' The Parameters menu has Fixed and Random pages. Fixed plots group similar
 #' quantities and show initial abundance separately. Stock-recruit models add
 #' parent-year pairs, median curves at reference covariates and conditional
@@ -127,7 +136,11 @@ vis_tam.default <- function(..., model_list = NULL, interval = 0.95, output_file
     cli::cli_abort("Supply one tam_retro object alone, without additional fits or model_list.")
   }
   if (!is.null(model)) cli::cli_abort("model is only used with a tam_retro result.")
-  fits <- .dots_or_list(dots, dot_expr, model_list = model_list, list_arg_name = "model_list")$fits
+  fits <- .dots_or_list(dots, dot_expr, model_list, allow_samples = TRUE)$fits
+  if (any(vapply(fits, inherits, logical(1), "tam_samples")) &&
+      !any(vapply(fits, inherits, logical(1), "tam_fit"))) {
+    cli::cli_abort("Supply a fitted model alongside conditional samples or use {.fn plot_draws}.")
+  }
   .render_vis_tam(fits, interval, output_file, open_file, background, render_args,
     process_seed = process_seed, residual_seed = residual_seed)
 }

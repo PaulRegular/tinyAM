@@ -366,6 +366,7 @@ tidy_obs_pred <- function(fit, add_osa_res = FALSE, interval = .95,
 
 .population_summary_names <- c(N_total = "abundance", B_total = "biomass",
   S_total = "ssb", R = "recruitment")
+.annual_reports <- c(.population_summary_names, F_bar = "F_bar", M_bar = "M_bar")
 
 #' Tidy reported trends
 #'
@@ -1189,10 +1190,10 @@ stack_nested <- function(x, label = "model",
 #' in one data frame and random parameters in one table per block (e.g., `"log_f"`
 #' or `"log_r"`).
 #'
-#' @param ... One or more fitted `tam_fit` objects returned by [fit_tam()].
-#'   Supply these or `model_list`, not both.
-#' @param model_list A named list of fitted models. The names label the models.
-#' @param interval Confidence level passed to [tidy_pop()] and [tidy_par()] for interval construction. Default `0.95`.
+#' @param ... Fitted models from [fit_tam()], reporting references or
+#'   conditional samples from [sample_tam()]. Supply these or `model_list`.
+#' @param model_list A named list of the same inputs. The names label each series.
+#' @param interval Level for confidence and central credible intervals. Default `0.95`.
 #' @param label Character scalar giving the label column name to add when stacking across multiple/named models. Default `"model"`.
 #' @param process_residuals Calculate joint-sample process diagnostics? Use
 #'   `FALSE` when only the existing fitted summaries are needed.
@@ -1215,7 +1216,13 @@ stack_nested <- function(x, label = "model",
 #'   remain missing.
 #' - **osa** — one-step-ahead residual metadata by model. This list is empty
 #'   if no model has these metadata.
-#' - **pop** — a named list of stacked data frames (e.g., `ssb`, `N`, `M`, `mu_M`, `F`, `mu_F`, `Z`, …);
+#' - **pop** — a named list of stacked data frames (e.g., `ssb`, `N`, `M`, `mu_M`, `F`, `mu_F`, `Z`, …).
+#'   Conditional samples contribute only annual abundance, biomass, SSB,
+#'   recruitment, average F and average M. For these draws, `est` is the
+#'   posterior median, `se` is the sample standard deviation and `lwr` and
+#'   `upr` are central quantiles. The credible intervals hold fixed parameters
+#'   at their fitted values. When samples are included, `interval_type` identifies
+#'   the interval for each annual series. Samples alone return only `pop`.
 #' - **deviations** — signed N/F/M process tables, using annual increments for
 #'   RW processes and mean deviations for IID/AR1. M rows represent unique state
 #'   blocks. These point estimates exclude unpenalized RW boundary rows.
@@ -1277,6 +1284,7 @@ stack_nested <- function(x, label = "model",
 tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", label_type = "auto",
                      process_residuals = TRUE, process_seed = 123456L,
                      residual_seed = NULL, quantile_method = NULL) {
+  .validate_interval(interval)
   process_seed <- .validate_process_seed(process_seed)
   if (!is.null(residual_seed)) residual_seed <- .observation_residual_seed(residual_seed)
   if (!is.null(quantile_method)) quantile_method <- .quantile_method(quantile_method)
@@ -1285,13 +1293,21 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
   }
   dots <- list(...)
   dot_expr <- as.list(substitute(list(...)))[-1]
-  fits_info <- .dots_or_list(dots, dot_expr, model_list = model_list, list_arg_name = "model_list")
-  model_list <- fits_info$fits
+  fits_info <- .dots_or_list(dots, dot_expr, model_list, allow_samples = TRUE)
+  # Only annual population series are shared by fits and conditional samples.
+  model_list <- Filter(.is_reporting_fit, fits_info$fits)
   using_dots <- fits_info$using_dots
 
   # add label if: multiple via ... OR any named model_list usage
-  add_label <- (using_dots && length(model_list) > 1L) || (!using_dots)
+  add_label <- !using_dots || length(fits_info$fits) > 1L
   id_col <- if (add_label) label else NULL
+
+  pop_list <- .population_tables(fits_info$fits, interval)
+  pop <- stack_nested(pop_list, label = id_col, label_type = label_type)
+  if (!length(model_list)) {
+    return(structure(list(pop = pop), interval = interval, label = id_col, label_type = label_type))
+  }
+  pop_list <- pop_list[names(model_list)]
 
   cached_interval_values <- unlist(lapply(model_list, function(fit) {
     intervals <- list(
@@ -1346,7 +1362,6 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
     tables
   })
 
-  pop_list <- .population_tables(model_list, interval)
   fitted <- which(vapply(model_list, inherits, logical(1), "tam_fit"))
   pattern_units <- if (length(fitted)) {
     displayed <- pop_list[[fitted[1L]]]
@@ -1389,7 +1404,6 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
     attr(obs_pred, "osa") <- osa_metadata
     for (name in names(obs_pred)) attr(obs_pred[[name]], "osa") <- osa_metadata
   }
-  pop <- stack_nested(pop_list, label = id_col, label_type = label_type)
   .unit_label(obs_pred$catch, "")
   if (is.data.frame(obs_pred$index)) {
     for (tab in split(obs_pred$index, obs_pred$index$survey)) .unit_label(tab, "")

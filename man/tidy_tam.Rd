@@ -17,12 +17,12 @@ tidy_tam(
 )
 }
 \arguments{
-\item{...}{One or more fitted \code{tam_fit} objects returned by \code{\link[=fit_tam]{fit_tam()}}.
-Supply these or \code{model_list}, not both.}
+\item{...}{Fitted models from \code{\link[=fit_tam]{fit_tam()}}, reporting references or
+conditional samples from \code{\link[=sample_tam]{sample_tam()}}. Supply these or \code{model_list}.}
 
-\item{model_list}{A named list of fitted models. The names label the models.}
+\item{model_list}{A named list of the same inputs. The names label each series.}
 
-\item{interval}{Confidence level passed to \code{\link[=tidy_pop]{tidy_pop()}} and \code{\link[=tidy_par]{tidy_par()}} for interval construction. Default \code{0.95}.}
+\item{interval}{Level for confidence and central credible intervals. Default \code{0.95}.}
 
 \item{label}{Character scalar giving the label column name to add when stacking across multiple/named models. Default \code{"model"}.}
 
@@ -57,7 +57,13 @@ When any fit uses a non-lognormal family, all-lognormal fits also get
 remain missing.
 \item \strong{osa} — one-step-ahead residual metadata by model. This list is empty
 if no model has these metadata.
-\item \strong{pop} — a named list of stacked data frames (e.g., \code{ssb}, \code{N}, \code{M}, \code{mu_M}, \code{F}, \code{mu_F}, \code{Z}, …);
+\item \strong{pop} — a named list of stacked data frames (e.g., \code{ssb}, \code{N}, \code{M}, \code{mu_M}, \code{F}, \code{mu_F}, \code{Z}, …).
+Conditional samples contribute only annual abundance, biomass, SSB,
+recruitment, average F and average M. For these draws, \code{est} is the
+posterior median, \code{se} is the sample standard deviation and \code{lwr} and
+\code{upr} are central quantiles. The credible intervals hold fixed parameters
+at their fitted values. When samples are included, \code{interval_type} identifies
+the interval for each annual series. Samples alone return only \code{pop}.
 \item \strong{deviations} — signed N/F/M process tables, using annual increments for
 RW processes and mean deviations for IID/AR1. M rows represent unique state
 blocks. These point estimates exclude unpenalized RW boundary rows.

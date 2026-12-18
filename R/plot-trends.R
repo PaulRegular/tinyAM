@@ -127,6 +127,12 @@ plot_trend <- function(
     return(plotly::plot_ly(x = numeric(), y = numeric(), type = "scatter", mode = "lines"))
   }
   args <- .forecast_plot_args(data, list(...))
+  if (add_intervals && identical(y[[2L]], quote(est)) && is.null(args$text) &&
+      is.null(args$hovertemplate) && all(c("interval_type", "lwr", "upr") %in% names(data))) {
+    data$.interval_hover <- .interval_hover(data$interval_type, data$lwr, data$upr,
+      attr(data, "interval", exact = TRUE))
+    args$text <- ~.interval_hover
+  }
   if (nzchar(unit) && is.null(args$hovertemplate)) {
     args$hovertemplate <- paste0("%{x}<br>%{y} ", unit,
       if (!is.null(args$text)) "<br>%{text}" else "", "<extra>%{fullData.name}</extra>")

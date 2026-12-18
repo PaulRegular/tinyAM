@@ -42,6 +42,14 @@
   ))
 }
 
+.interval_hover <- function(type, lwr, upr, level = NULL) {
+  percent <- if (is.null(level)) "" else paste0(100 * level, "% ")
+  label <- ifelse(type == "as supplied", "Reference interval",
+    paste0(percent, type, " interval"))
+  limits <- paste0(label, " [", signif(lwr, 4), ", ", signif(upr, 4), "]")
+  ifelse(is.finite(lwr) & is.finite(upr), limits, "Interval unavailable")
+}
+
 .forecast_plot_args <- function(data, args) {
   if ("fold" %in% names(data) && is.null(args$text) && is.null(args$hovertemplate)) {
     args$text <- ~paste0("Origin: ", fold, "<br>",

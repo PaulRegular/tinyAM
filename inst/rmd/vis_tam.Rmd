@@ -49,9 +49,14 @@ htmltools::tagList(htmltools::tags$style(htmltools::HTML('
 
 tabs <- tidy_tam(model_list = fits, label = "model", label_type = "factor", interval = interval,
   process_seed = process_seed, residual_seed = residual_seed)
+# Samples occur only in the annual tables. Preserve their place in the palette
+# without adding them to model selectors, age plots or diagnostics.
+annual_cols <- stats::setNames(tam_pal(length(fits)), names(fits))
+fits <- Filter(function(x) !inherits(x, "tam_samples"), fits)
+cols <- unname(annual_cols[names(fits)])
 set_model_levels <- function(x, model_names) {
   if (is.data.frame(x) && "model" %in% names(x)) {
-    x$model <- factor(as.character(x$model), levels = model_names)
+    if (!"interval_type" %in% names(x)) x$model <- factor(as.character(x$model), levels = model_names)
   } else if (is.list(x)) {
     x[] <- lapply(x, set_model_levels, model_names = model_names)
   }
@@ -68,11 +73,6 @@ random_par <- tabs$random_par
 formula_effects <- tabs$formula_effects
 check_models <- Filter(function(fit) inherits(fit, "tam_fit"), fits)
 checks <- if (length(check_models)) check_tam(model_list = check_models) else list()
-ssb_timing <- data.frame(Model = names(fits), Timing = vapply(fits, function(fit) {
-  if (!inherits(fit, "tam_fit")) return("Reference definition; see Background")
-  tinyAM:::.ssb_timing_label(fit$dat)
-}, character(1)))
-ssb_label <- "SSB"
 
 ```
 
@@ -150,7 +150,12 @@ ssb_label <- "SSB"
   paste(c(notes, "", background), collapse = "\n")
 }
 
-cols <- tam_pal(length(fits))
+plot_annual <- function(d, label) {
+  colours <- unname(annual_cols[levels(d$model)])
+  if ("interval_type" %in% names(d)) attr(d, "interval") <- interval
+  plot_trend(d, color = ~model, legendgroup = ~model, colors = colours,
+    ylab = tinyAM:::.unit_label(d, label))
+}
 
 historical_years <- lapply(Filter(function(fit) inherits(fit, "tam_fit"), fits), function(fit) {
   fit$dat$years[!fit$dat$is_proj]
