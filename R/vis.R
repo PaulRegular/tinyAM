@@ -46,6 +46,13 @@
 #' `residual_seed` controls the observation diagnostic's Gaussian draw and
 #' randomization at observed zeros.
 #'
+#' With [sample_tam()] results, Fisheries and Surveys also compare conditional
+#' medians of predicted catches and indices at age, total and fleet yields,
+#' and aggregate indices. Annual predictions are summed within each draw.
+#' Hover over a line for the interval. Residual panels use one complete draw
+#' per sampled series, shared across all fisheries and surveys. Select the
+#' model to inspect residuals by age, year, cohort, prediction or normal quantile.
+#'
 #' ### Parameters and population quantities
 #' Use `vis_tam(fit, draws)` to compare fitted estimates and confidence
 #' intervals with conditional posterior medians and central credible intervals.
@@ -302,6 +309,14 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
   }
   observed <- annual(pop$yield_by_fleet,"obs")
   predicted <- annual(pop$yield_pred_by_fleet,"pred")
+  totals <- pop$total_yield_pred_by_fleet
+  if (NROW(totals)) {
+    totals <- totals[totals$fleet %in% fleet, , drop = FALSE]
+    if (nrow(totals)) {
+      names(totals)[names(totals) == "est"] <- "pred"
+      predicted <- .bind_rows(list(predicted, totals))
+    }
+  }
   if(is.null(observed) && is.null(predicted))return(NULL)
   if(is.null(observed)) {predicted$obs <- NA_real_; return(predicted)}
   if(is.null(predicted)) {observed$pred <- NA_real_; return(observed)}
@@ -311,6 +326,10 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
     a <- out[[paste0(name,".pred")]]; b <- out[[paste0(name,".obs")]]
     out[[name]] <- ifelse(is.na(a),b,a)
     out[[paste0(name,".pred")]] <- out[[paste0(name,".obs")]] <- NULL
+  }
+  if (NROW(totals)) {
+    out$model <- factor(out$model, levels = union(levels(totals$model), as.character(out$model)))
+    attr(out, "interval") <- attr(totals, "interval", exact = TRUE)
   }
   out
 }

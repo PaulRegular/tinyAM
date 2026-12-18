@@ -115,6 +115,13 @@ gaps in partial calculations remain missing. Use \code{\link[=add_residuals]{add
 a quantile method or retain OSA residuals.
 \code{residual_seed} controls the observation diagnostic's Gaussian draw and
 randomization at observed zeros.
+
+With \code{\link[=sample_tam]{sample_tam()}} results, Fisheries and Surveys also compare conditional
+medians of predicted catches and indices at age, total and fleet yields,
+and aggregate indices. Annual predictions are summed within each draw.
+Hover over a line for the interval. Residual panels use one complete draw
+per sampled series, shared across all fisheries and surveys. Select the
+model to inspect residuals by age, year, cohort, prediction or normal quantile.
 }
 
 \subsection{Parameters and population quantities}{

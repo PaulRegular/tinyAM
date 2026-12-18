@@ -18,6 +18,8 @@
 #' predictions from [tidy_obs_pred()] are medians for default lognormal
 #' observations. They are arithmetic means for Gamma and generalized gamma,
 #' and means including zeros for delta and Tweedie families.
+#' For conditional samples, prediction lines show medians across draws.
+#' Hover over a prediction to see its central conditional interval.
 #' Subset to a single survey or supply a grouping aesthetic when combining surveys
 #' so distinct series are not connected. A log axis requires positive values.
 #' Both trend and observed/predicted plots accept an `x` formula and `xlab`;
@@ -242,8 +244,9 @@ plot_obs_pred <- function(
     return(plotly::plot_ly(x = numeric(), y = numeric(), type = "scatter", mode = "lines"))
   }
   args <- list(...)
+  sampled <- data[["interval_type"]] %in% "conditional credible"
   if (is.null(args$text) && is.null(args$hovertemplate) &&
-      any(!is.na(data$family) & data$family != "lognormal")) {
+      (any(sampled) || any(!is.na(data$family) & data$family != "lognormal"))) {
     data$.obs_pred_hover <- paste0(.obs_family_hover(data), .forecast_hover(data))
     args$text <- stats::reformulate(".obs_pred_hover")
   } else {
@@ -272,9 +275,19 @@ plot_obs_pred <- function(
 
   buttons <- if (add_buttons) .log_linear_buttons else NULL
 
+  # The same observations accompany each set of conditional predictions.
+  observed <- data
+  if (any(sampled)) {
+    keys <- intersect(c("survey", "fleet", "year", "age", "obs"), names(data))
+    observed <- data[order(sampled), , drop = FALSE]
+    observed <- observed[!duplicated(observed[keys]), , drop = FALSE]
+    if (is.null(args$frame)) observed <- observed[is.finite(observed$obs), , drop = FALSE]
+  }
+  if (nrow(observed)) {
+    p <- .add_observed_points(p, data = observed, y = ~obs, showlegend = FALSE)
+  }
   p |>
-    .add_observed_points(y = ~obs, showlegend = FALSE) |>
-    add_lines(y = ~pred) |>
+    add_lines(data = data, y = ~pred) |>
     layout(
       title = title,
       xaxis = list(title = xlab),
@@ -288,19 +301,26 @@ plot_obs_pred <- function(
   hover <- rep("", nrow(data))
   zero_family <- which(.is_zero_family(data$family))
   mean <- which(data$family %in% c("gamma", "gengamma"))
-  if (!length(c(zero_family, mean))) return(hover)
+  sampled <- which(data[["interval_type"]] %in% "conditional credible")
+  if (!length(c(zero_family, mean, sampled))) return(hover)
   hover[mean] <- "Prediction: arithmetic mean"
   hover[zero_family] <- "Prediction: mean including zeros"
   if (all(c("p_zero", "pred_positive_mean") %in% names(data))) {
-    hover[zero_family] <- paste0(hover[zero_family], "<br>Probability of zero: ",
-      signif(data$p_zero[zero_family], 4), "<br>Positive mean: ",
-      signif(data$pred_positive_mean[zero_family], 4))
+    available <- zero_family[is.finite(data$p_zero[zero_family])]
+    hover[available] <- paste0(hover[available], "<br>Probability of zero: ",
+      signif(data$p_zero[available], 4), "<br>Positive mean: ",
+      signif(data$pred_positive_mean[available], 4))
   }
   if (length(zero_family)) {
     label <- .observation_family_label(data$family[zero_family], data$delta_type[zero_family])
     hover[zero_family] <- paste0(hover[zero_family], "<br>Family: ", label)
   }
   hover[which(data$family == "lognormal")] <- "Prediction: median"
+  if (length(sampled)) {
+    hover[sampled] <- paste0("Median prediction<br>", .interval_hover(
+      data$interval_type[sampled], data$lwr[sampled], data$upr[sampled],
+      attr(data, "interval", exact = TRUE)))
+  }
   ifelse(nzchar(hover), paste0("<br>", hover), hover)
 }
 
