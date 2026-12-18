@@ -59,6 +59,15 @@ test_that("dashboard diagnostics retain sampled states without adding them to mo
   expect_identical(levels(d$model), names(inputs))
   charts <- env$make_resid_plots(d)
   expect_true(all(c("qq", "bubbles", "expected") %in% names(charts)))
+  bubbles <- charts$bubbles$jsHooks$render[[1L]]$data
+  for (i in seq_along(bubbles$frames)) {
+    x <- d[d$model == bubbles$frames[i], ]
+    rows <- paste(x$year, x$age, sep = "/")
+    for (trace in bubbles$views[[3L]]$cells[[i]]$data) {
+      idx <- match(paste(trace$x, trace$y, sep = "/"), rows)
+      expect_equal(as.numeric(trace$marker$size), abs(x$quantile_res[idx]))
+    }
+  }
   controls <- charts$expected$jsHooks$render[[1L]]$data
   expect_identical(controls$frames, names(inputs))
   expect_identical(controls$viewOptions[[1L]]$labels, "Quantile")

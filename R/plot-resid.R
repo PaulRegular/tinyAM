@@ -285,6 +285,16 @@ plot_resid <- function(
   }
   p <- plotly::plotly_build(p)
   if (!nrow(d)) p$x$data <- list()
+  if (kind == "bubbles") {
+    # Plotly groups coordinates and text by sign but can leave a nested
+    # marker-size vector in the original row order.
+    values <- d$.residual_value
+    p$x$data <- lapply(p$x$data, function(trace) {
+      if (identical(trace$name, "+")) trace$marker$size <- abs(values[values > 0])
+      if (identical(trace$name, "-")) trace$marker$size <- abs(values[values <= 0])
+      trace
+    })
+  }
   p$x$layout$xaxis$title <- if (kind == "bubbles") "Year" else xlab
   p$x$layout$yaxis$title <- if (kind == "bubbles") ylab else label
   if (kind == "bubbles") p$x$layout$title <- if (is.null(title)) "" else title
