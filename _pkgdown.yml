@@ -68,6 +68,7 @@ reference:
   - fit_tam
   - update.tam_fit
   - check_tam
+  - check_laplace
   - information_criteria
   - tam_fit_summary
   - fit_retro

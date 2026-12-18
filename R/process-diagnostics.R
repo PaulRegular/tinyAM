@@ -83,10 +83,10 @@
 
 .process_method <- "gaussian-joint-delta-v1"
 
-.validate_process_seed <- function(seed) {
+.validate_process_seed <- function(seed, arg = "process_seed") {
   if (!is.numeric(seed) || length(seed) != 1L || !is.finite(seed) || seed < 0 ||
       seed > .Machine$integer.max || seed != as.integer(seed)) {
-    cli::cli_abort("{.arg process_seed} must be a single non-negative integer.")
+    cli::cli_abort("{.arg {arg}} must be a single non-negative integer.")
   }
   as.integer(seed)
 }

@@ -111,5 +111,5 @@ checks$Base$is_converged
 }
 }
 \seealso{
-\code{\link[=fit_tam]{fit_tam()}}, \code{\link[=sim_tam]{sim_tam()}}, \code{\link[=fit_retro]{fit_retro()}}, \code{\link[=tidy_obs_pred]{tidy_obs_pred()}}
+\code{\link[=fit_tam]{fit_tam()}}, \code{\link[=check_laplace]{check_laplace()}}, \code{\link[=sim_tam]{sim_tam()}}, \code{\link[=fit_retro]{fit_retro()}}, \code{\link[=tidy_obs_pred]{tidy_obs_pred()}}
 }

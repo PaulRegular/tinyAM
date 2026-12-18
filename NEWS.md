@@ -1,5 +1,10 @@
 # tinyAM 0.1.1.9003
 
+* Use `check_laplace()` to check agreement between simulation and the
+  likelihood and estimate parameter bias from the Laplace approximation.
+  This optional check supports historical lognormal fits without measured
+  covariate processes. It leaves model fitting and convergence checks unchanged.
+
 * Set `proj_settings$F_mult` or `proj_settings$catch` for each fleet with
   a named list or a year-by-fleet matrix. A zero closes that fleet for
   the year. Joint catch projections account for removals by all fleets.
