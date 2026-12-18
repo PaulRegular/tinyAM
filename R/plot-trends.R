@@ -275,16 +275,24 @@ plot_obs_pred <- function(
 
   buttons <- if (add_buttons) .log_linear_buttons else NULL
 
-  # The same observations accompany each set of conditional predictions.
+  # Share observed points across prediction lines within each frame.
   observed <- data
+  frame <- args$frame
   if (any(sampled)) {
-    keys <- intersect(c("survey", "fleet", "year", "age", "obs"), names(data))
-    observed <- data[order(sampled), , drop = FALSE]
-    observed <- observed[!duplicated(observed[keys]), , drop = FALSE]
-    if (is.null(args$frame)) observed <- observed[is.finite(observed$obs), , drop = FALSE]
+    keys <- data[intersect(c("survey", "fleet", "year", "age", "obs"), names(data))]
+    if (inherits(frame, "formula")) {
+      env <- environment(frame)
+      frame <- eval(frame[[2L]], c(as.list(data), list(.data = data, .env = env)), env)
+    }
+    keys$.frame <- frame
+    rows <- order(sampled)
+    rows <- rows[!duplicated(keys[rows, , drop = FALSE])]
+    if (is.null(frame)) rows <- rows[is.finite(data$obs[rows])]
+    observed <- data[rows, , drop = FALSE]
+    frame <- keys[[".frame"]][rows]
   }
   if (nrow(observed)) {
-    p <- .add_observed_points(p, data = observed, y = ~obs, showlegend = FALSE)
+    p <- .add_observed_points(p, data = observed, y = ~obs, frame = frame, showlegend = FALSE)
   }
   p |>
     add_lines(data = data, y = ~pred) |>

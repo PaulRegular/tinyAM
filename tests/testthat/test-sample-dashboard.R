@@ -34,6 +34,17 @@ test_that("sample prediction overlays use one observed trace and draw-wise annua
     expect_equal(as.numeric(traces$Gaussian$y), if (i == 1L) 13:15 else (7:9) * 100)
   }
 
+  # Each model frame needs its own copy of the shared observations.
+  one_age <- d[d$age == 2, ]
+  frames <- plotly::plotly_build(plot_obs_pred(one_age, frame = ~model))$x$frames
+  expect_equal(vapply(frames, `[[`, "", "name"), ids)
+  for (frame in frames) {
+    rows <- one_age[one_age$model == frame$name, ]
+    expect_equal(frame$traces, 0:1)
+    expect_equal(as.numeric(frame$data[[1]]$y), rows$obs)
+    expect_equal(as.numeric(frame$data[[2]]$y), rows$pred)
+  }
+
   by_age <- transform(d[d$model == "Fitted", ], fleet = "A", est = age)
   fleet <- .fleet_yield_data(list(yield_by_fleet = by_age, yield_pred_by_fleet = by_age,
     total_yield_pred_by_fleet = transform(totals, fleet = "A")), "A")
