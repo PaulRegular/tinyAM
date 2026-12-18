@@ -122,6 +122,9 @@ and aggregate indices. Annual predictions are summed within each draw.
 Hover over a line for the interval. Residual panels use one complete draw
 per sampled series, shared across all fisheries and surveys. Select the
 model to inspect residuals by age, year, cohort, prediction or normal quantile.
+Use \code{\link[=add_residual_summary]{add_residual_summary()}} on a sample set to add an Across draws tab
+to each relevant fishery and survey. It compares the distribution of
+each diagnostic by age using \code{\link[=plot_residual_summary]{plot_residual_summary()}}.
 }
 
 \subsection{Parameters and population quantities}{

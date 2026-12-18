@@ -60,7 +60,7 @@ fits <- fits[!samples]
 cols <- unname(annual_cols[names(fits)])
 set_model_levels <- function(x, model_names) {
   if (is.data.frame(x) && "model" %in% names(x)) {
-    ids <- if ("interval_type" %in% names(x)) names(annual_cols) else model_names
+    ids <- if (any(x$model %in% names(sample_methods))) names(annual_cols) else model_names
     x$model <- factor(as.character(x$model), levels = ids)
     if ("interval_type" %in% names(x)) attr(x, "interval") <- interval
   } else if (is.list(x)) {
@@ -293,6 +293,14 @@ make_resid_plots <- function(d) {
        cohort = plot_resid(d, x = ~(year - age), xlab = "Cohort", frame = frame, color = ~model, colors = resid_cols),
        expected = plot_resid(d, x = ~log(pred), xlab = "Expected", frame = frame, color = ~model, colors = resid_cols),
        qq = plot_resid(d, qq = TRUE, frame = frame, color = ~model, colors = resid_cols))
+}
+
+residual_summary_plot <- function(type, series = NA_character_) {
+  d <- tabs$residual_summary
+  if (!NROW(d)) return(NULL)
+  key <- if (type == "index") d$survey else d$fleet
+  d <- d[d$type == type & key %in% as.character(series), , drop = FALSE]
+  if (any(is.finite(d$est))) plot_residual_summary(d, colors = annual_cols)
 }
 
 table_link <- function(x, table_name) {

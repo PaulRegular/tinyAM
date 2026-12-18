@@ -62,6 +62,8 @@ to reproduce its selection and any randomization of sampled zeros.
 When any fit uses a non-lognormal family, all-lognormal fits also get
 \code{family} and \code{pred_scale} labels. Their other family-specific columns
 remain missing.
+\item \strong{residual_summary} — optional statistics across retained states from
+\code{\link[=add_residual_summary]{add_residual_summary()}}. Each series retains its chosen interval.
 \item \strong{osa} — one-step-ahead residual metadata by model. This list is empty
 if no model has these metadata.
 \item \strong{pop} — a named list of stacked data frames (e.g., \code{ssb}, \code{N}, \code{M}, \code{mu_M}, \code{F}, \code{mu_F}, \code{Z}, …).

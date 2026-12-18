@@ -12,6 +12,10 @@
   `chain` to inspect a particular draw. Dashboard residual plots identify
   the selected state and include normal Q-Q plots.
 
+* Use `add_residual_summary()` to compare the spread of observation
+  diagnostics across retained states. Inspect the results by age with
+  `plot_residual_summary()` or in the dashboard's Across draws tab.
+
 * Use `plot_draws()` to inspect individual population trajectories from
   `sample_tam()` or `sim_tam()`. The median and interval use all draws.
 

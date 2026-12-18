@@ -47,6 +47,7 @@ Row {.tabset}
 
 ```{r}
 resid_plots <- make_resid_plots(catch_data)
+across <- residual_summary_plot("catch", fishery_page$fleet)
 ```
 
 ### Residuals (age, year)
@@ -83,4 +84,7 @@ resid_plots$expected
 
 ```{r}
 resid_plots$qq
+```
+
+```{r, child = if (!is.null(across)) "across_draws.Rmd" else NULL}
 ```

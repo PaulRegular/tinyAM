@@ -45,7 +45,7 @@ test_that("sample prediction overlays use one observed trace and draw-wise annua
 test_that("dashboard diagnostics retain sampled states without adding them to model checks", {
   fit <- evaluation_fit
   draws <- suppressMessages(sample_tam(fit, method = "mle-mvn", iter = 5L, chains = 1L))
-  inputs <- list(Gaussian = draws, Fitted = fit)
+  inputs <- list(Gaussian = add_residual_summary(fit, draws, interval = .8), Fitted = fit)
   env <- list2env(list(fits = inputs, interval = .95, retro_view = NULL,
     process_seed = 12L, residual_seed = 13L), parent = environment(vis_tam))
   lines <- readLines(system.file("rmd", "vis_tam.Rmd", package = "tinyAM"))
@@ -65,4 +65,47 @@ test_that("dashboard diagnostics retain sampled states without adding them to mo
   use <- d$model == "Gaussian" & is.finite(d$quantile_res)
   expect_equal(as.numeric(plotted$x), log(d$quantile_pred[use]))
   expect_equal(as.numeric(plotted$y), d$quantile_res[use])
+
+  expect_null(env$residual_summary_plot("catch", "Unknown"))
+  expect_s3_class(env$residual_summary_plot("catch"), "plotly")
+  p <- plotly::plotly_build(env$residual_summary_plot("index", as.character(d$survey[1L])))$x
+  expect_identical(p$data[[1L]]$name, "Gaussian")
+  expect_match(p$data[[1L]]$text[1L], "80% range", fixed = TRUE)
+  env$tabs$residual_summary <- NULL
+  expect_null(env$residual_summary_plot("catch"))
+})
+
+test_that("across-draw controls keep each model's intervals, counts and reference values", {
+  d <- expand.grid(age = c(NA, 3, 8), model = c("Stan", "Gaussian"),
+    statistic = c("mean", "sd", "tail", "lag1"))
+  d$type <- "catch"
+  d$survey <- NA_character_
+  d$fleet <- "Line"
+  d$method <- ifelse(d$model == "Stan", "mle-mcmc", "mle-mvn")
+  d$n_draws <- 100L
+  d$n <- ifelse(is.na(d$age), 20L, 10L)
+  d$interval <- .95
+  d$est <- seq_len(nrow(d)) / 30
+  d$est[d$statistic == "lag1" & d$age %in% 3] <- NA_real_
+  d$lwr <- d$est - .1
+  d$upr <- d$est + .15
+  cols <- stats::setNames(tam_pal(3), c("Fitted", "Gaussian", "Stan"))
+  p <- plotly::plotly_build(plot_residual_summary(d, colors = cols))$x
+  expect_identical(p$layout$xaxis$ticktext, c("All", "3", "8"))
+  expect_identical(vapply(p$data, `[[`, "", "name"), rep(levels(d$model), 4))
+  expect_identical(p$data[[1]]$marker$color, cols[["Stan"]])
+  expect_identical(p$data[[2]]$error_y$color, cols[["Gaussian"]])
+  expect_equal(as.numeric(p$data[[1]]$error_y$arrayminus), rep(.1, 3))
+  expect_equal(as.numeric(p$data[[1]]$error_y$array), rep(.15, 3))
+  expect_equal(as.numeric(p$data[[7]]$y), d$est[c(19, 21)])
+  expect_match(p$data[[7]]$text[1], "100 draws<br>20 adjacent-year pairs", fixed = TRUE)
+  buttons <- p$layout$updatemenus[[1]]$buttons
+  expect_equal(vapply(buttons, function(b) b$args[[2]]$shapes[[1]]$y0, numeric(1)),
+    c(0, 1, 200 * pnorm(-2), 0))
+  for (i in seq_along(buttons)) {
+    expect_identical(which(buttons[[i]]$args[[1]]$visible), c(2L * i - 1L, 2L * i))
+  }
+  expect_error(plot_residual_summary(rbind(d, transform(d, fleet = "Trawl"))), "one fishery")
+  expect_error(plot_residual_summary(d, colors = "red"), "colour")
+  expect_error(plot_residual_summary(transform(d, est = NA_real_)), "No residual")
 })

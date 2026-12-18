@@ -52,6 +52,9 @@
 #' Hover over a line for the interval. Residual panels use one complete draw
 #' per sampled series, shared across all fisheries and surveys. Select the
 #' model to inspect residuals by age, year, cohort, prediction or normal quantile.
+#' Use [add_residual_summary()] on a sample set to add an Across draws tab
+#' to each relevant fishery and survey. It compares the distribution of
+#' each diagnostic by age using [plot_residual_summary()].
 #'
 #' ### Parameters and population quantities
 #' Use `vis_tam(fit, draws)` to compare fitted estimates and confidence

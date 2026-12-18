@@ -1221,6 +1221,8 @@ stack_nested <- function(x, label = "model",
 #'   When any fit uses a non-lognormal family, all-lognormal fits also get
 #'   `family` and `pred_scale` labels. Their other family-specific columns
 #'   remain missing.
+#' - **residual_summary** — optional statistics across retained states from
+#'   [add_residual_summary()]. Each series retains its chosen interval.
 #' - **osa** — one-step-ahead residual metadata by model. This list is empty
 #'   if no model has these metadata.
 #' - **pop** — a named list of stacked data frames (e.g., `ssb`, `N`, `M`, `mu_M`, `F`, `mu_F`, `Z`, …).
@@ -1314,8 +1316,11 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
   pop <- stack_nested(pop_list, label = id_col, label_type = label_type)
   sampled_obs <- lapply(samples, .sample_observations, interval = interval,
     fits = model_list, seed = residual_seed)
+  summaries <- Filter(Negate(is.null), lapply(samples, `[[`, "residual_summary"))
+  if (length(summaries)) summaries <- stack_list(summaries, label = id_col, label_type = label_type)
   if (!length(model_list)) {
     out <- list(pop = pop)
+    if (length(summaries)) out$residual_summary <- summaries
     if (length(sampled_obs)) {
       out$obs_pred <- stack_nested(sampled_obs, label = id_col, label_type = label_type)
     }
@@ -1444,6 +1449,7 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
     fixed_par  = fixed_tbl,
     random_par = random_tbls
   )
+  if (length(summaries)) out$residual_summary <- summaries
   recruitment <- lapply(model_list, function(fit) {
     if (inherits(fit, "tam_ref")) {
       return(list())
