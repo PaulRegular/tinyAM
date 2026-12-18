@@ -213,3 +213,11 @@ remain under ignored `results/`.
 `deterministic_f_recovery.R` and [deterministic_f_report.md](deterministic_f_report.md)
 cover F means without a separate residual process, including projection and
 uncertainty checks. Settled assessment recipes are unchanged.
+
+[Northern cod with independent F deviations](f_mean_curve_iid.R) retains the
+two development cases from the original mean-curve example. Run it from the
+repository root to inspect `monotone_iid`, `logistic_iid` and `iid_checks`.
+Both fits returned false convergence and non-positive-definite Hessians on
+R 4.6.1. The weakest direction in the conditional random-effects Hessian
+was concentrated on log F at age 5 in 1992. The [package example](../../inst/examples/example_f_mean_curves.R)
+uses `cor_ar1` for both curves and changes only the mean age pattern.
