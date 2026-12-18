@@ -21,6 +21,7 @@ Full studies are explicit analyses, not routine CI tests.
 |---|---|---|
 | Catchability effects | `simulate_q_effects.R`, `q_validation.R` | `q_effects_report.Rmd` |
 | F/M mean effects | `simulate_mean_effects.R` | `mean_effects_report.Rmd` |
+| Age-group slopes for M | `m_random_slopes.R` | [Simulation study and deferred Northern cod comparison](m_random_slopes_report.Rmd) |
 | Observation SD effects | `simulate_sd_effects.R`, `sd_validation.R` | `sd_effects_report.Rmd` |
 | RV observation covariance | `benchmark_rv_covariance.R` | [RV covariance benchmark](rv_covariance_benchmark.md) |
 | Recruitment recovery | `simulate_recruitment.R`, `recruitment_validation.R` | `recruitment_report.Rmd` |
@@ -213,3 +214,11 @@ remain under ignored `results/`.
 `deterministic_f_recovery.R` and [deterministic_f_report.md](deterministic_f_report.md)
 cover F means without a separate residual process, including projection and
 uncertainty checks. Settled assessment recipes are unchanged.
+
+[Northern cod with independent F deviations](f_mean_curve_iid.R) retains the
+two development cases from the original mean-curve example. Run it from the
+repository root to inspect `monotone_iid`, `logistic_iid` and `iid_checks`.
+Both fits returned false convergence and non-positive-definite Hessians on
+R 4.6.1. The weakest direction in the conditional random-effects Hessian
+was concentrated on log F at age 5 in 1992. The [package example](../../inst/examples/example_f_mean_curves.R)
+uses `cor_ar1` for both curves and changes only the mean age pattern.

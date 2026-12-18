@@ -7,7 +7,9 @@ input <- if (length(args)) args[1L] else "analysis/sam_equivalence/results/haddo
 output <- if (length(args) > 1L) args[2L] else file.path(dirname(input), "haddock-comparison.html")
 x <- readRDS(input)
 fit <- x$fit; sam <- x$native
-stopifnot(x$SAM_revision == "1cc464b80f6f2a4a38b35cce276f13e521761da3")
+stopifnot(x$SAM_revision == "1cc464b80f6f2a4a38b35cce276f13e521761da3",
+  is.null(fit$refit_args$start_par), isTRUE(fit$is_converged),
+  all(range(fit$dat$F_settings$mean_ages) == sam$conf$fbarRange))
 years <- as.integer(sam$data$years); ages <- 0:8
 N <- t(exp(sam$pl$logN)); F <- t(exp(sam$pl$logF)); M <- sam$data$natMor
 stopifnot(identical(dim(N), dim(F)), identical(dim(N), dim(M)))
@@ -58,7 +60,7 @@ pop <- list(N = table_at_age(N, "thousand fish", t(sam$plsd$logN)),
   M_bar = annual(mean_rate(M, fit$dat$M_settings$mean_ages), "per year"),
   total_yield_pred = reported("logCatch", "tonnes"))
 pop$ssb$definition <- "Start-of-year mature biomass; native spawning fractions are zero."
-pop$F_bar$definition <- paste("Abundance-weighted F over ages", paste(range(fit$dat$F_settings$mean_ages), collapse = "–"))
+pop$F_bar$definition <- paste("Abundance-weighted F over ages", paste(range(fit$dat$F_settings$mean_ages), collapse = "\u2013"))
 pop$M_bar$definition <- "Abundance-weighted M over the tinyAM selected mean ages."
 stopifnot(max(abs(pop$ssb$est - rowSums(ssb_age))) < 1e-6,
   max(abs(pop$recruitment$est - N[, 1L])) < 1e-5)
@@ -115,12 +117,12 @@ pop$total_yield <- annual(sum_catch("obs", catch_w), "tonnes")
 fixed <- fit$fixed_par
 key <- function(coef) as.integer(sub(".*K", "", coef)) + 1L
 for (i in seq_len(nrow(fixed))) {
-  p <- fixed$par[i]; k <- key(fixed$coef[i])
+  p <- fixed$par[i]
+  k <- if (p %in% c("sd_r", "sd_f", "rho_f")) 1L else key(fixed$coef[i])
   source <- switch(p, sd_r = "logSdLogN", sd_f = "logSdLogFsta",
     rho_f = "itrans_rho", sd_beta_n = "logSdLogN", sd_catch = "logSdLogObs",
     sd_index = "logSdLogObs", q = "logFpar", q_power = "logQpow")
   stopifnot(!is.null(source))
-  if (p %in% c("sd_r", "sd_f", "rho_f")) k <- 1L
   value <- sam$pl[[source]][k]; se <- sam$plsd[[source]][k]
   transform <- if (p == "rho_f") tanh else if (p == "sd_beta_n") identity else exp
   fixed$est[i] <- transform(value); fixed$se[i] <- se
@@ -130,19 +132,27 @@ ref <- structure(list(call = quote(SAM(NShaddock_WGNSSK2026_Run1)),
   dat = list(obs = fit$dat$obs, years = years, ages = ages, is_proj = rep(FALSE, length(years))),
   pop = pop, obs_pred = obs_pred, fixed_par = fixed, random_par = list()), class = c("tam_ref", "list"))
 stopifnot(inherits(ref, "tam_ref"), !inherits(ref, "tam_fit"))
-for (metric in c("N", "F", "ssb", "recruitment", "F_bar")) {
-  stopifnot(max(abs(ref$pop[[metric]]$est / fit$pop[[metric]]$est - 1), na.rm = TRUE) < 1e-7)
-}
-for (type in names(obs_pred)) stopifnot(max(abs(obs_pred[[type]]$pred / fit$obs_pred[[type]]$pred - 1), na.rm = TRUE) < 1e-7)
+# These traces come from independent optimizations. The tighter common-point
+# likelihood and prediction checks are in compare_haddock.R.
+metrics <- c("N", "F", "ssb", "recruitment", "F_bar")
+differences <- c(
+  vapply(metrics, function(m) max(abs(fit$pop[[m]]$est / pop[[m]]$est - 1)), numeric(1)),
+  vapply(names(obs_pred), function(type) {
+    i <- is.finite(obs_pred[[type]]$pred)
+    max(abs(fit$obs_pred[[type]]$pred[i] / obs_pred[[type]]$pred[i] - 1))
+  }, numeric(1))
+)
+print(differences)
+stopifnot(all(is.finite(differences)), all(differences < 1e-5))
 saveRDS(ref, file.path(dirname(output), "SAM-reference.rds"))
 background <- c("### Northern Shelf haddock: tinyAM and SAM",
-  "Both traces use the matched 2026 official SAM specification and the same supplied data. SAM is a precomputed tam_ref, not a tinyAM refit. Estimates overlap to numerical precision.",
-  "Abundance and recruitment are thousand fish; biomass and yield are tonnes; average weights are kg. SSB is start-of-year mature biomass (native spawning fractions are zero). The 8+ group is unchanged.",
-  "For comparison, average F and M are calculated from native SAM states with tinyAM's abundance weighting and selected ages. SAM's own arithmetic Fbar is a different summary. Confidence intervals for these redefined averages and total abundance are unavailable and are left missing.",
-  "Native SAM log-scale SEs are displayed as 95% log-Wald intervals (1.96 SD), matching tinyAM's interval probability. State SEs use the saved plsd output including fixed-parameter uncertainty. Derived effective-q intervals are unavailable for SAM; baseline-q intervals are retained in the tables. No missing uncertainty has been borrowed from tinyAM.",
-  "SAM has no catch weights for the survey-only year 2026: its catch-weight and yield cells are missing. The tinyAM preparation repeats 2025 catch weights solely to satisfy a complete grid; 2026 yield should not be interpreted as a source comparison.",
-  "The reference supplies native predictions and standardized observation residuals in the output tables. The dashboard's residual diagnostics and process diagnostics are calculated for the tinyAM fit; they are not an independent SAM diagnostic calculation. No OSA calculation or refitting is performed.",
-  "See analysis/sam_equivalence/README.md for the pinned revision, equivalence tests, scientific advisories and starting-value limitation.")
+  "We fitted the 2026 SAM specification from tinyAM's default starting values. The SAM traces come from the archived assessment. Fitted abundance and fishing mortality at age differ by less than 0.001% between the two fits.",
+  "Abundance and recruitment are in thousands of fish, biomass and yield in tonnes, and mean weights in kg. SSB is mature biomass at the start of the year. Age 8 includes all older fish.",
+  "Both traces show abundance-weighted mean F over ages 2 to 4. The published SAM assessment uses the arithmetic mean over these ages. We also used tinyAM's abundance weighting for mean M. The SAM reference lacks confidence intervals for these averages and total abundance.",
+  "We used SAM's log-scale standard errors to construct 95% Wald intervals. State standard errors include fixed-parameter uncertainty. The tables include SAM intervals for baseline catchability only.",
+  "The final year (2026) has surveys only. We repeated the 2025 catch weights to complete tinyAM's input grid and excluded 2026 yield from the comparison.",
+  "The tables include SAM predictions and standardized observation residuals. The diagnostic plots cover the tinyAM fit only. We did not calculate one-step-ahead residuals.",
+  "See analysis/sam_equivalence/README.md for the SAM revision, numerical checks and model diagnostics.")
 vis_tam(model_list = list(tinyAM = fit, SAM = ref), output_file = normalizePath(output, mustWork = FALSE),
   open_file = FALSE, render_args = list(quiet = TRUE), background = background)
 cat("Dashboard:", normalizePath(output), "\n")

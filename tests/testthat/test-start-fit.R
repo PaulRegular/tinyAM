@@ -1,3 +1,41 @@
+test_that("an optimizer error retries data-based catchability only for default starts", {
+  attempts <- numeric()
+  local_mocked_bindings(nlminb = function(start, ...) {
+    attempts <<- c(attempts, unname(start[names(start) == "log_q"]))
+    stop("non-finite gradient")
+  })
+  fit <- function(start = NULL) fit_tam(
+    cod_obs, years = 2000:2003, ages = 2:6, index_settings = list(q_form = ~ 1),
+    start_par = start, silent = TRUE
+  )
+  expect_warning(expect_error(fit(), "non-finite gradient"), "Retrying once")
+  expect_length(attempts, 2L)
+  expect_true(attempts[1] != 0)
+  expect_equal(attempts[2], 0)
+  attempts <- numeric()
+  expect_error(fit(list(log_q = -3)), "non-finite gradient")
+  expect_equal(attempts, -3)
+})
+
+test_that("a catchability retry replaces a returned fit only on optimizer success", {
+  retry_code <- 0L
+  local_mocked_bindings(
+    MakeADFun = function(func, parameters, ...) {
+      label <- if (all(parameters$log_q == 0)) "retry" else "first"
+      list(par = parameters$log_q, fn = function(...) stop(label))
+    },
+    nlminb = function(start, ...) {
+      list(convergence = if (all(start == 0)) retry_code else 1L, message = "false convergence")
+    }
+  )
+  # The first evaluation after optimization identifies the selected objective.
+  fit <- function() fit_tam(cod_obs, years = 2000:2003, ages = 2:6,
+    index_settings = list(q_form = ~ 1), silent = TRUE)
+  expect_warning(expect_error(fit(), "^retry$"), "Retrying once")
+  retry_code <- 1L
+  expect_warning(expect_error(fit(), "^first$"), "Retrying once")
+})
+
 test_that("fit starts use stored modes without requiring uncertainty", {
   dat <- prepare_tam(cod_obs, years = 1983:1990, ages = 2:5)
   p <- make_par(dat)

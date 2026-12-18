@@ -280,6 +280,10 @@
 #'   convergence and speed. Non-matching or missing entries are ignored.
 #'   Fitted-object starts require the current stored parameter modes; regenerate
 #'   older saved fits. Catchability coefficients are omitted if `q_link` changes.
+#'   With `start_par = NULL`, an optimizer error or nonzero convergence code
+#'   after a data-based catchability start triggers a warning and one retry
+#'   with zero log catchability coefficients. If neither attempt returns code
+#'   zero, the first available optimizer result is retained for diagnostics.
 #' @param grad_tol Numeric tolerance passed to [check_tam()] when
 #'   evaluating the fitted object's gradients. Defaults to `1e-2`.
 #'
@@ -462,11 +466,29 @@ fit_tam <- function(
   lower <- rep(-Inf, length(obj$par))
   upper <- rep(Inf, length(obj$par))
   lower[names(obj$par) %in% c("dq", "dmu_f", "d_n0")] <- 0
-  opt <- tryCatch(nlminb(
+  optimize_model <- function(obj) tryCatch(nlminb(
     obj$par, obj$fn, obj$gr,
     lower = lower, upper = upper,
     control = list(eval.max = 1000, iter.max = 1000)
-  ), error = function(e) cli::cli_abort("Optimization failed: {conditionMessage(e)}"))
+  ), error = identity)
+  opt <- optimize_model(obj)
+  if (is.null(start_par) && any(par[["log_q"]] != 0) &&
+      (inherits(opt, "error") || opt$convergence != 0L)) {
+    reason <- if (inherits(opt, "error")) conditionMessage(opt) else opt$message
+    cli::cli_warn(c(
+      "Optimization failed: {reason}",
+      "i" = "Retrying once with zero log catchability coefficients."
+    ))
+    # Rebuild the tape to discard the failed attempt's conditional modes.
+    par$log_q[] <- 0
+    retry_obj <- make_object(par)
+    retry <- optimize_model(retry_obj)
+    if (inherits(opt, "error") || (!inherits(retry, "error") && retry$convergence == 0L)) {
+      obj <- retry_obj
+      opt <- retry
+    }
+  }
+  if (inherits(opt, "error")) cli::cli_abort("Optimization failed: {conditionMessage(opt)}")
   # Synchronize reports and the conditional random states with the returned solution.
   obj$fn(opt$par)
   gradient <- obj$gr(opt$par)

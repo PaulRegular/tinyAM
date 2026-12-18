@@ -201,7 +201,8 @@ added. Its group slopes are drawn once and multiplied by a supplied numeric
 covariate each year, independently of the AR1 residual matrix. All mean
 contributions remain constant within M state blocks, which continue to share
 actual M. Ordinary terms supply any common slope; without them the slopes
-are centred on zero. See \link{formula_effects} for the equations and cautions.
+are centred on zero. See \link{formula_effects} for cautions about this
+experimental option.
 
 F mean curves with no residual process or with IID/AR1 residuals add cumulative non-negative log-F
 increments for \code{\link[=mono]{mono()}}, or \eqn{\log s(a)} for \code{\link[=logistic]{logistic()}},

@@ -165,7 +165,9 @@ test_that("renamed Poisson-link and ordinary families preserve numeric results",
   for (name in names(cases)) {
     dat <- prepare_tam(d, years = 1991:1994, ages = 2:8,
       F_settings = list(age_breaks = 3:9), catch_settings = list(family = cases[[name]]))
-    obj <- RTMB::MakeADFun(function(p) nll_fun(p, dat), make_par(dat), silent = TRUE)
+    par <- make_par(dat)
+    par$log_q[] <- 0  # Evaluate at the original fixture's catchability.
+    obj <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, silent = TRUE)
     grad <- as.numeric(obj$gr())
     report <- obj$report()
     selected <- which(dat$obs_map$type == "catch" & dat$obs_map$year == 1991)
