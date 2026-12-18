@@ -149,6 +149,7 @@ plot_resid <- function(
     data.frame(model = name, residual_type = selected,
       osa_method = if (selected == "osa" && length(finite)) paste(unique(method[finite]), collapse = ", ") else NA_character_,
       has_quantile = has_quantile, has_osa = has_osa,
+      draw_only = has_quantile && all(retained[rows]),
       combine_quantile = !any(distinct_quantile[rows]),
       n = length(finite), stringsAsFactors = FALSE)
   })
@@ -387,10 +388,17 @@ plot_resid <- function(
   # Show OSA on explicit selection even when its retained values are unavailable.
   if (type == "osa") selectors <- seq_along(types)
   labels <- c("Standardized", "OSA", "Quantile")[seq_along(types)]
-  view_options <- lapply(combine_quantile, function(combine) {
+  draw_only <- if (model_frame) available$draw_only[model_rows] else
+    rep(all(available$draw_only), length(frame$levels))
+  view_options <- lapply(seq_along(combine_quantile), function(i) {
+    # A retained state has quantile residuals only. Do not offer empty
+    # standardized or OSA panels when switching from a fitted model.
+    if (type == "auto" && isTRUE(draw_only[i])) {
+      return(list(values = 2L, labels = "Quantile", display = rep(2L, length(types)), drawOnly = TRUE))
+    }
     display <- seq_along(types)
     frame_labels <- labels
-    if (combine) {
+    if (combine_quantile[i]) {
       display[types == "quantile"] <- 1L
       frame_labels[1L] <- "Standardized / Quantile"
     }

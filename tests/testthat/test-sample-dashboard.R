@@ -61,6 +61,9 @@ test_that("dashboard diagnostics retain sampled states without adding them to mo
   expect_true(all(c("qq", "bubbles", "expected") %in% names(charts)))
   controls <- charts$expected$jsHooks$render[[1L]]$data
   expect_identical(controls$frames, names(inputs))
+  expect_identical(controls$viewOptions[[1L]]$labels, "Quantile")
+  expect_true(controls$viewOptions[[1L]]$drawOnly)
+  expect_identical(controls$viewOptions[[2L]]$labels, c("Standardized", "Quantile"))
   plotted <- controls$views[[controls$view + 1L]]$cells[[1L]]$data[[1L]]
   use <- d$model == "Gaussian" & is.finite(d$quantile_res)
   expect_equal(as.numeric(plotted$x), log(d$quantile_pred[use]))
