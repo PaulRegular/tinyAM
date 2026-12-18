@@ -45,7 +45,13 @@ parameter. Matrix parameters use R's column order. The final column
 \code{lp__} contains the log density. \code{fixed} contains
 the held estimates. \code{population} contains arrays by retained iteration,
 chain and year for abundance, biomass, SSB, recruitment, mean F and
-mean M. \code{diagnostics} gives the number of divergent transitions and
+mean M. \code{predictions} contains arrays with the same first two dimensions
+for catches and survey indices by age, annual yield, fleet yield where
+applicable and summed survey indices. The last dimension follows the rows
+of \code{prediction_metadata}. Each draw uses the observation predictions from
+\code{\link[=tidy_obs_pred]{tidy_obs_pred()}}. Annual totals are calculated before taking quantiles.
+Intervals exclude future observation noise.
+\code{diagnostics} gives the number of divergent transitions and
 maximum tree depth reached per chain after warmup. Use \code{\link[=get_ssb]{get_ssb()}}
 and the other annual getters for medians and central intervals.
 }

@@ -1211,18 +1211,22 @@ stack_nested <- function(x, label = "model",
 #' - **obs_pred** — stacked `catch` and `index` tables from [tidy_obs_pred()].
 #'   Fitted models include both standardized and quantile observation
 #'   residuals. Use [residuals.tam_fit()] to extract quantile residuals directly.
+#'   For conditional samples, `pred` is the median of the observation
+#'   predictions across draws. The central interval (`lwr`, `upr`) describes
+#'   uncertainty in these predictions with fixed parameters held constant.
 #'   When any fit uses a non-lognormal family, all-lognormal fits also get
 #'   `family` and `pred_scale` labels. Their other family-specific columns
 #'   remain missing.
 #' - **osa** — one-step-ahead residual metadata by model. This list is empty
 #'   if no model has these metadata.
 #' - **pop** — a named list of stacked data frames (e.g., `ssb`, `N`, `M`, `mu_M`, `F`, `mu_F`, `Z`, …).
-#'   Conditional samples contribute only annual abundance, biomass, SSB,
-#'   recruitment, average F and average M. For these draws, `est` is the
+#'   Conditional samples contribute annual abundance, biomass, SSB,
+#'   recruitment, average F and average M, plus predicted yield and summed
+#'   survey indices. Totals are calculated within draws. For these draws, `est` is the
 #'   posterior median, `se` is the sample standard deviation and `lwr` and
 #'   `upr` are central quantiles. The credible intervals hold fixed parameters
 #'   at their fitted values. When samples are included, `interval_type` identifies
-#'   the interval for each annual series. Samples alone return only `pop`.
+#'   the interval for each annual series. Samples alone return `pop` and `obs_pred`.
 #' - **deviations** — signed N/F/M process tables, using annual increments for
 #'   RW processes and mean deviations for IID/AR1. M rows represent unique state
 #'   blocks. These point estimates exclude unpenalized RW boundary rows.
@@ -1294,8 +1298,8 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
   dots <- list(...)
   dot_expr <- as.list(substitute(list(...)))[-1]
   fits_info <- .dots_or_list(dots, dot_expr, model_list, allow_samples = TRUE)
-  # Only annual population series are shared by fits and conditional samples.
   model_list <- Filter(.is_reporting_fit, fits_info$fits)
+  samples <- Filter(function(x) inherits(x, "tam_samples") && length(x$predictions), fits_info$fits)
   using_dots <- fits_info$using_dots
 
   # add label if: multiple via ... OR any named model_list usage
@@ -1304,8 +1308,13 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
 
   pop_list <- .population_tables(fits_info$fits, interval)
   pop <- stack_nested(pop_list, label = id_col, label_type = label_type)
+  sampled_obs <- lapply(samples, .sample_observations, interval = interval)
   if (!length(model_list)) {
-    return(structure(list(pop = pop), interval = interval, label = id_col, label_type = label_type))
+    out <- list(pop = pop)
+    if (length(sampled_obs)) {
+      out$obs_pred <- stack_nested(sampled_obs, label = id_col, label_type = label_type)
+    }
+    return(structure(out, interval = interval, label = id_col, label_type = label_type))
   }
   pop_list <- pop_list[names(model_list)]
 
@@ -1388,13 +1397,15 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
     }
   })
 
+  obs_list <- c(obs_list, sampled_obs)
+  obs_list <- obs_list[intersect(names(fits_info$fits), names(obs_list))]
   obs_pred <- stack_nested(obs_list, label = id_col, label_type = label_type)
   residual_seeds <- Filter(Negate(is.null), lapply(obs_list, attr, which = "residual_seed", exact = TRUE))
   if (length(residual_seeds)) attr(obs_pred, "residual_seed") <- residual_seeds
   quantile_metadata <- Filter(Negate(is.null), lapply(obs_list, attr, which = "quantile", exact = TRUE))
   if (length(quantile_metadata)) attr(obs_pred, "quantile") <- quantile_metadata
   osa_metadata <- lapply(seq_along(model_list), function(i) {
-    metadata <- attr(obs_list[[i]], "osa", exact = TRUE)
+    metadata <- attr(obs_list[[names(model_list)[i]]], "osa", exact = TRUE)
     if (is.null(metadata)) metadata <- model_list[[i]]$osa
     metadata
   })

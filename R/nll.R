@@ -548,6 +548,27 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     total_yield_pred <- rowSums(yield_pred_by_fleet, na.rm = TRUE)
   }
 
+  # Conditional draws need natural-scale predictions, including exact zeros.
+  # Keep these values off the ordinary fit's uncertainty-reporting tape.
+  if (isTRUE(dat$.sample_reports)) {
+    ADREPORT(N_total)
+    ADREPORT(B_total)
+    ADREPORT(S_total)
+    ADREPORT(R)
+    ADREPORT(F_bar)
+    ADREPORT(M_bar)
+    ADREPORT(pred)
+    ADREPORT(total_yield_pred)
+    if (dat$has_fleet) {
+      total_yield_pred_by_fleet <- matrix(0, n_years, length(dat$fleets))
+      for (f in seq_along(dat$fleets)) {
+        columns <- dat$F_columns$fleet == dat$fleets[f]
+        total_yield_pred_by_fleet[, f] <- rowSums(yield_pred_by_fleet[, columns, drop = FALSE])
+      }
+      ADREPORT(total_yield_pred_by_fleet)
+    }
+    return(jnll)
+  }
 
   ## Output ----
 

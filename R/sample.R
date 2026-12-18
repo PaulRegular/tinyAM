@@ -34,7 +34,13 @@
 #'   `lp__` contains the log density. `fixed` contains
 #'   the held estimates. `population` contains arrays by retained iteration,
 #'   chain and year for abundance, biomass, SSB, recruitment, mean F and
-#'   mean M. `diagnostics` gives the number of divergent transitions and
+#'   mean M. `predictions` contains arrays with the same first two dimensions
+#'   for catches and survey indices by age, annual yield, fleet yield where
+#'   applicable and summed survey indices. The last dimension follows the rows
+#'   of `prediction_metadata`. Each draw uses the observation predictions from
+#'   [tidy_obs_pred()]. Annual totals are calculated before taking quantiles.
+#'   Intervals exclude future observation noise.
+#'   `diagnostics` gives the number of divergent transitions and
 #'   maximum tree depth reached per chain after warmup. Use [get_ssb()]
 #'   and the other annual getters for medians and central intervals.
 #' @examples
@@ -94,16 +100,17 @@ sample_tam <- function(fit, chains = 4L, iter = 2000L, warmup = floor(iter / 2),
   }
   draws <- as.array(stanfit)
   if (any(!is.finite(draws))) cli::cli_abort("Stan returned non-finite samples.")
-  population <- .sample_population(fit, draws)
+  reports <- .sample_reports(fit, .stan_states(fit, draws))
   sampler <- rstan::get_sampler_params(stanfit, inc_warmup = FALSE)
   diagnostics <- data.frame(chain = seq_along(sampler),
     divergences = vapply(sampler, function(x) sum(x[, "divergent__"]), numeric(1)),
     max_depth = vapply(sampler, function(x) max(x[, "treedepth__"]), numeric(1)))
-  structure(list(stanfit = stanfit, fixed = fit$opt$par, seed = seed,
-    population = population, diagnostics = diagnostics,
-    metadata = lapply(fit$pop[names(population)], function(x) {
-      x[intersect(c("year", "is_proj", "unit", "spawn_time", "timing"), names(x))]
-    })), class = "tam_samples")
+  metadata <- lapply(fit$pop[names(reports$population)], function(x) {
+    x[intersect(c("year", "is_proj", "unit", "spawn_time", "timing"), names(x))]
+  })
+  structure(c(list(stanfit = stanfit, fixed = fit$opt$par, seed = seed,
+    method = "mle-mcmc", diagnostics = diagnostics, metadata = metadata), reports),
+    class = "tam_samples")
 }
 
 # Map every fitted fixed coefficient to its stored value, including coefficients
@@ -116,6 +123,7 @@ sample_tam <- function(fit, chains = 4L, iter = 2000L, warmup = floor(iter / 2),
   map <- fit$parameter_map
   map[fixed] <- lapply(par[fixed], function(x) factor(rep(NA, length(x))))
   dat <- fit$dat
+  if (report) dat$.sample_reports <- TRUE
   obj <- RTMB::MakeADFun(function(p) nll_fun(p, dat), par, map = map,
     ADreport = report, silent = TRUE)
   if (!isTRUE(all.equal(obj$par, mode[env$lrandom()])) ||
@@ -125,35 +133,34 @@ sample_tam <- function(fit, chains = 4L, iter = 2000L, warmup = floor(iter / 2),
   obj
 }
 
-# Evaluate the model's existing annual reports on the same parameter tape as
-# the fit. Preserve chain and iteration indices for downstream diagnostics.
-.sample_population <- function(fit, draws) {
-  obj <- .conditional_objective(fit, report = TRUE)
-  groups <- rle(names(obj$par))
-  labels <- unlist(Map(function(name, n) {
+# Check Stan's flattened column labels before using RTMB's parameter order.
+.state_labels <- function(fit) {
+  groups <- rle(names(fit$parameter_values[fit$obj$env$lrandom()]))
+  unlist(Map(function(name, n) {
     if (n == 1L) name else sprintf("%s[%d]", name, seq_len(n))
   }, groups$values, groups$lengths), use.names = FALSE)
+}
+
+.stan_states <- function(fit, draws) {
+  labels <- .state_labels(fit)
   if (!identical(dimnames(draws)[[3L]], c(labels, "lp__"))) {
     cli::cli_abort("Stan draw columns do not match the fitted random effects.")
   }
-  annual <- .annual_reports
-  index <- obj$env$ADreportIndex()[paste0("log_", names(annual))]
-  years <- fit$dat$years
-  if (any(lengths(index) != length(years))) cli::cli_abort("Annual model reports are incomplete.")
-  tape <- RTMB::GetTape(obj)
-  positions <- unlist(index, use.names = FALSE)
-  values <- apply(draws, 1:2, function(x) exp(tape(x[seq_along(labels)])[positions]))
-  if (any(!is.finite(values))) cli::cli_abort("Non-finite population estimates in the sampled states.")
-  out <- lapply(seq_along(annual), function(i) {
-    rows <- (i - 1L) * length(years) + seq_along(years)
-    tab <- aperm(values[rows, , , drop = FALSE], c(2, 3, 1))
-    dimnames(tab) <- c(dimnames(draws)[1:2], list(year = as.character(years)))
-    tab
-  })
-  names(out) <- unname(annual)
-  # Structurally zero fishing mortality has a finite log-report placeholder.
-  zero <- fit$rep$F_bar == 0 & tape(obj$par)[index$log_F_bar] == 0
-  out$F_bar[, , zero] <- 0
+  draws[, , seq_along(labels), drop = FALSE]
+}
+
+# Keep observed rows in their original order, including unfished ages and gaps.
+.sample_observations <- function(draws, interval) {
+  out <- draws$prediction_metadata[c("catch", "index")]
+  for (name in names(out)) {
+    d <- out[[name]]
+    if (!nrow(d)) next
+    stats <- .draw_summary(draws$predictions[[name]], interval)
+    names(stats)[1L] <- "pred"
+    d$interval_type <- "conditional credible"
+    d$pred_scale <- ifelse(d$family == "lognormal", "median", "mean")
+    out[[name]] <- cbind(d, stats)
+  }
   out
 }
 

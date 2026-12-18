@@ -25,7 +25,7 @@ test_that("conditional annual draws preserve chain order, biological units and i
   draws <- array(0, c(2, 2, length(u) + 1L), dimnames = list(
     iterations = NULL, chains = c("chain:1", "chain:2"), parameters = c(labels, "lp__")))
   for (i in 1:2) for (j in 1:2) draws[i, j, seq_along(u)] <- u + .01 * (i + 2 * j - 3)
-  x <- .sample_population(fit, draws)
+  x <- .sample_reports(fit, .stan_states(fit, draws))$population
   expect_identical(dimnames(x$ssb)$year, as.character(fit$dat$years))
   report <- obj$report(draws[1, 2, seq_along(u)])
   expected <- c(.population_summary_names, F_bar = "F_bar", M_bar = "M_bar")
@@ -79,7 +79,7 @@ test_that("conditional annual draws preserve chain order, biological units and i
   expect_identical(unique(converted$interval_type), c("as supplied", "conditional credible"))
   expect_equal(converted$se[converted$model == "sample"], tab$se / 1000)
   dimnames(draws)[[3L]] <- rev(dimnames(draws)[[3L]])
-  expect_error(.sample_population(fit, draws), "columns")
+  expect_error(.stan_states(fit, draws), "columns")
 })
 
 test_that("sampler validates settings and model support before requiring Stan", {

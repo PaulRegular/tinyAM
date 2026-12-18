@@ -52,18 +52,22 @@ The named list includes the following components.
 \item \strong{obs_pred} — stacked \code{catch} and \code{index} tables from \code{\link[=tidy_obs_pred]{tidy_obs_pred()}}.
 Fitted models include both standardized and quantile observation
 residuals. Use \code{\link[=residuals.tam_fit]{residuals.tam_fit()}} to extract quantile residuals directly.
+For conditional samples, \code{pred} is the median of the observation
+predictions across draws. The central interval (\code{lwr}, \code{upr}) describes
+uncertainty in these predictions with fixed parameters held constant.
 When any fit uses a non-lognormal family, all-lognormal fits also get
 \code{family} and \code{pred_scale} labels. Their other family-specific columns
 remain missing.
 \item \strong{osa} — one-step-ahead residual metadata by model. This list is empty
 if no model has these metadata.
 \item \strong{pop} — a named list of stacked data frames (e.g., \code{ssb}, \code{N}, \code{M}, \code{mu_M}, \code{F}, \code{mu_F}, \code{Z}, …).
-Conditional samples contribute only annual abundance, biomass, SSB,
-recruitment, average F and average M. For these draws, \code{est} is the
+Conditional samples contribute annual abundance, biomass, SSB,
+recruitment, average F and average M, plus predicted yield and summed
+survey indices. Totals are calculated within draws. For these draws, \code{est} is the
 posterior median, \code{se} is the sample standard deviation and \code{lwr} and
 \code{upr} are central quantiles. The credible intervals hold fixed parameters
 at their fitted values. When samples are included, \code{interval_type} identifies
-the interval for each annual series. Samples alone return only \code{pop}.
+the interval for each annual series. Samples alone return \code{pop} and \code{obs_pred}.
 \item \strong{deviations} — signed N/F/M process tables, using annual increments for
 RW processes and mean deviations for IID/AR1. M rows represent unique state
 blocks. These point estimates exclude unpenalized RW boundary rows.

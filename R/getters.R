@@ -147,11 +147,20 @@ get_m <- function(..., model_list = NULL, interval = 0.95) {
       if (!all(metrics %in% names(fit$population))) {
         cli::cli_abort("Conditional samples support annual quantities only.")
       }
-      return(stats::setNames(lapply(metrics, function(metric) {
+      series <- stats::setNames(lapply(metrics, function(metric) {
         tab <- cbind(fit$metadata[[metric]], .draw_summary(fit$population[[metric]], interval))
         tab$se_scale <- "reported"
         tab
-      }), metrics))
+      }), metrics)
+      if (is.null(quantity)) {
+        for (metric in setdiff(names(fit$predictions), c("catch", "index"))) {
+          tab <- cbind(fit$prediction_metadata[[metric]], .draw_summary(fit$predictions[[metric]], interval))
+          tab$se_scale <- "reported"
+          tab$interval_type <- "conditional credible"
+          series[[metric]] <- tab
+        }
+      }
+      return(series)
     }
     if (inherits(fit, "tam_ref")) return(fit$pop)
     stored <- attr(fit$pop, "interval", exact = TRUE)
