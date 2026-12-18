@@ -1,4 +1,4 @@
-test_that("make_par builds shapes and zeros consistent with dat", {
+test_that("make_par builds shapes and starting values consistent with dat", {
   dat <- make_test_dat(
     N_settings = list(process = "iid", init = "exp"),
     F_settings = list(process = "ar1", mu_form = ~ F_a_block + F_y_block),
@@ -38,9 +38,50 @@ test_that("make_par builds shapes and zeros consistent with dat", {
 
   expect_false("missing" %in% names(par))
 
-  # everything numeric initialized at 0
-  numeric_slots <- Filter(is.numeric, par)
+  # This model has zero starts apart from the survey scale.
+  numeric_slots <- Filter(is.numeric, par[names(par) != "log_q"])
   expect_true(all(unlist(numeric_slots) == 0))
+})
+
+test_that("log catchability starts use matched historical observations by survey", {
+  data <- cod_obs
+  data$catch$obs <- 20
+  a <- transform(data$index, survey = "A", obs = 2)
+  b <- transform(a, survey = "B", obs = 2000)
+  data$index <- rbind(b, a)
+  prepare <- function(form) {
+    make_test_dat(data = data, years = 2000:2003, ages = 2:20,
+      index_settings = list(q_form = form))
+  }
+  par <- make_par(prepare(~ 0 + survey))
+  expect_equal(par$log_q, c(surveyA = log(0.1), surveyB = log(100)))
+  expect_equal(.merge_start_par(par, list(log_q = par$log_q * 0))$log_q, par$log_q * 0)
+  expect_equal(unname(make_par(prepare(~ 1))$log_q), 0)
+
+  # Only two valid pairs for A, and none for B. Out-of-window rows don't count.
+  data$catch$obs[data$catch$year == 2000] <- NA_real_
+  data$catch$obs[data$catch$year == 2001] <- 0
+  i <- data$index
+  i$obs[i$year %in% 2002:2003] <- NA_real_
+  i$obs[i$survey == "A" & i$year == 2002 & i$age == 2] <- 5
+  i$obs[i$survey == "A" & i$year == 2003 & i$age == 3] <- 20
+  data$index <- i
+  expect_equal(make_par(prepare(~ 0 + survey))$log_q, c(surveyA = log(0.5), surveyB = 0))
+})
+
+test_that("a single survey starts at one scale across age groups", {
+  data <- cod_obs
+  data$catch$obs <- 10
+  data$index$obs <- 2
+  starts <- function(form, link = "log") {
+    make_par(make_test_dat(data = data, years = 2000:2003, ages = 2:20,
+      index_settings = list(q_form = form, q_link = link)))
+  }
+  q <- starts(~ factor(age))$log_q
+  expect_equal(q[["(Intercept)"]], log(0.2))
+  expect_true(all(q[-1] == 0))
+  expect_true(all(starts(~ 0 + factor(age))$log_q == log(2) - log(10)))
+  expect_true(all(starts(~ factor(age), "logit")$logit_q == 0))
 })
 
 test_that("make_par shapes adapt when projections are enabled", {

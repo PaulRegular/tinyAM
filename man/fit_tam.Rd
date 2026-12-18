@@ -344,7 +344,11 @@ structure returned by \code{\link[=make_par]{make_par()}}. Useful for warm start
 runs where parameter estimates from a previous fit are reused to improve
 convergence and speed. Non-matching or missing entries are ignored.
 Fitted-object starts require the current stored parameter modes; regenerate
-older saved fits. Catchability coefficients are omitted if \code{q_link} changes.}
+older saved fits. Catchability coefficients are omitted if \code{q_link} changes.
+With \code{start_par = NULL}, an optimizer error or nonzero convergence code
+after a data-based catchability start triggers a warning and one retry
+with zero log catchability coefficients. If neither attempt returns code
+zero, the first available optimizer result is retained for diagnostics.}
 
 \item{grad_tol}{Numeric tolerance passed to \code{\link[=check_tam]{check_tam()}} when
 evaluating the fitted object's gradients. Defaults to \code{1e-2}.}

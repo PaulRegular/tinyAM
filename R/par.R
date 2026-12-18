@@ -26,6 +26,39 @@
   list(phi = phi, rho = rho)
 }
 
+# A rough survey scale, not a catchability estimate. Use only historical
+# observations that enter the fit and leave slopes and shared levels alone.
+.initial_log_q <- function(dat) {
+  X <- dat$q_modmat
+  beta <- setNames(numeric(ncol(X)), colnames(X))
+  obs <- dat$obs_map
+  if (!length(beta) || length(dat$fleets) > 1L || length(dat$q_terms) ||
+      length(dat$covariate_terms$q) || length(dat$q_power$levels) ||
+      any(obs$family != "lognormal")) return(beta)
+
+  index <- obs$type == "index"
+  survey <- as.character(obs$survey[index])
+  if (length(unique(survey)) == 1L && "(Intercept)" %in% names(beta)) {
+    columns <- rep.int(match("(Intercept)", names(beta)), length(survey))
+  } else {
+    # A no-intercept grouping design has exactly one indicator per row.
+    if (any(X != 0 & X != 1) || any(rowSums(X) != 1)) return(beta)
+    columns <- max.col(X, ties.method = "first")
+    if (any(survey != survey[match(columns, columns)])) return(beta)
+  }
+
+  key <- paste(obs$year, obs$age)
+  catch <- which(!index & dat$is_observed & is.finite(dat$log_obs))
+  paired <- catch[match(key[index], key[catch])]
+  difference <- dat$log_obs[index] - dat$log_obs[paired]
+  valid <- dat$is_observed[index] & is.finite(difference)
+  for (id in unique(survey[valid])) {
+    rows <- survey == id
+    beta[columns[rows]] <- stats::median(difference[rows & valid])
+  }
+  beta
+}
+
 #' Initialize parameter list for TAM
 #'
 #' @description
@@ -160,8 +193,15 @@
 #'     variation in log observation dispersion, not observation error itself.
 #'     The family defines the dispersion scale; see [observation_families].
 #'   - `log_q` for `q_link = "log"`, or `logit_q` for `q_link = "logit"`
-#'     (length `ncol(dat$q_modmat)`). Zero coefficients start q at 1 or 0.5,
-#'     respectively, before any [mono()] increments.
+#'     (length `ncol(dat$q_modmat)`). For a single fishery with lognormal
+#'     observations and a log link, the starting survey scale is the median
+#'     of `log(index) - log(catch)` over positive observations matched by
+#'     year and age within each survey. This sets a single survey's intercept
+#'     or the levels of a grouping factor specific to each survey. It is a
+#'     starting value only. Other coefficients, surveys without matching
+#'     observations and models with [q_power()], nonlinear curves, Gaussian
+#'     formula effects or latent covariates in q keep zero starts. With a logit
+#'     link, q starts at 0.5 before any [mono()] increments.
 #'   - `log_q_power`: log positive exponents for [q_power()], named by group,
 #'     initialized at zero (p = 1), estimated as fixed effects.
 #'   - `dq` only for [mono()] terms (length `ncol(dat$q_mono_modmat)`):
@@ -283,8 +323,11 @@ make_par <- function(dat) {
     groups <- dat$obs_correlation$groups
     par$logit_rho_obs <- stats::setNames(numeric(length(groups)), groups)
   }
-  q_par <- if (identical(dat$index_settings$q_link, "logit")) "logit_q" else "log_q"
-  par[[q_par]] <- setNames(numeric(ncol(dat$q_modmat)), colnames(dat$q_modmat))
+  if (identical(dat$index_settings$q_link, "logit")) {
+    par$logit_q <- setNames(numeric(ncol(dat$q_modmat)), colnames(dat$q_modmat))
+  } else {
+    par$log_q <- .initial_log_q(dat)
+  }
   if (!is.null(dat$q_mono_modmat)) {
     # Small positive link-scale steps start the monotonic curve close to flat.
     par$dq <- setNames(

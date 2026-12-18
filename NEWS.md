@@ -1,5 +1,12 @@
 # tinyAM 0.1.1.9003
 
+* `make_par()` uses matched survey and catch observations to initialize
+  log catchability for simple survey designs with a single fishery and
+  lognormal observations. If the optimizer raises an error or returns a
+  nonzero convergence code with these defaults, `fit_tam()` retries once
+  with zero log catchability coefficients.
+  Explicit `start_par` values still take precedence and disable this retry.
+
 * Set `proj_settings$F_mult` or `proj_settings$catch` for each fleet with
   a named list or a year-by-fleet matrix. A zero closes that fleet for
   the year. Joint catch projections account for removals by all fleets.

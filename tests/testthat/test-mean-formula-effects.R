@@ -235,7 +235,7 @@ test_that("mortality design cautions apply only to the estimated components", {
 })
 
 test_that("fitting warns about M variance separation before optimizing", {
-  local_mocked_bindings(nlminb = function(...) stop("stop before optimizer"))
+  local_mocked_bindings(MakeADFun = function(...) stop("stop before optimizer"))
   expect_warning(
     expect_error(fit_tam(
       data = cod_obs, years = 1983:1995, ages = 2:6,
