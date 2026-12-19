@@ -1,12 +1,48 @@
 # SAM likelihood equivalence checks
 
-These tests compare tinyAM with native [SAM](https://github.com/fishfollower/SAM) using pinned SAMjr examples and the 2026 Northern Shelf haddock assessment. Each comparison answers a different question.
+These tests compare tinyAM with native [SAM](https://github.com/fishfollower/SAM) using pinned SAMjr examples and the 2026 Northern Shelf haddock assessment. The [manuscript](../manuscript/tinyAM.qmd) uses the five SAMjr specifications. The haddock assessment is a separate application.
+
+## Start here in RStudio
+
+From the tinyAM project root, open [review_samjr.R](review_samjr.R). Run it by numbered section or source it in one go. You only need the saved CSVs, `ggplot2`, `scales` and `testthat`. The script prints the comparisons and tests each claim. It leaves the data and plots in your workspace.
+
+```r
+source("analysis/sam_equivalence/review_samjr.R")
+overview       # Largest differences by model
+comparison     # Which model sets each bound in the text?
+age_map        # Signed differences in abundance by age, year and refit
+peak           # The exact pair behind the largest percentage
+View(detail)   # Both estimates for every year at the selected age
+```
+
+![Largest differences between tinyAM and SAM for each of the five cod models](manuscript/overview.png)
+
+| Manuscript comparison | Open the values | What to look for |
+|---|---|---|
+| Joint negative log-likelihood | [10 paired evaluations](manuscript/joint.csv) | `joint_1` uses the SAM estimates. `joint_2` perturbs the shared parameters and states once (SD 0.001). Neither step optimizes. |
+| Gradients and Hessians | [167 numerical checks](manuscript/checks.csv) | Filter on `gradient_1`, `gradient_2`, `hessian_1` and `hessian_2`. The last digit identifies the same two points. |
+| Maximized marginal log-likelihood | [Five independent fits](manuscript/default_starts.csv) | Compare the two optimized negative log-likelihoods. Reversing the signs leaves the absolute difference unchanged. The `optimized_objective` rows in the 167 checks use SAM starts and answer a different question. |
+| Abundance at age | [Paired estimates](manuscript/abundance.csv) and [age-by-year plot](manuscript/abundance.png) | Each model has a refit from perturbed starts (SD 0.01) and two retrospective refits. The year in `retro_YYYY_N` is the last year retained. |
+
+For example, the largest relative difference comes from the fit of `codIN3Ben` with perturbed starts. Run section 4 and look at `peak`. For age 1 in 1980, the estimates are 49,576.789 (SAM) and 49,578.404 (tinyAM), in thousands of fish. The signed difference is `100 * (tinyAM / SAM - 1)`, or +0.003257%. Section 8 [overlays the two series](manuscript/series.png). Change `model_id` and `age_id` there to examine any other row of the plot.
+
+## Walk through one fit or rebuild all five
+
+For live fits start a fresh R 4.4 session with the pinned SAM installation described [below](#native-sam-likelihood-comparisons). Different SAM revisions share the same version number. If necessary, set `Sys.setenv(SAM_LIBRARY = "path/to/SAM-library")` before loading `stockassessment`. The first run downloads any missing SAMjr inputs.
+
+1. In [check_samjr.R](check_samjr.R), choose `case` and, for `nscodXtraSd`, `variant`. Run the sections in order. Inspect `joint`, `g` and `h` after section 4, `fit` after section 5, then `fitted_tiny`, `fitted_native`, `retro` and `trials`. The SAM optimizer output is available in `sam_trace`, `perturbed_trace` and `retro_trace`.
+2. To run the whole set, source [compare_samjr.R](compare_samjr.R) with `selection <- "all"`. The batch runner uses the same sections for each model and saves individual fits in `results/samjr/`.
+3. Source [collect_samjr.R](collect_samjr.R) to fit each model from tinyAM defaults and extract the four CSVs. Older saved comparisons without paired joint likelihoods need to be rebuilt in step 2. The new tables go to `results/review/`. Select that folder in section 1 of [review_samjr.R](review_samjr.R) to compare a new run with the manuscript bounds. The saved manuscript inputs stay separate.
+
+The three bounds describe the R 4.4.1 results. A new optimizer or platform can change the last digits and exceed a reported maximum while still passing the numerical tests. Use the CSVs in R to retain the precision of the paired values.
+
+## Comparison protocols
 
 | Question | Script | Starting values for tinyAM |
 |---|---|---|
 | Can tinyAM recover the archived haddock estimates? | [compare_haddock.R](compare_haddock.R) | tinyAM defaults |
 | Can tinyAM reproduce the SAMjr reference output? | [samjr_testmore.R](samjr_testmore.R) | Unoptimized SAM defaults from `defpar()` |
-| Do both implementations give the same likelihoods, derivatives and estimates? | [samjr_helpers.R](samjr_helpers.R) | Fitted SAM estimates for the matched refits, perturbed estimates for additional refits and full-data fits for retrospective peels |
+| Do both implementations give the same likelihoods, derivatives and estimates? | [check_samjr.R](check_samjr.R) | Fitted SAM estimates for the matched refits, perturbed estimates for additional refits and full-data fits for retrospective peels |
 
 The likelihood checks evaluate both implementations at the same parameter and state values, including a point away from the fitted solution. A separate [starting-value check](#checking-samjr-examples-from-tinyam-defaults) shows how to try the SAMjr examples from tinyAM defaults.
 
@@ -68,7 +104,7 @@ Use `baseline` for `nscodbiopro`'s supplied-biology `fit0`. The `all` option inc
 
 **All five specifications pass 167 numerical checks on R 4.4.1.** The four independent-observation specifications have 33 checks each and the correlated specification has 35. The comparisons cover objectives, derivatives, Laplace likelihoods, parameter estimates and SEs, N/F, predictions, AIC and aligned stock summaries. Both packages pass a 0.01-SD perturbed-start fit and two retrospective peels per specification.
 
-| Specification | Max. joint objective difference | Optimized difference | Max. scaled SE difference |
+| Specification | Max. joint objective difference | Optimized difference (SAM starts) | Max. scaled SE difference |
 |---|---:|---:|---:|
 | `nscodbiopro` supplied biology | 4.55e-13 | 2.27e-12 | 7.43e-12 |
 | `nscodXtraSd` standard | 3.41e-13 | 1.14e-13 | 5.41e-12 |
