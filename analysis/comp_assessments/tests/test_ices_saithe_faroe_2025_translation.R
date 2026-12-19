@@ -1,28 +1,10 @@
-pkgload::load_all(".", quiet = TRUE)
+source("analysis/comp_assessments/tests/helper_stock.R")
 source("analysis/comp_assessments/R/run_assessment.R")
 
 database <- read_database()
 source_data <- read_assessment("ices_saithe_faroe_2025", database)
-env <- new.env(parent = environment())
-env$source <- source_data
-env$do_fit <- FALSE
-env$silent <- TRUE
-sys.source(
-  .assessment_script("ices_saithe_faroe_2025"),
-  envir = env
-)
-
-prepared <- tinyAM::prepare_tam(
-  data = env$obs,
-  years = env$years,
-  ages = env$ages,
-  N_settings = list(process = "iid", init = "exp", sd_form = ~1),
-  R_settings = list(process = "rw", mu_form = NULL),
-  F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 4:8),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-  catch_settings = list(sd_form = ~0 + sd_scale, sd_supplied = ~relative_sd),
-  index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + sd_block)
-)
+env <- .test_stock(source_data)
+prepared <- env$dat
 
 stopifnot(
   identical(env$years, 1961:2025),
@@ -39,6 +21,10 @@ stopifnot(
     env$obs$catch$relative_sd[env$obs$catch$year == 2025],
     rep(sqrt(2), sum(env$obs$catch$year == 2025))
   )),
+  identical(prepared$N_settings$init, "latent"),
+  identical(prepared$R_settings$init, "latent"),
+  identical(prepared$F_settings$state_index, c(1:9, rep(9L, 4))),
+  setequal(prepared$obs_correlation$groups, c("index:SummerSurvey", "index:SpringSurvey")),
   ncol(prepared$sd_catch_modmat) == 1L,
   ncol(prepared$q_modmat) == 14L,
   ncol(prepared$sd_index_modmat) == 16L,
@@ -55,10 +41,10 @@ stopifnot(
   all(env$obs$index$samp_time[env$obs$index$survey == "SummerSurvey"] == 0.65),
   all(env$obs$index$samp_time[env$obs$index$survey == "SpringSurvey"] == 0.225),
   all(env$obs$pop_covariates$M_assumption == 0.2),
-  all(is.finite(env$obs$pop_covariates$weight)),
-  all(is.finite(env$obs$catch$weight)),
-  env$obs$pop_covariates$weight[env$obs$pop_covariates$year == 2025,
-    env$obs$pop_covariates$age == 3] ==
+  all(is.finite(env$obs$weight$obs)),
+  all(is.finite(env$translation_inputs$value[env$translation_inputs$type == "catch_weight" &
+    env$translation_inputs$measure == "weight_at_age"])),
+  env$obs$weight$obs[env$obs$weight$year == 2025 & env$obs$weight$age == 3] ==
     source_data$outputs$value[source_data$outputs$type == "biology" &
       source_data$outputs$measure == "weight_at_age" &
       source_data$outputs$year == 2025 & source_data$outputs$age == 3],
