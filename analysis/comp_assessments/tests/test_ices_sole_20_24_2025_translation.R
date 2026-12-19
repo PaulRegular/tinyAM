@@ -37,16 +37,19 @@ stopifnot(
   all(obs$maturity$spawn_time == 0),
   all(obs$pop_covariates$M_assumption == 0.1),
   identical(dat$N_settings$process, "iid"),
-  identical(dat$N_settings$init, "exp"),
+  identical(dat$N_settings$init, "latent"),
+  identical(dat$R_settings$init, "latent"),
   identical(dat$rec$type, "rw"),
-  identical(dat$F_settings$process, "cor_ar1"),
-  identical(deparse(dat$F_settings$mu_form), "~1"),
+  identical(dat$F_settings$process, "cor_rw"),
+  is.null(dat$F_settings$mu_form),
+  identical(dat$F_settings$state_index, c(0L, 1:5, 5L, 5L, 5L)),
+  setequal(dat$obs_correlation$groups, "index:Gillnet"),
   identical(dat$F_settings$mean_ages, 4:8),
   identical(dat$M_settings$process, "off"),
   is.null(translated$start_par),
   is.null(translated$warm_call),
   !"start_par" %in% names(translated$fit_call),
-  identical(source_data$inputs, database$inputs[database$inputs$assessment_id == "ices_sole_20_24_2025", ])
+  identical(source_data$inputs, read_assessment("ices_sole_20_24_2025", database)$inputs)
 )
 
 cat("ICES sole 20–24 translation structure passed.\n")

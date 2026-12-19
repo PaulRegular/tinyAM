@@ -23,6 +23,9 @@ obs <- database_to_tam_obs(
   assumptions = source$assumptions
 )
 
+obs$index$relative_sd <- 1
+q4 <- obs$index$survey == "Q4Solesurvey1-9+"
+obs$index$relative_sd[q4] <- 1 / sqrt(obs$index$relative_precision_weight[q4])
 obs$index$q_block <- ifelse(
   obs$index$survey == "Q4Solesurvey1-9+",
   ifelse(obs$index$age >= 4, "4+", as.character(obs$index$age)),
@@ -89,11 +92,11 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Main difference |",
   "|---|---|---|---|",
   "| Years and ages | SAM fits 1984–2024 at ages 1–9+, with age 9 as the plus group. | Fit the same years and ages. | None in the modeled grid. |",
-  "| Recruitment and N | Random-walk recruitment; N-process variance is separate at age 1 and shared for ages 2–9. | Use random-walk recruitment, IID cohort survival deviations, and exponential initial abundance. | The N-process age-correlation structure is simplified. |",
-  "| F | Random-walk F with compound-symmetry correlation across ages; ages 2–5 have separate F states and ages 6–9 share a state. | Use a stationary AR1 F process across years and ages with one mean level; report Fbar over ages 4–8. | This stable approximation does not reproduce SAM's random-walk accumulation, compound-symmetry correlation, shared older-age state, or initial-state convention. |",
+  "| Recruitment and N | Random-walk recruitment; N-process variance is separate at age 1 and shared for ages 2–9. | Use random-walk recruitment, IID cohort survival deviations, and integrated initial abundance. | The N-process age-correlation structure is simplified. |",
+  "| F | Random-walk F with compound-symmetry correlation across ages; ages 2–5 have separate F states and ages 6–9 share a state. | Set age-1 F to zero and use correlated random walks at ages 2–5 with a shared state at ages 6–9. Report Fbar over ages 4–8. | Correlation decays with age distance in place of compound symmetry. |",
   "| M and biology | M is fixed at 0.1; maturity is 0 through age 2 and 1 from age 3; annual stock and catch weights are inputs to estimated weight processes. | Use the same M, maturity, and reported annual weights, with weights held fixed. | Weight-process uncertainty is omitted. |",
   "| Catch | Landings-only catch-at-age, ages 2–9+, in thousand fish; discards are excluded. | Fit the same catch observations with a shared lognormal observation SD. | SAM's age-grouped catch variance is not reproduced. |",
-  "| Indices | Q4 Sole survey (ages 1–9+, 2004–2024), gillnet CPUE (ages 2–8, 1994–2007), and trawl CPUE (ages 2–6, 1987–2008). | Retain all three at their native relative-index scales and source timings. | Index SDs are separated by series; the gillnet AR(1) residual correlation across ages is not represented. |",
+  "| Indices | Q4 Sole survey (ages 1–9+, 2004–2024), gillnet CPUE (ages 2–8, 1994–2007), and trawl CPUE (ages 2–6, 1987–2008). | Retain all three at their native relative-index scales and source timings. | Estimate series-specific SDs, scale Q4 SDs by inverse square roots of precision weights and estimate AR(1) age errors for gillnet CPUE. |",
   "| Catchability | Q4 ages 1, 2, 3 and 4+ share four q values; gillnet and trawl each use ages 2, 3, 4 and 5+ groups. | Use those same q-sharing groups. | None in the age-sharing pattern. |",
   "",
   "The 2026 update is retained separately as aggregate summary data. Its outputs are not substituted into the 2025 detailed fit or comparison."
@@ -107,9 +110,9 @@ if (do_fit) {
     data = obs,
     years = years,
     ages = ages,
-    N_settings = list(process = "iid", init = "exp"),
-    R_settings = list(process = "rw", mu_form = NULL),
-    F_settings = list(process = "cor_ar1", mu_form = ~1, mean_ages = 4:8),
+    N_settings = list(process = "iid", init = "latent"),
+    R_settings = list(process = "rw", init = "latent"),
+    F_settings = list(process = "cor_rw", mu_form = NULL, age_breaks = c(2:6, 10), mean_ages = 4:8),
     M_settings = list(
       process = "off", mu_form = NULL,
       mu_supplied = ~M_assumption
@@ -117,7 +120,8 @@ if (do_fit) {
     catch_settings = list(sd_form = ~1),
     index_settings = list(
       q_form = ~0 + q_key,
-      sd_form = ~0 + sd_block
+      sd_form = ~0 + sd_block, sd_supplied = ~relative_sd,
+      cor_str = c(Gillnet = "ar1")
     ),
     silent = silent
   )
