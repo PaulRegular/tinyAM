@@ -32,6 +32,11 @@ obs <- database_to_tam_obs(assessment_id, translated_inputs,
   years = years, ages = ages, sampling_times = c(Dredge = .9375, Acoustic = .3),
   surveys = c("Dredge", "Acoustic"), assumptions = source$assumptions)
 obs$maturity$spawn_time <- 0
+effort <- inputs[inputs$type == "covariate" & inputs$measure == "effort" &
+  inputs$season == "annual", ]
+stopifnot(!anyDuplicated(effort$year), setequal(effort$year, years),
+  all(effort$value >= 0), mean(effort$value) > 0)
+obs$catch$relative_effort <- effort$value[match(obs$catch$year, effort$year)] / mean(effort$value)
 obs$catch$catch_sd_group <- factor(ifelse(obs$catch$age <= 2, "young", "old"))
 obs$index$q_group <- factor(ifelse(obs$index$survey == "Dredge", "Dredge1",
   paste0("Acoustic", pmin(obs$index$age, 3))))
@@ -65,7 +70,7 @@ comparison_definitions <- list(
   N = list(status = "approximate", definition = "January abundance at ages 1-4+.",
     reason = "Annual dynamics approximate the seasonal model; July age-0 states are omitted."),
   F = list(status = "approximate", definition = "Annual integrated F at ages 1-4+.",
-    reason = "Independent annual log-F changes replace effort-proportional F. Exact zero F in 2025 is not enforced. Zero source F has no percent difference."),
+    reason = "Log F varies with relative annual effort, with three age effects. Exact zero F in 2025 is not enforced. Zero source F has no percent difference."),
   F_bar = list(status = "approximate", definition = "January-N-weighted annual F over ages 1-2.",
     reason = "Recalculated from annual F and January N, rather than native arithmetic Fbar. Official F in 2025 is zero; terminal percent difference is unavailable."),
   M = list(status = "matched", definition = "Sum of supplied integrated half-year M hazards at each year and age.",
@@ -86,7 +91,7 @@ background <- c(
   "|---|---|---|---|",
   "| Years and ages | Active window 1987-2025, two half-years; July age 0 and January ages 1-4+. | Calendar years 1987-2025, ages 1-4+. | The loader also requests 1986, but the active start is 1987. July age-0 observations are outside this annual model. |",
   "| N and recruitment | Free initial January abundance; deterministic older-cohort survival; July hockey-stick recruitment, fixed SSB breakpoint 72,713 t, weight 0.05. | Free initial abundance, no older-age N process, IID age-1 recruitment about an estimated mean. | The different entry date and downweighted hockey-stick construction are not reproduced. |",
-  "| F and closure | F proportional to seasonal standardized effort; constant age/season coefficients, ages 3-4+ shared. Effort, catch and F are exactly zero in 2025. | Independent random-walk changes in annual log F, without an effort covariate. | Finite log-F states cannot represent structural zero F. No pseudo-effort is added and 2025 is retained. This relaxes common effort variation and shared age-3/4+ states. An earlier correlated-increment approximation failed numerical checks near its correlation boundary. |",
+  "| F and closure | F proportional to seasonal standardized effort; constant age/season coefficients, ages 3-4+ shared. Effort, catch and F are exactly zero in 2025. | Estimate age effects for ages 1, 2 and 3-4+ and a common slope for relative annual effort on log F. | Finite log-F states cannot represent structural zero F. No pseudo-effort is added and 2025 is retained. Effort is applied annually to log F, so F is not directly proportional to effort. |",
   "| M | Fixed supplied, time-varying multispecies age/season hazards. | Sum both seasonal hazards at each year and age; no M process. | Annual mortality is preserved; within-year exposure is simplified. Matching M is an input check. |",
   "| Catch | Positive seasonal numbers at ages 1-4+, with season/age SD groups; zero-catch flags not recovered. | Sum seasonal counts, convert million to thousand fish; SD groups ages 1-2 and 3-4+. All 2025 zeros are retained. | The lognormal likelihood excludes zero catch, so the closure is not enforced by these observations. Published positive eligible cells number 240 versus 244 in the native diagnostic. |",
   "| Surveys | Dredge ages 0-1 over annual interval 0.875-1; Acoustic ages 1-4+ over 0.25-0.35. | Dredge age 1 at 0.9375 and Acoustic ages 1-4+ at 0.3, original scaled values. Acoustic q shared at ages 3/4+; one Acoustic SD. | Midpoints approximate the integrated predictions. Dredge age 0 is omitted; shared q does not pool acoustic observations. |",
@@ -100,12 +105,11 @@ fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  # An earlier default-start fit passed convergence checks. No source starts were tried.
   fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
     N_settings = list(process = "off", init = "free"),
     R_settings = list(process = "iid", mu_form = ~1),
-    F_settings = list(process = "rw", mu_form = NULL, mean_ages = 1:2),
+    F_settings = list(process = "off", mu_form = ~ factor(pmin(age, 3)) + relative_effort, age_breaks = c(1:3, 5), mean_ages = 1:2),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
     catch_settings = list(sd_form = ~0 + catch_sd_group),
     index_settings = list(q_form = ~0 + q_group, sd_form = ~0 + sd_group),

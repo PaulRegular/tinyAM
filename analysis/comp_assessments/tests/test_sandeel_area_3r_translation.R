@@ -16,8 +16,11 @@ stopifnot(identical(source_record, before), is.null(x$fit),
   all(obs$index$samp_time[obs$index$survey == "Acoustic"] == .3),
   all(obs$maturity$spawn_time == 0),
   dat$N_settings$process == "off", dat$N_settings$init == "free",
-  dat$R_settings$process == "iid", dat$F_settings$process == "rw",
-  is.null(dat$F_settings$mu_form), dat$M_settings$process == "off",
+  dat$R_settings$process == "iid", dat$F_settings$process == "off",
+  identical(x$settings$F_settings$age_breaks, c(1:3, 5)),
+  "relative_effort" %in% all.vars(dat$F_settings$mu_form),
+  all(obs$catch$relative_effort[obs$catch$year == 2025] == 0),
+  dat$M_settings$process == "off",
   ncol(dat$q_modmat) == 4L, ncol(dat$sd_index_modmat) == 2L,
   ncol(dat$sd_catch_modmat) == 2L,
   is.finite(tinyAM::nll_fun(tinyAM::make_par(dat), dat)))
@@ -29,6 +32,9 @@ stopifnot(setequal(acoustic$age, 1:4),
   !anyDuplicated(paste(acoustic$year, acoustic$age)))
 
 inputs <- source_record$inputs
+effort <- subset(inputs, type == "covariate" & measure == "effort" & season == "annual")
+stopifnot(isTRUE(all.equal(obs$catch$relative_effort,
+  effort$value[match(obs$catch$year, effort$year)] / mean(effort$value))))
 key <- function(z) paste(z$year, z$age)
 m <- inputs[inputs$type == "M" & inputs$age %in% x$ages, ]
 annual_m <- aggregate(value ~ year + age, m, sum)
