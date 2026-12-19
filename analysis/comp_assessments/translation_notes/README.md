@@ -4,7 +4,7 @@ These notes separate downstream model choices and fit diagnostics from SAIO sour
 
 Source values, official definitions, units, run identity and unresolved extraction gaps remain in [SAIO source reviews](https://github.com/PaulRegular/saio/tree/main/data-raw/source_reviews).
 
-The [curated refresh review](curated_refresh.md) records the paired fits and review decisions for all 35 curated cases.
+The [curated refresh review](curated_refresh.md) records paired fits and decisions for the 35 cases in that earlier review. See the [current comparison set](../README.md#curated-and-preliminary-translations) for subsequent changes.
 
 Current expansion-batch notes:
 - [Southern Argentine hake, south of 41 degrees S](argentina_merluccius_hubbsi_south_41s_2025.md)

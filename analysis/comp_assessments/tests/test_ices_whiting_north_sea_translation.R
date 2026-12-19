@@ -8,6 +8,18 @@ source(file.path(root, "R", "database_to_tam_obs.R"))
 assessment_id <- "ices_whiting_north_sea_2026"
 database <- read_database()
 source_data <- read_assessment(assessment_id, database)
+reference <- .test_stock(source_data)$comparison_outputs
+predictions <- subset(source_data$outputs, measure == "predicted_catch" & age >= 6)
+predicted_plus <- subset(reference, measure == "predicted_catch" & age >= 6)
+predicted_totals <- tapply(predictions$value, predictions$year, sum)
+stopifnot(
+  nrow(predicted_plus) == 48L,
+  all(predicted_plus$age_group == "6+"),
+  isTRUE(all.equal(predicted_plus$value, as.numeric(predicted_totals[as.character(predicted_plus$year)])))
+)
+
+# The model must also be specified without the official estimates.
+source_data$outputs <- NULL
 translated <- .test_stock(source_data)
 dat <- do.call(tinyAM::prepare_tam, c(
   list(data = translated$obs, years = translated$years, ages = translated$ages),
@@ -20,13 +32,23 @@ catch_1978 <- source_data$inputs[
     source_data$inputs$measure == "numbers_at_age" &
     source_data$inputs$year == 1978,
 ]
+older <- subset(source_data$inputs, type == "catch" & measure == "numbers_at_age" & age >= 6)
+expected <- tapply(older$value, older$year, sum)
+pooled <- subset(dat$obs$catch, age == 6 & year < 2026)
 m_surface <- translated$obs$pop_covariates
 m_2022 <- m_surface[m_surface$year == 2022, c("age", "M_assumption")]
 
 stopifnot(
   tinyAM::check_tam_data(translated$obs),
   identical(translated$years, 1978:2026),
-  identical(translated$ages, 0:8),
+  identical(translated$ages, 0:6),
+  translated$age_plus_group == 6,
+  identical(dat$ages, 0:6),
+  nrow(pooled) == 48L,
+  isTRUE(all.equal(pooled$obs, as.numeric(expected[as.character(pooled$year)]))),
+  all(is.na(dat$obs$catch$obs[dat$obs$catch$year == 2026])),
+  nrow(dat$obs$index) == 509L,
+  sum(dat$obs$index$age == 6) == 79L,
   nrow(translated$obs$catch) == 49L * 9L,
   nrow(translated$obs$index) == 509L,
   all(translated$obs$index$samp_time[
@@ -52,16 +74,9 @@ stopifnot(
   identical(dat$F_settings$process, "cor_rw"),
   identical(dat$F_settings$mean_ages, 2:5),
   identical(dat$M_settings$process, "off"),
-  identical(dim(translated$start_par$log_f), c(49L, 9L)),
-  identical(dim(translated$start_par$log_f), dim(par$log_f)),
-  identical(dim(translated$start_par$log_n), dim(par$log_n)),
-  identical(names(translated$start_par$log_n0), as.character(translated$ages[-1])),
-  all(is.finite(translated$start_par$log_n0)),
-  !"log_m" %in% names(translated$start_par),
-  identical(names(translated$start_par$log_q), names(par$log_q)),
-  all(is.finite(translated$start_par$log_f)),
-  all(is.finite(translated$start_par$log_n)),
-  all(is.finite(translated$start_par$log_q)),
+  is.null(translated$fit_call$start_par),
+  identical(dim(par$log_f), c(49L, 7L)),
+  all(is.finite(unlist(par))),
   grepl("extended through 2026", paste(translated$background, collapse = " "))
 )
 

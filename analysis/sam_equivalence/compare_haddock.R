@@ -62,14 +62,24 @@ tryCatch(withCallingHandlers({
   pop <- transform(grid, M = as.vector(src$natMor), N_sd_key = key(survival_keys[age + 1L]))
   obs <- list(catch = catch, index = index, weight = weight, maturity = maturity, pop_covariates = pop)
   check_tam_data(obs)
-  settings <- list(N_settings = list(process = "iid", init = "latent", sd_form = ~0 + N_sd_key),
+
+  # Fit from tinyAM defaults before reading any of SAM's parameter estimates.
+  fitted <- fit_tam(
+    data = obs, years = years, ages = ages,
+    N_settings = list(process = "iid", init = "latent", sd_form = ~0 + N_sd_key),
     R_settings = list(process = "rw", init = "latent"),
-    F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 2:6),
+    F_settings = list(process = "cor_rw", mu_form = NULL,
+      mean_ages = seq.int(cf$fbarRange[1L], cf$fbarRange[2L])),
     M_settings = list(process = "off", mu_supplied = ~M),
     catch_settings = list(sd_form = ~0 + sd_key),
     index_settings = list(q_form = ~0 + q_key + q_power(N, by = q_power_group),
-      sd_form = ~0 + sd_key, sd_supplied = ~relative_sd))
-  dat <- do.call(prepare_tam, c(list(data = obs, years = years, ages = ages), settings))
+      sd_form = ~0 + sd_key, sd_supplied = ~relative_sd),
+    silent = TRUE
+  )
+  stopifnot(is.null(fitted$refit_args$start_par))
+
+  # Evaluate the likelihoods at common points separately from the fit.
+  dat <- fitted$dat
   par <- make_par(dat)
   n_sd <- dat$process_sd$N$parameter
   key_index <- function(x) as.integer(sub(".*K", "", x)) + 1L
@@ -143,6 +153,17 @@ tryCatch(withCallingHandlers({
   checks <- do.call(rbind, checks)
   sam_report <- sam_joint$report(pack(to_sam(par), sam_joint$par))
   tiny_report <- tiny_joint$report(tiny_joint$par)
+  # Check reporting at the same states without any optimizer stopping error.
+  sam_N <- exp(t(native$pl$logN))
+  sam_F <- exp(t(native$pl$logF))
+  j <- match(dat$F_settings$mean_ages, ages)
+  sam_F_bar <- rowSums(sam_F[, j] * sam_N[, j]) / rowSums(sam_N[, j])
+  sam_ssb <- rowSums(sam_N * src$stockMeanWeight * src$propMat)
+  stopifnot(max(abs(tiny_report$N / sam_N - 1)) < 1e-7,
+    max(abs(tiny_report$F / sam_F - 1)) < 1e-7,
+    max(abs(tiny_report$R / sam_N[, 1L] - 1)) < 1e-7,
+    max(abs(tiny_report$S_total / sam_ssb - 1)) < 1e-7,
+    max(abs(tiny_report$F_bar / sam_F_bar - 1)) < 1e-7)
   fleet <- ifelse(dat$obs_map$type == "catch", 1L,
     match(dat$obs_map$survey, c("IBTS Q1", "IBTS Q3+Q4")) + 1L)
   observation_order <- match(paste(aux$year, aux$fleet, aux$age),
@@ -163,18 +184,20 @@ tryCatch(withCallingHandlers({
     marginal$n_observed == 1153L, max(abs(checks$joint)) < 1e-6,
     max(checks$gradient) < 1e-6, max(checks$hessian) < 1e-5,
     prediction_difference < 1e-8, abs(marginal$tinyAM - marginal$SAM) < 1e-5)
-  fitted <- do.call(fit_tam, c(list(data = obs, years = years, ages = ages,
-    start_par = par, silent = TRUE), settings))
+
+  # Compare the independently fitted estimates with the archived assessment.
   fitted_par <- fitted$obj$env$parList(par = fitted$parameter_values)
   fitted_outer <- pack(to_sam(fitted_par), sam$par)
   fit_checks <- data.frame(
     objective_difference = fitted$opt$objective - native$opt$objective,
     max_fixed_difference = max(abs(fitted_outer - sam$par)),
-    max_relative_N = max(abs(fitted$rep$N / exp(t(native$pl$logN)) - 1)),
-    max_relative_F = max(abs(fitted$rep$F / exp(t(native$pl$logF)) - 1)),
+    max_relative_N = max(abs(fitted$rep$N / sam_N - 1)),
+    max_relative_F = max(abs(fitted$rep$F / sam_F - 1)),
     max_gradient = max(abs(fitted$gradient)), converged = fitted$is_converged)
   write.csv(fit_checks, file.path(output, "fit_checks.csv"), row.names = FALSE)
   print(fit_checks)
+  stopifnot(isTRUE(fitted$is_converged), abs(fit_checks$objective_difference) < 1e-4,
+    fit_checks$max_relative_N < 1e-5, fit_checks$max_relative_F < 1e-5)
   saveRDS(list(fit = fitted, native = native, joint_checks = checks,
     marginal_checks = marginal, input_md5 = tools::md5sum(args[1L]),
     fit_checks = fit_checks, SAM_revision = revision), file.path(output, "comparison.rds"))
@@ -182,7 +205,7 @@ tryCatch(withCallingHandlers({
   cat("Fitted objective difference:", fitted$opt$objective - native$opt$objective, "\n")
   vis_tam(fitted, output_file = normalizePath(file.path(output, "haddock.html"), mustWork = FALSE),
     open_file = FALSE, render_args = list(quiet = TRUE),
-    background = "### Exact-likelihood SAM comparison\nSource-aligned settings; see the comparison report for numerical checks and limitations.")
+    background = "### Northern Shelf haddock\nThis fit uses the 2026 SAM assessment data and model specification with tinyAM's default starting values.")
 }, warning = function(w) {
   warnings <<- c(warnings, conditionMessage(w))
 }), error = function(e) {

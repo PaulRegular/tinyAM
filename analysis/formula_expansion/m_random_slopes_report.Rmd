@@ -271,15 +271,58 @@ R 4.4.1 and R 4.6.1. Dashboard validation renders files without opening a browse
 source check used Pandoc explicitly; an earlier check could not find Pandoc,
 and its dashboard-test failures were environmental rather than model failures.
 
-The real Northern cod trial was **not run**: the local packaged data do not
-contain `log_cap_per_cod`. `inst/examples/example_m_random_slopes.R` shows the
-proposed comparison and stops until an actual covariate is supplied. It uses
-that column as an external predictor; it does not recreate an official food
-relationship by recomputing capelin per modeled cod.
-
 Run the study from the repository root, then render this report. The rendered
 HTML, figures, example fits, attempt tables and checkpoints belong under
 `results/m_random_slopes/`, which is ignored. Scheduler interruptions, if any,
 are logged separately from completed optimizer outcomes. Existing successes
 and failures are reused when resuming the same study; use a fresh output folder
 when changing the generating design.
+
+## Deferred Northern cod comparison
+
+Does the association between capelin availability and natural mortality
+differ among cod aged 2–3, 4–5, 6–7 and 8–14+? An exploratory comparison
+used an external log capelin-to-cod ratio for 1984–2025. Both fits estimated
+a common slope of −0.637 on log M. The estimated between-group slope SD was
+about 0.00003, with an uninformative uncertainty interval. With only four
+groups, this result cannot rule out age differences.
+
+The current `cod_obs` omits this predictor. The trial used
+`cod_obs$pop_covariates$log_capelin_per_cod` from `data/cod_obs.rda` at
+commit `1db4833a`. It set the predictor to zero in 1983 to omit the effect
+in the year without an estimate. The
+[latent covariate vignette](../../vignettes/articles/latent-covariates.Rmd)
+estimates the capelin index and cod biomass jointly with a shared slope.
+Revisit the choice of predictor before interpreting age differences.
+
+The following code records the comparison for future work. It does not run
+when rendering this report. Load tinyAM and name the archived data object
+`archived_cod_obs` to keep it separate from the current data.
+
+```{r northern-cod-slopes, echo=TRUE, eval=FALSE}
+data <- cod_obs
+old <- archived_cod_obs$pop_covariates
+years <- data$pop_covariates$year
+log_ratio <- old$log_capelin_per_cod[match(years, old$year)]
+log_ratio[years < 1984] <- 0  # Only 1983 enters the fit.
+stopifnot(all(is.finite(log_ratio)))
+data$pop_covariates$log_cap_per_cod <- log_ratio
+
+breaks <- c(2, 4, 6, 8, 14)
+selected <- data$pop_covariates$age %in% 2:14
+data$pop_covariates$M_age_group <- NA_character_
+data$pop_covariates$M_age_group[selected] <- as.character(
+  cut_ages(data$pop_covariates$age[selected], breaks))
+data$pop_covariates$M_age_group <- factor(data$pop_covariates$M_age_group)
+check_tam_data(data)
+
+fixed_slope <- fit_tam(data, years = 1983:2025, ages = 2:14,
+  N_settings = list(process = "off"),
+  F_settings = list(process = "cor_ar1", mu_form = ~ 1, mean_ages = 5:14),
+  M_settings = list(process = "cor_ar1", mu_supplied = ~ I(.3),
+    mu_form = ~ 0 + log_cap_per_cod, age_breaks = breaks, mean_ages = 5:14),
+  index_settings = list(sd_form = ~ 1, q_form = ~ mono(q_block)))
+random_slopes <- update(fixed_slope, M_settings = list(
+  mu_form = ~ 0 + log_cap_per_cod + iid(M_age_group, by = log_cap_per_cod)))
+check_tam(fixed_slope, random_slopes)
+```

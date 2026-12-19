@@ -4,11 +4,15 @@ Source data are maintained in the independent **SAIO — Stock Assessment Inputs
 
 ## Curated and preliminary translations
 
-- scripts/curated/: the paper working set, built from the 35 scripts retained at 78f3d347331b0e770d55a855de4c5b90307fd400 and subsequent reviews. Membership does not imply convergence or scientific equivalence.
-- scripts/preliminary/: additional translations and changed alternatives from comp-assessments. They have not been promoted into the paper working set.
-- translations.csv: the explicit registry, including each script's originating commit. An assessment can have a curated version and a preliminary alternative.
+- [Curated scripts](scripts/curated/) cover the 29 assessments retained for the manuscript comparison.
+- [Preliminary scripts](scripts/preliminary/) include additional translations, alternative specifications and the 12 cases set aside in the December 2026 review.
+- [The registry](translations.csv) records the tier and origin of each script. An assessment can have a version in each tier.
 
-Curated runs are the default. Preliminary runs require an explicit tier. A batch includes registered assessments present in the selected SAIO release. Extraction completeness, translation review and numerical convergence are separate. Move a script and update the registry only after reviewing its sources, assumptions and comparisons. If both tiers contain the same assessment, selecting its ID without a tier uses the curated version.
+Default batches use curated assessments available in the selected SAIO release.
+Set `tier = "preliminary"` in `run_assessments()` to run the preliminary batch.
+For a single assessment, `run_assessment()` uses the curated version when both
+tiers contain the same ID. Move a script and update the registry together after
+reviewing the source data, assumptions and comparisons.
 
 The first 20-stock expansion beyond Charbonneau–Keith is tracked in
 [expansion_batch_01.csv](expansion_batch_01.csv), using the selected stock units
@@ -41,10 +45,14 @@ scans the compressed tables and keeps only the selected assessment in memory.
 A batch reads the data once. Overview plots read just the two catalogue tables.
 [SAIO releases](https://github.com/PaulRegular/saio/releases)
 
-Run the analysis scripts from the tinyAM repository root. If you keep the
-data on another drive or use a specific release for a comparison, give that
-release its own folder. Set `SAIO_DATABASE_DIR` for the scripts in your
-current R session.
+Run the analysis scripts from the tinyAM repository root. The current local
+review uses `saio-2026-12-18-corrections` under
+`analysis/comp_assessments/results/saio/`. When present, this local copy
+takes precedence over the standard download folder. Its manifest gives
+the corrected fits a separate cache key. It has not been published.
+
+To override the local selection, set `SAIO_DATABASE_DIR` for the current R
+session. The following example selects the published November snapshot.
 
 ```r
 saio_dir <- saio::download_database(

@@ -23,32 +23,6 @@ obs <- database_to_tam_obs(
   assumptions = source$assumptions
 )
 
-dat <- tinyAM::prepare_tam(
-  data = obs, years = years, ages = ages, N_settings = list(
-    process = "iid",
-    init = "free"
-  ), F_settings = list(process = "rw", mu_form = NULL, mean_ages = 5:12), M_settings = list(
-    process = "off",
-    mu_form = NULL, mu_supplied = ~ M_assumption
-  ), catch_settings = list(sd_form = ~ 1),
-  index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + survey)
-)
-start_par <- tinyAM::make_par(dat)
-source_N <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages, 1000)
-source_F <- .translation_start_surface(source$outputs, "mortality", "fishing_mortality_at_age", years, ages)
-start_par$log_r0 <- log(source_N[1L, 1L])
-start_par$log_n0 <- log(source_N[1L, -1L])
-start_par$log_r <- log(source_N[-1L, 1L])
-start_par$log_n <- log(source_N[-1L, -1L, drop = FALSE])
-start_par$log_f <- log(source_F)
-index <- obs$index
-n_at_age <- source_N[cbind(match(index$year, years), match(index$age, ages))]
-q_start <- tapply(index$obs / n_at_age, as.character(index$q_key),
-  stats::median,
-  na.rm = TRUE
-)
-start_par$log_q[paste0("q_key", names(q_start))] <- log(q_start)
-
 ## Background and comparisons ----
 age_plus_group <- 12
 
@@ -64,7 +38,7 @@ background <- c(
   "| Index | NASF, IESNS Barents, IESNS Norwegian Sea, and BESS have age-specific abundance indices. IESNS Barents is fitted at age 2 only, and its 2008 value is missing. RFID values are only available as a figure. | Retain the four numerical series; use separate q by survey and age and separate observation SDs by survey. | RFID observations are omitted because numerical values could not be recovered; SAM's q-sharing and external error weights are not reproduced. |",
   "| Weights and maturity | Annual stock and catch weights; maturity ogives vary by birth cohort. | Use annual stock weights and map maturity cohort to year using cohort = year - age. | The age-12 biological values stand in for ages 12+ because single-age abundance above age 12 is unavailable. |",
   "| SSB | Reported SSB is in thousand tonnes and Fbar is ages 5–12+. | Calculate SSB from translated weight, maturity and M; compare on the common fitted years. | The exact SAM spawning-time and annual M adjustments are not fully available. |",
-  "", "The source reports catch, survey, and maturity inputs in different age groupings. tinyAM sums catch and index numbers above age 12 into its plus group. Maturity rows are reported by birth cohort; for a year-age observation the matching cohort is year minus age. Relative standard errors are retained in the database but are not applied in this fit. The available SAM N and F estimates and index-to-N ratios supply starting values only; tinyAM estimates them freely."
+  "", "The source reports catch, survey, and maturity inputs in different age groupings. tinyAM sums catch and index numbers above age 12 into its plus group. Maturity rows are reported by birth cohort; for a year-age observation the matching cohort is year minus age. Relative standard errors are retained in the database but are not applied in this fit. The fit uses tinyAM's default starting values."
 )
 
 ## Model ----
@@ -81,7 +55,6 @@ if (do_fit) {
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 1),
     index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + survey),
-    silent = silent,
-    start_par = start_par
+    silent = silent
   )
 }

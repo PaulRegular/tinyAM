@@ -473,11 +473,6 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   It can also use a positive annual covariate per unit of stock biomass
 #'   (`covariate / biomass`). Use single-age blocks for age-specific density
 #'   effects if M is stochastic.
-#'   With AR1 residuals, one age-defined IID random slope is also supported,
-#'   e.g. `~ 0 + capelin + iid(M_age_group, by = capelin)`. The grouping column
-#'   must be constant across years at each age and the `by` column numeric.
-#'   This experimental combination retains shared actual M within blocks;
-#'   see [formula_effects] for the model and statistical cautions.
 #' - `mu_supplied`: optional one-sided formula giving supplied (non-estimated)
 #'   \eqn{M}, e.g. `~ I(0.2)` or a column reference such as
 #'   `~ M_assumption` stored in the `data$pop_covariates` data.frame.

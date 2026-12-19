@@ -7,10 +7,8 @@ database <- read_database()
 assessment_id <- "ices_norway_pout_north_sea_2026_benchmark"
 source_data <- read_assessment(assessment_id, database)
 translated <- .test_stock(source_data)
-dat <- do.call(tinyAM::prepare_tam, c(
-  list(data = translated$obs, years = translated$years, ages = translated$ages),
-  translated$settings
-))
+dat <- translated$dat
+par <- tinyAM::make_par(dat)
 
 inputs <- source_data$inputs
 outputs <- source_data$outputs
@@ -66,8 +64,6 @@ expected_weight <- source_weight$value[match(
 )]
 
 source_n <- outputs[outputs$measure == "numbers_at_age", ]
-source_n_q1 <- source_n[source_n$season == "Q1" &
-  source_n$year %in% translated$years, ]
 source_n_q3_age0 <- source_n[source_n$season == "Q3" &
   source_n$age == 0L &
   source_n$year %in% translated$years, ]
@@ -86,6 +82,8 @@ expected_f <- do.call(rbind, lapply(split(
 expected_f <- expected_f[order(expected_f$year, expected_f$age), ]
 
 comparison <- translated$comparison_outputs
+comparison_r <- comparison[comparison$measure == "recruitment", ]
+comparison_f <- comparison[comparison$measure == "fishing_mortality_at_age", ]
 source_q <- outputs[
   outputs$type == "catchability" & outputs$measure == "q", , drop = FALSE
 ]
@@ -128,19 +126,19 @@ stopifnot(
   isTRUE(all.equal(actual_catch$obs[catch_match], expected_catch$fish)),
   isTRUE(all.equal(actual_m$M_assumption[m_match], expected_m$M)),
   isTRUE(all.equal(translated$obs$weight$obs, expected_weight)),
-  isTRUE(all.equal(
-    translated$start_par$log_r0,
-    log(as.numeric(source_n_q3_age0$value[1]) * 1000)
-  )),
-  max(abs(exp(translated$start_par$log_f) -
-    as.matrix(xtabs(F ~ year + age, expected_f)))) < 1e-12,
+  identical(comparison_r$year, source_n_q3_age0$year),
+  isTRUE(all.equal(comparison_r$value, source_n_q3_age0$value)),
+  identical(comparison_f$year, expected_f$year),
+  identical(comparison_f$age, expected_f$age),
+  max(abs(comparison_f$value - expected_f$F)) < 1e-12,
   identical(dat$N_settings$process, "iid"),
   identical(dat$N_settings$init, "free"),
   identical(dat$F_settings$process, "cor_rw"),
   identical(dat$F_settings$mean_ages, 1:2),
   identical(dat$M_settings$process, "off"),
-  identical(dim(translated$start_par$log_f), c(41L, 4L)),
-  identical(dim(translated$start_par$log_f), dim(tinyAM::make_par(dat)$log_f)),
+  is.null(translated$fit_call$start_par),
+  identical(dim(par$log_f), c(41L, 4L)),
+  all(is.finite(unlist(par))),
   !any(comparison$measure == "numbers_at_age" & comparison$age == 0L),
   !any(comparison$year == 2025L, na.rm = TRUE),
   identical(translated_ssb$year, ssb_q1$year),

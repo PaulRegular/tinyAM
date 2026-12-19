@@ -2,7 +2,12 @@ source("analysis/comp_assessments/R/run_assessment.R")
 registry <- assessment_translations()
 stopifnot(all(file.exists(registry$script)),
   !anyDuplicated(paste(registry$assessment_id, registry$tier)),
-  nrow(assessment_translations("curated")) == 41L)
+  nrow(assessment_translations("curated")) == 29L)
+for (tier in c("curated", "preliminary")) {
+  scripts <- list.files(file.path("analysis", "comp_assessments", "scripts", tier),
+    pattern = "[.]R$", full.names = TRUE)
+  stopifnot(setequal(scripts, assessment_translations(tier)$script))
+}
 
 local({
   original_wd <- getwd()

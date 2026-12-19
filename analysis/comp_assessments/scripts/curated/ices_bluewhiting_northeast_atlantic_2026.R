@@ -18,43 +18,6 @@ obs$index$q_key <- interaction(obs$index$survey, q_group,
   drop = TRUE, sep = "."
 )
 
-source_N <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages, 1)
-source_F <- .translation_start_surface(source$outputs, "mortality", "fishing_mortality_at_age", years, ages)
-names(dimnames(source_N)) <- names(dimnames(source_F)) <- c("year", "age")
-q_rows <- source$outputs[source$outputs$measure == "q" &
-  source$outputs$survey == "IBWSS", , drop = FALSE]
-q_age_groups <- c("1", "2", "3", "4", "5-8")
-q_start <- vapply(q_age_groups, function(group) {
-  if (group == "5-8") {
-    rows <- q_rows[as.character(q_rows$age_group) == group, , drop = FALSE]
-  } else {
-    rows <- q_rows[as.character(q_rows$age) == group, , drop = FALSE]
-  }
-  unique(as.numeric(rows$value)) * 1000
-}, numeric(1))
-names(q_start) <- paste0("q_keyIBWSS.", q_age_groups)
-process_sd <- source$outputs[source$outputs$measure == "process_sd", , drop = FALSE]
-catch_sd <- source$outputs[source$outputs$type == "catch" &
-  source$outputs$measure == "observation_sd", , drop = FALSE]
-index_sd <- source$outputs[source$outputs$type == "index" &
-  source$outputs$measure == "observation_sd", , drop = FALSE]
-sd_starts <- function(rows, groups) {
-  values <- as.numeric(rows$value[match(groups, as.character(rows$age_group))])
-  setNames(log(values), paste0("sd_group", groups))
-}
-start_par <- list(
-  log_r0 = log(source_N[1, 1]),
-  log_n0 = setNames(log(source_N[1, -1]), as.character(ages[-1])),
-  log_r = setNames(log(source_N[-1, 1]), as.character(years[-1])),
-  log_f = log(source_F),
-  log_sd_r = log(as.numeric(process_sd$value[process_sd$type == "population" &
-    process_sd$age_group == "1"])),
-  log_sd_f = log(as.numeric(process_sd$value[process_sd$type == "mortality"])),
-  log_sd_catch = sd_starts(catch_sd, c("1", "2", "3-8", "9-10")),
-  log_sd_index = sd_starts(index_sd, c("1", "2", "3", "4-6", "7-8")),
-  log_q = log(q_start)
-)
-
 ## Background and comparisons ----
 age_plus_group <- 10
 
@@ -69,7 +32,7 @@ background <- c(
   "| Catch | One commercial catch-at-age series in thousands of fish; lognormal errors are age-correlated and use four age groups. | Native catch retained in thousand fish; independent lognormal errors share SDs over the same four age groups. | tinyAM does not model age-correlated observation errors. |",
   "| Index | IBWSS ages 1–8, in millions of fish, sampled at 0.245 of the year. Catchability uses age groups 1, 2, 3, 4, and 5–8; observation SD uses 1, 2, 3, 4–6, and 7–8. | Values are converted to thousand fish, with the source catchability and observation-SD groupings preserved separately. | tinyAM omits age correlation in observation errors. |",
   "| Weights and maturity | Annual stock and catch weights; time-invariant maturity-at-age. | Native biological surfaces are retained. | No biological inputs are substituted. |",
-  "", "Initial N, F, and q values are taken from the official SAM fit only as starting values; tinyAM re-estimates them. tinyAM converts count units to thousand fish internally, with biomass in tonnes. Native source units and explicit comparison conversions remain documented. The 2026 advice replaces the fitted recruitment estimate with a forecast assumption; the comparison reference keeps the native fitted estimate."
+  "", "The fit uses tinyAM's default starting values. tinyAM converts count units to thousand fish internally, with biomass in tonnes. Native source units and explicit comparison conversions remain documented. The 2026 advice replaces the fitted recruitment estimate with a forecast assumption; the comparison reference keeps the native fitted estimate."
 )
 
 ## Model ----
@@ -86,7 +49,6 @@ if (do_fit) {
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 0 + sd_group),
     index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_group),
-    silent = silent,
-    start_par = start_par
+    silent = silent
   )
 }

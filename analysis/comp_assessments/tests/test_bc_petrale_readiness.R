@@ -5,7 +5,7 @@ original <- record
 for (fit in c(FALSE, TRUE)) {
   stock <- .assessment_stock(record, do_fit = fit, silent = TRUE)
   stopifnot(inherits(stock$error, "error"),
-    grepl("original catch/survey age compositions and biological inputs",
+    grepl("BC petrale comparison is on hold",
       gsub("[[:space:]]+", " ", conditionMessage(stock$error)), fixed = TRUE),
     stock$env$fit_stage == "translation", is.null(stock$env$obs), is.null(stock$env$fit),
     is.null(stock$env$fit_model), is.null(stock$env$retry_start),
@@ -17,9 +17,10 @@ for (fit in c(FALSE, TRUE)) {
     is.na(result$diagnostics$objective), is.na(result$diagnostics$optimizer_code),
     is.na(result$diagnostics$sdreport_success), identical(record, original),
     nrow(result$audit) == nrow(record$assumptions),
-    !"dfo_petrale_bc_2024" %in% database$assessments$assessment_id[database$assessments$is_current])
+    isTRUE(record$assessment$is_current),
+    sum(record$inputs$measure == "proportion_at_age") == 31L * 44L)
 }
 tables <- .assessment_result_tables(list(result), save_results = FALSE)
 stopifnot(nrow(attr(tables, "comparison_summary")) == 0L,
   nrow(attr(tables, "population_timeseries")) == 0L)
-cat("BC petrale remains source-blocked in preparation and fitting; no invented model or comparisons are produced.\n")
+cat("BC petrale inputs are available and the unvalidated comparison remains on hold.\n")

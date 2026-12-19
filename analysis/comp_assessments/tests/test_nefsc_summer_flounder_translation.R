@@ -33,7 +33,10 @@ stopifnot(
   nrow(translated$obs$catch) == 35L * 8L,
   nrow(translated$obs$weight) == 35L * 8L,
   nrow(translated$obs$maturity) == 35L * 8L,
-  nrow(translated$obs$index) == 16L * 8L,
+  nrow(translated$obs$index) == 8L * (7L + 8L),
+  !any(translated$obs$index$survey == "NEFSC Bigelow spring trawl" &
+    translated$obs$index$age == 0),
+  length(par$log_q) == 15L,
   isTRUE(all.equal(translated$obs$catch$obs, expected_catch)),
   setequal(
     unique(translated$obs$index$survey),

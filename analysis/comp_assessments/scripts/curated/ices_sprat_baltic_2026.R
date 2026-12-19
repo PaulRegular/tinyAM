@@ -22,34 +22,6 @@ obs$index$q_key <- interaction(obs$index$survey, q_age,
   drop = TRUE, sep = "."
 )
 
-dat <- tinyAM::prepare_tam(
-  data = obs, years = years, ages = ages, N_settings = list(
-    process = "iid",
-    init = "exp"
-  ), F_settings = list(process = "rw", mu_form = NULL, mean_ages = 3:5), M_settings = list(
-    process = "off",
-    mu_form = NULL, mu_supplied = ~ M_assumption
-  ), catch_settings = list(sd_form = ~ 1),
-  index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block)
-)
-start_par <- tinyAM::make_par(dat)
-
-source_N <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages, 1000)
-source_F <- .translation_start_surface(source$outputs, "mortality", "fishing_mortality_at_age", years, ages)
-start_par$log_r0 <- log(source_N[1L, 1L])
-start_par$log_r <- log(source_N[-1L, 1L])
-start_par$log_n <- log(source_N[-1L, -1L, drop = FALSE])
-start_par$log_f <- log(source_F)
-
-index <- obs$index
-n_at_age <- source_N[cbind(match(index$year, years), match(index$age, ages))]
-q_start <- tapply(index$obs / n_at_age, as.character(index$q_key),
-  stats::median,
-  na.rm = TRUE
-)
-names(q_start) <- paste0("q_key", names(q_start))
-start_par$log_q[names(q_start)] <- log(q_start)
-
 ## Background and comparisons ----
 age_plus_group <- 8
 
@@ -65,7 +37,7 @@ background <- c(
   "| Index | Four tuning fleets: three age-specific acoustic series and one age-0 series shifted to age 1 in the following year. SAM uses fleet-specific q by age and a year-class effect at age 1. | Retain four survey identities, share q over ages 6–8, and use one observation SD per survey. | The shifted age-0 series is aligned to the report's age-1 year label; q's year-class effect and source observation covariance are not represented. |",
   "| Weights and maturity | Catch and stock weights are equal and annual. Maturity is constant at 0.17, 0.93, then 1.0 for ages 3–8. | Use the reported weight and maturity inputs. | No biological surface is substituted. |",
   "| SSB | SAM reports SSB and Fbar estimates with lower and upper bounds. | Both models apply 40% of F and M before spawning. The common-definition comparison uses official N/F/M and the same supplied weights/maturity. | Native reported SSB and intervals remain separate from this derived comparison; no uncertainty is invented for the derived sum. |",
-  "", "SAM estimates for N and F initialize the fit only; tinyAM re-estimates them. The 2026 intermediate-year recruitment represents the 2025 year class and is excluded from this fit and common-period comparison. Survey timing is approximated as 0.8 for October and 0.375 for May."
+  "", "The fit uses tinyAM's default starting values. The 2026 intermediate-year recruitment represents the 2025 year class and is excluded from this fit and common-period comparison. Survey timing is approximated as 0.8 for October and 0.375 for May."
 )
 
 ## Model ----
@@ -82,7 +54,6 @@ if (do_fit) {
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 1),
     index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block),
-    silent = silent,
-    start_par = start_par
+    silent = silent
   )
 }

@@ -1,6 +1,6 @@
 ## Observations ----
 years <- 1978:2026
-ages <- 0:8
+ages <- 0:6
 assessment_id <- source$assessment$assessment_id
 
 inputs <- source$inputs
@@ -26,7 +26,7 @@ obs <- database_to_tam_obs(
   assessment_id,
   inputs,
   years = years,
-  ages = ages,
+  ages = 0:8, # Keep all source ages so prepare_tam() sums catches at 6+.
   assumptions = source$assumptions
 )
 
@@ -34,34 +34,21 @@ obs$index$q_key <- interaction(obs$index$survey, obs$index$q_block,
   drop = TRUE, lex.order = TRUE
 )
 
-source_N <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages, 1)
-source_F <- .translation_start_surface(source$outputs, "mortality", "fishing_mortality_at_age", years, ages)
-source_M <- .translation_start_surface(source$outputs, "mortality", "natural_mortality_at_age", years, ages)
-names(dimnames(source_N)) <- names(dimnames(source_F)) <- names(dimnames(source_M)) <- c("year", "age")
-q_design <- stats::model.matrix(~ 0 + q_key, data = obs$index)
-survey_year <- match(as.character(obs$index$year), rownames(source_N))
-survey_age <- match(as.character(obs$index$age), colnames(source_N))
-survey_rows <- cbind(survey_year, survey_age)
-n_at_survey <- source_N[survey_rows] * exp(
-  -(source_F[survey_rows] + source_M[survey_rows]) * obs$index$samp_time
-)
-q_start <- vapply(seq_len(ncol(q_design)), function(j) {
-  selected <- q_design[, j] == 1
-  stats::median(log(obs$index$obs[selected] / n_at_survey[selected]))
-}, numeric(1))
-names(q_start) <- colnames(q_design)
-
-start_par <- list(
-  log_r0 = log(source_N[1, "0"]),
-  log_n0 = setNames(log(source_N[1, as.character(ages[-1])]), as.character(ages[-1])),
-  log_r = setNames(log(source_N[-1, "0"]), as.character(years[-1])),
-  log_n = log(source_N[-1, as.character(ages[-1]), drop = FALSE]),
-  log_f = log(source_F),
-  log_q = q_start
-)
-
 ## Background and comparisons ----
-age_plus_group <- 8
+age_plus_group <- max(ages)
+
+# Match the official predicted catches to the fitted 6+ observations.
+comparison_outputs <- source$outputs
+older <- which(comparison_outputs$measure == "predicted_catch" &
+  comparison_outputs$age >= age_plus_group)
+if (length(older)) {
+  plus <- comparison_outputs[older, ]
+  plus$value <- ave(plus$value, plus$year, FUN = sum)
+  plus <- plus[plus$age == age_plus_group, ]
+  plus$age_group <- paste0(age_plus_group, "+")
+  plus$se <- plus$lwr <- plus$upr <- NA_real_
+  comparison_outputs <- rbind(comparison_outputs[-older, ], plus)
+}
 
 background <- c(
   "### North Sea whiting: official 2026 SAM assessment",
@@ -71,17 +58,17 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Reason for difference |",
   "|---|---|---|---|",
   "| Years | Catch covers 1978–2025; IBTS Q1 covers 1983–2026 and Q3 covers 1991–2025. | Fit 1978–2026. | The official 2026 survey observation and native terminal states are retained. |",
-  "| Ages | Ages 0–8+, with recruitment at age 0. | Ages 0–8+, with age 8 as the population plus group. | The source population age range is retained. Survey plus groups begin at age 6 and are not yet represented exactly in the observation model. |",
+  "| Ages | Ages 0–8+, with recruitment at age 0. | Ages 0–6+, with recruitment at age 0. | Both surveys pool ages 6 and older. The model estimates one fishing mortality for this group. |",
   "| N | Random-walk recruitment and cohort-survival processes, with age-specific sharing of survival-process variances. | Random-walk recruitment, IID cohort-survival deviations with one shared SD, and integrated older initial abundance with fixed r0. | The recruitment process is retained in simplified form, but older-cohort deviations are independent rather than temporally correlated; variance sharing and the fixed r0 anchor also differs. |",
   "| F | Random-walk F with AR(1) correlation across ages in annual F increments; Fbar covers ages 2–5. | Correlated F random walks (cor_rw), with AR(1) correlation across ages in annual log-F increments and one shared process SD; Fbar covers ages 2–5. | Cross-age correlation is now represented, but SAM's precise F variance grouping and other process details are not necessarily reproduced. |",
   "| M | WGSAM numerical M observations are available through 2022; SAM uses a mortality GMRF to estimate M, including later years. | Use the numerical M surface through 2022 and hold its final-year values fixed through 2026. No M process is estimated. | The fixed extension replaces SAM's estimated later-year M variation; an estimated tinyAM M process did not yield a usable fit. |",
-  "| Catch | Total catch-at-age in thousands of fish, with independent lognormal observation errors and source-specific age variance groups. | Retain catch numbers in thousand fish and fit independent lognormal errors with one shared SD. | SAM's catch observation-SD age groups are simplified to a single parameter. |",
-  "| Indices | IBTS Q1 ages 1–6+ and Q3 ages 0–6+, sampled at fractions 0.125 and 0.625 of the year. Catchability varies by survey and age; observation residuals have AR(1) age correlation. | Retain source observations, survey timing and survey-by-age q groups. Estimate separate baseline lognormal SDs by survey and apply supplied relative SD factors, with independent age residuals. | Cross-age observation correlation is omitted. The native survey 6+ observations are currently represented at age 6 rather than as predictions summed over ages 6–8+. |",
-  "| Weights and maturity | Annual stock and catch weights, smoothed maturity, and zero pre-spawning mortality fractions. Biological age-6+ inputs are expanded across older model ages. | Retain supplied biological values and start-year spawning timing. | The published biological input surfaces are retained, including their source age-group conventions. |",
+  "| Catch | Total catch-at-age in thousands of fish, with independent lognormal observation errors and source-specific age variance groups. | Sum catches at ages 6, 7 and 8+ in thousand fish. Fit independent lognormal errors with one shared SD. | SAM's catch observation-SD age groups are simplified to a single parameter. |",
+  "| Indices | IBTS Q1 ages 1–6+ and Q3 ages 0–6+, sampled at fractions 0.125 and 0.625 of the year. Catchability varies by survey and age; observation residuals have AR(1) age correlation. | Retain source observations including the 6+ group, survey timing and survey-by-age q groups. Estimate separate baseline lognormal SDs by survey and apply supplied relative SD factors, with independent age residuals. | Cross-age observation correlation is omitted. |",
+  "| Weights and maturity | Annual stock and catch weights, smoothed maturity and spawning at the start of the year. | Use stock weights and maturity with start-year spawning. | Stock weights, maturity and supplied M are identical across ages 6, 7 and 8+. |",
   "",
   "The revised translation uses IID cohort-survival deviations and correlated F random walks, replacing the earlier random-walk N process and independent F random walks. The correlated F process more closely matches SAM's age correlation of annual fishing-mortality increments.",
   "",
-  "Official SAM N and F surfaces provide starting values only. Initial q values are derived from official N, F and M estimates together with observed survey indices; all states and catchability parameters are re-estimated by tinyAM.",
+  "The model uses tinyAM default starting values. Official estimates are used only for comparison.",
   "",
   "Catch and population counts use thousand fish; average weights use kg, and biomass uses tonnes. Relative survey indices retain their source scale, so their catchability is a scale-dependent multiplier.",
   "",
@@ -104,7 +91,6 @@ if (do_fit) {
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 1),
     index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + survey, sd_supplied = ~ relative_sd),
-    silent = silent,
-    start_par = start_par
+    silent = silent
   )
 }

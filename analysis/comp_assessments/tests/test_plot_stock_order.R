@@ -28,14 +28,17 @@ expected <- c(
 stopifnot(identical(atlantic$stock[match(names(expected), atlantic$assessment_id)],
   unname(expected)))
 pacific <- info[info$basin == "Northeast Pacific", ]
-pacific_labels <- c(
-  "Strait of Georgia Pacific herring", "British Columbia Pacific ocean perch",
-  "British Columbia Canary Rockfish", "British Columbia petrale sole"
-)
+pacific_labels <- "British Columbia Canary Rockfish"
 if ("dfo_yellowtail_bc_2024" %in% assessments$assessment_id) {
   pacific_labels <- c(pacific_labels, "British Columbia Yellowtail Rockfish")
 }
 stopifnot(setequal(pacific$stock[grepl("^dfo_", pacific$stock_id)], pacific_labels))
+
+other_ids <- c("dfo_herring_sog_2025", "dfo_pop_bc_2023", "dfo_petrale_bc_2024")
+other <- assessment_plot_stocks(assessments, stocks, other_ids)
+stopifnot(setequal(other$stock, c("Strait of Georgia Pacific herring",
+  "British Columbia Pacific ocean perch", "British Columbia petrale sole")),
+  all(other$basin == "Northeast Pacific"))
 
 missing <- stocks
 selected_stock <- match(info$stock_id[1L], stocks$stock_id)

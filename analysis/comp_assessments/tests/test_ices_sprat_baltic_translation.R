@@ -8,11 +8,8 @@ source(file.path(root, "R", "database_to_tam_obs.R"))
 assessment_id <- "ices_sprat_baltic_2026"
 source_data <- read_assessment(assessment_id, read_database())
 translated <- .test_stock(source_data)
-dat <- do.call(tinyAM::prepare_tam, c(
-  list(data = translated$obs, years = translated$years, ages = translated$ages),
-  translated$settings
-))
-par <- translated$start_par
+dat <- translated$dat
+par <- tinyAM::make_par(dat)
 
 inputs <- source_data$inputs
 outputs <- source_data$outputs
@@ -68,9 +65,8 @@ stopifnot(
   identical(dat$F_settings$mean_ages, 3:5),
   identical(dim(par$log_f), c(52L, 8L)),
   is.null(par$log_n0),
-  all(is.finite(par$log_f)),
-  all(is.finite(par$log_q)),
-  isTRUE(all.equal(par$log_r0, log(76636 * 1000)))
+  is.null(translated$fit_call$start_par),
+  all(is.finite(unlist(par)))
 )
 
 cat("Baltic sprat translation structure passed.\n")

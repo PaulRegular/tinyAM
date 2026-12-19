@@ -202,38 +202,6 @@ if (any(!is.finite(source_n)) || any(source_n <= 0) ||
   stop("The annualized official population or mortality surface is invalid.")
 }
 
-dat <- tinyAM::prepare_tam(
-  data = obs, years = years, ages = ages, N_settings = list(
-    process = "iid",
-    init = "exp"
-  ), F_settings = list(process = "cor_ar1", mu_form = ~ factor(age), mean_ages = 1:2), M_settings = list(
-    process = "off",
-    mu_form = NULL, mu_supplied = ~ M_assumption
-  ), catch_settings = list(sd_form = ~ 0 + sd_block),
-  index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block)
-)
-start_par <- tinyAM::make_par(dat)
-start_par$log_r0 <- log(source_n[1L, "0"] / 1000)
-start_par$log_r <- setNames(log(source_n[-1L, "0"] / 1000), as.character(years[-1L]))
-start_par$log_n <- log(source_n[-1L, as.character(ages[-1L]), drop = FALSE] / 1000)
-start_par$log_f <- log(annual_f)
-
-index <- obs$index
-quarter <- ifelse(index$samp_time < 0.5, 1L, 3L)
-at <- cbind(match(index$year, years), match(index$age, ages), quarter)
-n_at_survey <- n_cube[at] / 1000 * exp(-(f_cube[at] + m_cube[at]) * 0.125)
-q_design <- stats::model.matrix(~ 0 + q_key, data = index)
-q_start <- vapply(seq_len(ncol(q_design)), function(j) {
-  selected <- q_design[, j] == 1
-  log(stats::median(index$obs[selected] / n_at_survey[selected], na.rm = TRUE))
-}, numeric(1))
-names(q_start) <- colnames(q_design)
-if (!setequal(names(q_start), names(start_par$log_q)) ||
-  any(!is.finite(q_start))) {
-  stop("Could not create finite source-based q starting values.")
-}
-start_par$log_q[] <- q_start[names(start_par$log_q)]
-
 q1_n <- n_cube[, , "Q1"]
 fbar <- vapply(seq_along(years), function(i) {
   stats::weighted.mean(annual_f[i, c("1", "2")], q1_n[i, c("1", "2")])
@@ -361,7 +329,7 @@ background <- c(
   "| SSB | Quarterly spawning-stock biomass is calculated at the beginning of each quarter. | Compare Q1 SSB using beginning-of-year N, stock weights and maturity. | The SSB definition is aligned for the selected common years. |",
 
   "",
-  "The revised translation uses IID cohort-survival deviations with age-grouped process SDs and freely estimated initial abundance. This more closely approximates the official SESAM survival-process structure than the previous single-SD, exponential-initialization model. Recruitment retains its separate process, and the quarterly population dynamics are annualized.",
+  "The fit uses tinyAM's default starting values. The translation uses IID cohort-survival deviations with age-grouped process SDs and freely estimated initial abundance. This more closely approximates the official SESAM survival-process structure than the previous single-SD, exponential-initialization model. Recruitment retains its separate process, and the quarterly population dynamics are annualized.",
   "",
   "Fishing mortality now follows correlated random walks rather than stationary AR1 deviations around age-specific means. The new process captures persistent annual F changes and AR(1) correlation between neighbouring ages, as in the official SESAM model. The source's two F-innovation variance groups, quarterly increments and large-jump adjustments remain unrepresented.",
   "",
@@ -390,7 +358,6 @@ if (do_fit) {
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 0 + sd_block),
     index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block),
-    silent = silent,
-    start_par = start_par
+    silent = silent
   )
 }

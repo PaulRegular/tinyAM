@@ -15,6 +15,13 @@ obs <- database_to_tam_obs(
   assumptions = source$assumptions
 )
 
+# Table A40 reports zero for every spring age-0 index. Those rows
+# contribute no lognormal observations and cannot identify a separate q.
+spring_zero <- obs$index$survey == survey_names[1] & obs$index$age == 0
+if (!any(obs$index$obs[spring_zero] > 0, na.rm = TRUE)) {
+  obs$index <- droplevels(obs$index[!spring_zero, ])
+}
+
 ## Background and comparisons ----
 age_plus_group <- 7
 
