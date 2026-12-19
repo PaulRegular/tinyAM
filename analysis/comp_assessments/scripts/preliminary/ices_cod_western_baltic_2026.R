@@ -28,12 +28,6 @@ obs$index$sd_block <- interaction(
   drop = TRUE, lex.order = TRUE
 )
 obs$catch$sd_block <- factor(ifelse(obs$catch$age == 1, "age1", "age2plus"))
-obs$catch$f_age_group <- factor(
-  ifelse(obs$catch$age == 1, "age1",
-    ifelse(obs$catch$age == 2, "age2",
-      ifelse(obs$catch$age <= 4, "age3_4", "age5plus"))),
-  levels = c("age1", "age2", "age3_4", "age5plus")
-)
 
 ## Comparisons ----
 age_plus_group <- 7L
@@ -71,9 +65,9 @@ background <- c(
   "| Years | SAM report covers catch through 2025 and estimates through 2026. | Fit 1985-2023. | The report does not provide age-7+ stock weights for 2024-2025; the restricted period retains a complete biological grid. |",
   "| Ages | Reported population is ages 0-7+, with age-1 recruitment. | Fit ages 1-7+, using age 1 as recruitment. | The report does not provide maturity at age 0; age-0 observations and the FEJUCS index are omitted. |",
   "| N | SAM process and initial-state settings were not recovered. | IID N process, exponential initialization and IID recruitment. | Simple approximation; exact 2026 process settings are unknown. |",
-  "| F and M | F is considered unreliable for advice; the report supplies an age-specific M vector. | IID F process; fixed age-specific source M. | F-state settings cannot be verified; no F-at-age output is published. |",
+  "| F and M | F is considered unreliable for advice; the report supplies an age-specific M vector. | Fit independent log-F random walks at ages 1, 2, 3, 4 and 5-7 with fixed source M. | The F grouping follows the 2025 configuration as an approximation. The 2026 settings and F outputs are unavailable. |",
   "| Catch | Total catch-at-age, ages 1-7+, in thousand fish. | Use the reported catch series through 2023. | Native observation weights and likelihood encoding are unavailable. |",
-  "| Surveys | BITS Q1 ages 1-4+ and Q4 ages 0-4+; the assessment uses years 2001 onward. | Retain Q1 and Q4 at individual ages 1-3 from 2001 onward. | The pooled 4+ index group cannot be distributed across ages 4-7 by tinyAM, and age-0 FEJUCS is outside the translated grid. Sampling times carry forward from the 2025 native SAM run because 2026 timing was not recovered. |",
+  "| Surveys | BITS Q1 ages 1-4+ and Q4 ages 0-4+; the assessment uses years 2001 onward. | Fit Q1 and Q4 ages 1-3 from 2001. Carry forward 2025 timing and use AR(1) errors over age in Q1. | The 2026 error structure is uncertain. The pooled 4+ group cannot be split among ages 4-7, and age 0 lies outside this grid. |",
   "| Biology | Fixed M and maturity; SSB at the start of year with zero pre-spawning mortality. | Use source M, maturity and stock weights over the fit grid; set spawning time to zero. | The restricted SSB comparison excludes age 0 and is a common-definition approximation. |",
   "| Outputs | Reported N-at-age, recruitment, SSB, total biomass and harvest rate; no F-at-age. | Compare common-age N, recruitment and SSB through 2023. | Native 2026 likelihood settings, fitted F, and terminal weight cells are unavailable. |",
   "",
@@ -92,13 +86,13 @@ if (do_fit) {
     N_settings = list(process = "iid", init = "exp"),
     R_settings = list(process = "iid", mu_form = ~1),
     F_settings = list(
-      process = "iid",
-      mu_form = ~0 + f_age_group,
+      process = "rw", mu_form = NULL,
+      age_breaks = c(1:5, 8),
       mean_ages = 3:5
     ),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
     catch_settings = list(sd_form = ~0 + sd_block),
-    index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + sd_block),
+    index_settings = list(cor_str = c("BITS Q1" = "ar1"), q_form = ~0 + q_key, sd_form = ~0 + sd_block),
     silent = silent
   )
 }

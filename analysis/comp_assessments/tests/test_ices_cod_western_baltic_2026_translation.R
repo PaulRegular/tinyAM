@@ -1,16 +1,9 @@
-pkgload::load_all(".", quiet = TRUE)
+source("analysis/comp_assessments/tests/helper_stock.R")
 source("analysis/comp_assessments/R/run_assessment.R")
 
 database <- read_database()
 source_data <- read_assessment("ices_cod_western_baltic_2026", database)
-translation <- new.env(parent = environment())
-translation$source <- source_data
-translation$do_fit <- FALSE
-translation$silent <- TRUE
-sys.source(
-  .assessment_script("ices_cod_western_baltic_2026"),
-  envir = translation
-)
+translation <- .test_stock(source_data)
 
 obs <- translation$obs
 years <- translation$years
@@ -31,23 +24,15 @@ stopifnot(
   nrow(obs$pop_covariates) == length(years) * length(ages)
 )
 
-prepared <- tinyAM::prepare_tam(
-  data = obs,
-  years = years,
-  ages = ages,
-  N_settings = list(process = "iid", init = "exp"),
-  R_settings = list(process = "iid", mu_form = ~1),
-  F_settings = list(process = "iid", mu_form = ~0 + f_age_group, mean_ages = 3:5),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-  catch_settings = list(sd_form = ~0 + sd_block),
-  index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + sd_block)
-)
+prepared <- translation$dat
 
 stopifnot(
   identical(prepared$years, years),
   identical(prepared$ages, ages),
   prepared$N_settings$init == "exp",
-  prepared$F_settings$process == "iid",
+  prepared$F_settings$process == "rw",
+  identical(prepared$F_settings$state_index, c(1:5, 5L, 5L)),
+  setequal(prepared$obs_correlation$groups, "index:BITS Q1"),
   prepared$M_settings$process == "off"
 )
 
