@@ -1,30 +1,10 @@
-pkgload::load_all(".", quiet = TRUE)
+source("analysis/comp_assessments/tests/helper_stock.R")
 source("analysis/comp_assessments/R/run_assessment.R")
 
 database <- read_database()
 assessment <- read_assessment("ices_haddock_faroe_2025", database)
-env <- new.env(parent = environment())
-env$source <- assessment
-env$do_fit <- FALSE
-env$silent <- TRUE
-sys.source(
-  .assessment_script("ices_haddock_faroe_2025"),
-  envir = env
-)
-model_data <- tinyAM::prepare_tam(
-  data = env$obs,
-  years = env$years,
-  ages = env$ages,
-  N_settings = list(process = "iid", init = "exp", sd_form = ~1),
-  R_settings = list(process = "rw", mu_form = NULL),
-  F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 3:7),
-  M_settings = list(
-    process = "off", mu_form = NULL,
-    mu_supplied = ~M_assumption
-  ),
-  catch_settings = list(sd_form = ~0 + sd_scale, sd_supplied = ~relative_sd),
-  index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + sd_group)
-)
+env <- .test_stock(assessment)
+model_data <- env$dat
 
 stopifnot(
   is.null(env$fit),
@@ -38,6 +18,10 @@ stopifnot(
     env$obs$catch$relative_sd[env$obs$catch$year == 2025],
     rep(sqrt(2), sum(env$obs$catch$year == 2025))
   )),
+  model_data$F_settings$process == "cor_rw",
+  identical(as.character(model_data$F_settings$age_blocks),
+    c(as.character(1:8), "9-10", "9-10")),
+  setequal(model_data$obs_correlation$groups, c("index:FO-GFS-Q1", "index:FO-GFS-Q3")),
   ncol(model_data$sd_catch_modmat) == 1L,
   ncol(model_data$q_modmat) == 13L,
   ncol(model_data$sd_index_modmat) == 4L,
