@@ -77,7 +77,8 @@ function(el, x, config) {
     drawing = true;
     pending = false;
     // Plotly can update input objects. Fresh copies keep other views independent.
-    var cell = JSON.parse(JSON.stringify(config.views[currentView].cells[currentFrame]));
+    var view = config.viewOptions[currentFrame].drawOnly ? defaults[currentFrame] : currentView;
+    var cell = JSON.parse(JSON.stringify(config.views[view].cells[currentFrame]));
     var data = cell.data || [];
     data.forEach(function(trace) {
       // htmlwidgets serializes length-one vectors as scalars.

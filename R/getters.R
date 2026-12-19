@@ -5,9 +5,10 @@
 #' estimates, uncertainty and units used in [tidy_tam()] and the dashboard.
 #'
 #' @param ... One or more fitted `tam_fit` models or `tam_ref` reporting
-#'   references, or one named list of these objects.
+#'   references, or one named list of these objects. Annual getters also
+#'   accept conditional draws from [sample_tam()].
 #' @param model_list A named list of models, instead of `...`.
-#' @param interval Confidence level in `(0, 1)`, default `0.95`. Fitted summaries
+#' @param interval Interval level in `(0, 1)`, default `0.95`. Fitted summaries
 #'   are rebuilt when their cached interval differs. Reference uncertainty is
 #'   retained as supplied, because it cannot be recalculated from a reporting
 #'   reference.
@@ -26,6 +27,13 @@
 #' quantities are omitted rather than reconstructed. Explicit reference
 #' `comparison_scales` follow [tidy_tam()]'s conversion rules; otherwise known
 #' incompatible units must be converted before combining models.
+#'
+#' For conditional samples, `est` is the median, `lwr` and `upr` are central
+#' quantiles and `se` is the sample standard deviation on the reported scale.
+#' These credible intervals exclude uncertainty in fitted fixed parameters.
+#' When samples are present, `interval_type` identifies the interpretation
+#' of each annual series. Reference intervals are retained as supplied.
+#' For example, use `get_ssb(Fitted = fit, Conditional = draws)`.
 #'
 #' These are lightweight selectors. They never refit models or calculate
 #' observation OSA residuals or joint-sample process diagnostics. Supplied
@@ -105,11 +113,11 @@ get_m <- function(..., model_list = NULL, interval = 0.95) {
 
 .get_population_quantity <- function(quantity, dots, expressions, model_list, interval) {
   .validate_interval(interval)
-  info <- .dots_or_list(dots, expressions, model_list, "model_list")
+  info <- .dots_or_list(dots, expressions, model_list, allow_samples = TRUE)
   named_list <- length(dots) == 1L && is.list(dots[[1L]]) &&
-    !.is_reporting_fit(dots[[1L]])
+    !.is_reporting_fit(dots[[1L]]) && !inherits(dots[[1L]], "tam_samples")
   add_label <- !info$using_dots || named_list || length(info$fits) > 1L
-  populations <- .population_tables(info$fits, interval)
+  populations <- .population_tables(info$fits, interval, quantity)
   selected <- lapply(populations, function(x) x[intersect(names(x), quantity)])
   tab <- stack_nested(selected, label = if (add_label) "model" else NULL)[[quantity]]
   if (!is.data.frame(tab)) {
@@ -119,11 +127,41 @@ get_m <- function(..., model_list = NULL, interval = 0.95) {
   tab
 }
 
+# Years occupy the last dimension in both simulation matrices and Stan arrays.
+.draw_summary <- function(values, interval) {
+  tail <- (1 - interval) / 2
+  year_dim <- length(dim(values))
+  q <- apply(values, year_dim, stats::quantile, probs = c(tail, 0.5, 1 - tail), names = FALSE)
+  data.frame(est = q[2L, ], lwr = q[1L, ], upr = q[3L, ],
+    se = apply(values, year_dim, stats::sd), row.names = NULL)
+}
+
 # Population-only collection shared by tidy_tam() and the quantity getters.
 # Keep comparison conversions here so lightweight consumers use the same units
 # and reported-versus-log SE conventions as dashboards.
-.population_tables <- function(model_list, interval) {
+.population_tables <- function(model_list, interval, quantity = NULL) {
+  sampled <- vapply(model_list, inherits, logical(1), "tam_samples")
   pop_list <- lapply(model_list, function(fit) {
+    if (inherits(fit, "tam_samples")) {
+      metrics <- if (is.null(quantity)) names(fit$population) else quantity
+      if (!all(metrics %in% names(fit$population))) {
+        cli::cli_abort("Conditional samples support annual quantities only.")
+      }
+      series <- stats::setNames(lapply(metrics, function(metric) {
+        tab <- cbind(fit$metadata[[metric]], .draw_summary(fit$population[[metric]], interval))
+        tab$se_scale <- "reported"
+        tab
+      }), metrics)
+      if (is.null(quantity)) {
+        for (metric in setdiff(names(fit$predictions), c("catch", "index"))) {
+          tab <- cbind(fit$prediction_metadata[[metric]], .draw_summary(fit$predictions[[metric]], interval))
+          tab$se_scale <- "reported"
+          tab$interval_type <- "conditional credible"
+          series[[metric]] <- tab
+        }
+      }
+      return(series)
+    }
     if (inherits(fit, "tam_ref")) return(fit$pop)
     stored <- attr(fit$pop, "interval", exact = TRUE)
     if (!is.null(fit$pop) && !is.null(stored) &&
@@ -133,6 +171,17 @@ get_m <- function(..., model_list = NULL, interval = 0.95) {
       tidy_pop(fit, interval = interval)
     }
   })
+  if (any(sampled)) {
+    for (i in seq_along(pop_list)) {
+      type <- if (sampled[i]) "conditional credible" else if (inherits(model_list[[i]], "tam_ref")) {
+        "as supplied"
+      } else "confidence"
+      for (metric in intersect(names(pop_list[[i]]), .annual_reports)) {
+        tab <- pop_list[[i]][[metric]]
+        if (is.data.frame(tab)) pop_list[[i]][[metric]]$interval_type <- rep(type, nrow(tab))
+      }
+    }
+  }
   references <- Filter(function(fit) inherits(fit, "tam_ref"), model_list)
   comparison_scales <- lapply(references, `[[`, "comparison_scales")
   comparison_scales <- Filter(function(x) length(x) > 0L, comparison_scales)

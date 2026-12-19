@@ -9,16 +9,19 @@ Row {.tabset}
 ### `r if (nrow(fishery_pages) > 1L) "Total yield" else "Yield"`
 
 ```{r}
-plot_total_yield(pop, cols)
+plot_total_yield(pop, annual_cols)
 ```
 
+`r prediction_note(pop$total_yield_pred)`
 
 ### Numbers-at-age
 
 ```{r}
 plot_age_year(catch_data, plot = plot_obs_pred, frame = ~age, color = ~model,
-  colors = cols, ylab = tinyAM:::.unit_label(catch_data, "Catch"))
+  colors = annual_cols, ylab = tinyAM:::.unit_label(catch_data, "Catch"))
 ```
+
+`r prediction_note(catch_data)`
 
 ```{r, results='asis'}
 zero_counts <- dashboard_zero_counts(catch_data)
@@ -33,6 +36,7 @@ Row {.tabset}
 
 ```{r}
 resid_plots <- make_resid_plots(catch_data)
+across <- residual_summary_plot("catch")
 ```
 
 ### Residuals (age, year)
@@ -63,5 +67,14 @@ resid_plots$cohort
 
 ```{r}
 resid_plots$expected
+```
+
+### Q-Q
+
+```{r}
+resid_plots$qq
+```
+
+```{r, child = if (!is.null(across)) "across_draws.Rmd" else NULL}
 ```
 

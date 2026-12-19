@@ -2,26 +2,49 @@
 Trends
 ================================================================================
 
+```{r, include=FALSE}
+sample_names <- setdiff(names(annual_cols), names(fits))
+annual_note <- if (length(sample_names)) {
+  paste0("> Annual trends for **", paste(.dashboard_label(sample_names), collapse = "**, **"),
+         "** show posterior medians and ", 100 * interval,
+         "% credible intervals conditional on the fitted fixed parameters.")
+} else ""
+```
+
 Row {.tabset}
 --------------------------------------------------------------------------------
 
 ### Abundance
 
 ```{r}
-plot_trend(pop$abundance, color = ~model, legendgroup = ~model, colors = cols, ylab = tinyAM:::.unit_label(pop$abundance, "Abundance"))
+plot_annual(pop$abundance, "Abundance")
 ```
+
+`r annual_note`
+
+### Biomass
+
+```{r}
+plot_annual(pop$biomass, "Biomass")
+```
+
+`r annual_note`
 
 ### Recruitment
 
 ```{r}
-plot_trend(pop$recruitment, color = ~model, legendgroup = ~model, colors = cols, ylab = tinyAM:::.unit_label(pop$recruitment, "Recruitment"))
+plot_annual(pop$recruitment, "Recruitment")
 ```
+
+`r annual_note`
 
 ### SSB
 
 ```{r}
-plot_trend(pop$ssb, color = ~model, legendgroup = ~model, colors = cols, ylab = tinyAM:::.unit_label(pop$ssb, ssb_label))
+plot_annual(pop$ssb, "SSB")
 ```
+
+`r annual_note`
 
 ### Abundance-at-age
 
@@ -57,8 +80,10 @@ Row {.tabset}
 ### Average F
 
 ```{r}
-plot_trend(pop$F_bar, color = ~model, legendgroup = ~model, colors = cols, ylab = tinyAM:::.unit_label(pop$F_bar, "Average F"))
+plot_annual(pop$F_bar, "Average F")
 ```
+
+`r annual_note`
 
 ### F-at-age
 
@@ -78,8 +103,10 @@ plot_age_year(pop$selectivity, x = ~age, xlab = "Age", ylab = "Selectivity", fra
 ### Average M
 
 ```{r}
-plot_trend(pop$M_bar, color = ~model, legendgroup = ~model, colors = cols, ylab = tinyAM:::.unit_label(pop$M_bar, "Average M"))
+plot_annual(pop$M_bar, "Average M")
 ```
+
+`r annual_note`
 
 ### M-at-age
 

@@ -47,14 +47,15 @@ vis_tam(
 }
 \arguments{
 \item{...}{One or more tinyAM fits or reporting references.
+Conditional samples from \code{\link[=sample_tam]{sample_tam()}} can accompany fits.
 Supply these or \code{model_list}, not both. When supplying models
 through \code{...}, their object names are used to label models
 (even when a single model is supplied).}
 
-\item{model_list}{A \strong{named list} of fitted \code{tam_fit} objects or precomputed
-reference objects of class \code{tam_ref}. Names label models.}
+\item{model_list}{A \strong{named list} of fits, references and optional
+conditional samples. Names label each series.}
 
-\item{interval}{Confidence level passed to \code{\link[=tidy_pop]{tidy_pop()}} and \code{\link[=tidy_par]{tidy_par()}} for interval construction. Default \code{0.95}.}
+\item{interval}{Level for confidence and central credible intervals. Default \code{0.95}.}
 
 \item{output_file}{Name of file to export using \code{\link[rmarkdown:render]{rmarkdown::render()}}.
 If \code{NULL}, a temporary HTML file is rendered.
@@ -114,9 +115,27 @@ gaps in partial calculations remain missing. Use \code{\link[=add_residuals]{add
 a quantile method or retain OSA residuals.
 \code{residual_seed} controls the observation diagnostic's Gaussian draw and
 randomization at observed zeros.
+
+With \code{\link[=sample_tam]{sample_tam()}} results, Fisheries and Surveys also compare conditional
+medians of predicted catches and indices at age, total and fleet yields,
+and aggregate indices. Annual predictions are summed within each draw.
+Hover over a line for the interval. Residual panels use one complete draw
+per sampled series, shared across all fisheries and surveys. Select the
+model to inspect residuals by age, year, cohort, prediction or normal quantile.
+Use \code{\link[=add_residual_summary]{add_residual_summary()}} on a sample set to add an Across draws tab
+to each relevant fishery and survey. It compares the distribution of
+each diagnostic by age using \code{\link[=plot_residual_summary]{plot_residual_summary()}}.
 }
 
 \subsection{Parameters and population quantities}{
+
+Use \code{vis_tam(fit, draws)} to compare fitted estimates and confidence
+intervals with conditional posterior medians and central credible intervals.
+The Trends page and output tables include annual abundance, biomass, SSB,
+recruitment, average F and average M. Credible intervals exclude uncertainty
+in fitted fixed parameters. Differences in width alone cannot establish bias
+in the Laplace approximation. Check sampler diagnostics before interpreting
+the comparison. Use \code{\link[=plot_draws]{plot_draws()}} separately to inspect individual paths.
 
 The Parameters menu has Fixed and Random pages. Fixed plots group similar
 quantities and show initial abundance separately. Stock-recruit models add

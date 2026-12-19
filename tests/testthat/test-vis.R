@@ -13,9 +13,15 @@ test_that("vis_tam renders cleanly and produces an HTML output", {
   original_files <- list.files(templates)
   names(fits) <- paste0("models$", names(fits))
   fits[[1L]]$call$data <- quote(inputs$cod_obs)
+  annual <- fits[[1L]]$pop[unname(.annual_reports)]
+  draws <- structure(list(
+    population = lapply(annual, function(d) array(rep(d$est, each = 2L) * c(.8, 1.4),
+      dim = c(2L, 1L, nrow(d)))),
+    metadata = lapply(annual, function(d) d[c("year", "unit", "is_proj")])
+  ), class = "tam_samples")
 
   expect_no_error({
-    vis_tam(fits,
+    vis_tam(c(fits, list(Conditional = draws)),
       output_file = tmpfile, open_file = FALSE,
       render_args = list(quiet = TRUE, clean = FALSE)
     )
@@ -58,6 +64,23 @@ test_that("vis_tam renders cleanly and produces an HTML output", {
   expect_match(html, "<h3>Average F</h3>", fixed = TRUE)
   expect_false(grepl("<h3>Mean F</h3>", html, fixed = TRUE))
   plots <- dashboard_plots_html(html)
+  expect_false(grepl("Conditional", calls, fixed = TRUE))
+  expect_match(html, 'download="biomass.csv"', fixed = TRUE)
+  # Flexdashboard extracts only a trailing blockquote from each chart.
+  note <- paste0("</script>\\s*<blockquote>\\s*<p>Annual trends for <strong>Conditional</strong>",
+    "\\s+show\\s+posterior\\s+medians\\s+and\\s+95%\\s+credible\\s+intervals[^<]*</p>\\s*</blockquote>\\s*</div>")
+  expect_length(regmatches(html, gregexpr(note, html, perl = TRUE))[[1L]], 6L)
+  conditional <- Filter(function(p) {
+    any(grepl("conditional credible interval", unlist(lapply(p$data, `[[`, "text"))))
+  }, plots)
+  expect_length(conditional, 6L)
+  ssb <- Filter(function(p) identical(dashboard_metric(p), "SSB"), conditional)[[1L]]
+  lines <- Filter(function(tr) isTRUE(tr$showlegend) || is.null(tr$showlegend), ssb$data)
+  expect_identical(vapply(lines, `[[`, "", "name"), c(names(fits), "Conditional"))
+  expect_match(lines[[1]]$text[[1]], "95% confidence interval [", fixed = TRUE)
+  expect_match(lines[[3]]$text[[1]], "95% conditional credible interval [", fixed = TRUE)
+  expect_match(lines[[3]]$hovertemplate[[1]], "%{text}", fixed = TRUE)
+  expect_equal(unlist(lines[[3]]$y), annual$ssb$est * 1.1, tolerance = 1e-6)
   age_year_plots <- Filter(
     function(p) any(dashboard_metric(p) %in% c("N", "F", "M", "Selectivity", "Catch", "Abundance index")),
     plots
@@ -312,6 +335,7 @@ test_that("reference-only dashboards permit missing yield comparisons", {
   html <- paste(dashboard_html(file), collapse = "\n")
   expect_match(html, "Observed-predicted yield comparison is unavailable", fixed = TRUE)
   expect_match(html, "Official outputs only", fixed = TRUE)
+  expect_false(grepl("Annual trends for", html, fixed = TRUE))
   survey_page <- '<div id="survey-[0-9]+" class="section level1" data-navmenu="Surveys">'
   pages <- strsplit(html, survey_page)[[1L]][-1L]
   expect_length(pages, 2L)

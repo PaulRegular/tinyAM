@@ -85,7 +85,7 @@
 #' checks <- check_tam(model_list = list(Base = fit, Alternative = alternative))
 #' checks$Base$is_converged
 #' }
-#' @seealso [fit_tam()], [sim_tam()], [fit_retro()], [tidy_obs_pred()]
+#' @seealso [fit_tam()], [check_laplace()], [sim_tam()], [fit_retro()], [tidy_obs_pred()]
 #' @export
 check_tam <- function(fit, ..., grad_tol = NULL, detailed = FALSE, model_list = NULL) {
   dots <- list(...)
