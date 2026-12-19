@@ -13,9 +13,9 @@ obs <- database_to_tam_obs(
 )
 obs$index$q_key <- factor(obs$index$age, levels = 1:7)
 
-N_settings <- list(process = "rw", init = "exp")
-R_settings <- list(process = "rw", mu_form = NULL)
-F_settings <- list(process = "cor_rw", mu_form = NULL, mean_ages = 3:6)
+N_settings <- list(process = "iid", init = "latent")
+R_settings <- list(process = "rw", init = "latent")
+F_settings <- list(process = "cor_rw", mu_form = NULL, age_breaks = c(1:7, 9), mean_ages = 3:6)
 M_settings <- list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption)
 catch_settings <- list(sd_form = ~1)
 index_settings <- list(q_form = ~0 + q_key, sd_form = ~1)
@@ -51,7 +51,7 @@ background <- c(
   "|---|---|---|---|",
   "| Catch | One commercial dead-catch series at age; two year-age cells are missing. Discard survival is 40%. | Keep the fitted catch series, including missing cells. | The cached input data are pre-adjustment; canonical catch is the final fitted series after the TAF survival adjustment. |",
   "| Surveys | Age-specific UK BTS Q3 index at ages 1–7; aggregate NIGFS-WIBTS Q1/Q4 SSB indices. | Fit UK BTS Q3 with q by age. | The two NIGFS indices have no age composition, so they are omitted from tinyAM. The UK BTS scale multiplier is unresolved. |",
-  "| N, F, and M | SAM uses a random-walk N process, age-correlated random-walk F, age-7/8 shared F state, and fixed age-specific M. | Use tinyAM random walks for N and recruitment, correlated-RW F, and the same fixed M. | tinyAM approximates SAM's process covariance and state sharing. Fixed M is an input, not an estimated match. |",
+  "| N, F, and M | SAM uses random-walk recruitment and a shared survival variance at older ages, age-correlated random-walk F, age-7/8 shared F state, and fixed age-specific M. | Use random-walk recruitment, IID cohort deviations and integrated initial states. Share the correlated F random walk at ages 7-8. | Fixed M is an input check. |",
   "| Biology and SSB | Fixed maturity, discard-adjusted stock weights, and zero pre-spawning F and M. | Use the same biological surfaces and SSB timing. | No biological values are substituted. |",
   "| Comparisons | The fitted object supplies N/F at age and aggregate SSB, recruitment, total biomass, and Fbar. | Compare N/F at age, abundance, SSB, and recruitment. | Native arithmetic Fbar is shown as non-equivalent to tinyAM's abundance-weighted F_bar. |",
   "",
