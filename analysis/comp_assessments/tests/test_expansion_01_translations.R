@@ -29,7 +29,6 @@ testthat::test_that("the first expansion recipes preserve source values and neve
     stock <- .test_stock(record)
     testthat::expect_null(stock$fit)
     testthat::expect_identical(record, original)
-    testthat::expect_identical(stock$settings$N_settings$init, "free")
     testthat::expect_identical(stock$settings$F_settings$process, "rw")
     testthat::expect_true(all(abs(stock$obs$pop_covariates$M_assumption - 0.15) < 1e-12))
     testthat::expect_true(all(stock$obs$index$unit == "native survey index"))
@@ -40,11 +39,15 @@ testthat::test_that("the first expansion recipes preserve source values and neve
     key <- function(x) paste(x$survey, x$year, x$age)
     testthat::expect_equal(observed$obs, source_index$value[match(key(observed), key(source_index))])
     if (id == "ices_ling_faroe_5b_2026") {
+      testthat::expect_identical(stock$settings$N_settings$init, "free")
       testthat::expect_equal(stock$years, 1996:2025)
       testthat::expect_equal(stock$ages, 3:12)
       spring <- grepl("spring", observed$survey)
       testthat::expect_equal(observed$samp_time, ifelse(spring, 2 / 12, 7.5 / 12))
     } else {
+      testthat::expect_identical(stock$settings$N_settings$init, "latent")
+      testthat::expect_identical(stock$settings$R_settings$init, "latent")
+      testthat::expect_equal(stock$settings$F_settings$age_breaks, c(4:15, 17))
       testthat::expect_equal(stock$years, 1998:2025)
       testthat::expect_equal(stock$ages, 4:16)
       testthat::expect_false(any(stock$obs$catch$year %in% 1981:1997))
