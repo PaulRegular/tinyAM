@@ -95,7 +95,6 @@ obs <- database_to_tam_obs(
   surveys = surveys, assumptions = source$assumptions
 )
 obs$maturity$spawn_time <- 0
-obs$catch$age_factor <- factor(obs$catch$age, levels = ages)
 # SAW-66 Section B4.21.1.2 sets MD SSN selectivity to one above age 3.
 q_age <- ifelse(obs$index$survey == "MD SSN" & obs$index$age > 3, 4L, obs$index$age)
 obs$index$q_key <- interaction(obs$index$survey, factor(q_age, levels = ages),
@@ -151,7 +150,7 @@ background <- c(
   "| Catch | Chesapeake Bay and Coast fleet totals with age proportions. | Reconstruct each fleet's catch-at-age from its own total and proportions, then pool the fleets. | tinyAM uses one catch series and one observation SD; the source fits fleet-specific F and selectivity and a separate catch-composition likelihood. |",
   "| Indices | Eight age-composition surveys plus young-fish indices, with source CVs and composition effective sample sizes. MD SSN selectivity is fixed at one above age 3. | Convert totals and age compositions to age-specific lognormal indices. Link YOY to age 1 and age-1 indices to age 2. Estimate one MD SSN catchability for ages 4–15+. | Age 3 and other survey-age catchability estimates remain separate. The translation uses constant survey-specific log-SDs and omits the composition likelihood. The Table B10 “VA Age 1” label conflicts with Table B5.6's “NY Age-1” label. |",
   "| N and recruitment | Deterministic cohort survival with annual age-1 recruitment deviations. | Free initial abundance at older ages and IID recruitment deviations. | The source sum constraint, recruitment bias correction and early index data are not represented. |",
-  "| F and M | Two fleets, annual F and time-blocked age selectivity; fixed age-specific M. | One total F-at-age AR1 process; use the fixed M schedule. | Fleet separation, selectivity functions and source observation weights are simplified. Fixed M is checked as an input, not as an estimated match. |",
+  "| F and M | Two fleets, annual F and time-blocked age selectivity; fixed age-specific M. | One pooled F random walk with correlated age increments and the fixed M schedule. | Fleet separation, selectivity functions and source observation weights are simplified. Fixed M is checked as an input, not as an estimated match. |",
   "| Biology and SSB | January-1 weights, fixed female maturity, female proportions and separate female SSB weights. | Use January-1 weights and female maturity multiplied by the female fraction in tinyAM's single maturity surface. | SSB is approximate because tinyAM has one weight surface; source spawning weights and the full spawning-time calculation are not represented. |",
   "| Outputs | N-at-age, total F-at-age, recruitment, total abundance and female SSB with natural-scale SE are reported. | Compare available N, F, recruitment, fixed M, approximate SSB and derived January-1 biomass. | Derived biomass has no uncertainty; source point estimates and available SSB uncertainty remain in the reference. |",
   "",
@@ -166,7 +165,7 @@ if (do_fit) {
     data = obs, years = years, ages = ages, silent = silent,
     N_settings = list(process = "off", init = "free"),
     R_settings = list(process = "iid", mu_form = ~1),
-    F_settings = list(process = "cor_ar1", mu_form = ~0 + age_factor, mean_ages = 3:8),
+    F_settings = list(process = "cor_rw", mean_ages = 3:8),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
     catch_settings = list(sd_form = ~1),
     index_settings = list(q_form = ~0 + q_key, sd_form = ~survey)
