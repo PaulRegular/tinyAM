@@ -1,31 +1,12 @@
-pkgload::load_all(".", quiet = TRUE, helpers = FALSE)
+source("analysis/comp_assessments/tests/helper_stock.R")
 root <- file.path("analysis", "comp_assessments")
 source(file.path(root, "R", "run_assessment.R"))
 source(file.path(root, "R", "database_to_tam_obs.R"))
 
 assessment_id <- "jrn_afwg_haddock_northeast_arctic_2026"
 source_data <- read_assessment(assessment_id, read_database())
-env <- new.env(parent = globalenv())
-env$source <- source_data
-env$do_fit <- FALSE
-env$silent <- TRUE
-env$print_sources <- function(x) character()
-sys.source(.assessment_script(assessment_id), env)
-
-settings <- list(
-  N_settings = list(process = "iid", init = "exp"),
-  R_settings = list(process = "rw", mu_form = NULL),
-  F_settings = list(
-    process = "cor_rw", mu_form = NULL,
-    sd_form = ~0 + F_sd_group, mean_ages = 4:7
-  ),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-  catch_settings = list(sd_form = ~0 + catch_sd_group),
-  index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + survey)
-)
-prepared <- do.call(tinyAM::prepare_tam, c(
-  list(data = env$obs, years = env$years, ages = env$ages), settings
-))
+env <- .test_stock(source_data)
+prepared <- env$dat
 index_counts <- table(env$obs$index$survey)
 q_counts <- tapply(env$obs$index$q_key, env$obs$index$survey,
   function(x) length(unique(x)))
@@ -58,8 +39,10 @@ stopifnot(
   identical(prepared$F_settings$mean_ages, 4:7),
   env$age_plus_group == 13L,
   identical(env$comparison_aggregates, "ssb"),
-  grepl("does not share the official ages 8-13+ F state",
-    paste(env$background, collapse = " "), fixed = TRUE)
+  identical(prepared$N_settings$init, "latent"),
+  identical(prepared$R_settings$init, "latent"),
+  identical(prepared$F_settings$state_index, c(1:5, rep(6L, 6))),
+  length(prepared$obs_correlation$groups) == 4L
 )
 
 cat("JRN-AFWG Northeast Arctic haddock translation preparation passed.\n")
