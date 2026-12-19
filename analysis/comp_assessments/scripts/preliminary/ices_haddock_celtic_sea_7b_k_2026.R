@@ -34,7 +34,11 @@ obs$index$sd_group <- interaction(
 )
 
 ## Background and comparisons ----
+age_plus_group <- 8L
 comparison_outputs <- source$outputs
+# SAIO stores age-0 recruitment under population. The reference reader
+# expects recruitment as both the type and the measure.
+comparison_outputs$type[comparison_outputs$measure == "recruitment"] <- "recruitment"
 comparison_aggregates <- c("abundance", "biomass", "ssb", "recruitment", "F_bar")
 comparison_definitions <- list(
   abundance = list(
@@ -55,7 +59,7 @@ comparison_definitions <- list(
   recruitment = list(
     status = "matched",
     definition = "Start-of-year abundance at age 0 in thousand fish.",
-    reason = "Both values use the fitted SAM age-0 abundance."
+    reason = "Both models define recruitment as the initial number at age 0 for each calendar year."
   ),
   F_bar = list(
     status = "approximate",
@@ -65,7 +69,7 @@ comparison_definitions <- list(
   F = list(
     status = "approximate",
     definition = "Annual fishing mortality at ages 0–8+.",
-    reason = "SAM shares the age-7/8 state and uses correlated age innovations; tinyAM estimates its own full-age process."
+    reason = "Both models fix F to zero at age 0 and share the age 7-8 state. The catch likelihood remains approximate."
   ),
   M = list(
     status = "matched",
@@ -82,8 +86,8 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Main difference |",
   "|---|---|---|---|",
   "| Years and ages | SAM fits 1993–2025 at ages 0–8+, with age 8 as the plus group. | Fit the same years and ages. | The source grid is retained. |",
-  "| N and recruitment | Age-0 recruitment follows a log random walk; N variance separates age 0 from ages 1–8. | Use IID N survival deviations and a separate random-walk recruitment process. | Variance sharing and initial-state integration differ. |",
-  "| F | F follows a temporal random walk with AR(1) age correlation; ages 7 and 8 share a state, and age-0 F is fixed at zero. Fbar is the arithmetic mean over ages 3–5. | Use a correlated random walk over ages 0–8 and mean ages 3–5. | tinyAM estimates age-0 F and reports an N-weighted Fbar. |",
+  "| N and recruitment | Recruitment at age 0 follows a log random walk. Ages 1-8 share a survival variance. | Fit random-walk recruitment and IID cohort deviations with a shared SD for ages 1-8. Integrate all initial abundance states. | The first-year states have no transition density. |",
+  "| F | F follows a temporal random walk with AR(1) age correlation; ages 7 and 8 share a state, and age-0 F is fixed at zero. Fbar is the arithmetic mean over ages 3–5. | Set F to zero at age 0. Fit correlated F increments over six single ages and a shared age 7-8 state. Average F over ages 3-5. | The translated mean uses abundance weights. The reported mean is arithmetic. |",
   "| M and biology | M is fixed by age. Annual stock, catch, landings and discard weights and fixed maturity are supplied. | Use the same M and native stock-weight and maturity surfaces. | Zero pre-spawning F and M fractions are retained. |",
   "| Catch | Combined landings and discards are in thousand fish; source relative precision weights are retained. | Retain catch-at-age and scale the shared observation SD by the inverse square root of the source weight. | This represents relative precision; the weighted SAM likelihood is not reproduced exactly. |",
   "| Survey and q | One VAST-standardized French–Irish Q4 index covers ages 0–7 at sampling time 0.875; q is age-specific. | Retain the native index scale, timing and age-specific q; estimate two observation SD groups for ages 0–5 and 6–7. | The index physical unit is unresolved, and tinyAM does not reproduce the full SAM likelihood. |",
@@ -95,14 +99,14 @@ fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  # Earlier fits from default and source-based starts both failed convergence checks.
   fit <- tinyAM::fit_tam(
     data = obs,
     years = years,
     ages = ages,
-    N_settings = list(process = "iid", init = "exp", sd_form = ~1),
-    R_settings = list(process = "rw", mu_form = NULL),
-    F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 3:5),
+    N_settings = list(process = "iid", init = "latent", sd_form = ~1),
+    R_settings = list(process = "rw", init = "latent"),
+    F_settings = list(process = "cor_rw", mu_form = NULL,
+      age_breaks = c(1:7, 9), mean_ages = 3:5),
     M_settings = list(
       process = "off", mu_form = NULL,
       mu_supplied = ~M_assumption
