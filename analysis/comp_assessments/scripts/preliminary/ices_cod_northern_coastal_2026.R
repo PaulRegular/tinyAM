@@ -88,7 +88,7 @@ comparison_definitions <- list(
   F = list(
     status = "approximate",
     definition = "Annual fishing mortality at ages 3-10.",
-    reason = "The source shares F states at ages 7-9 and uses correlated age innovations; tinyAM models correlated increments without shared states."
+    reason = "Both models share F across ages 7-9 and correlate F increments. The translation excludes age 2."
   ),
   F_bar = list(
     status = "approximate",
@@ -116,8 +116,8 @@ background <- c(
   "|---|---|---|---|",
   "| Years and ages | Catch and population inputs span 1994-2025 at ages 2-10+, with recruitment at age 3. | Fit 1995-2025 at ages 3-10. | Age 2 is excluded so the youngest tinyAM age matches official recruitment age 3. Age 10+ is represented as a terminal age-10 group. |",
   "| Catch and survey | Total catch-at-age and an age-specific swept-area index; both are in thousands of fish. The swept index is sampled at 0.8. | Retain catch and swept-area observations for ages 3-10; use survey timing 0.8. | The aggregate age-2+ acoustic biomass likelihood is not supported by tinyAM and is omitted from the fit; its values remain in the database. |",
-  "| Catchability and observation error | Swept q is separate at ages 2, 3, 4 and 10+, shared at ages 5-9. Swept residuals are correlated across ages. | Use the same q age groups and one estimated lognormal SD. | tinyAM does not represent the source cross-age observation correlation. |",
-  "| N, recruitment and F | SAM uses log-abundance and log-F random walks; age-2 recruitment variance is separate, ages 3-10 share survival variance, and F states at ages 7-9 are shared. | Use random-walk recruitment and abundance residuals, plus correlated random-walk F increments. | Variance sharing, shared F states, and source initial-state integration are not reproduced. |",
+  "| Catchability and observation error | Swept q is separate at ages 2, 3, 4 and 10+, shared at ages 5-9. Swept residuals are correlated across ages. | Retain the source q groups over ages 3-10, with a shared lognormal SD and AR(1) swept-area errors over age. | The retained age range excludes the age-2 survey row. |",
+  "| N, recruitment and F | SAM uses log-abundance and log-F random walks; age-2 recruitment variance is separate, ages 3-10 share survival variance, and F states at ages 7-9 are shared. | Fit random-walk recruitment and independent annual cohort-survival deviations. Correlate F increments across age and share the state for ages 7-9. | Independent annual deviations approximate SAM survival innovations. The translated age range begins at age 3. |",
   "| M and biology | Annual M is supplied from the source table; stock weight and maturity are annual. SSB is reported at survey time 0.8. | Retain supplied M, stock weights, maturity, and maturity time 0.8. | M is fixed, not estimated. The dashboard M comparison is an input consistency check. |",
   "| Outputs | The report provides age-specific N and F, age-3 recruitment, SSB, Fbar ages 4-8, total biomass, and q. | Compare available N/F, age-3 recruitment, fixed M, biomass-at-age, SSB, abundance, biomass, and common-definition Fbar/Mbar. | Biomass-at-age is derived for comparison from official N and stock weight; its uncertainty is unavailable. N/F age-specific uncertainty is also unavailable. Native aggregate results are retained separately from common-age comparisons. |",
   "",
@@ -133,11 +133,12 @@ if (do_fit) {
     data = obs,
     years = years,
     ages = ages,
-    N_settings = list(process = "rw", init = "exp"),
+    N_settings = list(process = "iid", init = "exp"),
     R_settings = list(process = "rw", mu_form = NULL),
     F_settings = list(
       process = "cor_rw",
       mu_form = NULL,
+      age_breaks = c(3:7, 10, 11),
       mean_ages = 4:8
     ),
     M_settings = list(
@@ -146,7 +147,7 @@ if (do_fit) {
       mu_supplied = ~M_assumption
     ),
     catch_settings = list(sd_form = ~1),
-    index_settings = list(q_form = ~0 + q_key, sd_form = ~1),
+    index_settings = list(cor_str = "ar1", q_form = ~0 + q_key, sd_form = ~1),
     silent = silent
   )
 }
