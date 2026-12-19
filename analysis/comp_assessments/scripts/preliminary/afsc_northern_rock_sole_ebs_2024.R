@@ -24,6 +24,9 @@ cv <- sd$value / biomass$value[match(sd$year, biomass$year)]
 obs$index$log_sd <- sqrt(log1p(cv^2))[match(obs$index$year, sd$year)]
 
 ## Background and comparisons ----
+obs$pop_covariates$M_prior_group <- factor("female_stock")
+obs$index$sd_multiplier <- 1
+obs$catch$sel_age <- pmin(obs$catch$age, 17)
 age_plus_group <- 20
 comparison_outputs <- source$outputs[source$outputs$sex == "female", ]
 ssb_age <- comparison_outputs[comparison_outputs$measure == "numbers_at_age", ]
@@ -52,16 +55,15 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Reason for difference |",
   "|---|------|------|------|",
   "| Years and ages | 1975–2024, ages 1–20+, both sexes. | 1982–2023, female ages 5–20+. | Use years with survey biomass and age samples, and ages with positive recorded catch weights. Totals are converted using both sexes and all sample ages before restriction. |",
-  "| N and recruitment | Deterministic sex-specific survival, free initial ages, Ricker relationship with lag one over 1978–2018 and fixed log SD 0.6. | Deterministic female survival, free initial ages and IID age-5 recruitment around a constant with estimated SD. | Native juvenile survival and the age-1 stock–recruit relationship are not reproduced. |",
-  "| F | Annual intensity and sex-specific logistic selectivity, annual slope/a50 deviations and male offset; ages 17+ shared. | Independent random walks in female F at age. | Source common-intensity, curve and sharing constraints are omitted. |",
-  "| M | Both sexes' constant M estimated with priors; female estimate 0.192. | Estimate one female constant without the source prior. | Male M is outside the fitted population; no source-estimated M is turned into a fixed input. |",
-  "| Catch and survey | Biomass and separate joint-sex age likelihoods; supplied composition weights and survey SEs. | Female numbers reconstructed from original totals, joint compositions and kg weights; estimated catch SD and supplied biomass survey log SD. | Males contribute to conversion but are not fitted. Composition covariance and ageing error are omitted. |",
+  "| N and recruitment | Deterministic sex-specific survival, free initial ages, Ricker relationship with lag one over 1978–2018 and fixed log SD 0.6. | Deterministic female survival, free initial ages and IID age-5 recruitment around a constant with log SD 0.6. | The source recruitment SD is applied at the older entry age. Native juvenile survival and the age-1 stock–recruit relationship are not reproduced. |",
+  "| F | Annual intensity and sex-specific logistic selectivity, annual slope/a50 deviations and male offset; ages 17+ shared. | One logistic female curve with shared F from 17+ and an AR1 annual log-F level. | Annual intensity is regularized. Annual slope and midpoint changes and the male offset are omitted. |",
+  "| M | Both sexes' constant M estimated with priors; female estimate 0.192. | Estimate one female log M with a Gaussian prior centered on log(0.15) with SD 0.2. | Male M is outside the fitted population; no source-estimated M is turned into a fixed input. |",
+  "| Catch and survey | Biomass and separate joint-sex age likelihoods; supplied composition weights and survey SEs. | Female numbers reconstructed from original totals, joint compositions and kg weights; estimated catch SD and a common fitted multiplier on annual biomass survey log SDs. | Males contribute to conversion but are not fitted. The multiplier allows additional dispersion but omits composition covariance and ageing error. |",
   "| q and timing | Estimated scalar q with prior; female logistic selectivity. Biomass time 0.5, age proportions based on time-0 N; environmental effects inactive. | Free scalar and logistic q at time 0.5; no environmental effect. | Source q prior and different biomass/composition timings are not reproduced. |",
   "| Biology | Empirical female weights and maturity, February 1 female SSB. | Original female biology and time, without an extra half-sex multiplier. | Native combined-sex abundance, biomass and recruitment are not compared as female totals. Common SSB uses rounded official N/F/M and has no invented uncertainty. |"
 )
 
 ## Model ----
-# Earlier fits from default and source-based starts both failed convergence checks.
 fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
@@ -71,11 +73,17 @@ if (do_fit) {
     years = years,
     ages = ages,
     N_settings = list(process = "off", init = "free"),
-    R_settings = list(process = "iid", mu_form = ~ 1),
-    F_settings = list(process = "rw"),
-    M_settings = list(process = "off", mu_form = ~ 1, mu_supplied = NULL),
+    R_settings = list(process = "iid", mu_form = ~ 1, sd = 0.6),
+    F_settings = list(
+      process = "off", mu_form = ~ logistic(sel_age) + ar1(year),
+      age_breaks = c(5:17, 21)
+    ),
+    M_settings = list(
+      process = "off", mu_form = ~ 0 + iid(M_prior_group, sd = 0.2),
+      mu_supplied = ~ I(0.15)
+    ),
     catch_settings = list(sd_form = ~ 1),
-    index_settings = list(q_form = ~ logistic(age), sd_form = ~ 0, sd_supplied = ~ log_sd),
+    index_settings = list(q_form = ~ logistic(age), sd_form = ~ 0 + sd_multiplier, sd_supplied = ~ log_sd),
     silent = silent
   )
 }

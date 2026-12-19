@@ -9,9 +9,9 @@ inputs$unit[relative] <- "native survey index"
 obs <- database_to_tam_obs(source$assessment$assessment_id, inputs,
   years = years, ages = ages, assumptions = source$assumptions)
 
-N_settings <- list(process = "iid", init = "free")
-R_settings <- list(process = "rw", mu_form = NULL)
-F_settings <- list(process = "rw", mu_form = NULL, mean_ages = 10:15)
+N_settings <- list(process = "iid", init = "latent")
+R_settings <- list(process = "rw", init = "latent")
+F_settings <- list(process = "rw", age_breaks = c(4:15, 17), mean_ages = 10:15)
 M_settings <- list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption)
 catch_settings <- list(sd_form = ~1)
 index_settings <- list(q_form = ~0 + q_key, sd_form = ~0 + survey)
@@ -30,8 +30,8 @@ background <- c(
   "|---|------|------|------|",
   "| Years | 1979–2025; aggregate landings replace unavailable catch-at-age in 1981–1997. | 1998–2025, with no forecast observations. | This is the contiguous recent period with catch-at-age and complete annual biology. Earlier landings are not allocated using estimated N. |",
   "| Ages | Ages 4–16+, with recruitment at age 4. | The same ages and plus group. | No age groups are split or extrapolated. |",
-  "| N | SAM; full current process and initialization settings were not recovered. | Random-walk recruitment, IID cohort-survival deviations and free initial abundance. | The covariance and initial-state treatment are approximations. |",
-  "| F | Annual mortality-at-age; exact process settings were not recovered. | Independent temporal random walks by age. | No particular SAM covariance or age sharing is asserted. |",
+  "| N | SAM; full current process and initialization settings were not recovered. | Random-walk recruitment, IID cohort-survival deviations and integrated initial abundance. | The covariance and initial-state treatment are approximations. |",
+  "| F | Annual mortality-at-age; exact process settings were not recovered. | Independent temporal random walks with one state at ages 15-16+. | No particular SAM covariance or age sharing is asserted. |",
   "| M | Fixed at 0.15 per year at every age. | The same supplied M. | Agreement is by construction. |",
   "| Catch | Reported commercial numbers-at-age in thousand fish. | The same counts with a common lognormal SD. | The source's aggregate/composition likelihood and weights are not reproduced. |",
   "| Index | Spring and autumn age-specific indices on an unresolved native scale. | Retain both surveys, survey-age q, survey-specific SD, and source timing approximations 0.17 and 0.83. | Physical multipliers and exact source likelihood weights remain unknown. The published 2011 autumn row is retained with its source qualification. |",
@@ -45,7 +45,6 @@ fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  # An earlier default-start fit passed convergence checks. No source starts were tried.
   fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
     N_settings = N_settings, R_settings = R_settings,

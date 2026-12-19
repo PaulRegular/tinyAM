@@ -28,6 +28,15 @@ rv <- obs$index$survey == "DFO fall RV survey"
 expected <- paste("age", paste0(2 * ((obs$index$age - 2) %/% 2) + 2, "-", pmin(2 * ((obs$index$age - 2) %/% 2) + 3, 14)))
 expected[obs$index$age >= 12] <- "age 12-14"
 expect_block(obs$index$smith_sound_q_key[rv], expected[rv])
+recipe <- translate_recipe("ices_cod_northeast_arctic_2026")
+f_sd <- recipe$dat$process_sd$F$matrix
+stopifnot(
+  identical(recipe$dat$F_settings$process, "rw"),
+  ncol(f_sd) == 2L,
+  all(f_sd[, 1] == 1),
+  all(f_sd[, 2] == (recipe$ages == 3)),
+  setequal(recipe$dat$obs_correlation$groups, paste0("index:", unique(recipe$obs$index$survey)))
+)
 obs <- translate("ices_bluewhiting_northeast_atlantic_2026")
 expect_block(obs$catch$sd_group, ifelse(obs$catch$age <= 2, obs$catch$age, ifelse(obs$catch$age <= 8, "3-8", "9-10")))
 expect_block(obs$index$sd_group, ifelse(obs$index$age <= 3, obs$index$age, ifelse(obs$index$age <= 6, "4-6", "7-8")))

@@ -2,6 +2,7 @@ source("analysis/comp_assessments/R/run_assessment.R")
 source("analysis/comp_assessments/tests/helper_stock.R")
 record <- read_assessment("afsc_atka_mackerel_bsai_2024")
 stock <- .test_stock(record)
+annual_cv <- stock$cv$value[match(stock$dat$obs$index$year, stock$cv$year)]
 stopifnot(is.null(stock$fit), identical(stock$years, 1990:2023),
   identical(stock$ages, 2:11),
   identical(stock$settings$F_settings$process, "cor_ar1"),
@@ -11,6 +12,10 @@ stopifnot(is.null(stock$fit), identical(stock$years, 1990:2023),
   max(abs(stock$obs$index$samp_time - 6.5 / 12)) < 1e-12,
   all(stock$obs$index$year <= 2022),
   all(stock$obs$index$relative_sd > 0),
+  isTRUE(all.equal(exp(stock$dat$log_sd_index_supplied), sqrt(log1p(annual_cv^2)))),
+  ncol(stock$dat$sd_index_modmat) == 1L,
+  all(stock$dat$sd_index_modmat == 1),
+  length(tinyAM::make_par(stock$dat)$log_sd_index) == 1L,
   all(stock$obs$index$q_block[stock$obs$index$age >= 7] == "7"),
   identical(all.vars(stock$settings$index_settings$q_form), "q_block"),
   identical(stock$settings$index_settings$q_link, "log"),

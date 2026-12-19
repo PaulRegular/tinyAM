@@ -5,40 +5,37 @@ assessment_id <- source$assessment$assessment_id[[1L]]
 inputs <- source$inputs
 
 catch_rows <- inputs$type == "catch" & inputs$measure == "numbers_at_age"
-source_catch <- inputs[catch_rows, , drop = FALSE]
-catch_groups <- split(
-  seq_len(nrow(source_catch)),
-  paste(source_catch$year, source_catch$age, sep = "\034")
-)
-combined_catch <- do.call(rbind, lapply(catch_groups, function(i) {
-  rows <- source_catch[i, , drop = FALSE]
-  row <- rows[1L, , drop = FALSE]
-  values <- as.numeric(rows$value)
-  row$value <- if (all(is.na(values))) NA_real_ else sum(values, na.rm = TRUE)
-  row$fleet <- "Combined catch"
-  row$region <- NA_character_
-  row$source_type <- "analysis_derived"
-  row$transformation <- "Sum source catch-at-age across Catch 6aN and Catch 6aS/7bc."
-  row$notes <- paste(
-    "Translation-only aggregation of the two official catch fleets.",
-    "The canonical database retains each source fleet separately."
-  )
-  row
-}))
-inputs <- rbind(inputs[!catch_rows, , drop = FALSE], combined_catch)
 unresolved_indices <- inputs$type == "index" & inputs$measure == "numbers_at_age"
 inputs$unit[unresolved_indices] <- "native survey index"
-
 surveys <- c("MS_HERAS", "IBTS_Q1", "IBTS_Q4")
-obs <- database_to_tam_obs(
-  assessment_id,
-  inputs,
-  years = years,
-  ages = ages,
-  surveys = surveys,
-  assumptions = source$assumptions
+
+# Translate each reported catch fleet on the same stock and survey grid.
+fleets <- c("Catch 6aN", "Catch 6aS/7bc")
+by_area <- lapply(fleets, function(area) {
+  rows <- !catch_rows | inputs$fleet %in% area
+  data <- database_to_tam_obs(
+    assessment_id, inputs[rows, , drop = FALSE], years = years, ages = ages,
+    surveys = surveys, assumptions = source$assumptions
+  )
+  data$catch$fleet <- area
+  data
+})
+obs <- by_area[[1]]
+obs$catch <- rbind(obs$catch, by_area[[2]]$catch)
+south <- attr(by_area[[2]], "translation")$source_provenance
+attr(obs, "translation")$source_provenance <- rbind(
+  attr(obs, "translation")$source_provenance,
+  south[south$component == "catch", , drop = FALSE]
 )
 obs$maturity$spawn_time <- 0.67
+
+# HAWG 2020, Table 4.6.10. Use the published keys for ages 1-9 by area.
+obs$catch$f_sd_group <- with(obs$catch, factor(ifelse(fleet == "Catch 6aN",
+  c(4, rep(5, 8))[age], c(0, 1, rep(2, 5), 3, 3)[age]
+)))
+obs$catch$sd_group <- with(obs$catch, factor(ifelse(fleet == "Catch 6aN",
+  c(4, 5, rep(6, 5), 7, 7)[age], c(0, 1, rep(2, 4), 3, 3, 3)[age]
+)))
 
 q_age <- ifelse(obs$index$age >= 8, "8plus", paste0("age", obs$index$age))
 obs$index$q_key <- interaction(
@@ -109,7 +106,7 @@ comparison_definitions <- list(
   recruitment = list(
     status = "matched",
     definition = "Beginning-of-year recruitment at age 1 in thousand fish.",
-    reason = "The age and source scale match; tinyAM uses a separate IID recruitment process."
+    reason = "The age and source scale match. Recruitment follows a random walk in log abundance."
   ),
   N = list(
     status = "matched",
@@ -119,12 +116,12 @@ comparison_definitions <- list(
   F = list(
     status = "approximate",
     definition = "Total F at age formed by summing the 6.a North and 6.a South/7.b-c components.",
-    reason = "tinyAM fits one pooled F process; the official model estimates separate area-specific F states."
+    reason = "Both models estimate area-specific F states. The comparison sums them over the two catch fleets."
   ),
   F_bar = list(
     status = "approximate",
     definition = "N-weighted total F over ages 3-6 in both models.",
-    reason = "The comparison uses the same rate and abundance weighting, while tinyAM pools the source area-specific F processes."
+    reason = "Both series use total F and abundance weighting over the same ages."
   ),
   M = list(
     status = "matched",
@@ -151,14 +148,14 @@ background <- c(
   "| Component | Official assessment | tinyAM translation | Main difference |",
   "|---|---|---|---|",
   "| Years and ages | 1957-2019; ages 1-9+, with age 9 as the plus group. | Retain the same years and age grid. | None in the year-age coverage. |",
-  "| N and recruitment | No stock-recruit relationship; recruitment and ages 2-9 survival have separate process variances. | Use an IID recruitment process around a constant mean and IID older-cohort survival deviations. | Initial-state integration and the source's detailed cohort structure are simplified. |",
-  "| F | SAM estimates separate area-specific F states, with age sharing and correlated temporal changes. Fbar is reported for ages 3-6. | Sum the two source catch streams and fit one correlated F random walk; calculate Fbar over ages 3-6. | The two fleets and their distinct selectivity/process structures are pooled. |",
-  "| M and biology | Fixed age-specific M; annual stock and catch weights, maturity, and pre-spawning F/M fractions of 0.67. | Retain fixed M and source stock biology; use a 0.67 spawning time. | Catch fleets are pooled for tinyAM; the source database keeps them separate. |",
-  "| Catch | Two lognormal catch fleets with age-specific SD groups. | Sum catch numbers at age across fleets and estimate one catch SD. | Separate fleet selectivity and catch residual structures are not reproduced. |",
-  "| Surveys | MS_HERAS, IBTS_Q1, and IBTS_Q4 with age-specific q (ages 8-9 shared), grouped SDs, and AR(1) residual correlation across ages. | Retain each survey, q-sharing groups, sampling-time interval midpoints, and reported SD groups; leave values on the native scale because source units are unresolved. | tinyAM uses independent survey-age residuals; the source's cross-age residual correlations are omitted. |",
-  "| Comparisons | Reported N and two area-specific F-at-age series, recruitment, biomass, SSB, and Fbar. | Compare N and total F at age; derive common total abundance, biomass, SSB, and N-weighted Fbar. | Summed abundance has no uncertainty; the total-F comparison is approximate because tinyAM pools area-specific F. |",
+  "| N and recruitment | No stock-recruit relationship. Age 1 and older ages have separate process variances. | Use random-walk recruitment and IID cohort deviations at ages 2-9 with integrated initial states. | Initial conditions and likelihood details may differ. |",
+  "| F | The northern and southern fleets each have correlated F increments with ages 8-9 sharing a state. | Fit one correlated F random walk per fleet, with the six innovation SD groups in Table 4.6.10. | A common coefficient governs age correlation in the two fleets. |",
+  "| M and biology | Fixed age-specific M; annual stock and catch weights, maturity, and pre-spawning F/M fractions of 0.67. | Retain fixed M and source stock biology; use a 0.67 spawning time. | Stock weights are used for the biomass comparison. Fleet catch weights are not used to fit numbers. |",
+  "| Catch | Catch 6aN and Catch 6aS/7bc have four observation SD groups each. | Retain both series separately. Each has distinct age-1 and age-2 SDs. Northern ages 3-7 and 8-9 are grouped, southern ages 3-6 and 7-9 are grouped. | Units are inferred as thousands of fish from the source tables. |",
+  "| Surveys | MS_HERAS, IBTS_Q1, and IBTS_Q4 with age-specific q (ages 8-9 shared), grouped SDs, and AR(1) residual correlation across ages. | Retain survey-specific SD and q groups, sampling-time midpoints and native scales. Estimate AR(1) residual correlation by survey. | Timing and physical multipliers remain approximate. |",
+  "| Comparisons | Reported N and two area-specific F-at-age series, recruitment, biomass, SSB, and Fbar. | Compare N and total F at age; derive common total abundance, biomass, SSB, and N-weighted Fbar. | Source totals have no published uncertainty. Survey age correlation uses one coefficient per survey. |",
   "",
-  "Catch aggregation and total F are analysis-only transformations. No source observations are adjusted using fitted values. The catch SD pooling and independent survey residuals are explicit likelihood approximations."
+  "The HAWG report emphasizes uncertainty in 2019 recruitment. Separate age-1 catch and F variances are retained in both areas. Official area-specific F values are summed only for comparison."
 )
 
 ## Model ----
@@ -167,15 +164,15 @@ if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
 
-  # An earlier default-start fit passed convergence checks. No source starts were tried.
   fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
-    N_settings = list(process = "iid", init = "exp"),
-    R_settings = list(process = "iid", mu_form = ~1),
-    F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 3:6),
+    N_settings = list(process = "iid", init = "latent"),
+    R_settings = list(process = "rw", init = "latent"),
+    F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 3:6,
+      age_breaks = c(1:8, 10), sd_form = ~0 + f_sd_group),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-    catch_settings = list(sd_form = ~1),
-    index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + sd_block),
+    catch_settings = list(sd_form = ~0 + sd_group),
+    index_settings = list(cor_str = "ar1", q_form = ~0 + q_key, sd_form = ~0 + sd_block),
     silent = silent
   )
 }

@@ -37,6 +37,10 @@ expected <- tapply(older$value, older$year, sum)
 pooled <- subset(dat$obs$catch, age == 6 & year < 2026)
 m_surface <- translated$obs$pop_covariates
 m_2022 <- m_surface[m_surface$year == 2022, c("age", "M_assumption")]
+survey_sd <- with(dat$obs$index, data.frame(
+  survey, age_group = ifelse(age == 0, "0", ifelse(age <= 4, "1-4", "5-6+")),
+  parameter = max.col(dat$sd_index_modmat)
+))
 
 stopifnot(
   tinyAM::check_tam_data(translated$obs),
@@ -74,6 +78,13 @@ stopifnot(
   identical(dat$F_settings$process, "cor_rw"),
   identical(dat$F_settings$mean_ages, 2:5),
   identical(dat$M_settings$process, "off"),
+  setequal(dat$obs_correlation$groups, c("index:IBTS-Q1", "index:IBTS-Q3")),
+  length(par$log_sd_catch) == 3L,
+  all(max.col(dat$sd_catch_modmat) == c(1, 2, 2, 2, 2, 2, 3)[dat$obs$catch$age + 1L]),
+  length(par$log_sd_index) == 5L,
+  nrow(unique(survey_sd)) == 5L,
+  length(unique(survey_sd$parameter)) == 5L,
+  isTRUE(all.equal(exp(dat$log_sd_index_supplied), dat$obs$index$relative_sd)),
   is.null(translated$fit_call$start_par),
   identical(dim(par$log_f), c(49L, 7L)),
   all(is.finite(unlist(par))),

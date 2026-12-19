@@ -28,7 +28,7 @@ obs <- database_to_tam_obs(
 obs$maturity$spawn_time <- 0
 
 settings <- list(
-  N_settings = list(process = "iid", init = "exp"),
+  N_settings = list(process = "off", init = "free"),
   R_settings = list(process = "rw", mu_form = NULL),
   F_settings = list(process = "cor_ar1", mu_form = ~logistic(age), mean_ages = 3:7),
   M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
@@ -78,7 +78,7 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Main difference |",
   "|---|---|---|---|",
   "| Years and ages | Total catch 1963-2025; age compositions 1980-2025, ages 1-15+. | Fit 1980-2025 and ages 1-15+, with age 15 as the plus group. | Older catch-only years are not fitted because the age compositions are unavailable. |",
-  "| Abundance and recruitment | SS3 hybrid-F model; age-0 recruitment and an exploited initial population. | Age-1 recruitment with an exponential initial abundance and IID cohort deviations. | The recruitment age and population-state structure differ. |",
+  "| Abundance and recruitment | SS3 hybrid-F model; age-0 recruitment and an exploited initial population. | Estimate initial abundance at age, use deterministic cohort survival and model recruitment at age 1 as a random walk. | Free initial abundances allow for past exploitation. Age-0 recruitment is outside the fitted grid. |",
   "| Fishing mortality | SS3 hybrid F; Fbar is the unweighted mean over ages 3-7. | AR1 F process with a logistic age mean; tinyAM reports abundance-weighted Fbar over ages 3-7. | The F process and Fbar definition differ. |",
   "| Natural mortality | Fixed age-varying M from the 2021 benchmark, held constant through time. | Use the benchmark M vector after linear interpolation to integer ages. | Age 15 is the tinyAM 15+ group and uses the source age-15 value. |",
   "| Catch and acoustic index | Total catch in tonnes with age compositions; BIAS acoustic index at ages 1-15+ from 2007. | Reconstruct catch numbers at age from total biomass, number proportions, and catch weights; fit the area-corrected BIAS age index with age-specific q. | tinyAM uses lognormal catch-at-age and index likelihoods; the SS3 composition weights and exact index precision were not recovered. |",

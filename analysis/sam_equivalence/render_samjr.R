@@ -1,9 +1,19 @@
 # Render a cached comparison without fitting or calculating OSA residuals:
-# Rscript analysis/sam_equivalence/render_samjr.R results/samjr/CASE/FIT.rds
-args <- commandArgs(TRUE)
-if (!length(args)) stop("Supply a comparison RDS path.")
-pkgload::load_all(".", quiet = TRUE)
-x <- readRDS(args[1L]); f <- x$fit; s <- x$native
+# Rscript analysis/sam_equivalence/render_samjr.R analysis/sam_equivalence/results/samjr/CASE/FIT.rds
+
+## 1. Choose a saved comparison ----
+input <- "analysis/sam_equivalence/results/samjr/nscodcovar/ESTMATED.rds"
+args <- if (interactive()) character() else commandArgs(TRUE)
+if (length(args)) input <- args[1L]
+stopifnot(grepl("[.]rds$", input, ignore.case = TRUE))
+stem <- tools::file_path_sans_ext(input)
+pkgload::load_all(".", quiet = TRUE, helpers = FALSE)
+x <- readRDS(input)
+f <- x$fit
+s <- x$native
+print(subset(x$checks, test %in% c("joint_1", "joint_2", "optimized_objective", "relative_N")))
+
+## 2. Extract the SAM estimates by year and age ----
 years <- as.integer(s$data$years); ages <- s$conf$minAge:s$conf$maxAge
 grid <- expand.grid(year = years, age = ages)
 N <- t(exp(s$pl$logN)); F <- Fse <- matrix(0, length(years), length(ages))
@@ -21,6 +31,8 @@ at_age <- function(value, unit, se = NULL) {
   d
 }
 annual <- function(value, unit) data.frame(year = years, est = value, unit = unit, is_proj = FALSE)
+
+## 3. Align stock summaries and uncertainty ----
 report <- summary(s$sdrep, "report")
 pop <- list(N = at_age(N, "thousand fish", t(s$plsd$logN)),
   F = at_age(F, "per year", Fse), M = at_age(M, "per year"), Z = at_age(Z, "per year"),
@@ -42,6 +54,8 @@ for (component in c("F", "M")) {
   pop[[paste0(component, "_bar")]] <- annual(rowSums(rate[, j, drop = FALSE] * N[, j, drop = FALSE]) /
     rowSums(N[, j, drop = FALSE]), "per year")
 }
+
+## 4. Pair observations with native predictions ----
 obs <- f$dat$obs[c("catch", "index")]
 aux <- as.data.frame(s$data$aux); names(aux)[1:3] <- c("year", "fleet", "age")
 for (type in names(obs)) {
@@ -67,14 +81,16 @@ for (type in names(obs)) {
   d$std_res <- ifelse(is.finite(d$obs) & d$obs > 0, (log(d$obs) - log(d$pred)) / d$sd, NA_real_)
   d$osa_res <- NA_real_; obs[[type]] <- d
 }
+
+## 5. Overlay the matched fits in the dashboard ----
 ref <- structure(list(dat = list(obs = f$dat$obs, years = years, ages = ages), pop = pop,
   obs_pred = obs, fixed_par = f$fixed_par[FALSE, ], random_par = list()), class = c("tam_ref", "list"))
-output <- sub("[.]rds$", "-comparison.html", args[1L])
+output <- paste0(stem, "-comparison.html")
 vis_tam(model_list = list(tinyAM = f, SAM = ref), output_file = normalizePath(output, mustWork = FALSE),
   open_file = FALSE, render_args = list(quiet = TRUE), background = c(
     "### Pinned SAMjr fixture comparison",
     "The SAM reference contains native estimates, predictions and available 95% log-Wald intervals. F and M averages use the same abundance weighting and age ranges as tinyAM; intervals for these redefined averages and total abundance are unavailable. Biological inputs and F blocks match the source specification.",
     "Numbers are thousand fish, biomass/yield tonnes and average weights kg. Final survey-only years without native catch weights have missing SAM yield. Diagnostics and parameter pages describe the tinyAM fit; SAM reference state/observation tables are precomputed. No OSA residuals or new fits are calculated.",
     "See analysis/sam_equivalence/README.md for provenance, tolerances and limitations."))
-saveRDS(ref, sub("[.]rds$", "-reference.rds", args[1L]))
+saveRDS(ref, paste0(stem, "-reference.rds"))
 cat(normalizePath(output), "\n")

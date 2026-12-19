@@ -13,6 +13,7 @@ obs <- database_to_tam_obs(
   assumptions = source$assumptions
 )
 
+obs$catch$F_sd_group <- factor(pmin(obs$catch$age, 6L))
 obs$catch$sd_block <- cut_ages(obs$catch$age, c(3, 4, 6, 10))
 levels(obs$catch$sd_block) <- c("age3", "age4_5", "age6_plus")
 obs$index$q_age <- cut_ages(obs$index$age, c(3, 4, 5, 6, 8))
@@ -49,9 +50,9 @@ background <- c(
   "| Years | The fitted assessment covers 1967–2025. A separate 2026 short-term forecast is reported. | Fit 1967–2025. | The 2026 forecast is not a full historical assessment year. |",
   "| Ages | Ages 3–10+, with recruitment at age 3. SAM shares the F state for ages 9 and 10+. | Ages 3–8+, with age 8 as the plus group. | Catch and official abundance at ages 8–10+ are summed; official F is abundance-weighted over those ages. |",
   "| N | SAM estimates abundance at ages 3–10+, with separate process variance for recruitment and shared variance for older ages. | Random-walk recruitment with its own SD, freely estimated initial abundance at older ages and shared IID survival SD; use normal package starting values. | Recruitment-versus-survival variance sharing is retained; initial-state integration differs. |",
-  "| F | SAM estimates age-specific F with AR(1) age correlation, four innovation-SD groups and shared states at ages 9–10+. Fbar is ages 4–7. | Age-correlated F random walks, one innovation SD and Fbar ages 4–7; use normal package starting values. | The age-8 plus group replaces separate older-age F states; age-specific innovation SDs are not reproduced. |",
+  "| F | SAM estimates age-specific F with AR(1) age correlation, four innovation-SD groups and shared states at ages 9–10+. Fbar is ages 4–7. | Age-correlated F random walks, distinct SDs at ages 3–5, one shared SD at ages 6–8+ and Fbar ages 4–7; use normal package starting values. | The age-8 plus group replaces separate older-age F states. |",
   "| M | Fixed, age-specific natural mortality derived from mean stock weights under Lorenzen's relationship. | Use published M at modeled ages; age-8 M applies to the whole 8+ group. | Older fish share age-8 mortality in the reduced age structure. |",
-  "| Catch | Combined catch numbers-at-age and catch weight-at-age, ages 3–10+. | Use both reported surfaces with three catch-SD age groups. | The fleet is combined and SAM's cross-age observation correlation is not reproduced. |",
+  "| Catch | Combined catch numbers-at-age and catch weight-at-age, ages 3–10+. | Use both reported surfaces with three catch-SD age groups. | Estimate separate AR(1) age correlations for catch and survey errors. |",
   "| Index | Q3–Q4 research-vessel index at ages 3–8, plus annual commercial CPUE tuned to exploitable biomass. | Use `mono(q_age)` for non-decreasing survey catchability across age groups 3, 4, 5 and 6–8, with one shared q for ages 6–8. The age-8 index is linked to the modeled 8+ group. | The monotone constraint limits the trade-off between declining catchability and inflated abundance at older ages. The terminal survey age represents only age 8 in SAM. tinyAM does not represent the aggregate biomass-targeted CPUE observation; it is retained in the database but omitted from the fit. |",
   "| Weights and maturity | Annual stock weights, annual maturity-at-age, and annual catch weights are supplied to SAM as known. | Retain biological ages 3–10 for within-plus-group weight and maturity calculations. | Stock weights are kept distinct from catch weights. |",
   "| SSB | SAM reports SSB with 95% confidence intervals; its exact spawning-time detail is unresolved. | Compare start-year SSB calculated from official N and tinyAM N using the same translated weights and maturity. | This common-definition calculation is separate from native reported SAM SSB and its intervals. |",
@@ -69,10 +70,10 @@ if (do_fit) {
     years = years,
     ages = ages,
     N_settings = list(process = "iid", init = "free"),
-    F_settings = list(process = "cor_rw", mean_ages = 4:7),
+    F_settings = list(process = "cor_rw", sd_form = ~0 + F_sd_group, mean_ages = 4:7),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
-    catch_settings = list(sd_form = ~ 0 + sd_block),
-    index_settings = list(q_form = ~ mono(q_age), sd_form = ~ 1),
+    catch_settings = list(sd_form = ~ 0 + sd_block, cor_str = "ar1"),
+    index_settings = list(q_form = ~ mono(q_age), sd_form = ~ 1, cor_str = "ar1"),
     silent = silent
   )
 }

@@ -124,7 +124,7 @@ comparison_definitions <- list(
   F = list(
     status = "approximate",
     definition = "Annual fishing mortality at ages 3–15+.",
-    reason = "SAM shares one fitted F state over ages 11–15; tinyAM estimates its age states independently."
+    reason = "Both models share one F state across ages 11–15. Source observations and terminal weights are treated as fixed in tinyAM."
   ),
   F_bar = list(
     status = "approximate",
@@ -146,11 +146,11 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Main difference |",
   "|---|---|---|---|",
   "| Years and ages | SAM fits 1961–2025 at ages 3–15+, with age 15 as the plus group. | Fit the same years and ages. | The source grid is retained. |",
-  "| N and recruitment | Age-3 recruitment follows a random walk; age 3 has its own N variance and ages 4–15 share another. | Use IID N survival deviations and a separate random-walk recruitment process. | Initial-state integration and variance sharing are simplified. |",
-  "| F | F states are separate at ages 3–10, with ages 11–15 shared; the age process is AR(1). Fbar is the arithmetic mean over ages 4–8. | Use a correlated random walk across ages and mean ages 4–8. | tinyAM estimates age states independently and uses an abundance-weighted Fbar. |",
+  "| N and recruitment | Age-3 recruitment follows a random walk; age 3 has its own N variance and ages 4–15 share another. | Use IID N survival deviations and a separate random-walk recruitment process. | Integrate first-year states without initial densities. |",
+  "| F | F states are separate at ages 3–10, with ages 11–15 shared; the age process is AR(1). Fbar is the arithmetic mean over ages 4–8. | Use a correlated random walk across ages and mean ages 4–8. | Use one state for ages 11–15 and summarize F with abundance weights. |",
   "| M and biology | M is fixed at 0.2 per year. Annual stock, catch, landings, and discard weights, maturity, landings fractions, and spawning fractions are supplied. | Use the same M, source biology, and fitted SAM 2025 stock/catch weights where the source files are missing. | The terminal weight estimates are fixed inputs in tinyAM; source values remain unchanged in the database. |",
   "| Catch | Catch numbers-at-age are in thousand fish; age 15 is the plus group. One observation variance is shared across ages. The 2025 relative precision weight is 0.5. | Retain catch-at-age and represent the relative precision by scaling the observation SD. | The source observation weighting is approximated by an SD multiplier. |",
-  "| Surveys and q | SummerSurvey (1996–2025) and SpringSurvey (1994–2025) use ages 3–10 at times 0.65 and 0.225. Both have separate q at ages 3–8 and shared q at ages 9–10; survey residuals are AR(1) across ages. | Retain both age-specific indices, timing, q groups, and age-specific observation SDs. | tinyAM treats survey residuals as independent. |",
+  "| Surveys and q | SummerSurvey (1996–2025) and SpringSurvey (1994–2025) use ages 3–10 at times 0.65 and 0.225. Both have separate q at ages 3–8 and shared q at ages 9–10; survey residuals are AR(1) across ages. | Retain both age-specific indices, timing, q groups, and age-specific observation SDs. | Estimate a separate AR(1) correlation across ages for each survey. |",
   "| Outputs | SAM reports N, F, recruitment, SSB, total biomass, arithmetic Fbar, q, and fitted observations. | Compare N/F at age and annual abundance, recruitment, biomass and SSB under shared translated biology, and population-weighted F over ages 4–8. | Native SAM aggregates are retained separately; derived comparison aggregates have no source uncertainty. |"
 )
 
@@ -160,14 +160,13 @@ fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  # An earlier default-start fit passed convergence checks. No source starts were tried.
   fit <- tinyAM::fit_tam(
     data = obs,
     years = years,
     ages = ages,
-    N_settings = list(process = "iid", init = "exp", sd_form = ~1),
-    R_settings = list(process = "rw", mu_form = NULL),
-    F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 4:8),
+    N_settings = list(process = "iid", init = "latent", sd_form = ~1),
+    R_settings = list(process = "rw", init = "latent"),
+    F_settings = list(process = "cor_rw", mu_form = NULL, age_breaks = c(3:11, 16), mean_ages = 4:8),
     M_settings = list(
       process = "off", mu_form = NULL,
       mu_supplied = ~M_assumption
@@ -178,7 +177,8 @@ if (do_fit) {
     ),
     index_settings = list(
       q_form = ~0 + q_key,
-      sd_form = ~0 + sd_block
+      sd_form = ~0 + sd_block,
+      cor_str = "ar1"
     ),
     silent = silent
   )

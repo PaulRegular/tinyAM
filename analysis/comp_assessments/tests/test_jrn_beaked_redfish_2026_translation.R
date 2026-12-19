@@ -19,7 +19,7 @@ stopifnot(
   identical(prepared$years, years),
   identical(prepared$ages, ages),
   identical(deparse(prepared$index_settings$q_form),
-    deparse(~ 0 + survey + survey:age)),
+    deparse(~ 0 + survey + survey:age_centered + survey:I(age_centered^2))),
   identical(deparse(prepared$index_settings$sd_form),
     deparse(~ 0 + survey)),
   isTRUE(tinyAM::check_tam_data(obs)),

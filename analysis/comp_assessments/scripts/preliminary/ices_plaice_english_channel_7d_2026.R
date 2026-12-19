@@ -19,9 +19,9 @@ obs$index$q_key <- interaction(
   sep = "."
 )
 
-N_settings <- list(process = "rw", init = "exp")
-R_settings <- list(process = "rw", mu_form = NULL)
-F_settings <- list(process = "cor_rw", mu_form = NULL, mean_ages = 3:6)
+N_settings <- list(process = "iid", init = "latent")
+R_settings <- list(process = "rw", init = "latent")
+F_settings <- list(process = "cor_rw", mu_form = NULL, age_breaks = c(1:6, 8), mean_ages = 3:6)
 M_settings <- list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption)
 catch_settings <- list(sd_form = ~1)
 index_settings <- list(q_form = ~0 + q_key, sd_form = ~0 + sd_block)
@@ -61,8 +61,8 @@ background <- c(
   "| Component | Official assessment | tinyAM translation | Main difference |",
   "|---|---|---|---|",
   "| Years and ages | Fit through 2025; ages 1-7 with age 7 as the plus group; 2026 recruitment and SSB are forecasts. | Fit 1980-2025, ages 1-7. | The forecast year is shown as official context, not fitted as a historical year. |",
-  "| Recruitment and N | Age-1 recruitment and cohort abundance follow the SAM process structure. | Use package random walks for recruitment and cohort survival with exponential N0. | tinyAM does not reproduce SAM's exact age-specific variance sharing or initialization. |",
-  "| F and M | SAM has an age-correlated F random walk, shares the age-6/7 F state, and uses fixed age-specific M. | Use tinyAM correlated-RW F and the same fixed M input. | tinyAM estimates separate age states and only approximates the age-correlation structure. |",
+  "| Recruitment and N | Age-1 recruitment and cohort abundance follow the SAM process structure. | Use random-walk recruitment, IID cohort-survival innovations and integrated initial abundances. | One shared SD describes survival innovations at older ages. |",
+  "| F and M | SAM has an age-correlated F random walk, shares the age-6/7 F state, and uses fixed age-specific M. | Use correlated F random walks with one age-6/7 state and the same fixed M input. | Correlation applies across the six ordered F states. |",
   "| Catch and indices | One aggregate catch-at-age stream; age-specific UK BTS Q3 and FR GFS Q4 indices. | Keep native age-specific observations, use separate survey q patterns and SDs. | Index scaling is not stated; SAM uses survey-specific q and observation variance sharing. |",
   "| Biology and SSB | Annual stock/catch/landings/discard weights, fixed maturity, and start-of-year SSB timing. | Use the archived biology surfaces and zero pre-spawning mortality. | No biological surfaces are substituted. |",
   "| Comparison outputs | SAG reports recruitment, SSB and Fbar, with 95% intervals. | Compare age-1 recruitment and start-of-year SSB; show Fbar as non-equivalent. | Official N-at-age, F-at-age and total abundance are unavailable. The local pinned SAM refit did not reproduce the published SAG estimates, so its state estimates are not reported as official. |",
@@ -75,8 +75,6 @@ fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  # An earlier default-start fit failed convergence checks.
-  # A retry with starts from the local SAM refit passed.
   fit <- tinyAM::fit_tam(
     data = obs,
     years = years,

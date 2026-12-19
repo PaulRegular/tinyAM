@@ -27,7 +27,8 @@ stopifnot(
   !2020L %in% obs$index$year[obs$index$survey == "NIMIK"],
   !2022L %in% obs$index$year[obs$index$survey == "NIMIK"],
   identical(translated$settings$N_settings$process, "iid"),
-  identical(translated$settings$N_settings$init, "exp"),
+  identical(translated$settings$N_settings$init, "latent"),
+  identical(translated$settings$R_settings$init, "latent"),
   identical(translated$settings$R_settings$process, "rw"),
   identical(translated$settings$F_settings$process, "cor_rw"),
   identical(translated$settings$M_settings$process, "off"),
@@ -36,7 +37,7 @@ stopifnot(
   is.null(translated$warm_call),
   !"start_par" %in% names(translated$fit_call),
   any(grepl("AR-correlated across ages", translated$background, fixed = TRUE)),
-  any(grepl("independent index residuals", translated$background, fixed = TRUE))
+  setequal(translated$dat$obs_correlation$groups, c("index:NIGFS-Q1", "index:NIGFS-Q4"))
 )
 
 cat("Irish Sea whiting tinyAM preparation and source-to-model mappings passed validation.\n")

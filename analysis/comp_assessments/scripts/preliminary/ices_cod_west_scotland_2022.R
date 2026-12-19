@@ -60,11 +60,11 @@ comparison_definitions <- list(
   recruitment = list(status = "matched", definition = "Age-1 recruitment in the same calendar year.",
     reason = "Recruitment age and units match."),
   N = list(status = "matched", definition = "Beginning-of-year N at ages 1-7+.",
-    reason = "Matching population ages and timing; process and initial-state integration differ."),
+    reason = "Matching population ages and timing. Both models integrate over the initial states."),
   F = list(status = "approximate", definition = "Annual F at ages 1-7+.",
-    reason = "Official F shares the ages 4-7 state; tinyAM represents each age separately."),
+    reason = "Both assessments share F across ages 4-7. The translation omits historical catch-scaling parameters."),
   F_bar = list(status = "approximate", definition = "Population-weighted F over ages 2-5 in both models.",
-    reason = "Native arithmetic SAM Fbar is retained separately; the F-state representation differs."),
+    reason = "Native arithmetic SAM Fbar is retained separately. Both comparison series use abundance weighting."),
   M = list(status = "matched", definition = "Supplied annual Lorenzen M-at-age.",
     reason = "Input-consistency check; M is fixed, not estimated, in both models."),
   M_bar = list(status = "matched", definition = "Population-weighted mean supplied M over matching ages.",
@@ -84,8 +84,8 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Reason for difference |",
   "|---|---|---|---|",
   "| Years and ages | 1981-2021; ages 1-7+. No 2022 intermediate-year survey. | Same historical grid and plus group. | None. |",
-  "| N and recruitment | Random-walk age-1 recruitment; independent older-age survival errors share one SD. Separate initial latent N at every age. | Random-walk recruitment, IID N process and latent initial older-age abundance. | Both integrate initial older-age states without an initial process density; tinyAM fits first-year recruitment as a fixed parameter. |",
-  "| F | Correlated temporal random-walk increments; ages 1, 2 and 3 distinct, ages 4-7 share one state. Age 1 has a separate process SD. | Correlated random-walk F at each age, separate age-1 SD; mean ages 2-5. | The shared older F state is approximated by separate correlated states. |",
+  "| N and recruitment | Random-walk age-1 recruitment; independent older-age survival errors share one SD. Separate initial latent N at every age. | Use random-walk recruitment, IID cohort deviations and latent initial states at every age. | The first-year N and recruitment states have no transition density. |",
+  "| F | Correlated temporal random-walk increments; ages 1, 2 and 3 distinct, ages 4-7 share one state. Age 1 has a separate process SD. | Fit correlated F random walks with ages 4-7 sharing a state, a distinct SD for age 1 and mean ages 2-5. | The documented state and variance groupings are retained. |",
   "| M | Fixed annual age-specific Lorenzen M, based on the source smoothed stock weights. | Supply the same complete M surface. | No estimated M process. |",
   "| Catch | Lognormal residual catch includes landings and discards; SD groups are age 1, ages 2-6 and age 7+. SD doubles from 2006. | Same observations, SD groups and relative precision. | SAM also estimates annual catch-scaling factors in 1995-2006; tinyAM omits that correction. |",
   "| Indices and q | Five surveys with independent lognormal residuals, survey-specific SDs, age-sharing q keys and relative precision for the two current Scottish surveys. | Retain all five series, q sharing, SD sharing, precision weights and timing. | Scottish rates are per hour; Irish rates remain per minute. |",
@@ -101,13 +101,12 @@ fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  # An earlier default-start fit failed convergence checks. A source-based retry passed.
   fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
     N_settings = list(process = "iid", init = "latent", sd_form = ~1),
-    R_settings = list(process = "rw", mu_form = NULL),
+    R_settings = list(process = "rw", init = "latent"),
     F_settings = list(process = "cor_rw", mu_form = NULL,
-      sd_form = ~I(age == 1), mean_ages = 2:5),
+      age_breaks = c(1:4, 8), sd_form = ~I(age == 1), mean_ages = 2:5),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
     catch_settings = list(sd_form = ~0 + sd_block, sd_supplied = ~relative_sd),
     index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + survey,
