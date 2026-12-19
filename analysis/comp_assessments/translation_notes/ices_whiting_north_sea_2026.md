@@ -1,10 +1,48 @@
 # North Sea whiting source review: tinyAM translation notes
 
-Transferred from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ices_whiting_north_sea_2026.md) during the repository cleanup. These are previously recorded settings, caveats and diagnostics, not new fitting results. The registered stock script defines the current model; check its curated or preliminary tier before using these notes.
+The [curated script](../scripts/curated/ices_whiting_north_sea_2026.R) defines the current model. The expanded-library review below records earlier work transferred from [SAIO](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ices_whiting_north_sea_2026.md).
 
 Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/ices_whiting_north_sea.md).
 
-## Expanded-library review
+## Current translation (2026-12-18)
+
+Fit ages 0–6+ with the default tinyAM starting values. Both IBTS surveys
+report ages 6 and older together. Stock weights, maturity and supplied M
+are identical at ages 6, 7 and 8+. Retain all source ages in the input so
+tinyAM sums catches across those ages. This preserves annual catch numbers
+but no longer estimates separate fishing mortalities at the three oldest ages.
+
+The 6+ fit passed all numerical checks. Over 1978–2026, the median
+absolute percentage difference in SSB from the common reference rose
+from 8.0% with the previous 8+ fit to 11.1%. The corresponding differences
+for recruitment and total numbers fell from 15.1% to 13.5% and from
+13.1% to 12.1%. The age grouping follows the surveys.
+
+## Earlier 8+ sensitivity check (2026-12-18)
+
+This check used tinyAM `294138a0` and SAIO `saio-2026-11-16-curation`.
+The model integrates older initial abundances (`init = "latent"`).
+The surveys report ages 6+ together, but the previous translation assigned those
+observations to age 6. Ages 7 and 8+ therefore had no direct survey
+observations in this model.
+
+Both the default start and the automatic retry with zero log catchability
+produced a non-finite gradient. Fishing mortality at age 7 rose sharply,
+leaving very few survivors to enter the plus group. At the failed solution,
+multiplying abundance at age 8+ by ten and dividing fishing mortality at
+that age by ten across all years left the joint negative log-likelihood
+unchanged to numerical precision. The random-effects Hessian became
+effectively singular. The same change at the converged solution increased
+the joint negative log-likelihood by 131.
+
+In a separate trial we withheld the official estimates and supplied only
+`start_par = list(log_q = make_par(dat)$log_q - log(10))`, where `dat`
+is the prepared model. All numerical checks passed. The optimized marginal
+negative log-likelihood differed from the fit using assessment starts by
+less than 2 × 10⁻⁸, and annual SSB differed by less than 0.001%.
+The factor of ten was a sensitivity test only.
+
+## Historical expanded-library review (8+)
 
 ### tinyAM translation revision (2026-10-14)
 

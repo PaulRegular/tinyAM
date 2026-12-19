@@ -9,10 +9,7 @@ assessment_id <- "ices_herring_norwegian_spring_2025"
 database <- read_database()
 source_data <- read_assessment(assessment_id, database)
 translated <- .test_stock(source_data)
-dat <- do.call(tinyAM::prepare_tam, c(
-  list(data = translated$obs, years = translated$years, ages = translated$ages),
-  translated$settings
-))
+dat <- translated$dat
 par <- tinyAM::make_par(dat)
 
 inputs <- source_data$inputs
@@ -30,10 +27,6 @@ catch <- inputs[inputs$assessment_id == assessment_id & inputs$type == "catch" &
 plus_catch <- translated$obs$catch$obs[
   translated$obs$catch$year == 1988 & translated$obs$catch$age == 12
 ]
-n_source <- source_data$outputs[source_data$outputs$type == "population" &
-  source_data$outputs$measure == "numbers_at_age" &
-  source_data$outputs$year == "1988" &
-  source_data$outputs$age == "2", ]
 
 stopifnot(
   tinyAM::check_tam_data(translated$obs),
@@ -53,13 +46,9 @@ stopifnot(
   !"RFID" %in% unique(translated$obs$index$survey),
   !any(translated$obs$index$survey == "IESNS_Barents" &
     translated$obs$index$year == 2008),
-  all(is.finite(par$log_f)),
-  all(is.finite(translated$start_par$log_q)),
-  identical(dim(translated$start_par$log_f), c(37L, 11L)),
-  isTRUE(all.equal(
-    translated$start_par$log_r0,
-    log(as.numeric(n_source$value) * 1000)
-  )),
+  is.null(translated$fit_call$start_par),
+  all(is.finite(unlist(par))),
+  identical(dim(par$log_f), c(37L, 11L)),
   identical(dat$N_settings$process, "iid"),
   length(unique(translated$obs$index$survey)) == 5L
 )

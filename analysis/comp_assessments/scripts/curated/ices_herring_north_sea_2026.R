@@ -35,26 +35,6 @@ obs$index$q_key <- factor(obs$index$q_key)
 
 obs$catch$F_sd_group <- cut(obs$catch$age, c(0, 2, 6, 9), right = FALSE)
 
-model_dat <- tinyAM::prepare_tam(
-  data = obs, years = years, ages = ages, N_settings = list(
-    process = "rw",
-    init = "free"
-  ), F_settings = list(process = "rw", mu_form = NULL, mean_ages = 2:6), M_settings = list(
-    process = "off",
-    mu_form = NULL, mu_supplied = ~ M_assumption
-  ), catch_settings = list(sd_form = ~ 0 + sd_block),
-  index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block, cor_str = c(`IBTS-Q3` = "ar1"))
-)
-start_par <- tinyAM::make_par(model_dat)
-source_N <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages, 1)
-source_F <- .translation_start_surface(source$outputs, "mortality", "fishing_mortality_at_age", years, ages)
-start_par$log_r0 <- log(source_N[1, 1])
-start_par$log_n0 <- log(source_N[1, -1])
-start_par$log_r <- log(source_N[-1, 1])
-start_par$log_n <- log(source_N[-1, -1, drop = FALSE])
-start_par$log_f <- log(source_F[, as.character(0:7), drop = FALSE])
-colnames(start_par$log_f)[8L] <- "7-8"
-
 ## Background and comparisons ----
 age_plus_group <- 8
 
@@ -87,7 +67,7 @@ background <- c(
   "",
   "Recruitment retains a separate random-walk process.",
   "",
-  "Official N and F surfaces provide optimizer starting values only; tinyAM re-estimates the population and mortality states. The historical fit is restricted to 1947–2025, although official N and F estimates extend through 2026.",
+  "The fit uses tinyAM's default starting values. The historical fit is restricted to 1947–2025, although official N and F estimates extend through 2026.",
   "",
   "Survey sampling times are approximate seasonal midpoints because the official fleet.txt was unavailable. Survey indices retain their published native scales, with estimated catchability absorbing unresolved units.",
   "",
@@ -114,7 +94,6 @@ if (do_fit) {
       q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_block,
       cor_str = c(`IBTS-Q3` = "ar1")
     ),
-    silent = silent,
-    start_par = start_par
+    silent = silent
   )
 }

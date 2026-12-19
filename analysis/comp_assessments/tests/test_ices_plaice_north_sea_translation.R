@@ -8,10 +8,7 @@ source(file.path(root, "R", "database_to_tam_obs.R"))
 assessment_id <- "ices_plaice_north_sea_2026"
 source_data <- read_assessment(assessment_id, read_database())
 translated <- .test_stock(source_data)
-dat <- do.call(tinyAM::prepare_tam, c(
-  list(data = translated$obs, years = translated$years, ages = translated$ages),
-  translated$settings
-))
+dat <- translated$dat
 par <- tinyAM::make_par(dat)
 
 inputs <- source_data$inputs
@@ -40,12 +37,11 @@ stopifnot(
   identical(dat$N_settings$process, "iid"),
   identical(dat$F_settings$process, "rw"),
   identical(dat$F_settings$mean_ages, 2:6),
-  identical(dim(translated$start_par$log_f), dim(par$log_f)),
-  identical(dim(translated$start_par$log_n), dim(par$log_n)),
-  identical(names(translated$start_par$log_q), names(par$log_q)),
-  all(is.finite(translated$start_par$log_f)),
-  all(is.finite(translated$start_par$log_n)),
-  all(is.finite(translated$start_par$log_q)),
+  is.null(translated$fit_call$start_par),
+  identical(dim(par$log_f), c(69L, 10L)),
+  identical(dim(par$log_n), c(68L, 9L)),
+  length(par$log_q) == 38L,
+  all(is.finite(unlist(par))),
   sum(inputs$type == "M") == 10L,
   sum(inputs$type == "maturity") == 10L,
   sum(outputs$measure == "numbers_at_age") == 690L,
