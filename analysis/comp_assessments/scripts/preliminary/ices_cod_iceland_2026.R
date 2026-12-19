@@ -57,9 +57,9 @@ background <- c(
   "|---|---|---|---|",
   "| Years and ages | Catch-at-age covers 1955-2025 at ages 3-14; the March index and population estimates extend to 2026. | Fit 1955-2026 at ages 3-14. | The 2026 year has no catch-at-age; the age-14 terminal group is not treated as a plus group. |",
   "| Catch | Numbers-at-age are aggregated across 20 métiers. | Retain the published aggregated catch-at-age. | The component métiers and their separate likelihood weights are unavailable. |",
-  "| Surveys | March (IS-SMB) covers ages 1-14; October (IS-SMH) covers ages 3-13 and has no 2011 survey. | Use ages 3-14 for March and 3-13 for October; use 0.2 and 0.8 sampling times from the historical MUPPET configuration. | Current production timing and correlated residual settings are not fully verified; zero March-index cells do not contribute to tinyAM's lognormal likelihood. |",
+  "| Surveys | March (IS-SMB) covers ages 1-14; October (IS-SMH) covers ages 3-13 and has no 2011 survey. | Keep March ages 3-14 and October ages 3-13. Use sampling fractions 0.2 and 0.8 and AR(1) age errors within each survey. | The timing comes from the historical MUPPET configuration. A single correlation per survey approximates within-year dependence. Zero values are excluded from the lognormal likelihood. |",
   "| N and recruitment | The source estimates age-3 recruitment and age-specific population numbers. | Use deterministic cohort survival and a random-walk recruitment process. | Source migration events and exact process configuration are not reproduced. |",
-  "| F | MUPPET describes a temporal random walk with selectivity periods. | Use a random walk through time at each age and define mean F over ages 5-10. | The selectivity blocks and source covariance are not represented. |",
+  "| F | MUPPET describes a temporal random walk with selectivity periods. | Fit correlated annual random walks across ages and define mean F over ages 5-10. | Adjacent ages can respond to common fishing pressure. The model omits the source selectivity periods. |",
   "| M and biology | M is fixed at 0.2; the source reports stock, spawning-stock and catch weights, and maturity. | Use fixed M, stock weights and maturity. | tinyAM uses one weight surface for population and SSB and does not apply source pre-spawning F/M fractions. |",
   "| Outputs | Official tables report SSB, B4+, recruitment, N-at-age and F-at-age. | Compare SSB, age-3 recruitment, N/F at age and derived total abundance over ages 3-14. | Age-specific uncertainty is unavailable; B4+ is retained as a native output but is not equivalent to tinyAM total biomass. |",
   "",
@@ -77,10 +77,10 @@ if (do_fit) {
     ages = ages,
     N_settings = list(process = "off", init = "exp"),
     R_settings = list(process = "rw", mu_form = NULL),
-    F_settings = list(process = "rw", mu_form = NULL, mean_ages = 5:10),
+    F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 5:10),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
     catch_settings = list(sd_form = ~1),
-    index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + sd_block),
+    index_settings = list(cor_str = "ar1", q_form = ~0 + q_key, sd_form = ~0 + sd_block),
     silent = silent
   )
 }
