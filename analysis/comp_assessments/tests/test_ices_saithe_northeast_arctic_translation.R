@@ -1,19 +1,13 @@
+source("analysis/comp_assessments/R/run_assessment.R")
 source("analysis/comp_assessments/tests/helper_stock.R")
-root <- file.path("analysis", "comp_assessments")
-source(file.path(root, "R", "run_assessment.R"))
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "database_to_tam_obs.R"))
-source(file.path(root, "R", "database_to_tam_ref.R"))
 
 assessment_id <- "ices_saithe_northeast_arctic_2026"
-database <- read_database()
-source_data <- read_assessment(assessment_id, database)
+source_data <- read_assessment(assessment_id, read_database())
+original <- source_data
 translated <- .test_stock(source_data)
-dat <- do.call(tinyAM::prepare_tam, c(
-  list(data = translated$obs, years = translated$years, ages = translated$ages),
-  translated$settings
-))
+dat <- translated$dat
 par <- tinyAM::make_par(dat)
+provenance <- attr(translated$obs, "translation")$source_provenance
 
 inputs <- source_data$inputs
 outputs <- source_data$outputs
@@ -40,6 +34,7 @@ ref <- database_to_tam_ref(
 )
 
 stopifnot(
+  identical(source_data, original), is.null(translated$fit),
   tinyAM::check_tam_data(translated$obs),
   identical(translated$years, 1960:2025),
   identical(translated$ages, 3:12),
@@ -50,6 +45,11 @@ stopifnot(
   nrow(translated$obs$maturity) == 660L,
   identical(as.integer(table(translated$obs$index$survey)), c(40L, 120L)),
   all(translated$obs$index$samp_time == 0.8),
+  nrow(precision) == 110L, sum(weighted) == 110L,
+  all(precision$survey == "FLT14 Norwegian acoustic survey"),
+  all(precision$source_type == "native_model"),
+  any(provenance$component == "weight" & provenance$source_type == "native_model" &
+      grepl("stockMeanWeight", provenance$source_reference, fixed = TRUE)),
   all(is.finite(translated$obs$index$relative_sd)),
   all(translated$obs$index$relative_sd > 0),
   isTRUE(all.equal(source_weight, translated$obs$index$relative_precision_weight[weighted])),
@@ -57,16 +57,23 @@ stopifnot(
     translated$obs$index$relative_sd[weighted], 1 / sqrt(source_weight)
   )),
   all(translated$obs$index$relative_precision_weight[!weighted] == 1),
+  all(translated$obs$index$relative_sd[!weighted] == 1),
+  isTRUE(all.equal(as.numeric(dat$log_sd_index_supplied), log(dat$obs$index$relative_sd))),
   all(translated$obs$pop_covariates$M_assumption == 0.2),
   identical(dat$N_settings$process, "iid"),
-  identical(dat$N_settings$init, "free"),
+  identical(dat$N_settings$init, "latent"),
   identical(dat$R_settings$process, "iid"),
+  identical(dat$R_settings$init, "latent"),
+  identical(dat$rec$curve$type, "bh"), dat$rec$curve$lag == 3L,
+  length(par$log_r_init) == 2L,
   identical(dat$F_settings$process, "cor_rw"),
+  identical(as.character(dat$F_settings$age_blocks), c(as.character(3:7), rep("8-12", 5))),
+  identical(names(par$logit_rho_obs), "index:FLT14 Norwegian acoustic survey"),
   identical(dat$F_settings$mean_ages, 4:7),
   identical(dat$M_settings$process, "off"),
   is.null(translated$start_par),
   !"start_par" %in% names(translated$fit_call),
-  identical(dim(par$log_f), c(66L, 10L)),
+  identical(dim(par$log_f), c(66L, 6L)),
   all(is.finite(par$log_f)),
   nrow(translated$obs$index[translated$obs$index$q_age == "age6_7", ]) == 64L,
   length(unique(translated$obs$index$q_key)) == 8L,
@@ -78,8 +85,9 @@ stopifnot(
   all(is.finite(outputs$se[outputs$measure %in% c("numbers_at_age", "fishing_mortality_at_age")])),
   all(is.finite(ref$pop$N$est)),
   all(is.finite(ref$pop$F$est)),
-  any(ref$pop$N$year == 2025L),
-  any(outputs$year == 2026L & outputs$measure == "SSB")
+  max(ref$pop$N$year) == 2025L, max(ref$pop$F$year) == 2025L,
+  any(outputs$year == 2026L & outputs$measure == "SSB" &
+      outputs$source_type == "official_machine_readable")
 )
 
 cat("Northeast Arctic saithe translation structure passed.\n")
