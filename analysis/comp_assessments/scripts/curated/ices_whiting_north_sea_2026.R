@@ -34,6 +34,11 @@ obs$index$q_key <- interaction(obs$index$survey, obs$index$q_block,
   drop = TRUE, lex.order = TRUE
 )
 
+# Preserve the five native IBTS log SD groups alongside relative SDs.
+obs$index$sd_key <- with(obs$index, interaction(
+  survey, cut(age, c(-1, 0, 4, 6)), drop = TRUE
+))
+
 ## Background and comparisons ----
 age_plus_group <- max(ages)
 
@@ -59,11 +64,11 @@ background <- c(
   "|---|---|---|---|",
   "| Years | Catch covers 1978–2025; IBTS Q1 covers 1983–2026 and Q3 covers 1991–2025. | Fit 1978–2026. | The official 2026 survey observation and native terminal states are retained. |",
   "| Ages | Ages 0–8+, with recruitment at age 0. | Ages 0–6+, with recruitment at age 0. | Both surveys pool ages 6 and older. The model estimates one fishing mortality for this group. |",
-  "| N | Random-walk recruitment and cohort-survival processes, with age-specific sharing of survival-process variances. | Random-walk recruitment, IID cohort-survival deviations with one shared SD, and integrated older initial abundance with fixed r0. | The recruitment process is retained in simplified form, but older-cohort deviations are independent rather than temporally correlated; variance sharing and the fixed r0 anchor also differs. |",
-  "| F | Random-walk F with AR(1) correlation across ages in annual F increments; Fbar covers ages 2–5. | Correlated F random walks (cor_rw), with AR(1) correlation across ages in annual log-F increments and one shared process SD; Fbar covers ages 2–5. | Cross-age correlation is now represented, but SAM's precise F variance grouping and other process details are not necessarily reproduced. |",
+  "| N | Recruitment follows a random walk. Cohort survival has a separate process variance at age 8+. | Estimate first-year recruitment as a fixed effect and integrate older initial abundances. Use a common SD for independent cohort deviations. | Pooling ages 6 and older removes the separate age-8+ state. |",
+  "| F | Annual log-F increments share one SD and have AR(1) correlation across ages. | Use correlated random walks with one F state per modelled age. | The oldest state represents ages 6 and older. Both models use ages 2–5 for average F. |",
   "| M | WGSAM numerical M observations are available through 2022; SAM uses a mortality GMRF to estimate M, including later years. | Use the numerical M surface through 2022 and hold its final-year values fixed through 2026. No M process is estimated. | The fixed extension replaces SAM's estimated later-year M variation; an estimated tinyAM M process did not yield a usable fit. |",
-  "| Catch | Total catch-at-age in thousands of fish, with independent lognormal observation errors and source-specific age variance groups. | Sum catches at ages 6, 7 and 8+ in thousand fish. Fit independent lognormal errors with one shared SD. | SAM's catch observation-SD age groups are simplified to a single parameter. |",
-  "| Indices | IBTS Q1 ages 1–6+ and Q3 ages 0–6+, sampled at fractions 0.125 and 0.625 of the year. Catchability varies by survey and age; observation residuals have AR(1) age correlation. | Retain source observations including the 6+ group, survey timing and survey-by-age q groups. Estimate separate baseline lognormal SDs by survey and apply supplied relative SD factors, with independent age residuals. | Cross-age observation correlation is omitted. |",
+  "| Catch | Independent lognormal errors have separate SDs at age 0, ages 1–7 and age 8+. | Sum catches at ages 6, 7 and 8+ in thousands of fish. Estimate separate SDs at age 0, ages 1–5 and age 6+. | The third SD applies to the pooled catch at 6+. |",
+  "| Indices | IBTS Q1 covers ages 1–6+ and Q3 covers ages 0–6+. Survey errors are correlated across ages. | Retain survey timing, catchability groups and relative SDs. Estimate SDs for ages 1–4 and 5–6+ in each survey and for age 0 in Q3. | Each survey has one AR(1) correlation across ages. SAM varies the correlation by age group. |",
   "| Weights and maturity | Annual stock and catch weights, smoothed maturity and spawning at the start of the year. | Use stock weights and maturity with start-year spawning. | Stock weights, maturity and supplied M are identical across ages 6, 7 and 8+. |",
   "",
   "The revised translation uses IID cohort-survival deviations and correlated F random walks, replacing the earlier random-walk N process and independent F random walks. The correlated F process more closely matches SAM's age correlation of annual fishing-mortality increments.",
@@ -89,8 +94,11 @@ if (do_fit) {
     N_settings = list(process = "iid", init = "latent"),
     F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 2:5),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
-    catch_settings = list(sd_form = ~ 1),
-    index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + survey, sd_supplied = ~ relative_sd),
+    catch_settings = list(sd_form = ~ 0 + cut(age, c(-1, 0, 5, 6))),
+    index_settings = list(
+      cor_str = "ar1", q_form = ~ 0 + q_key,
+      sd_form = ~ 0 + sd_key, sd_supplied = ~ relative_sd
+    ),
     silent = silent
   )
 }
