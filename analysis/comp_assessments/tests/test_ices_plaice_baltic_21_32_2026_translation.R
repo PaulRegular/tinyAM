@@ -34,9 +34,12 @@ stopifnot(
   length(unique(obs$index$sd_block[obs$index$survey == q1])) == 1L,
   length(unique(obs$index$sd_block[obs$index$survey == q4])) == 3L,
   identical(translated$settings$N_settings$process, "iid"),
-  identical(translated$settings$N_settings$init, "exp"),
+  identical(translated$settings$N_settings$init, "latent"),
+  identical(translated$settings$R_settings$init, "latent"),
   identical(translated$settings$R_settings$process, "rw"),
-  identical(translated$settings$F_settings$process, "cor_ar1"),
+  identical(translated$settings$F_settings$process, "cor_rw"),
+  identical(dat$F_settings$state_index, c(1:6, 6L)),
+  isTRUE(all.equal(obs$index$relative_sd, 1 / sqrt(obs$index$relative_precision_weight))),
   identical(translated$settings$F_settings$mean_ages, 3:5),
   identical(translated$settings$M_settings$process, "off"),
   is.null(translated$warm_call),
@@ -45,8 +48,7 @@ stopifnot(
   nrow(obs$pop_covariates) == length(translated$years) * length(translated$ages),
   !anyNA(m_index),
   max(abs(obs$pop_covariates$M_assumption - as.numeric(m_input$value[m_index]))) < 1e-12,
-  identical(source_record$inputs,
-    database$inputs[database$inputs$assessment_id == assessment_id, ])
+  identical(source_record$inputs, read_assessment(assessment_id, database)$inputs)
 )
 
 cat("ICES Baltic plaice translation structure passed.\n")

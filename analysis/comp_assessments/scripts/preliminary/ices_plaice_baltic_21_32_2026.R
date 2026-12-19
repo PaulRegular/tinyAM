@@ -32,18 +32,19 @@ obs$index$sd_block <- ifelse(
   )
 )
 obs$index$sd_block <- factor(obs$index$sd_block)
+obs$index$relative_sd <- 1 / sqrt(obs$index$relative_precision_weight)
 obs$catch$sd_block <- factor(ifelse(obs$catch$age == 1, "catch_age1", "catch_ages2_7"))
 
 ## Model and comparison ----
-N_settings <- list(process = "iid", init = "exp")
-R_settings <- list(process = "rw", mu_form = NULL)
-F_settings <- list(process = "cor_ar1", mu_form = ~1, mean_ages = 3:5)
+N_settings <- list(process = "iid", init = "latent")
+R_settings <- list(process = "rw", init = "latent")
+F_settings <- list(process = "cor_rw", mu_form = NULL, age_breaks = c(1:6, 8), mean_ages = 3:5)
 M_settings <- list(
   process = "off", mu_form = NULL,
   mu_supplied = ~M_assumption
 )
 catch_settings <- list(sd_form = ~0 + sd_block)
-index_settings <- list(q_form = ~0 + q_key, sd_form = ~0 + sd_block)
+index_settings <- list(q_form = ~0 + q_key, sd_form = ~0 + sd_block, sd_supplied = ~relative_sd)
 
 dat <- tinyAM::prepare_tam(
   data = obs,
@@ -78,7 +79,7 @@ comparison_definitions <- list(
   F = list(
     status = "approximate",
     definition = "Fishing mortality at ages 1-7+.",
-    reason = "The age-specific quantity matches, but tinyAM's AR(1) process does not reproduce the SAM age-correlated random walk."
+    reason = "Both models use a shared state at ages 6-7 and correlate changes in log F across ages. Comparison still depends on the translated observation model."
   ),
   F_bar = list(
     status = "approximate",
@@ -105,9 +106,9 @@ background <- c(
   "| Component | Official assessment | tinyAM translation | Main difference |",
   "|---|---|---|---|",
   "| Years and ages | SAM uses years 2002-2025, ages 1-7+, with age 7 as the plus group. | Use the same grid and preserve the Q1-only observation in 2025. | None in the requested observation grid. |",
-  "| Catch and indices | Total catch-at-age through 2024; relative Q1 and Q4 age-specific survey indices. | Retain catch and both indices on their native scales and within-year timing. | Observation likelihoods and residual structures are simplified. |",
-  "| Recruitment and N | Recruitment random walk; N variance separate at age 1 and shared for ages 2-7. | Use a random-walk recruitment process and IID cohort deviations with exponential N0. | SAM variance sharing is not reproduced exactly. |",
-  "| F | Age-correlated random-walk F, ages 1-5 separate and ages 6-7 shared. Report Fbar uses ages 3-5. | Use an AR(1) F process and report over ages 3-5. | tinyAM does not reproduce the SAM random-walk accumulation or full age-correlation structure. |",
+  "| Catch and indices | Total catch-at-age through 2024; relative Q1 and Q4 age-specific survey indices. | Retain catch and both indices with source timing. Scale survey SDs by the inverse square root of the relative precision weights. | Observation likelihoods and residual structures are simplified. |",
+  "| Recruitment and N | Recruitment random walk; N variance separate at age 1 and shared for ages 2-7. | Use a random-walk recruitment process and IID cohort deviations with integrated initial states. | Ages 2-7 share a survival SD separate from recruitment. |",
+  "| F | Age-correlated random-walk F, ages 1-5 separate and ages 6-7 shared. Report Fbar uses ages 3-5. | Use correlated F random walks with the same age states. | Summarize ages 3-5 with abundance weights. |",
   "| M and biology | Fixed time-varying Gislason M; maturity smoothed over five-year windows; annual stock weights enter an estimated process. | Use source M, maturity and weight surfaces as fixed inputs. | Stock-weight uncertainty is omitted. |",
   "| Reported outputs | WGBFAS tables provide N/F at age and aggregate recruitment, SSB and Fbar. | Compare the same age and year metrics; derive total abundance from N-at-age. | Age-specific uncertainty is unavailable. The SAM object's recent point estimates and Fbar range differ from report tables; see the source review. |",
   "",
