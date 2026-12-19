@@ -66,7 +66,7 @@ background <- c(
   "| Years and ages | ASAP 3.0, 1963-2024, ages 1-9+; one combined-sex stock. | Fit 1963-2024, ages 1-9, with age 9 as the plus group. | The fitted historical grid is retained. |",
   "| Catch | Total catch biomass with CV is available in every year; age data with ESS 58 are available for 1989-2024. | Use the source catch-at-age values from 1989 onward in tinyAM's lognormal catch likelihood. | The aggregate catch likelihood and age-composition likelihood are combined into one direct age-specific likelihood; total catch biomass before 1989 is not fitted. |",
   "| Surveys and q | Five aggregate indices and age compositions use separate CV and effective-sample-size information; q is survey-specific with age selectivity. | Fit age-specific number indices with q by survey and age and an estimated observation SD shared within survey. | tinyAM does not reproduce the separate aggregate-index and composition likelihoods or use composition ESS; source aggregate CVs are not assigned to age-specific observations. |",
-  "| N and recruitment | ASAP fixes steepness at 1, giving constant expected recruitment; annual recruitment deviations have zero penalty weight. Older cohorts survive deterministically. Initial older-age abundance is estimated with a CV 0.2 penalty around equilibrium survival. | Use exponential initial abundance, IID N-process deviations, and IID recruitment around a constant log mean. | tinyAM regularizes recruitment, adds older-cohort process variation, and does not reproduce the source initial-age penalty or its sum-to-zero fixed-effect recruitment vector. |",
+  "| N and recruitment | ASAP fixes steepness at 1, giving constant expected recruitment; annual recruitment deviations have zero penalty weight. Older cohorts survive deterministically. Initial older-age abundance is estimated with a CV 0.2 penalty around equilibrium survival. | Use exponential initial abundance, deterministic older-cohort survival, and IID recruitment around a constant log mean. | tinyAM regularizes recruitment and does not reproduce the source initial-age penalty or its sum-to-zero fixed-effect recruitment vector. |",
   "| F and M | Two age-selectivity blocks; fixed M = 0.20 per year at ages 1-9+. | Use an AR1 F process with age-specific means and the source fixed M surface. | F process and selectivity are simplified; M is an input consistency check. |",
   "| Biology and SSB | Annual stock weights and maturity; SSB is calculated at 0.25 of the year. | Use the source annual weights, maturity, fixed M, and spawning time. | Population states and observation likelihoods still differ. |",
   "| Reported outputs | Annual SSB, age-1 recruitment, and arithmetic Fbar are tabulated; fitted N-at-age and F-at-age are unavailable. | Compare SSB and recruitment; retain fixed M for input checking. | Fbar is not compared as equivalent because its averaging definition cannot be recovered from age-specific source states. No total abundance is derived without N-at-age. |",
@@ -79,11 +79,9 @@ fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  # Earlier fits from default and source-based starts both failed convergence checks.
-  # The retry used source recruitment and annual Fbar summaries.
   fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
-    N_settings = list(process = "iid", init = "exp"),
+    N_settings = list(process = "off", init = "exp"),
     R_settings = list(process = "iid", mu_form = ~ 1),
     F_settings = list(
       process = "cor_ar1", mu_form = ~ 0 + factor(age), mean_ages = 6:9
