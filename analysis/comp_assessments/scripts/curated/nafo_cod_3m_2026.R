@@ -94,27 +94,13 @@ background <- c(
   "",
   "The 0.54 sampling time is the midpoint of the reported 0.50–0.58 timing interval, used as a single-time approximation. The source model integrates over a timing interval.",
   "",
-  "Official N and positive F estimates supply starting values. The fit estimates those states from the translated observations."
+  "The fit uses the default starting values in tinyAM."
 )
 
 ## Model ----
 fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
-
-  # Official N and F estimates supply starting values only.
-  source_N <- .translation_start_surface(
-    source$outputs, "population", "numbers_at_age", years, ages
-  )
-  source_F <- .translation_surface(
-    subset(source$outputs, type == "mortality" & measure == "fishing_mortality_at_age"),
-    years, F_block_ages, "Official fishing mortality"
-  )
-  log_F_start <- matrix(0, length(years), length(F_block_ages),
-    dimnames = list(year = years, age_block = c(2:6, "7-8"))
-  )
-  positive_F <- is.finite(source_F$obs) & source_F$obs > 0
-  log_F_start[positive_F] <- log(source_F$obs[positive_F])
 
   fit <- tinyAM::fit_tam(
     data = obs,
@@ -131,12 +117,6 @@ if (do_fit) {
     index_settings = list(
       q_form = ~ 0 + q_key + q_power(N, by = q_power_group),
       sd_form = ~ 0, sd_supplied = ~ I(0.2935604)
-    ),
-    start_par = list(
-      log_r0 = log(source_N[1, 1]),
-      log_n0 = log(source_N[1, -1]),
-      log_r = log(source_N[-1, 1]),
-      log_f = log_F_start
     ),
     silent = silent
   )

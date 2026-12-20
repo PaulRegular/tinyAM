@@ -15,7 +15,9 @@ All three fit candidate grids passed the no-fit `run_assessment(..., fit = FALSE
 
 The curated 2026 recipe uses ages 1–8+ with structural-zero fishing mortality at age 1 and a shared F state at ages 7–8+. The EU survey's age-1 abundance exponent is estimated with `q_power()`. Other ages retain proportional catchability. The translation represents the survey interval by its midpoint, retains the baseline 2018 survey omission and fixes M at the source prior medians. It approximates the source fleet mortality process and omits the Bayesian priors.
 
-Both fits use SAIO `cecb45ad` and cover 1988–2025. Default starts for the age-1 trial exceeded the gradient tolerance. The recipe now uses one `fit_tam()` call with the successful source N and positive F starting values. Its maximum gradient was 0.00554 and its Hessian was positive definite. The age-2 baseline passed from default starts.
+The curated recipe now uses the default starting values in `tinyAM`. On the 19 December 2026 SAIO release, the age-1 fit converged with a positive definite Hessian and a maximum absolute gradient of 0.00145. The objective agreed to three decimal places with the previous fit initialized from official N and F estimates.
+
+The historical comparison below used SAIO `cecb45ad` and covered 1988–2025. At the time, the age-1 fit exceeded the gradient tolerance with default starts, so we initialized it from official N and F estimates. The age-2 baseline passed from default starts.
 
 | Metric | Baseline median absolute difference | Curated median absolute difference | Curated terminal difference | Curated trend correlation |
 |---|---:|---:|---:|---:|
