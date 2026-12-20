@@ -13,7 +13,7 @@ The [supplement](../../../manuscript/supplement.docx) shows the 41 assessments s
 
 ## Agreement among the converged models
 
-The [heatmap](agreement_heatmap.png) and [underlying estimates](comparison_summary.csv) cover all 34 converged stocks, including those with weak or negative correlations. The four trend figures show [spawning stock biomass](ssb.png), [recruitment](recruitment.png), [total abundance](abundance.png) and [mean fishing mortality](F_bar.png). Pale lines show the translation alone when no comparable reference is available.
+The [heatmap](agreement_heatmap.png) and [underlying estimates](comparison_summary.csv) cover all 34 converged stocks, including those with weak agreement. The four trend figures show [spawning stock biomass](ssb.png), [recruitment](recruitment.png), [total abundance](abundance.png) and [mean fishing mortality](F_bar.png). Pale lines show the translation alone when no comparable reference is available.
 
 | Quantity | Matched | Approximate | Non-equivalent | Unavailable | Compared |
 |---|---:|---:|---:|---:|---:|
@@ -28,6 +28,11 @@ A match refers to the definition of a quantity. It does not imply a numerical ma
 ## Reproduction
 
 We reran the registered specifications from the [tinyAM checkout](https://github.com/PaulRegular/tinyAM/tree/409962b3b1b3c591c73f0388ed5fbe0820e31938) after restoring the twelve scripts to the curated tier without changing their contents. We subsequently [refit Flemish Cap cod with default starting values](https://github.com/PaulRegular/tinyAM/commit/6412a0338ea71793c3501d0281c8f25f3c744f4f), keeping the observations, model assumptions and package code unchanged. All 41 cases used the [19 December SAIO audit](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit). The CSV records each case's tinyAM revision, SAIO revision and manifest key. Wall times depend on the machine and the number of concurrent fits.
+
+After examining the initial comparisons, we revised and refit two translations with default starting values. Revision `8b0f1f80` preserves the package code used for these fits and the initial results. We retained all other fits and checked their comparisons against the saved estimates.
+
+- **8. American plaice (4T).** The [translation](../../scripts/curated/dfo_american_plaice_4t_2016.R) uses the [original 2016 VPA data](https://github.com/ricardd/NAFO-4T-plaice-VPA-2016/blob/38c9dc4be92ce14108af2e4b338a62b305166ecd/pla16m14p.dat) to recover values rounded in the report. On first use, the script reads this file from GitHub unless it is already in `analysis/comp_assessments/results/inputs/pla16m14p-38c9dc4.dat`. The comparison uses January numbers at age and the original weights and maturity schedules. The forward model retains catchability limits and shares fishing mortality at ages 15 and 16+.
+- **34. Yellowfin sole (EBS).** The [translation](../../scripts/curated/afsc_yellowfin_sole_ebs_2024.R) fits females aged 1–20+ in 1975–2023 with separate logistic fishery curves for 1975–84, 1985–89, 1990–2007 and 2008–23. We retained the original 1982–2023 comparison period, age-2 entry, ages 2–20+ for abundance and SSB, and abundance-weighted fishing mortality over those ages. The source repeats the 2022 fishery age proportions in 2023.
 
 From the repository root, follow the [batch instructions](../../README.md) with this release, the curated tier and a 20-minute limit per assessment. Save the complete batch and its checkpoints. Skip the dashboard step. Rebuild the tables and figures with the following command in R.
 

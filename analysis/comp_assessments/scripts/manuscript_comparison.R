@@ -18,10 +18,12 @@ ids <- assessment_translations(translation_tier)$assessment_id
 cases <- assessment_plot_stocks(database$assessments, database$stocks, ids,
                                 manuscript = TRUE)
 checks <- read_csv(file.path(results_dir, "fit_diagnostics.csv"), show_col_types = FALSE)
-# The archived batch includes one refit with default starts and unchanged package code.
+# The archived batch includes three refits with unchanged package code.
 snapshot_revision <- ifelse(checks$assessment_id == "nafo_cod_3m_2026",
                             "6412a0338ea71793c3501d0281c8f25f3c744f4f",
                             "409962b3b1b3c591c73f0388ed5fbe0820e31938")
+revised <- c("dfo_american_plaice_4t_2016", "afsc_yellowfin_sole_ebs_2024")
+snapshot_revision[checks$assessment_id %in% revised] <- "8b0f1f80486f3e6d775c3da3a7ee6d27c3fdd6e7"
 stopifnot(identical(cases$number, 1:41), setequal(ids, checks$assessment_id),
           !anyDuplicated(checks$assessment_id), all(checks$translation_tier == "curated"),
           !anyNA(checks$tinyAM_revision),

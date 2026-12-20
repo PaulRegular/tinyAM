@@ -1,10 +1,42 @@
 # Eastern Bering Sea yellowfin sole: tinyAM translation notes
 
-Transferred from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/afsc_yellowfin_sole_ebs.md) during the repository cleanup. These are previously recorded settings, caveats and diagnostics, not new fitting results. The registered stock script defines the current model; check its curated or preliminary tier before using these notes.
-
 Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/afsc_yellowfin_sole_ebs.md).
 
-## Expanded-library review
+## Current curated translation
+
+The [stock script](../scripts/curated/afsc_yellowfin_sole_ebs_2024.R) fits
+female ages 1–20+ over 1975–2023 with package starting values. Sex-specific
+fishery compositions begin in 1975. The fit estimates initial abundance by
+age and follows cohorts deterministically, with M fixed at 0.12 per year.
+Independent log recruitment deviations around a constant mean approximate
+the source model's recruitment process, which includes a Ricker penalty
+over 1978–2018.
+
+Fishing intensity varies annually. Four logistic selectivity curves
+approximate annual changes in the fishery during 1975–84, 1985–89,
+1990–2007 and 2008–23. Both fishery and survey selectivity level off at
+age 17. Catch log SDs vary among ages 1–6, 7–16 and 17–20+, with AR1
+correlation across ages within a year.
+
+The translation combines total biomass, joint age and sex proportions,
+and sex-specific weights to estimate female numbers at age. It fits
+positive observations and omits the separate composition likelihoods.
+The fishery repeats the 2022 age proportions in 2023. Survey observations
+begin in 1982 and use midyear timing even though the source predicts age
+proportions from January numbers. Annual biomass log SDs are multiplied
+by age-specific factors. Log catchability depends on temperature, survey
+start date and their interaction.
+
+The manuscript retains the original 1982–2023 comparison window. It pairs
+female entry at age 2, total abundance at ages 2–20+, May 1 spawning
+biomass and abundance-weighted F at those ages. Both models recruit at
+age 1. Recent age-2 entry and abundance remain high relative to the
+official assessment despite closer agreement in spawning biomass trends.
+
+## Historical expanded-library review
+
+The following notes were transferred from the [earlier SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/afsc_yellowfin_sole_ebs.md).
+They describe superseded fits and diagnostics.
 
 ### tinyAM translation
 
