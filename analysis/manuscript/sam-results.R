@@ -41,8 +41,8 @@ stopifnot(
 sam_abundance_pct <- with(sam_abundance, 100 * max(abs(tinyAM / SAM - 1)))
 stopifnot(is.finite(sam_abundance_pct))
 
-# Format the observed maxima to two significant figures for inline math.
+# Format the observed maxima to two significant figures as text with a superscript exponent.
 sam_scientific <- function(x) {
   parts <- strsplit(sprintf("%.1e", x), "e", fixed = TRUE)[[1]]
-  sprintf("%s \\times 10^{%d}", parts[1], as.integer(parts[2]))
+  sprintf("%s × 10^%d^", parts[1], as.integer(parts[2]))
 }

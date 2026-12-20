@@ -8,6 +8,12 @@ passed <- subset(cases, outcome == "Converged")
 regions <- table(passed$ocean)
 not_fit <- subset(cases, outcome == "Not fit")
 n_attempted <- nrow(cases) - nrow(not_fit)
+failed <- subset(cases, outcome == "Failed checks")
+timeout <- subset(cases, outcome == "Timed out")
+# These statements are shared by the article and Table S1.
+stopifnot(all(cases$ocean[cases$outcome != "Converged"] == "Northeast Pacific"),
+          identical(failed$assessment_id, "afsc_alaska_plaice_bsai_2024"),
+          identical(timeout$assessment_id, "afsc_pop_bsai_2024"))
 
 # The reason for stopping before optimization comes from the stock reviews.
 unverified <- c("afsc_cod_ai_2024", "afsc_arrowtooth_flounder_bsai_2022", "dfo_pop_bc_2023")

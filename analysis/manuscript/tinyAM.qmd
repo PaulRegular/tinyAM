@@ -15,7 +15,29 @@ execute:
   message: false
 ---
 
+```{r results, include=FALSE}
+knitr::read_chunk("../case_study/001_models.R")
+knitr::read_chunk("cod-results.R")
+source("sam-results.R", local = TRUE)
+source("assessment-results.R", local = TRUE)
+```
+
+```{r cod-summary, include=FALSE}
+```
+
 # Abstract {.unnumbered}
+
+1. Estimates of fish abundance depend on how models represent survival, recruitment and sampling. Differences in how assessment software handles data and specifies models can make it difficult to explore alternative assumptions.
+
+2. We developed `tinyAM`, an R package that uses tidy data and formulas to specify age-structured models. Users can change selected assumptions, refit models and compare estimates, diagnostics and forecasts in a common interface.
+
+3. For Northern cod, `r xfun::n2w(nrow(comparison))` configurations captured similar population trends but yielded estimates of spawning stock biomass ranging from `r min(round(cod_ssb_kt))` to `r max(round(cod_ssb_kt))` kt in `r cod_years[2]`. Under matched assumptions, `tinyAM` reproduced log-likelihoods from the state-space assessment model (SAM) to numerical precision. Of `r nrow(cases)` assessments selected across the North Atlantic and Northeast Pacific, `r nrow(passed)` yielded converged fits. Median correlations with the reference time series ranged from `r cor_range[1]` to `r cor_range[2]` across population measures.
+
+4. With a common modelling framework, ecologists can test whether accounting for particular demographic processes improves forecasts across populations that differ in life history and exposure to fishing.
+
+**Data and code for peer review.** The [analysis scripts and results](https://github.com/PaulRegular/tinyAM/tree/main/analysis) use the Northern cod data in `tinyAM` and [archived assessment data](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit). Table S1 links to the source assessments. Both documents can be regenerated from the saved results without refitting the models.
+
+**Keywords**  demography, fisheries, population ecology, R, state-space models, stock assessment
 
 # Introduction
 
@@ -29,354 +51,27 @@ Here we introduce a tiny assessment model, `tinyAM`, an R package designed aroun
 
 # The `tinyAM` package
 
-## Population model {#sec-population-model}
+## Installation
 
-### Cohort survival ($N$) {#sec-cohort-survival}
+In R 4.1.0 or later, run `install.packages("pak")` if needed, then `pak::pak("PaulRegular/tinyAM")` to install `tinyAM` from [GitHub](https://github.com/PaulRegular/tinyAM). Load the package with `library(tinyAM)`. Dashboards require Pandoc, included with RStudio.
 
-The standard cohort-survival equation lies at the core of `tinyAM`. Population abundance, $N$, is tracked by age, $a$, at the beginning of each year, $y$, and the instantaneous rate of total mortality, $Z_{a,y}$, determines the number of fish surviving to the following year. Survivors advance to the next age or accumulate in the terminal age group, $A$, commonly referred to as the plus group. Specifically,
+## Model overview
 
-$$
-\widetilde{N}_{a,y+1} =
-\begin{cases}
-N_{a-1,y}e^{-Z_{a-1,y}}, & a_R<a<A,\\[6pt]
-N_{A-1,y}e^{-Z_{A-1,y}}+N_{A,y}e^{-Z_{A,y}}, & a=A
-\end{cases}
-$$ {#eq-cohort}
+The standard cohort survival equation tracks each year class as fishing and natural mortality reduce its abundance. Recruitment supplies the youngest age group each year. The Baranov catch equation predicts removals by fleet [@baranov1918]. Survey indices depend on abundance at the time of sampling and on catchability.
 
-for $y = y_0,\ldots,Y-1$, where $y_0$ and $Y$ are the first and final years in the model, respectively, $a_R$ is the age at recruitment (the youngest age in the model), and $\widetilde{N}_{a,y+1}$ is the predicted abundance. This equation describes transitions across ages and years, with abundance along two margins specified separately: recruitment in each year ($R_y = N_{a_R,y}$ for $y = y_0,\ldots,Y$; @sec-recruitment) and initial abundance at older ages ($N_{a,y_0}$ for $a = a_R+1,\ldots,A$; @sec-initial-abundance). Total mortality is the sum of fishing mortality (@sec-fishing-mortality) and natural mortality (@sec-natural-mortality): $Z_{a,y}=F_{a,y}+M_{a,y}$.
-
-To account for apparent gains or losses in cohort abundance not explained by fishing or natural mortality, the cohort prediction can be extended to include covariate effects and stochastic deviations,
-
-$$
-\log(N_{a,y}) =
-\log(\widetilde{N}_{a,y}) +
-\mathbf{X}_{N,a,y}^\top\boldsymbol{\beta}_N +
-h_{N,a,y} +
-\eta_{N,a,y},
-$$ {#eq-cohort-covariates}
-
-for $a = a_R+1,\ldots,A$ and $y = y_0+1,\ldots,Y$, where $\widetilde{N}_{a,y}$ is the abundance predicted by @eq-cohort. Throughout the model equations, $\mathbf{X}$ denotes a vector of predictor values, $\boldsymbol{\beta}$ a vector of estimated regression coefficients, $h$ an optional structured predictor effect (@sec-structured-effects), and $\eta$ a process deviation on the log scale (@sec-process-variation). The subscripts identify the model component and applicable dimensions. For cohort survival, $h_{N,a,y}$ can describe a penalized smooth of an observed covariate. Covariate effects and process deviations are optional where supported.
-
-### Initial abundance {#sec-initial-abundance}
-
-Initial abundance at older ages can be specified assuming exponential decay from recruitment in the first year,
-
-$$
-N_{a,y_0} = N_{a-1,y_0}e^{-Z_{a-1,y_0}},
-\qquad a = a_R+1,\ldots,A.
-$$ {#eq-initial-exp}
-
-Alternatively, initial abundances can be estimated as unconstrained parameters, integrated as latent states, or constrained to decline monotonically with age or not exceed initial recruitment.
-
-
-### Abundance, biomass and spawning stock biomass {#sec-biomass}
-
-Beginning-of-year abundance, $N_y$, sums the number of fish across modeled ages. Biomass at age, $B_{a,y}$, is the number of fish multiplied by their stock weight, $W_{a,y}$. Total biomass, $B_y$, sums these contributions,
-
-$$
-\begin{aligned}
-N_y &= \sum_{a=a_R}^{A}N_{a,y}, \qquad
-B_{a,y} = N_{a,y}W_{a,y}, \qquad
-B_y = \sum_{a=a_R}^{A}B_{a,y}.
-\end{aligned}
-$$ {#eq-biomass}
-
-Spawning stock biomass, $S_y$, sums each age's contribution at spawning time,
-
-$$
-S_{a,y} = B_{a,y}P_{a,y}e^{-\tau_{a,y}Z_{a,y}}, \qquad
-S_y = \sum_{a=a_R}^{A}S_{a,y},
-$$ {#eq-ssb}
-
-where $P_{a,y}$ is the proportion mature and $\tau_{a,y}$ is the fraction of the year elapsed at spawning. By default, $\tau_{a,y}=0$ and spawning stock biomass corresponds to mature biomass at the beginning of the year.
-
-When biological inputs extend beyond the modelled plus group, $A$, the abundance within that group is partitioned across the retained biological ages using cohort survival. Effective weight and maturity for the plus group are then calculated as
-
-$$
-\begin{aligned}
-W_{A,y} &=
-\frac{\sum_{a=A}^{A_{\max}} N_{a,y}^{+}W_{a,y}^{+}}
-{N_{A,y}},\\[8pt]
-P_{A,y} &=
-\frac{\sum_{a=A}^{A_{\max}} N_{a,y}^{+}W_{a,y}^{+}P_{a,y}^{+}}
-{\sum_{a=A}^{A_{\max}} N_{a,y}^{+}W_{a,y}^{+}},
-\end{aligned}
-$$ {#eq-plus-group-biology}
-
-where $N_{a,y}^{+}$ is the internally reconstructed abundance at biological age $a$, $W_{a,y}^{+}$ and $P_{a,y}^{+}$ are the supplied weight and proportion mature at that age, $A_{\max}$ is the oldest supplied biological age, and $N_{A,y}=\sum_{a=A}^{A_{\max}}N_{a,y}^{+}$. Thus, weight is abundance-weighted and maturity is biomass-weighted, preserving total biomass and mature biomass within the plus group. If spawning time differs among its biological ages, the plus group sums their individual spawning contributions.
-
-### Recruitment ($R$) {#sec-recruitment}
-
-Recruitment, $R_y = N_{a_R,y}$, is modelled on the log scale,
-
-$$
-\log(R_y) =
-\mathbf{X}_{R,y}^\top\boldsymbol{\beta}_R +
-h_{R,y} +
-\eta_{R,y},
-$$ {#eq-recruitment}
-
-where $\mathbf{X}_{R,y}$ and $\boldsymbol{\beta}_R$ define regression effects, $h_{R,y}$ can describe a penalized smooth effect (@sec-structured-effects), and $\eta_{R,y}$ is a process deviation (@sec-process-variation).
-
-Recruitment can also be linked to spawning stock biomass by adding $\log[g(S_{y'})]$ to the right-hand side of @eq-recruitment, where $y'=y-\ell$ accounts for the lag between spawning and recruitment (by default, $\ell=a_R$). Supported stock–recruitment functions include Beverton–Holt and Ricker,
-
-$$
-g(S_{y'}) =
-\begin{cases}
-\displaystyle\frac{\alpha S_{y'}}{1+\beta S_{y'}},
-& \text{Beverton–Holt},\\[8pt]
-\alpha S_{y'} e^{-\beta S_{y'}},
-& \text{Ricker},
-\end{cases}
-$$ {#eq-stock-recruitment-functions}
-
-with positive parameters $\alpha$ and $\beta$. When a stock–recruitment function is specified, the regression intercept is omitted because $\alpha$ governs baseline productivity.
-
-Initial recruitment states (the first year and any subsequent years requiring spawning stock biomass from before the modelled period) are estimated without a recruitment process penalty, either as fixed parameters or as integrated latent states.
-
-### Fishing mortality ($F$) {#sec-fishing-mortality}
-
-For ages subject to fishing, fleet-specific instantaneous fishing mortality rates, $F_{a,y,f}$, are modelled as
-
-$$
-\log(F_{a,y,f}) =
-\mathbf{X}_{F,a,y,f}^\top\boldsymbol{\beta}_F +
-h_{F,a,y,f} +
-\eta_{F,a,y,f},
-$$ {#eq-fishing-mortality}
-
-where $\mathbf{X}_{F,a,y,f}$ and $\boldsymbol{\beta}_F$ define regression effects, $h_{F,a,y,f}$ can include Gaussian random effects, parametric selectivity curves, monotonic effects, or penalized smooths (@sec-structured-effects), and $\eta_{F,a,y,f}$ is a process deviation (@sec-process-variation).
-
-For a single fleet or when catches are aggregated across fleets, the fleet subscript is omitted; otherwise, total fishing mortality is $F_{a,y} = \sum_f F_{a,y,f}$. Fishing mortality can also be shared across blocks of ages, requiring predictor components and process deviations to be constant within each block, or fixed at zero for unfished ages.
-
-### Natural mortality ($M$) {#sec-natural-mortality}
-
-Instantaneous rates of natural mortality can be modelled as
-
-$$
-\log(M_{a,y}) =
-\log(M^{\mathrm{sup}}_{a,y}) +
-\mathbf{X}_{M,a,y}^\top\boldsymbol{\beta}_M +
-h_{M,a,y} +
-\eta_{M,a,y},
-$$ {#eq-natural-mortality}
-
-where $M^{\mathrm{sup}}_{a,y}$ is an optionally supplied rate of natural mortality, $\mathbf{X}_{M,a,y}$ and $\boldsymbol{\beta}_M$ define regression effects, $h_{M,a,y}$ can include Gaussian random effects, penalized smooths, or density dependence (@sec-structured-effects), and $\eta_{M,a,y}$ is a process deviation (@sec-process-variation). When mortality rates are supplied, the regression intercept is omitted.
-
-As with fishing mortality, ages may be grouped into blocks sharing the same mortality state when process deviations are enabled, requiring supplied rates and predictor components to be constant within each block. Natural mortality deviations can also be restricted to selected ages and years, beginning by default in the second year to reduce potential confounding with initial abundance. Outside these ranges, process deviations are set to zero.
-
-### Measured annual covariates {#sec-latent-covariates}
-
-An annual covariate, such as temperature or the abundance of prey or predators, can be estimated jointly with the stock when measurements are uncertain or missing [@stock2021]. For each year with a measurement $z_y$ and reported standard error $\sigma_{z,y}$, the observation model is
-
-$$
-z_y \mid x_y \sim \mathcal{N}(x_y,\sigma_{z,y}^2),
-$$ {#eq-covariate}
-
-where $x_y$ is the underlying annual covariate value, governed by process deviations $\eta_{x,y}$ as described in @sec-process-variation. All quantities are on the modelling scale. For a positive covariate modelled on the log scale, $z_y$ is the logarithm of the measurement and $\sigma_{z,y}$ is approximated by the original standard error divided by the measurement (the coefficient of variation). The annual states include years without measurements. Each measurement enters the likelihood once, whether the covariate affects several model components or its effect on the stock is omitted.
-
-
-### Process variation {#sec-process-variation}
-
-Process deviations, $\eta$, describe variation around the systematic prediction. For each age $a$ and year $y$ after the first process year,
-
-$$
-\eta_{a,y} = \phi\eta_{a,y-1} + \epsilon_{a,y},
-\qquad
-\boldsymbol{\epsilon}_y \sim \mathcal{N}(\mathbf{0},\boldsymbol{\Sigma}),
-$$ {#eq-process-annual}
-
-where the autoregressive coefficient $\phi$ determines how much of the previous year's deviation persists. At a given age, deviations are independent and identically distributed (IID) when $\phi=0$ and follow a random walk (RW) when $\phi=1$. For a stationary first-order autoregressive (AR1) population process, $0\leq\phi<1$ and $\phi$ equals the correlation between deviations in consecutive years.
-
-The annual innovations, $\boldsymbol{\epsilon}_y$, are independent between years. Their standard deviation at age $a$, $\sigma_{\eta,a}$, measures the variation that remains after accounting for the previous year's deviation.
-
-For cohort survival, fishing mortality, and natural mortality, innovations can be independent or correlated across ages. In the independent case, $\boldsymbol{\Sigma}$ is diagonal with entries $\sigma_{\eta,a}^2$. In the correlated case,
-
-$$
-\Sigma_{a,a'} =
-\sigma_{\eta,a}\sigma_{\eta,a'}\rho^{|a-a'|},
-$$ {#eq-process-covariance}
-
-where $\rho$ is the correlation between innovations at adjacent ages. When ages are grouped, $|a-a'|$ counts the steps between ordered age blocks. Age correlation is non-negative for IID and AR1 processes ($0\leq\rho<1$) and can be negative for a RW ($-1<\rho<1$).
-
-The first IID deviation follows the innovation distribution. The first RW deviation is unpenalized. An AR1 process starts in its stationary distribution, with zero mean and covariance $\boldsymbol{\Sigma}/(1-\phi^2)$. The covariance between deviations at any two ages and years is then
-
-$$
-\mathrm{Cov}(\eta_{a,y},\eta_{a',y'}) =
-\frac{\Sigma_{a,a'}}{1-\phi^2}\phi^{|y-y'|}.
-$$ {#eq-process-ar1}
-
-The marginal standard deviation at age $a$ is therefore $\sigma_{\eta,a}/\sqrt{1-\phi^2}$, irrespective of the correlation across ages.
-
-Each process reduces to one dimension when there is only one age block, as well as for recruitment and measured annual covariates. For measured covariates, IID and AR1 states vary around a series-specific mean, whereas a RW starts at an estimated level. Covariate AR1 processes also permit negative annual correlation ($-1<\phi<1$).
-
-For age-structured population processes, annual innovation standard deviations are constant across ages by default, but age-dependent variation can be modelled using linear effects,
-
-$$
-\log(\sigma_{\eta,a}) =
-\mathbf{X}_{\sigma_\eta,a}^\top\boldsymbol{\beta}_{\sigma_\eta}.
-$$ {#eq-process-sd}
-
-Process distributions and their parameters are specified separately for each population process, with fishing mortality deviations independent among fleets. When a population process is disabled, $\eta=0$.
-
-## Observation model {#sec-observation-model}
-
-### Fishery observations (catch) {#sec-fishery-observations}
-
-Catch in numbers by age, year, and fleet is predicted using the Baranov catch equation,
-
-$$
-\widetilde{C}_{a,y,f} =
-N_{a,y}
-\frac{F_{a,y,f}}{Z_{a,y}}
-\left(1-e^{-Z_{a,y}}\right),
-$$ {#eq-catch}
-
-where total mortality, $Z_{a,y}$, accounts for natural mortality and fishing mortality from all fleets. When catches are aggregated across fleets, the fleet subscript is omitted and total fishing mortality is used. By default, positive catch observations are assumed to follow a lognormal distribution with $\widetilde{C}_{a,y,f}$ as the conditional median (see @sec-observation-error for alternative observation families and dispersion structures).
-
-
-### Survey observations (index) {#sec-survey-observations}
-
-Age-specific abundance indices for survey $j$ are predicted using population abundance adjusted for survey timing and catchability,
-
-$$
-\widetilde{I}_{a,y,j} =
-q_{a,y,j}N_{a,y}e^{-\tau_{a,y,j}Z_{a,y}},
-$$ {#eq-index}
-
-where $\tau_{a,y,j}$ is the fraction of the year elapsed at sampling and $q_{a,y,j}$ is survey catchability. Catchability can be modelled using linear and structured effects,
-
-$$
-\log(q_{a,y,j}) =
-\mathbf{X}_{q,a,y,j}^\top\boldsymbol{\beta}_q +
-h_{q,a,y,j},
-$$ {#eq-catchability}
-
-where $\mathbf{X}_{q,a,y,j}$ and $\boldsymbol{\beta}_q$ define linear effects and $h_{q,a,y,j}$ represents structured effects, including density dependence (@sec-structured-effects). Alternatively, a logit link constrains catchability between zero and one. This link applies parametric selectivity curves multiplicatively on the natural scale and does not support density-dependent effects. By default, positive index observations follow a lognormal distribution with $\widetilde{I}_{a,y,j}$ as the conditional median (see @sec-observation-error).
-
-### Observation error {#sec-observation-error}
-
-By default, positive catch or survey observations, $Y_i$, are assumed to follow a lognormal distribution,
-
-$$
-\log(Y_i) ~{\sim}~
-\mathcal{N}\left(\log(\widetilde{Y}_i),\sigma_{Y,i}^2\right),
-$$ {#eq-observation-lognormal}
-
-where $i$ indexes an observation associated with a specific age, year, and fleet or survey, $\widetilde{Y}_i$ is the corresponding prediction, and $\sigma_{Y,i}$ is the standard deviation on the log scale. Standard deviations can be supplied and/or modelled using linear and structured effects,
-
-$$
-\log(\sigma_{Y,i}) =
-\log(\sigma_{Y,i}^{\mathrm{sup}}) +
-\mathbf{X}_{\sigma_Y,i}^\top\boldsymbol{\beta}_{\sigma_Y} +
-h_{\sigma_Y,i},
-$$ {#eq-observation-sd}
-
-where the supplied standard deviation acts as an optional offset and $h_{\sigma_Y,i}$ represents structured effects (@sec-structured-effects). When standard deviations are supplied, the regression intercept is omitted.
-
-Observation errors are assumed to be conditionally independent by default. Alternatively, correlations across ages within years can be modelled using an AR1 structure,
-
-$$
-\mathrm{Cov}(\log(Y_i),\log(Y_{i'})) =
-\sigma_{Y,i}\sigma_{Y,i'}\rho_j^{|a_i-a_{i'}|},
-$$ {#eq-observation-ar1}
-
-where $a_i$ is the age associated with observation $i$ and $\rho_j$ controls correlation between adjacent ages within fleet or survey $j$ ($0\leq\rho_j<1$). This covariance applies to observations within the same year and fleet or survey; otherwise, observation errors are conditionally independent.
-
-Alternative observation distributions include the gamma, generalized gamma [@monnahan2025], and Tweedie [@foster2013] distributions. Under these distributions, predictions represent conditional arithmetic means rather than medians, and errors are assumed to be conditionally independent. The interpretation of $\sigma_Y$ depends on the distribution: the coefficient of variation for gamma, the Prentice scale parameter for generalized gamma, and the square root of the dispersion parameter for Tweedie. Among these distributions, only Tweedie explicitly accommodates zero observations; zeros are otherwise excluded from the likelihood.
-
-## Structured effects {#sec-structured-effects}
-
-Structured predictor effects, $h$, provide additional flexibility beyond ordinary regression effects. These include Gaussian random effects, parametric curves, monotonic effects, penalized smooths, and responses to population density.
-
-### Gaussian random effects
-
-Gaussian random effects can be included in predictors for fishing mortality, natural mortality, survey catchability, and observation-error scales,
-
-$$
-h_i^{\mathrm{Gaussian}} = z_i u_{g_i,k_i},
-$$ {#eq-gaussian-effects}
-
-where $i$ indexes a predictor row, $k_i$ identifies the effect level, and $g_i$ identifies an optional grouping factor. The multiplier $z_i$ is one unless a covariate is supplied to model random slopes. Within each group, effects follow a one-dimensional IID, RW or AR1 process (@sec-process-variation), with the first RW effect fixed at zero. Group-specific trajectories are independent but share process parameters. Specifying the variance of a Gaussian effect allows prior information to be incorporated. For example, adding a Gaussian effect with a specified variance to the logarithm of a supplied natural mortality rate induces a lognormal prior on natural mortality.
-
-### Parametric curves
-
-Fishing mortality and survey catchability can be structured using parametric selectivity curves. For a numeric predictor, $x$ (e.g., age), supported curves include
-
-$$
-\begin{aligned}
-h^{\mathrm{curve}}(x) &= \log[s(x)],\\[8pt]
-s(x) &=
-\begin{cases}
-\displaystyle
-\frac{1}{1+e^{-k(x-x_{50})}},
-& \text{Logistic},\\[12pt]
-\displaystyle
-\frac{1}{1+e^{-(x-x_{50}^{\uparrow})/w^{\uparrow}}}
-\frac{1}{1+e^{(x-x_{50}^{\downarrow})/w^{\downarrow}}},
-& \text{Double logistic},\\[12pt]
-\displaystyle
-e^{-\frac{1}{2}\left(\frac{x-x_{\mathrm{peak}}}{w}\right)^2},
-& \text{Normal}.
-\end{cases}
-\end{aligned}
-$$ {#eq-selectivity-curves}
-
-The parameters $x_{50}$, $x_{50}^{\uparrow}$, and $x_{50}^{\downarrow}$ denote the locations at which the respective logistic components reach half their maximum, while $x_{\mathrm{peak}}$ denotes the location of maximum selectivity for the normal curve. The positive parameters $k$, $w^{\uparrow}$, $w^{\downarrow}$, and $w$ govern the steepness or width of the respective curves. Curve parameters may differ among groups, such as fleets or surveys. Curves act as multiplicative effects on fishing mortality or catchability, equivalent to additive effects on the predictor when a log link is used. The double-logistic curve is not rescaled to have a maximum of one.
-
-### Monotonic effects
-
-A monotonic relationship for fishing mortality or catchability can be specified using cumulative non-negative increments,
-
-$$
-h_i^{\mathrm{mono}} =
-\sum_{j=1}^{k_i-1}d_j,
-\qquad d_j\geq 0,
-$$ {#eq-monotonic-selectivity}
-
-where $i$ indexes a predictor row, $k_i$ is the position of its predictor value among ordered levels, and $d_j$ is an estimated increment on the predictor scale. This formulation allows relationships to increase or plateau without imposing a parametric curve.
-
-### Penalized smooths
-
-As in the `a4a` framework [@jardim2015], penalized smooths can describe fishing mortality. Smooths can also describe survey catchability, observation dispersion, cohort survival, recruitment, and natural mortality. Following the implementation in `sdmTMB` [@anderson2025], `tinyAM` uses `mgcv` [@wood2017] to construct spline bases and represent penalized coefficients as Gaussian random effects. The penalized contribution takes the general form
-
-$$
-h_i^{\mathrm{smooth}} =
-\sum_j \mathbf{b}_{j,i}^\top\mathbf{u}_j,
-\qquad
-\mathbf{u}_j \sim
-\mathcal{N}(\mathbf{0},\sigma_{u,j}^2\mathbf{I}),
-$$ {#eq-penalized-smooths}
-
-where $\mathbf{b}_{j,i}$ is a vector of basis function values and $\mathbf{u}_j$ is a vector of penalized coefficients. Unpenalized basis components are included in the linear predictor. Age–year tensor-product smooths are available for fishing mortality, survey catchability, and observation dispersion. For cohort survival, recruitment, and natural mortality, only univariate smooths of observed covariates are supported. Smooths of population process means require process deviations to be turned off or modelled as IID or AR1, with optional age correlation for age-structured processes.
-
-### Density dependence {#sec-density-dependence}
-
-Population size can influence both survival and how readily a survey encounters fish. A power relationship adds a term to log mortality or log catchability,
-
-$$
-h^{\mathrm{density}}_i = \beta_D \log D_i,
-$$ {#eq-density-effect}
-
-where $D_i$ is a positive quantity, such as abundance ($N_{a,y}$), biomass ($B_{a,y}$), or their totals ($N_y$ or $B_y$), specified for model row $i$. Holding other terms fixed, doubling $D_i$ multiplies the rate or catchability by $2^{\beta_D}$.
-
-For natural mortality (@eq-natural-mortality), these quantities are evaluated at the beginning of the year. A predictor such as prey availability relative to stock biomass, $D_i=U_y/B_y$, can also be used, where $U_y$ is a positive annual covariate. Density-dependent mortality effects begin in the second year, with slopes that may take either sign and are shared across ages. For survey catchability (@eq-catchability), abundance and biomass are evaluated at sampling time ($t=\tau_{a,y,j}$). For an age-specific abundance effect, the slope is constrained to $\beta_D>-1$, which permits both hyperstability ($-1<\beta_D<0$) and hyperdepletion ($\beta_D>0$) while preventing the predicted survey index from decreasing as abundance increases.
-
-## Model fitting {#sec-model-fitting}
-
-Models are fit by maximum likelihood using RTMB [@kristensen2026]. The joint likelihood combines observation and process densities with Gaussian random-effect densities. Latent states and random effects are integrated using the Laplace approximation, and nlminb() minimizes the resulting marginal negative log-likelihood with respect to the remaining parameters. Approximate standard errors and confidence intervals are obtained using automatic differentiation and the estimated likelihood curvature. For models with random effects, `check_laplace()` uses simulation to assess agreement between the simulator and the joint likelihood and to quantify potential bias in fixed-effect estimates due to the Laplace approximation.
+Users can specify how these processes vary with age, year or environmental conditions. Unexplained variation can follow independent, random-walk or autoregressive processes, with optional correlations across ages. Catch and survey observations have separate error models. By default, positive observations follow lognormal distributions. `tinyAM` fits models by maximum likelihood using `RTMB` and integrates random effects using the Laplace approximation [@kristensen2026]. Methods S1 gives the full formulation.
 
 ## Package workflow {#sec-package-workflow}
 
-The `tinyAM` workflow consists of three steps: preparing inputs, fitting models, and assessing results (@fig-workflow). First, `make_tam_data()` assembles catch, survey-index, weight, and maturity tables into a validated dataset. Next, `fit_tam()` fits models specified through settings for recruitment, cohort survival, fishing mortality, natural mortality, and observation processes. Familiar R formulas define effects such as variation in survey catchability among ages (`q_form = ~ factor(age)`) and alternative model configurations can be fit using `update()`, which retains settings that are not explicitly changed. Finally, `vis_tam()` generates interactive dashboards for exploring and comparing fitted models. Retrospective analyses assess the stability of model estimates, while hindcast cross-validation evaluates predictions of withheld observations [@kell2016; @kell2021]. Conditional Akaike information criterion (cAIC) provides a complementary measure of model fit and complexity [@vaida2005; @zheng2026]. The next three subsections describe these steps in more detail.
+The same data can be used to fit and compare alternative models (@fig-workflow).
 
-```{r fig-workflow, fig.cap="The three-step tinyAM workflow: preparing data inputs, fitting alternative model configurations, and exploring and comparing model estimates and diagnostics.", out.width="100%", fig.align="center"}
+```{r fig-workflow, fig.cap="Preparing data, fitting models and comparing results in tinyAM.", out.width="100%", fig.align="center"}
 knitr::include_graphics("tinyam-workflow.svg")
 ```
 
 ### Data inputs {#sec-data-inputs}
 
-`make_tam_data()` assembles and validates four tidy tables for use in `fit_tam()` (@fig-data). Catch numbers and survey indices are supplied at age. Catch rows are retained for the full year–age grid, including rows with missing values, and survey tables may omit unsampled year–age pairs. Stock weights are required, and catch weights can also be supplied. Additional columns in `catch` can supply predictors of fishing mortality, and predictors of survey catchability go in `index`. Use the optional `pop_covariates` table for predictors of population processes.
+Users supply four tidy tables of catch numbers, survey indices, weights and maturity at age (@fig-data). Each row identifies a year and age, with additional columns distinguishing fleets, surveys or weight series. An optional table supplies predictors of population processes, such as temperature. `make_tam_data()` checks the tables before fitting. The catch table retains missing observations as `NA`, whereas survey tables may omit unsampled year–age combinations. Sampled zeros are recorded as zero.
 
 ```{r fig-data, fig.cap="Tidy input tables, required columns, and selected additional columns for `make_tam_data()`. A complete grid contains every year–age pair in the input range, with separate rows for each fleet or weight group where applicable.", out.width="100%", fig.align="center"}
 knitr::include_graphics("tinyam-data-inputs.svg")
@@ -384,195 +79,114 @@ knitr::include_graphics("tinyam-data-inputs.svg")
 
 ### Model specification {#sec-model-specification}
 
-Models are fit using `fit_tam()`, which accepts the prepared data and optional `years` and `ages` arguments to define the modelled period and age range. The oldest modelled age becomes the plus group, with catch and survey observations at that age and above aggregated and biological inputs retained to calculate effective plus-group weight and maturity. The remaining settings allow users to explore alternative assumptions about population and observation processes, incorporate covariate effects (@fig-specification), and specify future projection scenarios, as described below.
+In `fit_tam()`, users select the years and ages to analyse. Fish at or above the oldest selected age form a plus group. Within each component, formulas describe systematic variation and `process` specifies how departures from the expected pattern are related over time (@fig-specification). For example, `q_form = ~ factor(age)` estimates a separate survey catchability at each age, whereas `q_form = ~ mono(age)` constrains catchability to increase or level off with age. `update()` refits the model while retaining settings the user leaves unchanged.
 
-```{r fig-specification, fig.cap="Model specification in `tinyAM`, with example arguments and formulas for each setting. Solid arrows connect inputs to the settings that use them. Dashed arrows show how abundance, weight and maturity give spawning biomass for recruitment. The arrows into `covariate_settings` show two possible sources of annual covariate measurements.", out.width="95%", fig.align="center"}
+```{r fig-specification, fig.cap="Model settings and example formulas. Solid arrows connect inputs to settings. Dashed arrows show how abundance, weight and maturity determine spawning biomass for recruitment.", out.width="95%", fig.align="center"}
 knitr::include_graphics("tinyam-specification.svg")
 ```
 
-#### Population process settings {#sec-population-process-settings}
-
-Four lists control cohort survival (`N_settings`), recruitment (`R_settings`), fishing mortality (`F_settings`), and natural mortality (`M_settings`). Each allows users to specify assumptions about expected patterns and unexplained variation. Formulas (`mu_form`) describe systematic relationships with age, year, or supplied covariates, while `process` controls whether stochastic deviations are absent (`"off"`), independent between years (`"iid"`), follow a random walk (`"rw"`), or exhibit autoregressive correlation between years (`"ar1"`). For cohort survival, fishing mortality, and natural mortality, the `cor_` prefix (`"cor_iid"`, `"cor_rw"`, or `"cor_ar1"`) allows annual innovations to be correlated across ages or age blocks. Additional arguments control initial states (`init`), annual innovation standard deviations (`sd` or `sd_form`), and supplied natural mortality rates (`mu_supplied`).
-
-These settings enable the exploration of a range of biological questions: Does spawning stock biomass explain variation in recruitment? Should fishing mortality follow fleet-specific selectivity patterns, or be allowed to vary more freely across ages and years? Does natural mortality vary with the abundance of fish of the same age or with total stock biomass? Can environmental conditions help explain variation in cohort survival, recruitment, or natural mortality? By modifying process assumptions and covariate relationships, users can examine how these hypotheses affect model diagnostics and estimates.
-
-#### Observation process settings {#sec-observation-process-settings}
-
-Two lists control the observation models for catch numbers at age (`catch_settings`) and survey indices at age (`index_settings`). The `sd_form` argument specifies how observation dispersion varies with age or other predictors, while `cor_str` allows observation errors to be correlated across ages within years. The `family` argument specifies the assumed observation distribution: lognormal (`lognormal()`) by default, with alternatives including Gamma (`Gamma(link = "log")`), generalized gamma (`gengamma()`), and Tweedie (`tweedie()`) [@albertsen2017; @monnahan2025; @foster2013]. Of these distributions, only Tweedie accommodates zero observations; zeros are otherwise excluded from the likelihood. Dispersion parameters can also be supplied using `sd_supplied`. Finally, `q_form` specifies relationships between survey catchability and age, year, or other predictors.
-
-These settings enable the exploration of a range of observation assumptions: Are observations more variable at some ages than others? Are observation errors correlated across ages? Which distributions best describe observation variability? How does survey catchability vary with age? As with population processes, users can examine how these assumptions affect model diagnostics and estimates.
-
-#### Projection settings {#sec-projection-settings}
-
-Future population trajectories can be projected using `proj_settings`, which specifies the number of projection years (`n_proj`) and the number of recent historical years used by default to average weight and maturity inputs (`n_mean`). Fishing mortality can be controlled by applying a multiplier (`F_mult`) to the terminal historical year's fishing mortality at age, or by specifying annual catch biomass targets (`catch`), for which the required fishing mortality multiplier is calculated internally. Fishing mortality multipliers and catch targets can vary by projection year and fleet. Recruitment, cohort survival, and natural mortality follow their specified population processes.
-
 ### Diagnostics and model comparison {#sec-model-diagnostics}
 
-Numerical convergence is a necessary first check when evaluating a fitted model, but does not ensure that parameters are well estimated or that model assumptions are appropriate [@augermethe2021]. Each call to `fit_tam()` automatically runs `check_tam()`, which examines the optimization status returned by `nlminb()`, the likelihood gradient, finite estimates and predictions, and whether uncertainty can be estimated from a positive-definite Hessian. Additional checks identify potentially redundant model structures and flag weakly estimated parameters or residual patterns that warrant further investigation.
+Each fit triggers numerical checks. Observation residuals reveal systematic discrepancies in catches or survey indices. Process residuals help assess whether the assumed variation and correlations among latent states are plausible [@thygesen2017]. Users can examine how estimates change as recent years are removed (`fit_retro()`) and test forecasts against withheld observations (`fit_hindcast()`). Methods S2 describes the diagnostics and comparison criteria.
 
-Residual diagnostics help identify systematic departures from model assumptions. The `residuals()` method provides standardized, quantile, and, for supported model configurations, one-step-ahead (OSA) residuals. Each approach has strengths and limitations that warrant consideration when evaluating state-space model assumptions [@thygesen2017; @augermethe2021; @babyn2025]. Quantile residuals are the default because they are computationally efficient and accommodate a range of observation distributions [@dunn1996]. Following `sdmTMB` [@anderson2025], these residuals are calculated with fixed effects held at their maximum likelihood estimates and random effects drawn jointly from their approximate conditional Gaussian distribution. This accounts for latent-state uncertainty without the sensitivity to observation ordering inherent in OSA residuals. Alternatively, `sample_tam()` can draw random effects by Markov chain Monte Carlo using `tmbstan` [@monnahan2018], with fixed effects held at the same maximum likelihood estimates. Comparing the two sampling approaches allows users to assess the sensitivity of residual diagnostics, predicted catches and survey indices, and derived population quantities to the Gaussian approximation.
+`vis_tam()` brings the fits together in a self-contained interactive dashboard (@fig-dashboard). `tidy_tam()` returns tables for further analysis. Users can also project population trajectories under alternative catch targets or fishing mortality scenarios.
 
-It is also important to evaluate whether deviations in population processes, such as recruitment, cohort survival, and fishing and natural mortality, are consistent with their assumed distributions and correlation structures [@thygesen2017; @augermethe2021]. To facilitate this, `process_residuals()` calculates joint-sample process residuals that account for uncertainty in estimated parameters and latent states using a local Gaussian approximation. These residuals are standardized and adjusted for the assumed process correlations, such that departures from standard normality or patterns of residual dependence may indicate misspecification of population processes.
-
-Diagnostics of model assumptions can be complemented by measures of relative model performance [@carvalho2021; @kell2021]. Alternative models can be compared using marginal Akaike information criterion (`AIC()`) and conditional AIC (`cAIC()`), which assess different aspects of model fit and complexity [@akaike1974; @vaida2005; @zheng2026]. These comparisons require the same underlying observations and warrant caution when models differ in their unpenalized latent-state structures or contain weakly estimated parameters. Retrospective analyses (`fit_retro()`) examine the stability of historical estimates as recent observations are removed [@mohn1999], while hindcast cross-validation (`fit_hindcast()`) extends this approach by evaluating predictions against withheld observations [@kell2016; @kell2021].
-
-Model estimates can be accessed using standard R methods such as `summary()` or extracted as tidy tables using `get_*()` functions for selected population quantities and `tidy_tam()` for multiple outputs. Interactive plots can be generated using `plot_*()` functions built with `plotly` [@sievert2020]. Alternatively, `vis_tam()` combines results from one or more models into a self-contained HTML dashboard built using `flexdashboard` [@adenbuie2026]. The dashboard includes views of model structure, observed and predicted fishery catches and survey indices, observation residuals, population process diagnostics, population trends, parameter estimates, and diagnostic and output tables. Additional views are available for models with measured annual covariates or stock–recruitment relationships. @fig-dashboard illustrates the Surveys page for the case study presented below.
-
-```{r fig-dashboard, echo=FALSE, fig.cap="The Surveys page of a `vis_tam()` dashboard illustrating observed and predicted survey indices and residual diagnostics for the Northern cod example.", out.width="100%", fig.align="center"}
+```{r fig-dashboard, fig.cap="Observed and predicted Northern cod survey indices and residuals in the dashboard.", out.width="100%", fig.align="center"}
 knitr::include_graphics("tinyam-dashboard.png")
 ```
 
-# Case study {#sec-case-study}
-
-```{r case-study-source, include = FALSE, cache = FALSE}
-knitr::read_chunk("../case_study/001_models.R")
-
-library(tinyAM)
-
-models <- readRDS("../case_study/outputs/models.rds")
-list2env(models, envir = knitr::knit_global())
-
-hind <- readRDS("../case_study/outputs/hindcasts.rds")
-source("cod-results.R", local = TRUE)
-```
-
-To demonstrate the use of `tinyAM`, we fit `r xfun::n2w(length(models))` illustrative model configurations to a subset of the data used in the 2026 assessment of Northern cod, the Atlantic cod (*Gadus morhua*) stock in Northwest Atlantic Fisheries Organization (NAFO) Divisions 2J3KL off Newfoundland and Labrador, Canada [@dfo2026]. These data are included with `tinyAM` as the `cod_obs` object. We restricted the analysis to `r cod_years[1]`–`r cod_years[2]` and ages `r cod_ages[1]`–`r cod_ages[2]`+, incorporating commercial catch and fall research vessel (RV) survey observations at age. We converted mean numbers per tow to indices of trawlable abundance by multiplying by the number of standard trawl units in the survey area.
-
-The configurations represent contrasting approaches to age-structured stock assessment: (1) a statistical catch-at-age (SCAA) model with deterministic cohort survival [@fournier1982], (2) a state-space assessment model (SAM) with stochastic cohort survival, recruitment, and fishing mortality, following an approach widely used in ICES assessments [@nielsen2014], and (3) a model inspired by the Northern Cod Assessment Model (NCAM), with stochastic recruitment, fishing mortality, and natural mortality [@cadigan2016]. These configurations deliberately differ in several assumptions to demonstrate the range of model structures supported by `tinyAM`.
+# Northern cod case study {#sec-case-study}
 
 ## Model configurations
 
-We first fit an SCAA-style model using `fit_tam()`.
+We used commercial catches and fall survey indices for Northern cod (*Gadus morhua*) off Newfoundland and Labrador [@dfo2026], selecting ages `r cod_ages[1]`–`r cod_ages[2]`+ in `r cod_years[1]`–`r cod_years[2]` from `cod_obs`. We scaled mean numbers per tow by the number of standard trawl units in the survey area.
+
+Our statistical catch-at-age (SCAA) model assumed deterministic cohort survival [@fournier1982]. We fixed natural mortality at 0.3 per year based on a 20-year lifespan [@then2015]. Survey catchability could increase until age 6 and was constant thereafter.
 
 ```{r scaa-model, eval=FALSE, echo=TRUE}
 ```
 
-In this configuration, cohort survival is deterministic, recruitment is estimated using annual fixed effects, and fishing mortality follows a separable age–year relationship. Natural mortality is fixed at 0.3 per year, consistent with the expected rate for a fish with a maximum lifespan of approximately 20 years [@then2015]. We constrained survey catchability to be non-decreasing with age and constant from age 6 onwards. This allows catchability to level off at an earlier age.
-
-We then used `update()` to modify the SCAA configuration to follow a more typical SAM approach.
+A SAM-inspired configuration introduced independent deviations in cohort survival and random walks for recruitment and fishing mortality, with fishing mortality changes correlated across ages [@nielsen2014].
 
 ```{r sam-model, eval=FALSE, echo=TRUE}
 ```
 
-This configuration introduces independent process deviations in cohort survival, models recruitment as a random walk, and allows annual changes in fishing mortality to be correlated across ages. Initial abundances at older ages and initial recruitment states are also treated as latent variables, replacing their respective defaults of exponential initialization and fixed-parameter estimation. All other settings are retained from the SCAA configuration.
-
-Finally, we fit an NCAM-inspired model by retaining deterministic cohort survival while allowing recruitment to follow a random walk. Deviations in fishing and natural mortality follow AR1 processes across years, with annual innovations correlated across ages or age blocks (`"cor_ar1"`).
+For a configuration inspired by the Northern Cod Assessment Model (NCAM) [@cadigan2016], we retained deterministic cohort survival. Fishing and natural mortality followed autoregressive processes. Natural mortality varied around the supplied baseline in three age groups (2–4, 5–7 and 8–14+), with correlated annual innovations.
 
 ```{r ncam-model, eval=FALSE, echo=TRUE}
 ```
 
-Here, natural mortality is allowed to vary around a baseline rate of 0.3 per year in three age groups (2–4, 5–7, and 8–14+). These groups distinguish younger, intermediate, and older cod, allowing mortality trajectories to differ among groups while remaining correlated. All other settings are retained from the SCAA configuration.
-
 ## Model evaluation and comparison
 
-We examined model diagnostics and population estimates using the interactive dashboard illustrated in @fig-dashboard.
+We compared residuals and population estimates in the dashboard (@fig-dashboard).
 
 ```{r vis-tam-interactive, eval=FALSE, echo=TRUE}
 ```
 
-Survey predictions, spawning stock biomass (SSB), and quantile residuals can also be extracted directly to generate customized figures and summaries.
+Both SCAA and SAM overpredicted survey indices after the collapse (@fig-residuals). For ages `r min(resid_ages)`–`r max(resid_ages)` in `r min(resid_years)`–`r max(resid_years)`, all `r n_indices` quantile residuals were negative under both configurations, compared with `r negative_residuals[["ncam"]]` under NCAM in the realization shown.
 
-```{r extract-values, eval=FALSE, echo=TRUE}
-```
-
-Quantile residuals for the fall RV survey revealed systematic patterns across ages and years (@fig-residuals). For cod aged `r min(resid_ages)`–`r max(resid_ages)` in `r min(resid_years)`–`r max(resid_years)`, all `r n_indices` observed survey indices had negative quantile residuals under both SCAA and SAM, compared with `r negative_residuals[["ncam"]]` under the NCAM-inspired configuration.
-
-```{r fig-residuals, echo=FALSE, fig.cap="Quantile residuals for the autumn research vessel survey of Northern cod under the three model configurations. Circle area indicates the absolute magnitude of the residual, and colour indicates its sign.", out.width="100%", fig.align="center"}
+```{r fig-residuals, fig.cap=sprintf("Northern cod survey residuals. Circle area shows absolute magnitude and colour shows sign. Quantile residuals use seed %d (Methods S2).", cod_seed), out.width="100%", fig.align="center"}
 knitr::include_graphics("../case_study/outputs/rv_residuals.png")
 ```
 
-We calculated marginal and conditional AIC for each configuration to compare model fit while accounting for model complexity. Marginal AIC integrates over the random effects, whereas conditional AIC (cAIC) assesses how well the model predicts new observations that share the fitted random effects. We also conducted a hindcast analysis to evaluate retrospective stability and predictive performance [@mohn1999; @kell2021].
+We calculated marginal and conditional Akaike information criteria (AIC and cAIC) and conducted a hindcast [@kell2021]. Lower values of each criterion indicate a better balance between fit and complexity. Marginal AIC integrates over random effects, whereas cAIC assesses prediction of new observations sharing the fitted random effects (Methods S2).
 
 ```{r case-study-evaluation, ref.label=c('information-criteria', 'fit-hindcast'), eval=FALSE, echo=TRUE}
 ```
 
-We truncated the time series by one year at a time, removing up to `r hc$requested_peels` years of observations. At each step, we refit each model and predicted the following year's fall RV survey indices at age, conditional on the observed total catch biomass in that year. We calculated Mohn's $\rho$ for the `r hc$common_peels` truncations in which all configurations converged and scored forecasts for the `r hc$scored_peels` with comparable survey observations.
+We removed up to `r hc$requested_peels` years, one year at a time, and refit each model to predict the next survey indices given the observed catch biomass that year. We calculated Mohn’s ρ from the `r hc$common_peels` truncations for which all models converged and scored the `r hc$scored_peels` with comparable survey observations.
 
-```{r tbl-comparison, echo=FALSE, tab.cap="Model fit, retrospective stability and predictive performance of the Northern cod configurations. Mohn's $\\rho$ is reported for spawning stock biomass (SSB), recruitment ($R$) and mean fishing mortality ($\\bar{F}$). Root mean squared error (RMSE, thousands of fish) and mean absolute scaled error (MASE) describe one-year-ahead predictions of survey indices at age."}
+```{r tbl-comparison, echo=FALSE, tab.cap="Northern cod model comparisons. Mohn’s ρ measures signed retrospective differences in spawning stock biomass (SSB), recruitment (R) and abundance-weighted mean fishing mortality (F). Root mean squared error (RMSE, thousands of fish) and mean absolute scaled error (MASE) describe one-year survey forecasts."}
 #| tbl-colwidths: [13, 13, 13, 12, 12, 12, 13, 12]
 knitr::kable(
   comparison[, c("model", "AIC", "cAIC", "rho_ssb", "rho_recruitment",
                  "rho_F_bar", "RMSE", "MASE")],
-  col.names = c("Model", "AIC", "cAIC", "$\\rho_{SSB}$", "$\\rho_R$",
-                "$\\rho_{\\bar{F}}$", "RMSE", "MASE"),
+  col.names = c("Model", "AIC", "cAIC", "ρ~SSB~", "ρ~R~", "ρ~F~", "RMSE", "MASE"),
   digits = c(0, 1, 1, 3, 3, 3, 0, 2),
   row.names = FALSE, escape = FALSE
 )
 ```
 
-Relative performance varied across evaluation criteria (@tbl-comparison). Lower values of each information criterion indicate a better balance between fit and complexity. The NCAM-inspired configuration had a lower marginal AIC than SCAA, while SAM yielded the lowest cAIC. We interpret these differences cautiously because some parameter estimates reached their bounds and the models differed in their treatment of initial states. SCAA showed the smallest average retrospective differences, with Mohn's $\rho$ closest to zero for all three population quantities. Despite its small retrospective differences, SCAA had the largest survey prediction errors by both measures. RMSE gives greater weight to large errors, whereas MASE compares absolute errors with those of a persistence forecast that carries forward the previous year's observed index at each age. The NCAM-inspired configuration had the lowest RMSE and was the only one to outperform persistence (MASE = `r sprintf("%.2f", cod_mase)`), reducing mean absolute prediction error by approximately `r cod_reduction`%.
+The criteria favoured different configurations (@tbl-comparison). NCAM had lower marginal AIC than SCAA, whereas SAM had the lowest cAIC. Differences in the treatment of initial states preclude a simple three-way ranking by marginal AIC. Some estimates also reached parameter bounds. SCAA had the largest forecast errors even though its Mohn’s ρ was closest to zero for all three quantities. This statistic measures directional bias, so opposite-signed revisions can cancel. Only NCAM outperformed persistence, which predicts that each age’s index will equal its previous value. Its MASE of `r sprintf("%.2f", cod_mase)` was approximately `r cod_reduction`% below this benchmark.
 
-We also examined the plausibility of the estimated survey catchabilities. Catchability levelled off at age `r cod_q_age` in all configurations. For cod of this age and older, estimated catchability was `r cod_q_text` under the SCAA, SAM and NCAM-inspired configurations, respectively. On the scale of trawlable abundance, values above one can arise if fish are herded into the path of the trawl from outside the nominal swept area. Estimates approaching two warrant scrutiny of both survey efficiency and model assumptions [@benoit2025].
+Estimated survey catchability levelled off at age `r cod_q_age` in all configurations. For fish of this age and older, estimates were `r cod_q_text` for SCAA, SAM and NCAM, respectively. Values above one can arise if the trawl herds fish from outside its nominal swept area. Values approaching two warrant scrutiny of survey efficiency and model assumptions [@benoit2025].
 
-For a given fitted survey index, higher catchability implies lower abundance at the time of the survey. We therefore examined how estimates of SSB differed among configurations. All configurations captured the pronounced decline in SSB in the early 1990s and the subsequent increase beginning in the mid-2000s (@fig-ssb). Estimates of absolute biomass differed substantially, particularly before the collapse and during the subsequent rebuilding period. In `r cod_years[2]`, for example, estimated SSB was `r cod_ssb_text` kt under the SCAA, SAM and NCAM-inspired configurations, respectively.
+For a given survey index, higher catchability implies lower abundance at sampling. All configurations captured the early 1990s decline in spawning stock biomass (SSB) and the increase beginning in the mid-2000s (@fig-ssb). Yet in `r cod_years[2]`, SCAA, SAM and NCAM estimated SSB at `r cod_ssb_text` kt, respectively.
 
-```{r fig-ssb, echo=FALSE, fig.cap="Estimated spawning stock biomass (SSB) of Northern cod under the three model configurations. Shaded areas represent approximate 95% confidence intervals.", out.width="85%", fig.align="center"}
+```{r fig-ssb, fig.cap="Northern cod spawning stock biomass with approximate 95% confidence intervals.", out.width="85%", fig.align="center"}
 knitr::include_graphics("../case_study/outputs/ssb.png")
 ```
 
-We designed these configurations to illustrate the use of `tinyAM`. Each would require further development and evaluation before it could inform management advice. We examined only a small subset of the diagnostics and performance metrics relevant to a comprehensive assessment, yet the contrasting results illustrate why model selection cannot be reduced to a single criterion. Defensible choices require interpreting complementary diagnostics and performance metrics in light of what is known about the monitoring programs, the fishery and the ecology of the population [@carvalho2021; @kapur2025]. Parameter estimates or model behaviour that are difficult to reconcile with this knowledge warrant further investigation. Ultimately, models should be evaluated in relation to their intended purpose. Given the central role of stock assessments in anticipating population responses to alternative management decisions, particular attention should be given to predictive performance [@kell2021].
-
 # Numerical agreement with SAM {#sec-sam-verification}
 
-```{r sam-results, include=FALSE}
-source("sam-results.R", local = TRUE)
-```
+We specified the same `r xfun::n2w(sam_n_models)` models in `tinyAM` and SAM (`stockassessment` 0.12.0) using `r xfun::n2w(sam_n_examples)` cod examples from `samjr` [@nielsen2014; @nielsen2026samjr]. At the SAM estimates and after perturbing parameters and states, joint negative log-likelihoods differed by at most `r sam_scientific(sam_joint_max)`. Gradients and Hessians agreed to numerical precision.
 
-To test whether `tinyAM` could reproduce SAM estimates under the same assumptions, we compared `tinyAM` with version 0.12.0 of the `stockassessment` package [@nielsen2014]. We specified the same `r xfun::n2w(sam_n_models)` models in both packages, drawing on `r xfun::n2w(sam_n_examples)` cod examples from the `samjr` test suite [@nielsen2026samjr]. The examples included unfished age groups, changes in the precision of catch observations over time, and survey observation errors correlated across ages.
-
-We evaluated the joint negative log-likelihoods for the shared states and observations at the parameter estimates and population states obtained with SAM and again after perturbing these values. The largest absolute difference between implementations was $`r sam_scientific(sam_joint_max)`$. Gradients and Hessians agreed to numerical precision.
-
-We then fit each model from the default starting values in `tinyAM`. All `r xfun::n2w(sam_n_models)` fits converged, and the largest absolute difference in maximized marginal log-likelihood between implementations was $`r sam_scientific(sam_marginal_max)`$. We also compared abundance at age across `r sam_n_refits` paired refits with perturbed starting values or with the final one or two years of data omitted. The largest absolute percentage difference relative to SAM was `r signif(sam_abundance_pct, 2)`%.
+All `r xfun::n2w(sam_n_models)` models converged from the default starting values in `tinyAM`. Maximized marginal log-likelihoods differed by at most `r sam_scientific(sam_marginal_max)`. Across `r sam_n_refits` paired refits with perturbed starting values or shortened time series, the largest absolute percentage difference in abundance at age relative to SAM was `r signif(sam_abundance_pct, 2)`% (Methods S3).
 
 # Comparing assessments across the North Atlantic and Northeast Pacific {#sec-assessment-comparison}
 
-```{r assessment-results, include=FALSE}
-source("assessment-results.R", local = TRUE)
-```
+To assess the general applicability of `tinyAM`, we selected `r nrow(cases)` stock assessments from the Stock Assessment Inputs and Outputs Database (SAIO) [@regular2026saio]. We chose `r length(unique(cases$scientific_name))` species to span contrasting life histories and a range of assessment methods in three regions. We sought to approximate each assessment using its inputs and documented assumptions about recruitment, cohort survival, fishing and natural mortality, and observation error (Table S1). We used OpenAI GPT-6 models to assist with data extraction, coding and drafting. Methods S3 describes the source checks.
 
-To assess the general applicability of `tinyAM`, we selected `r nrow(cases)` age-structured assessments of `r length(unique(cases$scientific_name))` species spanning a broad range of life histories and assessment methods across the Northwest Atlantic, Northeast Atlantic and Northeast Pacific. We obtained assessment inputs and outputs from the Stock Assessment Inputs and Outputs Database (SAIO), which we compiled from publicly available assessment reports and model files [@regular2026saio]. We used agentic artificial intelligence (GPT-6 models from OpenAI) to assist with data extraction. The initial list of stocks was drawn from the Age-structured Marine Fish Database [@charbonneau2022].
+For `r xfun::n2w(length(unverified))` assessments we could not verify essential inputs or reference estimates. For `r xfun::n2w(length(observation))` others we could not adequately represent the observation model. Of the `r n_attempted` models we fit, `r nrow(passed)` passed numerical checks, `r xfun::n2w(nrow(failed))` failed and `r xfun::n2w(nrow(timeout))` exceeded the time limit. All `r xfun::n2w(nrow(cases) - nrow(passed))` cases without a usable fit were in the Northeast Pacific.
 
-For each stock, we sought to approximate the official assessment in `tinyAM` using its inputs and documented assumptions about recruitment, cohort survival, fishing and natural mortality, and observation error (Table S1). Some translations required changes to the observation model. For example, several Northeast Pacific assessments model total catches and age or length compositions separately. Where possible, we combined these inputs to reconstruct catches in numbers at age.
+We paired annual estimates of SSB, recruitment, total abundance and mean fishing mortality, recalculating reference quantities from official estimates at age where necessary. We retained `r nrow(usable)` of `r nrow(cells)` possible comparisons, including `r definitions[["matched"]]` with matching definitions and `r definitions[["approximate"]]` requiring approximations (Figures S1–S4).
 
-For `r xfun::n2w(length(unverified))` assessments, we could not verify the required inputs or reference estimates. For `r xfun::n2w(length(observation))` others, we could not adequately represent the observation model. Of the `r n_attempted` models we fit, `r nrow(passed)` passed the numerical convergence checks (Table S1). These assessments covered `r length(unique(passed$scientific_name))` species across `r xfun::n2w(regions[["Northwest Atlantic"]])` Northwest Atlantic, `r regions[["Northeast Atlantic"]]` Northeast Atlantic and `r regions[["Northeast Pacific"]]` Northeast Pacific stocks.
+For each stock and quantity, we calculated the median absolute percentage difference from the reference and the Pearson correlation between annual estimates (@fig-assessment-agreement). Across quantities, median differences among stocks ranged from `r diff_range[1]`% to `r diff_range[2]`% and median correlations from `r cor_range[1]` to `r cor_range[2]`. Agreement was closest in the Northeast Atlantic, where all `r regions[["Northeast Atlantic"]]` assessments used SAM or a variant. For SSB, the median difference was `r ssb_pct[["Northeast Atlantic"]]`% there, compared with `r ssb_pct[["Northwest Atlantic"]]`% in the Northwest Atlantic and `r ssb_pct[["Northeast Pacific"]]`% in the Northeast Pacific.
 
-We compared estimates over common years and, where necessary, recalculated reference quantities from official estimates at age using the age ranges, weights and maturity schedules applied in the `tinyAM` specification. Of `r nrow(cells)` possible comparisons of SSB, recruitment, total abundance and mean fishing mortality, we retained `r nrow(usable)`, including `r definitions[["matched"]]` with matching definitions and `r definitions[["approximate"]]` requiring approximations (Table S1, Figures S1–S4).
-
-For each stock and quantity, we calculated the median absolute percentage difference across years relative to the reference and the Pearson correlation between annual estimates (@fig-assessment-agreement). Across the four quantities, median absolute percentage differences among stocks ranged from `r diff_range[1]`% to `r diff_range[2]`%, and median correlations ranged from `r cor_range[1]` to `r cor_range[2]`. Agreement was closest in the Northeast Atlantic, where all `r regions[["Northeast Atlantic"]]` assessments used SAM or a variant. Structural similarities between SAM and `tinyAM` may have contributed to this result. For SSB, the median absolute percentage difference was `r ssb_pct[["Northeast Atlantic"]]`% in the Northeast Atlantic, `r ssb_pct[["Northwest Atlantic"]]`% in the Northwest Atlantic and `r ssb_pct[["Northeast Pacific"]]`% in the Northeast Pacific.
-
-```{r fig-assessment-agreement, echo=FALSE, fig.cap=sprintf("Agreement between tinyAM and the assessment reference for the %d stocks with converged fits. Stock numbers correspond to Table S1. Cells show the median absolute percentage difference across years (left) and the Pearson correlation between annual estimates (right). Darker green indicates closer agreement. Grey cells denote unavailable or non-equivalent quantities.", nrow(passed)), out.width="100%", fig.align="center"}
+```{r fig-assessment-agreement, echo=FALSE, fig.cap=sprintf("Agreement for %d stocks (Table S1). Darker green indicates smaller median absolute percentage differences (left) or stronger positive correlations (right). Grey indicates unavailable or non-equivalent quantities.", nrow(passed)), out.width="100%", fig.align="center"}
 knitr::include_graphics(file.path(snapshot, "agreement_heatmap.png"))
 ```
 
-Although agreement in magnitude and temporal trends varied among stocks, these results demonstrate that a relatively simple modelling framework can approximate a diverse range of age-structured assessments. Applying a common framework across populations also creates opportunities for comparative research in population ecology. Recent simulation studies have investigated how assumptions about sources of process variation affect the reliability of state-space assessments [@miller2026reliability; @miller2026mortality]. Complementary analyses across monitored fish populations could help establish how these findings translate into practice. Under what conditions can temporal variation in natural mortality be reliably estimated? How often does allowing for deviations from expected cohort survival improve predictive performance? Do autoregressive processes yield more accurate forecasts than simpler random walks? Of particular ecological interest is whether the answers to these questions vary systematically with life history, exploitation history or environmental conditions.
+# Limitations
 
-<!-- ### Installation -->
+The close agreement in the Northeast Atlantic may partly reflect the structural similarities between `tinyAM` and SAM. Several Northeast Pacific assessments fit totals and compositions separately. Reconstructing numbers at age for `tinyAM` changes the observation model and can limit agreement.
 
-<!-- # Final remarks -->
+As in other age-structured models, the data may be insufficient to distinguish changes in recruitment, fishing mortality, natural mortality and survey catchability. The illustrative cod models differ in several assumptions. Their comparison cannot isolate the effect of natural mortality alone or establish suitability for management.
 
-<!-- # Author contributions -->
+# Final remarks
 
-<!-- # Acknodledgements -->
+The Northern cod models agreed on when biomass declined and began to recover but differed substantially in estimated biomass. Choosing among such models calls for complementary diagnostics interpreted in light of the fishery, the monitoring programme and the population’s ecology [@carvalho2021]. Predictive performance deserves particular weight when evaluating management options [@kell2021].
 
-<!-- # Funding information -->
-
-<!-- # Data availability statement -->
+The SAM comparisons show that `tinyAM` can reproduce estimates under matched assumptions. Its application across stocks suggests a broader use in comparative population ecology. With common data tables and R formulas, researchers can change one assumption at a time and repeat the comparison across stocks. Such comparisons could extend recent simulation studies [@miller2026reliability; @miller2026mortality] to monitored populations. For example, does allowing for deviations from expected cohort survival improve forecasts more often in short-lived species? When do autoregressive processes predict better than random walks? Under what ecological and sampling conditions can we reliably estimate changes in natural mortality?
 
 # References
-
-::: {#refs}
-:::
-
-
-
-
-
-
-
-
-
-
-
-
-
-
