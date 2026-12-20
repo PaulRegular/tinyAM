@@ -18,9 +18,15 @@ ids <- assessment_translations(translation_tier)$assessment_id
 cases <- assessment_plot_stocks(database$assessments, database$stocks, ids,
                                 manuscript = TRUE)
 checks <- read_csv(file.path(results_dir, "fit_diagnostics.csv"), show_col_types = FALSE)
+# The archived batch includes one refit with default starts and unchanged package code.
+snapshot_revision <- ifelse(checks$assessment_id == "nafo_cod_3m_2026",
+                            "6412a0338ea71793c3501d0281c8f25f3c744f4f",
+                            "409962b3b1b3c591c73f0388ed5fbe0820e31938")
 stopifnot(identical(cases$number, 1:41), setequal(ids, checks$assessment_id),
           !anyDuplicated(checks$assessment_id), all(checks$translation_tier == "curated"),
-          length(unique(checks$tinyAM_revision)) == 1L)
+          !anyNA(checks$tinyAM_revision),
+          length(unique(checks$tinyAM_revision)) == 1L ||
+            identical(checks$tinyAM_revision, snapshot_revision))
 
 # Only these reviewed scripts stop deliberately before fitting. Investigate any
 # other translation error instead of counting it as an input limitation.
@@ -64,6 +70,9 @@ stopifnot(all(usable$n > 1), all(is.finite(usable$trend_correlation)),
           all(is.finite(usable$median_absolute_percent_difference)))
 print(with(table_s1, table(ocean, outcome)))
 print(with(stock_comparison, table(metric, comparison_status)))
+print(usable |>
+        summarise(stocks = n(), difference = median(median_absolute_percent_difference),
+                  correlation = median(trend_correlation), .by = metric))
 print(usable |>
         summarise(stocks = n(), difference = median(median_absolute_percent_difference),
                   correlation = median(trend_correlation), .by = c(ocean, metric)))

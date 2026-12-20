@@ -27,7 +27,7 @@ A match refers to the definition of a quantity. It does not imply a numerical ma
 
 ## Reproduction
 
-We reran the registered specifications from the [tinyAM checkout](https://github.com/PaulRegular/tinyAM/tree/409962b3b1b3c591c73f0388ed5fbe0820e31938) after restoring the twelve scripts to the curated tier without changing their contents. All 41 cases used the [19 December SAIO audit](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit). The CSV records the tinyAM base revision, the SAIO revision and the manifest key. Wall times depend on the machine and the number of concurrent fits.
+We reran the registered specifications from the [tinyAM checkout](https://github.com/PaulRegular/tinyAM/tree/409962b3b1b3c591c73f0388ed5fbe0820e31938) after restoring the twelve scripts to the curated tier without changing their contents. We subsequently [refit Flemish Cap cod with default starting values](https://github.com/PaulRegular/tinyAM/commit/6412a0338ea71793c3501d0281c8f25f3c744f4f), keeping the observations, model assumptions and package code unchanged. All 41 cases used the [19 December SAIO audit](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit). The CSV records each case's tinyAM revision, SAIO revision and manifest key. Wall times depend on the machine and the number of concurrent fits.
 
 From the repository root, follow the [batch instructions](../../README.md) with this release, the curated tier and a 20-minute limit per assessment. Save the complete batch and its checkpoints. Skip the dashboard step. Rebuild the tables and figures with the following command in R.
 
@@ -45,6 +45,8 @@ with(cases, table(ocean, outcome))
 with(x, table(metric, comparison_status))
 usable <- subset(x, comparison_status %in% c("matched", "approximate"))
 with(usable, table(ocean, metric))
+aggregate(cbind(median_absolute_percent_difference, trend_correlation) ~
+            metric, data = usable, FUN = median)
 aggregate(cbind(median_absolute_percent_difference, trend_correlation) ~
             ocean + metric, data = usable, FUN = median)
 ```
