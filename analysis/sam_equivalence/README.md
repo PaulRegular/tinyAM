@@ -18,12 +18,14 @@ You need only `ggplot2`, `scales` and `testthat`. Stop after section 8 to inspec
 
 ```r
 overview       # Largest differences by model
-comparison     # Which model sets each bound in the text?
+comparison     # Which model gave each maximum, before and after rounding?
 age_map        # Signed differences in abundance by age, year and refit
 peak           # The exact pair behind the largest percentage
 series         # SAM and tinyAM estimates for the selected model and age
 View(detail)   # Both estimates for every year at the selected age
 ```
+
+Section 5 checks the maxima against the [manuscript calculations](../manuscript/sam-results.R) before rounding. The largest absolute differences were `2.3e-12` for joint negative log-likelihood and `1.7e-8` for marginal negative log-likelihood from tinyAM defaults. Across 15 paired refits, the largest absolute percentage difference in abundance at age relative to SAM was `0.0033%`. The manuscript and overview round all three maxima to two significant figures.
 
 ### Set up SAM
 
@@ -50,7 +52,7 @@ source("analysis/sam_equivalence/collect_samjr.R")
 folder <- file.path(root, "results", "review")
 ```
 
-Continue through sections 2–8. The manuscript bounds describe the R 4.4.1 results. A different optimizer or platform can change the last digits and exceed a reported maximum while still passing the numerical tests.
+Continue through sections 2–8. The overview and `comparison` now show the maxima for your run. Results on another platform or with a different optimizer may differ slightly from the saved R 4.4.1 results and still pass the numerical tests. The test tolerances are in `checks$tolerance`.
 
 ### Other scripts
 
@@ -167,7 +169,7 @@ check_tam(fit)
 fit$opt$objective - x$native$opt$objective
 ```
 
-On R 4.4.1, all five specifications converged from tinyAM defaults with positive-definite Hessians. The optimized objectives differed from native SAM by less than `1.7e-8`. The supplied-biology baseline in `nscodbiopro` previously encountered a non-finite gradient with all log catchabilities initialized to zero. It converges when `make_par()` initializes each survey's scale from matched index and catch observations. This additional check is separate from the 167 numerical comparisons.
+On R 4.4.1, all five specifications converged from tinyAM defaults with positive-definite Hessians. The largest absolute difference in optimized objectives relative to native SAM was `1.7e-8` (rounded). The supplied-biology baseline in `nscodbiopro` previously encountered a non-finite gradient with all log catchabilities initialized to zero. It converges when `make_par()` initializes each survey's scale from matched index and catch observations. This additional check is separate from the 167 numerical comparisons.
 
 ## Northern Shelf haddock (2026)
 

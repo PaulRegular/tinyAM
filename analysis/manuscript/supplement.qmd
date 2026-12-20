@@ -9,9 +9,20 @@ execute:
 ---
 
 ```{r}
-snapshot <- "../comp_assessments/snapshots/2026-12-19-manuscript"
-cases <- read.csv(file.path(snapshot, "table_s1.csv"), fileEncoding = "UTF-8")
-stopifnot(identical(cases$number, 1:41), !anyDuplicated(cases$assessment_id))
+source("assessment-results.R", local = TRUE)
+nw <- cases$ocean == "Northwest Atlantic"
+ne <- cases$ocean == "Northeast Atlantic"
+pacific <- cases$ocean == "Northeast Pacific"
+hake <- cases$number[cases$assessment_id == "joint_hake_coastal_2025"]
+plaice <- cases$number[cases$assessment_id == "dfo_american_plaice_4t_2016"]
+sole <- cases$number[cases$assessment_id == "afsc_yellowfin_sole_ebs_2024"]
+failed <- subset(cases, outcome == "Failed checks")
+timeout <- subset(cases, outcome == "Timed out")
+stopifnot(length(hake) == 1, length(plaice) == 1, length(sole) == 1,
+          identical(failed$assessment_id, "afsc_alaska_plaice_bsai_2024"),
+          identical(timeout$assessment_id, "afsc_pop_bsai_2024"))
+minutes <- as.numeric(sub("^Time limit of ([0-9]+) seconds.*", "\\1", timeout$reason)) / 60
+stopifnot(is.finite(minutes))
 
 # Link each stock to the assessment used for the comparison.
 model <- sub("ADMB statistical catch[- ]at[- ]age", "SCA (ADMB)", cases$model_family)
@@ -20,9 +31,8 @@ stock <- sprintf("**%s. %s**`<w:r><w:br/></w:r>`{=openxml}[%s (%s)](%s)", cases$
                  model, cases$assessment_year, cases$assessment_url)
 
 # Include only usable series. An asterisk marks an approximate comparison.
-status <- cases[c("ssb", "recruitment", "abundance", "F_bar")]
 codes <- c("S", "R", "N", "F")
-series <- apply(status, 1, function(x) {
+series <- apply(series_status, 1, function(x) {
   labels <- ifelse(x == "approximate", paste0(codes, "\\*"), codes)
   keep <- x %in% c("matched", "approximate")
   if (any(keep)) paste(labels[keep], collapse = " ") else "—"
@@ -31,9 +41,9 @@ s1 <- data.frame(stock, cases$outcome, series, cases$translation_note)
 names(s1) <- c("Stock and assessment", "Outcome", "Series", "Translation choice or limitation")
 ```
 
-# Table S1. Translating 41 stock assessments
+# Table S1. Translating `r nrow(cases)` stock assessments
 
-We selected 41 assessments of 27 species from the [Stock Assessment Inputs and Outputs Database](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit) (SAIO). Stock numbers correspond to the main heatmap and Figures S1–S4. Each model name and year links to the source assessment.
+We selected `r nrow(cases)` assessments of `r length(unique(cases$scientific_name))` species from the [Stock Assessment Inputs and Outputs Database](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit) (SAIO). Stock numbers correspond to the main heatmap and Figures S1–S4. Each model name and year links to the source assessment.
 
 The **Series** column lists comparisons of spawning stock biomass (S), recruitment (R), total abundance (N) and mean fishing mortality (F). An asterisk marks an approximate comparison. Omitted letters indicate missing or non-equivalent reference estimates. A dash indicates that no series entered the comparison.
 
@@ -41,27 +51,23 @@ The **Series** column lists comparisons of spawning stock biomass (S), recruitme
 
 ```{r}
 #| tbl-colwidths: [26, 16, 13, 45]
-knitr::kable(s1[1:9, ], format = "pipe", row.names = FALSE, escape = FALSE)
+knitr::kable(s1[nw, ], format = "pipe", row.names = FALSE, escape = FALSE)
 ```
 
 ::: {custom-style="Table Note"}
-**Reading the table.** “Converged” means the fit passed the numerical checks in `check_tam()`. We retained these cases regardless of how closely the estimates agreed with the reference. M denotes natural mortality, SD denotes standard deviation, and a plus group includes fish of the indicated age and older.
+**Reading the table.** We retained all fits that passed the numerical checks in `check_tam()` (“Converged”), regardless of agreement with the reference. M denotes natural mortality, SD denotes standard deviation and + includes older ages. For American plaice (`r plaice`), the [original VPA inputs](https://github.com/ricardd/NAFO-4T-plaice-VPA-2016/blob/38c9dc4be92ce14108af2e4b338a62b305166ecd/pla16m14p.dat) restored positive catches rounded to zero in the report.
 :::
 
 {{< pagebreak >}}
 
 # Table S1. Northeast Atlantic
 
-All 13 reference assessments used SAM or a variant. The notes describe the treatment of age groups, survey observations and other features that varied among stocks.
+All `r sum(ne)` assessments used SAM or a variant. An asterisk marks an approximate comparison.
 
 ```{r}
 #| tbl-colwidths: [26, 16, 13, 45]
-knitr::kable(s1[10:22, ], format = "pipe", row.names = FALSE, escape = FALSE)
+knitr::kable(s1[ne, ], format = "pipe", row.names = FALSE, escape = FALSE)
 ```
-
-::: {custom-style="Table Note"}
-The series codes follow the first page. An asterisk marks an approximate comparison.
-:::
 
 {{< pagebreak >}}
 
@@ -73,14 +79,20 @@ Some assessments use total catches, survey indices and age or length proportions
 
 ```{r}
 #| tbl-colwidths: [26, 16, 13, 45]
-knitr::kable(s1[23:30, ], format = "pipe", row.names = FALSE, escape = FALSE)
+knitr::kable(s1[pacific & cases$number <= hake, ], format = "pipe", row.names = FALSE, escape = FALSE)
 ```
 
 ::: {custom-style="Table Note"}
 The series codes follow the first page. An asterisk marks an approximate comparison.
 :::
 
-**Not fit** means that available data or model features precluded a defensible comparison in this analysis. These cases did not enter optimization, even where we had explored other specifications.
+## Outcomes for the Northeast Pacific
+
+**Not fit** means that missing inputs, model features or reference estimates precluded a defensible comparison. These `r xfun::n2w(nrow(not_fit))` cases did not enter optimization in this analysis.
+
+**Failed checks** applies to Alaska plaice (`r failed$number`). The optimizer reported false convergence, the maximum absolute gradient was `r sprintf('%.2f', failed$max_abs_gradient)` (tolerance 0.01) and the Hessian was not positive definite.
+
+**Timed out** means that the Pacific ocean perch fit (`r timeout$number`) exceeded the `r minutes`-minute limit. Its convergence status remains unknown.
 
 {{< pagebreak >}}
 
@@ -88,18 +100,12 @@ The series codes follow the first page. An asterisk marks an approximate compari
 
 ## Flatfishes, rockfishes, Atka mackerel and sablefish
 
-BC denotes British Columbia, BSAI the Bering Sea and Aleutian Islands, and EBS the eastern Bering Sea. S, R, N and F identify the series defined on the first page. An asterisk marks an approximate comparison.
+BC denotes British Columbia, BSAI the Bering Sea and Aleutian Islands, and EBS the eastern Bering Sea. The preceding page explains the outcomes. An asterisk marks an approximate comparison.
 
 ```{r}
 #| tbl-colwidths: [26, 16, 13, 45]
-knitr::kable(s1[31:41, ], format = "pipe", row.names = FALSE, escape = FALSE)
+knitr::kable(s1[pacific & cases$number > hake, ], format = "pipe", row.names = FALSE, escape = FALSE)
 ```
-
-::: {custom-style="Table Note"}
-**Failed checks** for Alaska plaice included false convergence, a maximum absolute gradient of 1.16 (tolerance 0.01) and a Hessian that was not positive definite.
-:::
-
-**Timed out** indicates that the BSAI Pacific ocean perch fit exceeded the 20-minute limit. Its convergence status remains unknown.
 
 {{< pagebreak >}}
 
@@ -123,7 +129,7 @@ Annual spawning stock biomass in tonnes. Solid lines show the assessment referen
 knitr::include_graphics(file.path(snapshot, "recruitment.png"))
 ```
 
-Annual recruitment at the recruitment age used for each stock. Solid lines show the reference and dotted lines show `tinyAM`. Pale lines show `tinyAM` alone where definitions differ. Axes vary by stock. M and B denote millions and billions of fish.
+Annual recruitment by stock. For yellowfin sole (`r sole`), both models estimate recruitment at age 1. We use female abundance at age 2 to measure cohort strength over the common age range. Solid lines show the reference and dotted lines show `tinyAM`. Pale lines show `tinyAM` alone where definitions differ. M and B denote millions and billions of fish.
 
 {{< pagebreak >}}
 

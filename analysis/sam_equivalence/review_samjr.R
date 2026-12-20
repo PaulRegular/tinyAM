@@ -90,9 +90,8 @@ test_that("all 15 peaks reproduce the relative abundance checks", {
   expect_equal(abs(paired$percent), 100 * paired$difference)
 })
 
-## 5. Trace the bounds quoted in the manuscript ----
-# These bounds describe the observed differences. The numerical test
-# tolerances are separate and are available in checks$tolerance.
+## 5. Trace the maxima reported in the manuscript ----
+# Round only for display. Numerical test tolerances are in checks$tolerance.
 by_model <- data.frame(
   case = models,
   joint = tapply(joint$gap, joint$case, max)[models],
@@ -102,17 +101,16 @@ by_model <- data.frame(
   percent = tapply(abs(abundance$percent), abundance$case, max)[models]
 )
 print(by_model, digits = 3, row.names = FALSE)
-bounds <- c(joint = 3e-12, marginal = 1.7e-8, percent = 0.0033)
-reported <- by_model[names(bounds)]
-comparison <- data.frame(metric = names(bounds), case = models[sapply(reported, which.max)],
-                         largest = sapply(reported, max), below = bounds)
+reported <- by_model[c("joint", "marginal", "percent")]
+comparison <- data.frame(metric = names(reported), case = models[sapply(reported, which.max)],
+                         largest = sapply(reported, max))
+comparison$rounded <- signif(comparison$largest, 2)
 print(comparison, digits = 10, row.names = FALSE)
 if (folder == file.path(root, "manuscript")) {
-  test_that("the three maxima are below the bounds in the manuscript", {
-    expect_true(all(comparison$largest < comparison$below))
+  test_that("the model maxima reproduce the manuscript calculations before rounding", {
+    source("analysis/manuscript/sam-results.R", local = TRUE, chdir = TRUE)
+    expect_identical(comparison$largest, c(sam_joint_max, sam_marginal_max, sam_abundance_pct))
   })
-} else if (any(comparison$largest >= comparison$below)) {
-  message("This run exceeds a manuscript bound. Inspect comparison and the plots below.")
 }
 
 ## 6. Compare all five models at a glance ----
@@ -125,6 +123,8 @@ cells$number <- ifelse(cells$ind == "percent", sprintf("%.6f%%", cells$values),
 navy <- "#003E56"
 teal <- "#007975"
 ink <- "#234253"
+maxima <- sprintf("Rounded maxima were %s for joint NLL, %s for marginal NLL and %s%% for abundance.",
+                  comparison$rounded[1], comparison$rounded[2], comparison$rounded[3])
 overview <- ggplot(cells, aes(ind, case)) +
   geom_tile(aes(fill = largest), width = 0.98, height = 0.94) +
   geom_text(aes(label = number, colour = largest), size = 4.2, fontface = "bold") +
@@ -137,7 +137,7 @@ overview <- ggplot(cells, aes(ind, case)) +
   labs(x = NULL, y = NULL, title = "How closely does tinyAM reproduce SAM?",
        subtitle = "Each cell shows the largest absolute difference for one model. Teal marks the maximum in each column.",
        caption = paste("NLL = negative log-likelihood. Derivatives are scaled by 1 + |SAM|. Abundance is relative to SAM.",
-                       "Reported differences are below 3e-12 for joint NLL, 1.7e-8 for marginal NLL and 0.0033% for abundance.", sep = "\n")) +
+                       maxima, sep = "\n")) +
   theme_minimal(base_size = 12) +
   theme(panel.grid = element_blank(), axis.text = element_text(colour = ink),
         axis.text.x = element_text(face = "bold"), axis.text.y = element_text(hjust = 1),

@@ -4,6 +4,8 @@ format:
   docx:
     reference-doc: template.docx
 bibliography: references.bib
+# Methods in Ecology and Evolution uses the APA 7 parent style.
+csl: apa.csl
 number-sections: true
 number-depth: 4
 execute:
@@ -431,9 +433,10 @@ models <- readRDS("../case_study/outputs/models.rds")
 list2env(models, envir = knitr::knit_global())
 
 hind <- readRDS("../case_study/outputs/hindcasts.rds")
+source("cod-results.R", local = TRUE)
 ```
 
-To demonstrate the use of `tinyAM`, we fit three illustrative model configurations to a subset of the data used in the 2026 assessment of Northern cod, the Atlantic cod (*Gadus morhua*) stock in Northwest Atlantic Fisheries Organization (NAFO) Divisions 2J3KL off Newfoundland and Labrador, Canada [@dfo2026]. These data are included with `tinyAM` as the `cod_obs` object. We restricted the analysis to 1983–2025 and ages 2–14+, incorporating commercial catch and fall research vessel (RV) survey observations at age. We converted mean numbers per tow to indices of trawlable abundance by multiplying by the number of standard trawl units in the survey area.
+To demonstrate the use of `tinyAM`, we fit `r xfun::n2w(length(models))` illustrative model configurations to a subset of the data used in the 2026 assessment of Northern cod, the Atlantic cod (*Gadus morhua*) stock in Northwest Atlantic Fisheries Organization (NAFO) Divisions 2J3KL off Newfoundland and Labrador, Canada [@dfo2026]. These data are included with `tinyAM` as the `cod_obs` object. We restricted the analysis to `r cod_years[1]`–`r cod_years[2]` and ages `r cod_ages[1]`–`r cod_ages[2]`+, incorporating commercial catch and fall research vessel (RV) survey observations at age. We converted mean numbers per tow to indices of trawlable abundance by multiplying by the number of standard trawl units in the survey area.
 
 The configurations represent contrasting approaches to age-structured stock assessment: (1) a statistical catch-at-age (SCAA) model with deterministic cohort survival [@fournier1982], (2) a state-space assessment model (SAM) with stochastic cohort survival, recruitment, and fishing mortality, following an approach widely used in ICES assessments [@nielsen2014], and (3) a model inspired by the Northern Cod Assessment Model (NCAM), with stochastic recruitment, fishing mortality, and natural mortality [@cadigan2016]. These configurations deliberately differ in several assumptions to demonstrate the range of model structures supported by `tinyAM`.
 
@@ -472,7 +475,7 @@ Survey predictions, spawning stock biomass (SSB), and quantile residuals can als
 ```{r extract-values, eval=FALSE, echo=TRUE}
 ```
 
-Quantile residuals for the fall RV survey revealed systematic patterns across ages and years in both the SCAA and SAM configurations (@fig-residuals). In particular, both models tended to overpredict survey indices for cod aged 6–8 from the mid-1990s to the early 2000s. These patterns were less pronounced in the NCAM-inspired configuration, although some residual structure remained.
+Quantile residuals for the fall RV survey revealed systematic patterns across ages and years (@fig-residuals). For cod aged `r min(resid_ages)`–`r max(resid_ages)` in `r min(resid_years)`–`r max(resid_years)`, all `r n_indices` observed survey indices had negative quantile residuals under both SCAA and SAM, compared with `r negative_residuals[["ncam"]]` under the NCAM-inspired configuration.
 
 ```{r fig-residuals, echo=FALSE, fig.cap="Quantile residuals for the autumn research vessel survey of Northern cod under the three model configurations. Circle area indicates the absolute magnitude of the residual, and colour indicates its sign.", out.width="100%", fig.align="center"}
 knitr::include_graphics("../case_study/outputs/rv_residuals.png")
@@ -483,21 +486,9 @@ We calculated marginal and conditional AIC for each configuration to compare mod
 ```{r case-study-evaluation, ref.label=c('information-criteria', 'fit-hindcast'), eval=FALSE, echo=TRUE}
 ```
 
-We truncated the time series by one year at a time, removing up to 20 years of observations. At each step, we refitted each model and predicted the following year's fall RV survey indices at age, conditional on the observed total catch biomass in that year.
+We truncated the time series by one year at a time, removing up to `r hc$requested_peels` years of observations. At each step, we refit each model and predicted the following year's fall RV survey indices at age, conditional on the observed total catch biomass in that year. We calculated Mohn's $\rho$ for the `r hc$common_peels` truncations in which all configurations converged and scored forecasts for the `r hc$scored_peels` with comparable survey observations.
 
-```{r case-study-comparison, include=FALSE}
-hc <- tinyAM:::.retro_summary(hind)
-aic <- AIC(scaa, sam, ncam)
-caic <- cAIC(scaa, sam, ncam)
-
-comparison <- merge(hc$rho, hc$table, by = "model", sort = FALSE)
-comparison <- comparison[match(names(models), comparison$model), ]
-comparison$AIC <- aic[comparison$model, "AIC"]
-comparison$cAIC <- caic[comparison$model, "cAIC"]
-comparison$model <- toupper(comparison$model)
-```
-
-```{r tbl-comparison, echo=FALSE, tab.cap="Model fit, retrospective stability and predictive performance of the three Northern cod configurations. Mohn's $\\rho$ is reported for spawning stock biomass (SSB), recruitment ($R$) and mean fishing mortality ($\\bar{F}$). Root mean squared error (RMSE, thousands of fish) and mean absolute scaled error (MASE) describe one-year-ahead predictions of survey indices at age."}
+```{r tbl-comparison, echo=FALSE, tab.cap="Model fit, retrospective stability and predictive performance of the Northern cod configurations. Mohn's $\\rho$ is reported for spawning stock biomass (SSB), recruitment ($R$) and mean fishing mortality ($\\bar{F}$). Root mean squared error (RMSE, thousands of fish) and mean absolute scaled error (MASE) describe one-year-ahead predictions of survey indices at age."}
 #| tbl-colwidths: [13, 13, 13, 12, 12, 12, 13, 12]
 knitr::kable(
   comparison[, c("model", "AIC", "cAIC", "rho_ssb", "rho_recruitment",
@@ -509,11 +500,11 @@ knitr::kable(
 )
 ```
 
-Relative performance varied across evaluation criteria (@tbl-comparison). Lower values of each information criterion indicate a better balance between fit and complexity. The NCAM-inspired configuration had a lower marginal AIC than SCAA, while SAM yielded the lowest cAIC. SCAA showed the smallest average retrospective differences, with Mohn's $\rho$ closest to zero for all three population quantities. Despite its small retrospective differences, SCAA had the largest survey prediction errors by both measures. RMSE gives greater weight to large errors, whereas MASE compares absolute errors with those of a persistence forecast that carries forward the previous year's observed index at each age. The NCAM-inspired configuration had the lowest RMSE and was the only one to outperform persistence (MASE = 0.92), reducing mean absolute prediction error by approximately 8%.
+Relative performance varied across evaluation criteria (@tbl-comparison). Lower values of each information criterion indicate a better balance between fit and complexity. The NCAM-inspired configuration had a lower marginal AIC than SCAA, while SAM yielded the lowest cAIC. We interpret these differences cautiously because some parameter estimates reached their bounds and the models differed in their treatment of initial states. SCAA showed the smallest average retrospective differences, with Mohn's $\rho$ closest to zero for all three population quantities. Despite its small retrospective differences, SCAA had the largest survey prediction errors by both measures. RMSE gives greater weight to large errors, whereas MASE compares absolute errors with those of a persistence forecast that carries forward the previous year's observed index at each age. The NCAM-inspired configuration had the lowest RMSE and was the only one to outperform persistence (MASE = `r sprintf("%.2f", cod_mase)`), reducing mean absolute prediction error by approximately `r cod_reduction`%.
 
-We also examined the plausibility of the estimated survey catchabilities. In all three configurations, catchability levelled off at age 3. For cod aged 3 and older, estimated catchability was 1.76, 2.03 and 0.58 under the SCAA, SAM and NCAM-inspired configurations, respectively. On the scale of trawlable abundance, values above one can arise if fish are herded into the path of the trawl from outside the nominal swept area. Estimates approaching two warrant scrutiny of both survey efficiency and model assumptions [@benoit2025].
+We also examined the plausibility of the estimated survey catchabilities. Catchability levelled off at age `r cod_q_age` in all configurations. For cod of this age and older, estimated catchability was `r cod_q_text` under the SCAA, SAM and NCAM-inspired configurations, respectively. On the scale of trawlable abundance, values above one can arise if fish are herded into the path of the trawl from outside the nominal swept area. Estimates approaching two warrant scrutiny of both survey efficiency and model assumptions [@benoit2025].
 
-For a given fitted survey index, higher catchability implies lower abundance at the time of the survey. We therefore examined how estimates of SSB differed among configurations. All three captured the pronounced decline in SSB in the early 1990s and the subsequent increase beginning in the mid-2000s (@fig-ssb). Estimates of absolute biomass differed substantially, particularly before the collapse and during the subsequent rebuilding period. In 2025, for example, estimated SSB was 160, 189 and 724 kt under the SCAA, SAM and NCAM-inspired configurations, respectively.
+For a given fitted survey index, higher catchability implies lower abundance at the time of the survey. We therefore examined how estimates of SSB differed among configurations. All configurations captured the pronounced decline in SSB in the early 1990s and the subsequent increase beginning in the mid-2000s (@fig-ssb). Estimates of absolute biomass differed substantially, particularly before the collapse and during the subsequent rebuilding period. In `r cod_years[2]`, for example, estimated SSB was `r cod_ssb_text` kt under the SCAA, SAM and NCAM-inspired configurations, respectively.
 
 ```{r fig-ssb, echo=FALSE, fig.cap="Estimated spawning stock biomass (SSB) of Northern cod under the three model configurations. Shaded areas represent approximate 95% confidence intervals.", out.width="85%", fig.align="center"}
 knitr::include_graphics("../case_study/outputs/ssb.png")
@@ -523,27 +514,37 @@ We designed these configurations to illustrate the use of `tinyAM`. Each would r
 
 # Numerical agreement with SAM {#sec-sam-verification}
 
-To test whether `tinyAM` could reproduce SAM estimates under the same assumptions, we compared `tinyAM` with version 0.12.0 of the `stockassessment` package [@nielsen2014]. We specified the same five models in both packages, drawing on four cod examples from the `samjr` test suite [@nielsen2026samjr]. The examples included unfished age groups, changes in the precision of catch observations over time, and survey observation errors correlated across ages.
+```{r sam-results, include=FALSE}
+source("sam-results.R", local = TRUE)
+```
 
-We evaluated both likelihoods at the parameter estimates and population states obtained with SAM and again after perturbing these values. The joint negative log-likelihoods for the shared states and observations differed by less than $3 \times 10^{-12}$, and their gradients and Hessians agreed to numerical precision. In a separate check, we fit each model from the default starting values in `tinyAM`. All five fits converged, and the maximized marginal log-likelihoods differed from those obtained with SAM by less than $1.7 \times 10^{-8}$. In further fits with perturbed starting values or with the final one or two years of data omitted, estimates of abundance at age differed by less than 0.0033% between implementations.
+To test whether `tinyAM` could reproduce SAM estimates under the same assumptions, we compared `tinyAM` with version 0.12.0 of the `stockassessment` package [@nielsen2014]. We specified the same `r xfun::n2w(sam_n_models)` models in both packages, drawing on `r xfun::n2w(sam_n_examples)` cod examples from the `samjr` test suite [@nielsen2026samjr]. The examples included unfished age groups, changes in the precision of catch observations over time, and survey observation errors correlated across ages.
+
+We evaluated the joint negative log-likelihoods for the shared states and observations at the parameter estimates and population states obtained with SAM and again after perturbing these values. The largest absolute difference between implementations was $`r sam_scientific(sam_joint_max)`$. Gradients and Hessians agreed to numerical precision.
+
+We then fit each model from the default starting values in `tinyAM`. All `r xfun::n2w(sam_n_models)` fits converged, and the largest absolute difference in maximized marginal log-likelihood between implementations was $`r sam_scientific(sam_marginal_max)`$. We also compared abundance at age across `r sam_n_refits` paired refits with perturbed starting values or with the final one or two years of data omitted. The largest absolute percentage difference relative to SAM was `r signif(sam_abundance_pct, 2)`%.
 
 # Comparing assessments across the North Atlantic and Northeast Pacific {#sec-assessment-comparison}
 
-To assess the general applicability of `tinyAM`, we selected 41 age-structured assessments of 27 species from the Stock Assessment Inputs and Outputs Database (SAIO) [@regular2026saio]. We chose stocks to encompass a broad range of life histories and assessment methods across the Northwest Atlantic, Northeast Atlantic and Northeast Pacific. SAIO was compiled from publicly available assessment reports and model files with the assistance of agentic artificial intelligence (GPT-6 models from OpenAI) for data extraction. The initial list of stocks was drawn from the Age-structured Marine Fish Database [@charbonneau2022].
+```{r assessment-results, include=FALSE}
+source("assessment-results.R", local = TRUE)
+```
+
+To assess the general applicability of `tinyAM`, we selected `r nrow(cases)` age-structured assessments of `r length(unique(cases$scientific_name))` species spanning a broad range of life histories and assessment methods across the Northwest Atlantic, Northeast Atlantic and Northeast Pacific. We obtained assessment inputs and outputs from the Stock Assessment Inputs and Outputs Database (SAIO), which we compiled from publicly available assessment reports and model files [@regular2026saio]. We used agentic artificial intelligence (GPT-6 models from OpenAI) to assist with data extraction. The initial list of stocks was drawn from the Age-structured Marine Fish Database [@charbonneau2022].
 
 For each stock, we sought to approximate the official assessment in `tinyAM` using its inputs and documented assumptions about recruitment, cohort survival, fishing and natural mortality, and observation error (Table S1). Some translations required changes to the observation model. For example, several Northeast Pacific assessments model total catches and age or length compositions separately. Where possible, we combined these inputs to reconstruct catches in numbers at age.
 
-Of the 41 assessments selected, three lacked sufficient publicly available data or reference estimates, and two presented unresolved challenges in translating the observation model. Of the remaining 36 models, 34 converged (Table S1). The comparison therefore encompassed 22 species across nine Northwest Atlantic, 13 Northeast Atlantic and 12 Northeast Pacific stocks.
+For `r xfun::n2w(length(unverified))` assessments, we could not verify the required inputs or reference estimates. For `r xfun::n2w(length(observation))` others, we could not adequately represent the observation model. Of the `r n_attempted` models we fit, `r nrow(passed)` passed the numerical convergence checks (Table S1). These assessments covered `r length(unique(passed$scientific_name))` species across `r xfun::n2w(regions[["Northwest Atlantic"]])` Northwest Atlantic, `r regions[["Northeast Atlantic"]]` Northeast Atlantic and `r regions[["Northeast Pacific"]]` Northeast Pacific stocks.
 
-We compared estimates over common years and, where necessary, recalculated reference quantities from official estimates at age using the age ranges, weights and maturity schedules adopted in `tinyAM`. Of 136 possible comparisons, 106 had matching definitions and 18 required approximations. Six lacked reference estimates and six involved non-equivalent quantities. This left 34 comparisons of SSB, 32 of recruitment, 31 of total abundance and 27 of mean fishing mortality (Figures S1–S4).
+We compared estimates over common years and, where necessary, recalculated reference quantities from official estimates at age using the age ranges, weights and maturity schedules applied in the `tinyAM` specification. Of `r nrow(cells)` possible comparisons of SSB, recruitment, total abundance and mean fishing mortality, we retained `r nrow(usable)`, including `r definitions[["matched"]]` with matching definitions and `r definitions[["approximate"]]` requiring approximations (Table S1, Figures S1–S4).
 
-For each stock and quantity, we calculated the median absolute percentage difference across years relative to the reference and the Pearson correlation between annual estimates (@fig-assessment-agreement). Agreement was generally strong across all four quantities, with median absolute percentage differences across stocks ranging from 10.3% to 12.0% and median correlations ranging from 0.93 to 0.96. Agreement was closest in the Northeast Atlantic, where all 13 assessments used SAM or a variant. Structural similarities between SAM and `tinyAM` likely contributed to this result. For SSB, the median absolute percentage difference was 3.5% in the Northeast Atlantic, 14.0% in the Northwest Atlantic and 18.6% in the Northeast Pacific.
+For each stock and quantity, we calculated the median absolute percentage difference across years relative to the reference and the Pearson correlation between annual estimates (@fig-assessment-agreement). Across the four quantities, median absolute percentage differences among stocks ranged from `r diff_range[1]`% to `r diff_range[2]`%, and median correlations ranged from `r cor_range[1]` to `r cor_range[2]`. Agreement was closest in the Northeast Atlantic, where all `r regions[["Northeast Atlantic"]]` assessments used SAM or a variant. Structural similarities between SAM and `tinyAM` may have contributed to this result. For SSB, the median absolute percentage difference was `r ssb_pct[["Northeast Atlantic"]]`% in the Northeast Atlantic, `r ssb_pct[["Northwest Atlantic"]]`% in the Northwest Atlantic and `r ssb_pct[["Northeast Pacific"]]`% in the Northeast Pacific.
 
-```{r fig-assessment-agreement, echo=FALSE, fig.cap="Agreement between tinyAM and the assessment reference for the 34 stocks with converged fits. Stock numbers correspond to Table S1. Cells show the median absolute percentage difference across years (left) and the Pearson correlation between annual estimates (right). Green indicates closer agreement, orange indicates negative correlations and grey indicates unavailable or non-equivalent quantities.", out.width="100%", fig.align="center"}
-knitr::include_graphics("../comp_assessments/snapshots/2026-12-19-manuscript/agreement_heatmap.png")
+```{r fig-assessment-agreement, echo=FALSE, fig.cap=sprintf("Agreement between tinyAM and the assessment reference for the %d stocks with converged fits. Stock numbers correspond to Table S1. Cells show the median absolute percentage difference across years (left) and the Pearson correlation between annual estimates (right). Darker green indicates closer agreement. Grey cells denote unavailable or non-equivalent quantities.", nrow(passed)), out.width="100%", fig.align="center"}
+knitr::include_graphics(file.path(snapshot, "agreement_heatmap.png"))
 ```
 
-Although agreement in magnitude and temporal trends varied among stocks, these results demonstrate that a relatively simple modelling framework can approximate a diverse range of age-structured assessments. The ability to vary assumptions within a common framework also creates opportunities for comparative research in population ecology. Recent simulation studies have investigated how assumptions about sources of process variation affect the reliability of state-space assessments [@miller2026reliability; @miller2026mortality]. Complementary analyses using assessment data from many stocks could help establish how these findings translate into practice. Under what conditions do assessment data support estimation of time-varying natural mortality? How often does allowing for deviations from expected cohort survival improve predictive performance? Do autoregressive processes yield more accurate forecasts than simpler random walks, and does their relative performance depend on life history, exploitation history or the quality of monitoring data?
+Although agreement in magnitude and temporal trends varied among stocks, these results demonstrate that a relatively simple modelling framework can approximate a diverse range of age-structured assessments. Applying a common framework across populations also creates opportunities for comparative research in population ecology. Recent simulation studies have investigated how assumptions about sources of process variation affect the reliability of state-space assessments [@miller2026reliability; @miller2026mortality]. Complementary analyses across monitored fish populations could help establish how these findings translate into practice. Under what conditions can temporal variation in natural mortality be reliably estimated? How often does allowing for deviations from expected cohort survival improve predictive performance? Do autoregressive processes yield more accurate forecasts than simpler random walks? Of particular ecological interest is whether the answers to these questions vary systematically with life history, exploitation history or environmental conditions.
 
 <!-- ### Installation -->
 
