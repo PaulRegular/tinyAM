@@ -179,9 +179,11 @@ knitr::include_graphics(file.path(snapshot, "agreement_heatmap.png"))
 
 # Limitations
 
-The close agreement in the Northeast Atlantic may partly reflect the structural similarities between `tinyAM` and SAM. Several Northeast Pacific assessments fit totals and compositions separately. Reconstructing numbers at age for `tinyAM` changes the observation model and can limit agreement.
+The relatively simple structure of `tinyAM` imposes some limitations on the assessments it can accommodate. Population dynamics are modelled annually for a single population, with weight and maturity at age treated as known. Although multiple fisheries and surveys can be accommodated, assessments incorporating seasonal dynamics, spatial structure or sex-specific population processes require simplification. For example, we combined three substocks of Northern Shelf cod and aggregated quarterly observations and mortality rates for Norway pout (Table S1).
 
-As in other age-structured models, the data may be insufficient to distinguish changes in recruitment, fishing mortality, natural mortality and survey catchability. The illustrative cod models differ in several assumptions. Their comparison cannot isolate the effect of natural mortality alone or establish suitability for management.
+A further limitation is the reliance on catch and survey observations in numbers at age. All `r regions[["Northeast Pacific"]]` Northeast Pacific assessments that yielded converged fits required reconstruction of catch or survey numbers at age from aggregate observations and compositional data. This conversion changes the treatment of observation uncertainty and may partly explain the closer agreement with assessments in the Northeast Atlantic, where SAM and its variants predominate.
+
+As with other age-structured assessment models, distinguishing variation in recruitment, fishing mortality, natural mortality and survey catchability can be challenging. The relative ease with which alternative models can be specified in `tinyAM` therefore warrants careful consideration of their biological plausibility and statistical identifiability.
 
 # Final remarks
 
