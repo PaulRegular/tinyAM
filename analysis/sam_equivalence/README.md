@@ -1,19 +1,69 @@
 # SAM likelihood equivalence checks
 
-These tests compare tinyAM with native [SAM](https://github.com/fishfollower/SAM) using pinned SAMjr examples and the 2026 Northern Shelf haddock assessment. The [manuscript](../manuscript/tinyAM.qmd) uses the five SAMjr specifications. The haddock assessment is a separate application.
+The [manuscript](../manuscript/tinyAM.qmd) compares tinyAM with [SAM](https://github.com/fishfollower/SAM) using five model specifications from four SAMjr cod examples. The [Northern Shelf haddock comparison](#northern-shelf-haddock-2026) is a separate application.
 
 ## Start here in RStudio
 
-From the tinyAM project root, open [review_samjr.R](review_samjr.R). Run it by numbered section or source it in one go. You only need the saved CSVs, `ggplot2`, `scales` and `testthat`. The script prints the comparisons and tests each claim. It leaves the data and plots in your workspace.
+Open the tinyAM project and run the code from the repository root. Choose one workflow.
+
+| Goal | What to run |
+|---|---|
+| Review the manuscript without refitting | Run sections 1–8 of [review_samjr.R](review_samjr.R) to check the reported differences and plot the saved estimates. |
+| Step through one model | [Set up SAM](#set-up-sam), then run sections 1–10 of [check_samjr.R](check_samjr.R) to compare likelihoods, derivatives, estimates and refits. |
+| Rebuild all five comparisons | [Set up SAM](#set-up-sam), then run [compare_samjr.R](compare_samjr.R) → [collect_samjr.R](collect_samjr.R) → [review_samjr.R](review_samjr.R) using the [new results](#rebuild-all-five-comparisons). |
+
+### Review the saved results
+
+You need only `ggplot2`, `scales` and `testthat`. Stop after section 8 to inspect the results in RStudio. Sourcing the whole script also runs **section 9, which writes three PNGs** to the selected folder and replaces any existing copies.
 
 ```r
-source("analysis/sam_equivalence/review_samjr.R")
 overview       # Largest differences by model
 comparison     # Which model sets each bound in the text?
 age_map        # Signed differences in abundance by age, year and refit
 peak           # The exact pair behind the largest percentage
+series         # SAM and tinyAM estimates for the selected model and age
 View(detail)   # Both estimates for every year at the selected age
 ```
+
+### Set up SAM
+
+Start a fresh R 4.4 session. Several SAM revisions share version 0.12.0. If the [required revision](#native-sam-likelihood-comparisons) is in a separate library, set `SAM_LIBRARY` to the directory containing `stockassessment` before loading the package. The scripts download missing SAMjr inputs automatically.
+
+```r
+Sys.setenv(SAM_LIBRARY = "path/to/SAM-library")
+```
+
+**For one model**, choose `case` in section 1 of `check_samjr.R`. For `nscodXtraSd`, also choose `variant` (`"standard"` or `"extra_sd"`). Inspect `joint_checks` after section 4, `fit` after section 5 and `result` after section 10.
+
+### Rebuild all five comparisons
+
+Leave `selection <- "all"` in `compare_samjr.R`. It runs `check_samjr.R` automatically for each model and saves the fits started from SAM estimates in `results/samjr/`. Then `collect_samjr.R` refits each model from tinyAM defaults and writes four CSVs to `results/review/`.
+
+```r
+source("analysis/sam_equivalence/compare_samjr.R")
+source("analysis/sam_equivalence/collect_samjr.R")
+```
+
+**By default, `review_samjr.R` still reads `manuscript/`.** To review the new fits, run the commented line in section 1 after the default `folder` assignment and before reading the CSVs.
+
+```r
+folder <- file.path(root, "results", "review")
+```
+
+Continue through sections 2–8. The manuscript bounds describe the R 4.4.1 results. A different optimizer or platform can change the last digits and exceed a reported maximum while still passing the numerical tests.
+
+### Other scripts
+
+| Script | Role |
+|---|---|
+| [samjr_helpers.R](samjr_helpers.R) | Loaded automatically. Checks the SAM revision and inputs, translates model settings and parameters, and runs the single-model checks for each batch fit. |
+| [samjr_testmore.R](samjr_testmore.R) | Loaded automatically. Reads the SAMjr examples and compares printed output from tinyAM and SAM with the reference output. |
+| [test_testmore.R](test_testmore.R) | Tests the comparison code without fitting models or downloading data. |
+| [render_samjr.R](render_samjr.R) | Builds an HTML dashboard from one saved comparison in `results/samjr/` without refitting. |
+| [compare_haddock.R](compare_haddock.R) | Fits tinyAM from its defaults and compares it with the archived 2026 haddock assessment. |
+| [render_haddock.R](render_haddock.R) | Builds the haddock dashboard from the saved comparison. |
+
+## Reading the manuscript results
 
 ![Largest differences between tinyAM and SAM for each of the five cod models](manuscript/overview.png)
 
@@ -26,26 +76,6 @@ View(detail)   # Both estimates for every year at the selected age
 
 For example, the largest relative difference comes from the fit of `codIN3Ben` with perturbed starts. Run section 4 and look at `peak`. For age 1 in 1980, the estimates are 49,576.789 (SAM) and 49,578.404 (tinyAM), in thousands of fish. The signed difference is `100 * (tinyAM / SAM - 1)`, or +0.003257%. Section 8 [overlays the two series](manuscript/series.png). Change `model_id` and `age_id` there to examine any other row of the plot.
 
-## Walk through one fit or rebuild all five
-
-For live fits start a fresh R 4.4 session with the pinned SAM installation described [below](#native-sam-likelihood-comparisons). Different SAM revisions share the same version number. If necessary, set `Sys.setenv(SAM_LIBRARY = "path/to/SAM-library")` before loading `stockassessment`. The first run downloads any missing SAMjr inputs.
-
-1. In [check_samjr.R](check_samjr.R), choose `case` and, for `nscodXtraSd`, `variant`. Run the sections in order. Inspect `joint`, `g` and `h` after section 4, `fit` after section 5, then `fitted_tiny`, `fitted_native`, `retro` and `trials`. The SAM optimizer output is available in `sam_trace`, `perturbed_trace` and `retro_trace`.
-2. To run the whole set, source [compare_samjr.R](compare_samjr.R) with `selection <- "all"`. The batch runner uses the same sections for each model and saves individual fits in `results/samjr/`.
-3. Source [collect_samjr.R](collect_samjr.R) to fit each model from tinyAM defaults and extract the four CSVs. Older saved comparisons without paired joint likelihoods need to be rebuilt in step 2. The new tables go to `results/review/`. Select that folder in section 1 of [review_samjr.R](review_samjr.R) to compare a new run with the manuscript bounds. The saved manuscript inputs stay separate.
-
-The three bounds describe the R 4.4.1 results. A new optimizer or platform can change the last digits and exceed a reported maximum while still passing the numerical tests. Use the CSVs in R to retain the precision of the paired values.
-
-## Comparison protocols
-
-| Question | Script | Starting values for tinyAM |
-|---|---|---|
-| Can tinyAM recover the archived haddock estimates? | [compare_haddock.R](compare_haddock.R) | tinyAM defaults |
-| Can tinyAM reproduce the SAMjr reference output? | [samjr_testmore.R](samjr_testmore.R) | Unoptimized SAM defaults from `defpar()` |
-| Do both implementations give the same likelihoods, derivatives and estimates? | [check_samjr.R](check_samjr.R) | Fitted SAM estimates for the matched refits, perturbed estimates for additional refits and full-data fits for retrospective peels |
-
-The likelihood checks evaluate both implementations at the same parameter and state values, including a point away from the fitted solution. A separate [starting-value check](#checking-samjr-examples-from-tinyam-defaults) shows how to try the SAMjr examples from tinyAM defaults.
-
 ## SAMjr printed-output tests
 
 ```sh
@@ -53,7 +83,7 @@ Rscript analysis/sam_equivalence/compare_samjr.R SAM-library testmore
 Rscript analysis/sam_equivalence/test_testmore.R
 ```
 
-Using unchanged SAMjr inputs and expected outputs (revision `0384774a3f2f8ec3dc3330375998bd73ef6bbe7c`), all three implementations reproduce both scripts' printed results exactly:
+All three implementations reproduce the printed results of both scripts using the unchanged SAMjr inputs and expected outputs from revision `0384774a3f2f8ec3dc3330375998bd73ef6bbe7c`.
 
 | Script | Matched output |
 |---|---|
@@ -62,7 +92,7 @@ Using unchanged SAMjr inputs and expected outputs (revision `0384774a3f2f8ec3dc3
 
 Implementations are ordinary `fit_tam()`, tinyAM's likelihood with SAMjr optimizer controls, and native SAM (**six passing comparisons**). Each starts from the source's **unoptimized `defpar()` values**, not a fitted SAM solution. The protocol optimizer uses `nlminb` (`eval.max = iter.max = 2000`, `rel.tol = 1e-10`) and three Newton steps for every fit. All fits pass convergence/Hessian checks. No scientific settings were tuned.
 
-The runner verifies fixture hashes and exact printed output (ignoring trailing carriage returns only), saves fits/checks/warnings under ignored `results/testmore/`, and exits nonzero on failure. This is **printed-output equivalence**, not bitwise identity. Harness tests pass on R 4.4.1 and 4.6.1; the complete comparison was rerun on R 4.4.1.
+The runner verifies input hashes and compares printed output, ignoring trailing carriage returns. It saves fits, checks and warnings in `results/testmore/` and exits with an error on failure. Agreement at the printed precision can hide small numerical differences. The runner tests passed on R 4.4.1 and 4.6.1. The complete comparison used R 4.4.1.
 
 `testmore` also checks the estimated-correlation row described below.
 
@@ -116,7 +146,7 @@ Tolerance limits are `1e-7` for joint objectives, `1e-6` for scaled derivatives,
 
 Model-specific handling is unchanged: `nscodXtraSd` binds F at ages 5–6 and estimates a multiplicative 1993–2005 catch SD using `catch_settings$sd_form`; `codIN3Ben` fixes F to zero at ages 1–2 and shares F at ages 9–10. The latter has 115 missing observations represented as auxiliary Gaussian states in SAM. Their independent densities integrate to one and are subtracted, with derivatives, only for common-state joint comparisons. The original native fit and full Laplace objective remain intact; random-state counts differ by 115. Survey-only years may require padded catch weights; their yield is not compared. Fbar is aligned using tinyAM's abundance-weighted definition, not SAM's arithmetic Fbar intervals.
 
-Render a saved comparison without refitting:
+Use [render_samjr.R](render_samjr.R) to build a dashboard from a saved comparison without refitting.
 
 ```sh
 Rscript analysis/sam_equivalence/render_samjr.R analysis/sam_equivalence/results/samjr/nscodXtraSd/extra_sd.rds
