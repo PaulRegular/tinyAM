@@ -187,8 +187,12 @@ As with other age-structured assessment models, distinguishing variation in recr
 
 # Final remarks
 
-The Northern cod models agreed on when biomass declined and began to recover but differed substantially in estimated biomass. Choosing among such models calls for complementary diagnostics interpreted in light of the fishery, the monitoring programme and the population’s ecology [@carvalho2021]. Predictive performance deserves particular weight when evaluating management options [@kell2021].
+We specified structurally different Northern cod models in a few lines of R code. All captured the timing of the collapse but differed substantially in estimated biomass. `tinyAM` diagnostics help users evaluate statistical fit and the ecological plausibility of estimated patterns [@carvalho2021].
 
-The SAM comparisons show that `tinyAM` can reproduce estimates under matched assumptions. Its application across stocks suggests a broader use in comparative population ecology. With common data tables and R formulas, researchers can change one assumption at a time and repeat the comparison across stocks. Such comparisons could extend recent simulation studies [@miller2026reliability; @miller2026mortality] to monitored populations. For example, does allowing for deviations from expected cohort survival improve forecasts more often in short-lived species? When do autoregressive processes predict better than random walks? Under what ecological and sampling conditions can we reliably estimate changes in natural mortality?
+Under matched specifications, `tinyAM` reproduced SAM likelihoods to numerical precision. Although translations often required simplifications, `tinyAM` approximated North Atlantic and Northeast Pacific assessments spanning diverse life histories and modelling frameworks.
+
+Stock assessment remains statistically demanding. With tidy tables and familiar R formulas, ecologists can prepare data once, express competing hypotheses as models and quickly compare the resulting diagnostics and population trajectories.
+
+Together, `tinyAM` and SAIO could extend recent simulation studies [@miller2026reliability; @miller2026mortality] to comparisons across many monitored populations. Does allowing for deviations from expected cohort survival improve forecasts more often in short-lived species? When do autoregressive processes predict better than random walks? Under what ecological and sampling conditions can we reliably estimate changes in natural mortality? As next-generation models allow more demographic rates to vary over time [@punt2020], cross-stock comparisons could reveal when this flexibility improves forecasts.
 
 # References
