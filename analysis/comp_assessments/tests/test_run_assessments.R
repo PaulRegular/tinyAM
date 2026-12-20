@@ -6,8 +6,16 @@ assessment_ids <- c("ices_cod_north_sea_2025", "dfo_cod_2j3kl_2025")
 current_ids <- intersect(assessment_translations("curated")$assessment_id,
   database$assessments$assessment_id)
 current_batch <- run_assessments(database = database, fit = FALSE)
+diagnostics <- attr(current_batch, "diagnostics")
+blocked <- diagnostics$status == "translation_failed"
 stopifnot(
   setequal(names(current_batch), current_ids),
+  identical(diagnostics$assessment_id, names(current_batch)),
+  all(diagnostics$translation_tier == "curated"),
+  sum(blocked) == 5L,
+  all(nzchar(diagnostics$reason[blocked], keepNA = TRUE)),
+  all(is.na(diagnostics$optimizer_code[blocked])),
+  all(diagnostics$status[!blocked] == "not_fitted"),
   "ices_norway_pout_north_sea_2026_benchmark" %in% names(current_batch),
   current_batch$ices_norway_pout_north_sea_2026_benchmark$diagnostics$status ==
     "not_fitted"
@@ -30,6 +38,17 @@ constant_comparison <- .assessment_comparison_summary(
   "constant_assessment"
 )
 stopifnot(is.na(constant_comparison$trend_correlation))
+
+# Only these fixtures are needed for the serial, parallel and failure checks.
+# Keep the full release out of the globals that future exports to each worker.
+fixture_ids <- c(assessment_ids, "afsc_cod_goa_2026")
+for (table in c("assessments", "assumptions", "inputs", "outputs")) {
+  database[[table]] <- database[[table]][
+    database[[table]]$assessment_id %in% fixture_ids, , drop = FALSE
+  ]
+}
+.saio_read_cache$selection <- .saio_read_cache$data <- NULL
+rm(current_batch)
 
 serial <- run_assessments(assessment_ids, database = database, fit = FALSE)
 stopifnot(

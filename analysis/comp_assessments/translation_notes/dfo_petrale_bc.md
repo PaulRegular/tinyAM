@@ -2,7 +2,7 @@
 
 ## December 2026 review
 
-The [preliminary stock script](../scripts/preliminary/dfo_petrale_bc_2024.R)
+The [curated stock script](../scripts/curated/dfo_petrale_bc_2024.R)
 keeps this case on hold. The base-M supplement supplied catches, survey
 indices, age compositions and biological settings. The pooled model was
 sensitive to the plus group and the years included. The comparison still

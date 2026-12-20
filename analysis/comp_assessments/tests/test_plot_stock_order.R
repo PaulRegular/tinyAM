@@ -28,17 +28,24 @@ expected <- c(
 stopifnot(identical(atlantic$stock[match(names(expected), atlantic$assessment_id)],
   unname(expected)))
 pacific <- info[info$basin == "Northeast Pacific", ]
-pacific_labels <- "British Columbia Canary Rockfish"
+pacific_labels <- c(
+  "Strait of Georgia Pacific herring", "British Columbia Pacific ocean perch",
+  "British Columbia Canary Rockfish", "British Columbia petrale sole"
+)
 if ("dfo_yellowtail_bc_2024" %in% assessments$assessment_id) {
   pacific_labels <- c(pacific_labels, "British Columbia Yellowtail Rockfish")
 }
 stopifnot(setequal(pacific$stock[grepl("^dfo_", pacific$stock_id)], pacific_labels))
 
-other_ids <- c("dfo_herring_sog_2025", "dfo_pop_bc_2023", "dfo_petrale_bc_2024")
-other <- assessment_plot_stocks(assessments, stocks, other_ids)
-stopifnot(setequal(other$stock, c("Strait of Georgia Pacific herring",
-  "British Columbia Pacific ocean perch", "British Columbia petrale sole")),
-  all(other$basin == "Northeast Pacific"))
+# Table S1 numbers identify the same cases on figures that omit blocked stocks.
+cases <- assessment_plot_stocks(assessments, stocks, ids, manuscript = TRUE)
+panels <- assessment_plot_stocks(assessments, stocks,
+  setdiff(ids, c("dfo_herring_sog_2025", "afsc_cod_ai_2024")), manuscript = TRUE)
+stopifnot(identical(cases$assessment_id, info$assessment_id),
+  identical(cases$number, seq_along(ids)),
+  all(nzchar(cases$short_name, keepNA = TRUE)), !anyDuplicated(cases$short_name),
+  all(nzchar(cases$translation_note, keepNA = TRUE)),
+  identical(panels$label, cases$label[match(panels$assessment_id, cases$assessment_id)]))
 
 missing <- stocks
 selected_stock <- match(info$stock_id[1L], stocks$stock_id)

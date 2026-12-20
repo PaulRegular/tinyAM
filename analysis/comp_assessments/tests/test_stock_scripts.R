@@ -1,16 +1,16 @@
 source("analysis/comp_assessments/R/run_assessment.R")
 source("analysis/comp_assessments/tests/helper_stock.R")
 database <- read_database()
-# Keep exercising the twelve stocks set aside in the December review.
+# The study includes all twelve reviewed cases, even those blocked before fitting.
 blocked <- c("dfo_herring_sog_2025", "afsc_cod_ai_2024", "afsc_arrowtooth_flounder_bsai_2022",
              "dfo_pop_bc_2023", "dfo_petrale_bc_2024")
 reviewed <- c(blocked, "afsc_alaska_plaice_bsai_2024", "afsc_northern_rock_sole_ebs_2024",
   "afsc_pollock_ai_2024", "afsc_pop_bsai_2024", "afsc_yellowfin_sole_ebs_2024",
   "ices_saithe_north_sea_2026", "nefsc_summer_flounder_2018")
 curated <- assessment_translations("curated")$assessment_id
-stopifnot(!any(reviewed %in% curated),
-  all(reviewed %in% assessment_translations("preliminary")$assessment_id))
-for (id in c(curated, reviewed)) {
+stopifnot(all(reviewed %in% curated),
+  !any(reviewed %in% assessment_translations("preliminary")$assessment_id))
+for (id in curated) {
   record <- read_assessment(id, database)
   original <- record
   if (id %in% blocked) {
@@ -18,7 +18,7 @@ for (id in c(curated, reviewed)) {
     result <- run_assessment(id, database, fit = FALSE)
     expected <- if (id == "dfo_petrale_bc_2024") "on hold" else "blocked"
     stopifnot(inherits(spec$error, "error"), grepl(expected, conditionMessage(spec$error)),
-      result$diagnostics$translation_tier == "preliminary",
+      result$diagnostics$translation_tier == "curated",
       identical(record, original), is.null(spec$env$obs), is.null(spec$env$fit),
       is.null(spec$env$fit_model), result$diagnostics$status == "translation_failed",
       is.null(result$fit), is.null(result$obs))
@@ -35,7 +35,7 @@ for (id in c(curated, reviewed)) {
   result <- run_assessment(id, database, fit = FALSE)
   stopifnot(
     result$diagnostics$status == "not_fitted",
-    result$diagnostics$translation_tier == if (id %in% curated) "curated" else "preliminary",
+    result$diagnostics$translation_tier == "curated",
     is.null(result$settings), is.null(result$fit),
     isTRUE(all.equal(result$obs, stock$obs))
   )

@@ -1,0 +1,50 @@
+# North Atlantic and Northeast Pacific comparison
+
+The [supplement](../../../manuscript/supplement.docx) shows the 41 assessments selected for translation and four sets of annual trajectories. Stock numbers follow Table S1 throughout. Selection is independent of convergence and agreement. The [earlier snapshot](../2026-12-18-manuscript/) describes a different selection and data release.
+
+| Region | Selected | Not fit | Failed checks | Timed out | Converged |
+|---|---:|---:|---:|---:|---:|
+| Northwest Atlantic | 9 | 0 | 0 | 0 | 9 |
+| Northeast Atlantic | 13 | 0 | 0 | 0 | 13 |
+| Northeast Pacific | 19 | 5 | 1 | 1 | 12 |
+| Total | 41 | 5 | 1 | 1 | 34 |
+
+[Table S1](table_s1.csv) links each stock to its source and records the model family, translation notes, numerical checks and coverage of each quantity. Five scripts stop deliberately before optimization because inputs, model features or matching reference series are missing. The Alaska plaice optimizer reported false convergence. The Bering Sea and Aleutian Islands Pacific ocean perch fit exceeded 1,200 seconds. A timeout leaves convergence unresolved.
+
+## Agreement among the converged models
+
+The [heatmap](agreement_heatmap.png) and [underlying estimates](comparison_summary.csv) cover all 34 converged stocks, including those with weak or negative correlations. The four trend figures show [spawning stock biomass](ssb.png), [recruitment](recruitment.png), [total abundance](abundance.png) and [mean fishing mortality](F_bar.png). Pale lines show the translation alone when no comparable reference is available.
+
+| Quantity | Matched | Approximate | Non-equivalent | Unavailable | Compared |
+|---|---:|---:|---:|---:|---:|
+| Spawning stock biomass | 22 | 12 | 0 | 0 | 34 |
+| Recruitment | 31 | 1 | 2 | 0 | 32 |
+| Total abundance | 30 | 1 | 3 | 0 | 31 |
+| Mean fishing mortality | 23 | 4 | 1 | 6 | 27 |
+| Total | 106 | 18 | 6 | 6 | 124 |
+
+A match refers to the definition of a quantity. It does not imply a numerical match. The `definition` and `reason` columns describe how we aligned estimates, including recalculations from official values at age. For each usable series we paired estimates by year, calculated the absolute percentage difference relative to the reference where nonzero, and took the median across years. Pearson correlations use paired annual levels. Regional medians give each stock with a usable comparison equal weight.
+
+## Reproduction
+
+We reran the registered specifications from the [tinyAM checkout](https://github.com/PaulRegular/tinyAM/tree/409962b3b1b3c591c73f0388ed5fbe0820e31938) after restoring the twelve scripts to the curated tier without changing their contents. All 41 cases used the [19 December SAIO audit](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit). The CSV records the tinyAM base revision, the SAIO revision and the manifest key. Wall times depend on the machine and the number of concurrent fits.
+
+From the repository root, follow the [batch instructions](../../README.md) with this release, the curated tier and a 20-minute limit per assessment. Save the complete batch and its checkpoints. Skip the dashboard step. Rebuild the tables and figures with the following command in R.
+
+```r
+source("analysis/comp_assessments/scripts/manuscript_comparison.R")
+```
+
+Render [the manuscript](../../../manuscript/tinyAM.qmd) and [the supplement](../../../manuscript/supplement.qmd) with Quarto. The supplement needs only this snapshot. To verify the reported medians directly from the archived results, run the following in R.
+
+```r
+folder <- "analysis/comp_assessments/snapshots/2026-12-19-manuscript"
+cases <- read.csv(file.path(folder, "table_s1.csv"))
+x <- read.csv(file.path(folder, "comparison_summary.csv"))
+with(cases, table(ocean, outcome))
+with(x, table(metric, comparison_status))
+usable <- subset(x, comparison_status %in% c("matched", "approximate"))
+with(usable, table(ocean, metric))
+aggregate(cbind(median_absolute_percent_difference, trend_correlation) ~
+            ocean + metric, data = usable, FUN = median)
+```

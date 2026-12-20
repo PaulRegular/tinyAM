@@ -47,12 +47,13 @@ plot_agreement_heatmap <- function(root) {
     filter(metric %in% metrics)
 
   # Stock names and ocean-basin classification.
-  stock_info <- assessment_plot_stocks(assessments, stocks, comparison$assessment_id)
+  stock_info <- assessment_plot_stocks(assessments, stocks, comparison$assessment_id,
+    manuscript = translation_tier == "curated")
 
   stock_order <- stock_info$assessment_id
 
   stock_labels <- setNames(
-    stock_info$stock,
+    stock_info$label,
     stock_info$assessment_id
   )
 
@@ -166,6 +167,15 @@ plot_agreement_heatmap <- function(root) {
         colour = "white",
         linewidth = 0.4
       ) +
+      geom_text(
+        aes(label = if (is_difference) {
+          ifelse(difference > 0 & difference < 0.1, "<0.1", sprintf("%.1f", difference))
+        } else {
+          sprintf("%.2f", correlation)
+        }),
+        data = plot_data[is.finite(plot_data[[value]]), ],
+        colour = "#183540", family = "Arial", size = 2.6
+      ) +
       scale_x_discrete(
         position = "top",
         expand = expansion(add = 0.5)
@@ -179,9 +189,8 @@ plot_agreement_heatmap <- function(root) {
         },
         expand = expansion(add = 0.5)
       ) +
-      scale_fill_gradient(
-        low = if (is_difference) green else "white",
-        high = if (is_difference) "white" else green,
+      scale_fill_gradientn(
+        colours = if (is_difference) c(green, "white") else c("#C35626", "white", green),
         limits = limits,
         breaks = if (is_difference) {
           pretty(limits, n = 5)
@@ -189,7 +198,7 @@ plot_agreement_heatmap <- function(root) {
           seq(limits[1], limits[2], length.out = 5)
         },
         labels = if (is_difference) {
-          scales::label_number(accuracy = 1)
+          function(x) ifelse(x == 100, "100+", x)
         } else {
           scales::label_number(accuracy = 0.01)
         },
@@ -237,7 +246,7 @@ plot_agreement_heatmap <- function(root) {
   p_corr <- make_heatmap(
     value = "correlation",
     title = "Trajectory correlation",
-    limits = c(0, 1),
+    limits = c(-1, 1),
     show_stocks = FALSE
   ) +
     theme(
@@ -337,7 +346,7 @@ ggsave(
   file.path(figure_dir, "agreement_heatmap.png"),
   plot = p_agreement,
   width = 10,
-  height = 7,
+  height = 8,
   dpi = 300,
   bg = "white"
 )

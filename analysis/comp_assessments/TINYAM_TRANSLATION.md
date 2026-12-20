@@ -4,7 +4,7 @@
 
 Canonical records, importers, source reviews, discovery registers, DATABASE_STRUCTURE.md and PROTOCOL.md are maintained in SAIO. Read the source instructions there before proposing corrections. Both translation tiers read a local compressed SAIO release and record the data key and release in their outputs. [Source selection and reproduction](README.md#1-read-local-saio-data)
 
-Register each translation in [translations.csv](translations.csv) under the tier that matches its folder. Default batches and plots use [curated scripts](scripts/curated/) for the manuscript comparison. Keep [preliminary scripts](scripts/preliminary/) separate until the assessment data, model assumptions and results have been reviewed. Convergence alone is insufficient for inclusion.
+Register each translation in [translations.csv](translations.csv) under the tier that matches its folder. Default batches use [curated scripts](scripts/curated/) for all 41 assessments selected for the manuscript. Retain the record of each attempt, including any reason for stopping before fitting. Report numerical outcomes separately from agreement with the reference. Keep additional assessments and alternative specifications in [preliminary scripts](scripts/preliminary/).
 
 Organize runnable stock scripts into **Observations**, **Background and comparisons**,
 and **Model**. Use the shared observation converter where it supports the source data.

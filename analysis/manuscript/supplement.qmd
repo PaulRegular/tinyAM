@@ -1,0 +1,142 @@
+---
+format:
+  docx:
+    reference-doc: supplement-template.docx
+execute:
+  echo: false
+  message: false
+  warning: false
+---
+
+```{r}
+snapshot <- "../comp_assessments/snapshots/2026-12-19-manuscript"
+cases <- read.csv(file.path(snapshot, "table_s1.csv"), fileEncoding = "UTF-8")
+stopifnot(identical(cases$number, 1:41), !anyDuplicated(cases$assessment_id))
+
+# Link each stock to the assessment used for the comparison.
+model <- sub("ADMB statistical catch[- ]at[- ]age", "SCA (ADMB)", cases$model_family)
+model <- sub("Statistical catch-at-age", "SCA", model)
+stock <- sprintf("**%s. %s**`<w:r><w:br/></w:r>`{=openxml}[%s (%s)](%s)", cases$number, cases$short_name,
+                 model, cases$assessment_year, cases$assessment_url)
+
+# Include only usable series. An asterisk marks an approximate comparison.
+status <- cases[c("ssb", "recruitment", "abundance", "F_bar")]
+codes <- c("S", "R", "N", "F")
+series <- apply(status, 1, function(x) {
+  labels <- ifelse(x == "approximate", paste0(codes, "\\*"), codes)
+  keep <- x %in% c("matched", "approximate")
+  if (any(keep)) paste(labels[keep], collapse = " ") else "—"
+})
+s1 <- data.frame(stock, cases$outcome, series, cases$translation_note)
+names(s1) <- c("Stock and assessment", "Outcome", "Series", "Translation choice or limitation")
+```
+
+# Table S1. Translating 41 stock assessments
+
+We selected 41 assessments of 27 species from the [Stock Assessment Inputs and Outputs Database](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit) (SAIO). Stock numbers correspond to the main heatmap and Figures S1–S4. Each model name and year links to the source assessment.
+
+The **Series** column lists comparisons of spawning stock biomass (S), recruitment (R), total abundance (N) and mean fishing mortality (F). An asterisk marks an approximate comparison. Omitted letters indicate missing or non-equivalent reference estimates. A dash indicates that no series entered the comparison.
+
+## Northwest Atlantic
+
+```{r}
+#| tbl-colwidths: [26, 16, 13, 45]
+knitr::kable(s1[1:9, ], format = "pipe", row.names = FALSE, escape = FALSE)
+```
+
+**Reading the table.** “Converged” means the fit passed the numerical checks in `check_tam()`. We retained these cases regardless of how closely the estimates agreed with the reference. M denotes natural mortality, SD denotes standard deviation, and a plus group includes fish of the indicated age and older.
+
+{{< pagebreak >}}
+
+# Table S1. Northeast Atlantic
+
+All 13 reference assessments used SAM or a variant. The notes describe the treatment of age groups, survey observations and other features that varied among stocks.
+
+```{r}
+#| tbl-colwidths: [26, 16, 13, 45]
+knitr::kable(s1[10:22, ], format = "pipe", row.names = FALSE, escape = FALSE)
+```
+
+The series codes follow the first page. An asterisk marks an approximate comparison.
+
+{{< pagebreak >}}
+
+# Table S1. Northeast Pacific
+
+## Herring, pollock, cod and hake
+
+Some assessments use total catches, survey indices and age or length proportions in separate likelihoods. Where possible, we combined these inputs to reconstruct observations in numbers at age. That conversion changes the observation model.
+
+```{r}
+#| tbl-colwidths: [26, 16, 13, 45]
+knitr::kable(s1[23:30, ], format = "pipe", row.names = FALSE, escape = FALSE)
+```
+
+The series codes follow the first page. An asterisk marks an approximate comparison.
+
+**Not fit** means that available data or model features precluded a defensible comparison in this analysis. These cases did not enter optimization, even where we had explored other specifications.
+
+{{< pagebreak >}}
+
+# Table S1. Northeast Pacific (continued)
+
+## Flatfishes, rockfishes, Atka mackerel and sablefish
+
+BC denotes British Columbia, BSAI the Bering Sea and Aleutian Islands, and EBS the eastern Bering Sea. S, R, N and F identify the series defined on the first page. An asterisk marks an approximate comparison.
+
+```{r}
+#| tbl-colwidths: [26, 16, 13, 45]
+knitr::kable(s1[31:41, ], format = "pipe", row.names = FALSE, escape = FALSE)
+```
+
+**Failed checks** for Alaska plaice included false convergence, a maximum absolute gradient of 1.16 (tolerance 0.01) and a Hessian that was not positive definite.
+
+**Timed out** indicates that the BSAI Pacific ocean perch fit exceeded the 20-minute limit. Its convergence status remains unknown.
+
+{{< pagebreak >}}
+
+# Figure S1. Spawning stock biomass
+
+```{r}
+#| out-width: 6.55in
+#| fig-align: center
+knitr::include_graphics(file.path(snapshot, "ssb.png"))
+```
+
+Annual spawning stock biomass in tonnes. Solid lines show the assessment reference, recalculated from estimates at age where appropriate. Dotted lines show `tinyAM` estimates. Each panel has its own axes. K and M indicate thousands and millions.
+
+{{< pagebreak >}}
+
+# Figure S2. Recruitment
+
+```{r}
+#| out-width: 6.55in
+#| fig-align: center
+knitr::include_graphics(file.path(snapshot, "recruitment.png"))
+```
+
+Annual recruitment at the recruitment age used for each stock. Solid lines show the reference and dotted lines show `tinyAM`. Pale lines show `tinyAM` alone where definitions differ. Axes vary by stock. M and B denote millions and billions of fish.
+
+{{< pagebreak >}}
+
+# Figure S3. Total abundance
+
+```{r}
+#| out-width: 6.55in
+#| fig-align: center
+knitr::include_graphics(file.path(snapshot, "abundance.png"))
+```
+
+Annual abundance summed over the ages included for each stock. Solid lines show the reference and dotted lines show `tinyAM`. Pale lines identify stocks without a comparable reference. Axes vary by stock. M and B denote millions and billions of fish.
+
+{{< pagebreak >}}
+
+# Figure S4. Mean fishing mortality
+
+```{r}
+#| out-width: 6.55in
+#| fig-align: center
+knitr::include_graphics(file.path(snapshot, "F_bar.png"))
+```
+
+Annual mean fishing mortality over the ages selected for each stock. Solid lines show the reference and dotted lines show `tinyAM`. Pale lines identify missing or non-equivalent reference series. Each panel has its own axes.

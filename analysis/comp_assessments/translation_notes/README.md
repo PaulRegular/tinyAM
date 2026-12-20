@@ -6,6 +6,8 @@ Source values, official definitions, units, run identity and unresolved extracti
 
 The [curated refresh review](curated_refresh.md) records paired fits and decisions for the 35 cases in that earlier review. See the [current comparison set](../README.md#curated-and-preliminary-translations) for subsequent changes.
 
+The [stock notes for Table S1](manuscript.csv) summarize the main choices or constraints for all 41 cases. The [manuscript snapshot](../snapshots/2026-12-19-manuscript/README.md) pairs these notes with the results of the audited rerun.
+
 Current expansion-batch notes:
 - [Southern Argentine hake, south of 41 degrees S](argentina_merluccius_hubbsi_south_41s_2025.md)
 

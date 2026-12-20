@@ -4,8 +4,8 @@ Source data are maintained in the independent **SAIO — Stock Assessment Inputs
 
 ## Curated and preliminary translations
 
-- [Curated scripts](scripts/curated/) cover the 29 assessments retained for the manuscript comparison.
-- [Preliminary scripts](scripts/preliminary/) include additional translations, alternative specifications and the 12 cases set aside in the December 2026 review.
+- [Curated scripts](scripts/curated/) cover all 41 assessments selected for the manuscript. They include cases blocked before fitting, unsuccessful fits and converged fits, regardless of agreement with the reference.
+- [Preliminary scripts](scripts/preliminary/) cover additional translations and alternative specifications outside that comparison.
 - [The registry](translations.csv) records the tier and origin of each script. An assessment can have a version in each tier.
 
 Default batches use curated assessments available in the selected SAIO release.
@@ -46,10 +46,10 @@ A batch reads the data once. Overview plots read just the two catalogue tables.
 [SAIO releases](https://github.com/PaulRegular/saio/releases)
 
 Run the analysis scripts from the tinyAM repository root. The current local
-review uses `saio-2026-12-18-corrections` under
+review uses [`saio-2026-12-19-audit`](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit) under
 `analysis/comp_assessments/results/saio/`. When present, this local copy
 takes precedence over the standard download folder. Its manifest gives
-the corrected fits a separate cache key. It has not been published.
+the audited fits a separate cache key.
 
 To override the local selection, set `SAIO_DATABASE_DIR` for the current R
 session. The following example selects the published November snapshot.
@@ -127,7 +127,7 @@ The printed summary pools forecast errors by age for each survey. Its root mean 
 
 ## Results and translation guidance
 
-The [December 2026 comparison figures](snapshots/2026-12-06-latent-covariates/README.md) include the Gulf of Alaska pollock refit with a latent environmental covariate. The [November 2026 curated snapshot](snapshots/saio-2026-11-16-curation/README.md) documents the full batch, outcomes, and source assessments.
+The [manuscript comparison](snapshots/2026-12-19-manuscript/README.md) records the outcome of each of the 41 translations, the definitions of comparable quantities and the figures. The [earlier 29-stock comparison](snapshots/2026-12-18-manuscript/README.md) documents the previous selection.
 
 Generated results remain local and ignored under `results/curated/` and `results/preliminary/`. Fits, checkpoints and dashboards are separated by `cache/<SAIO data key>/<assessment_id>/`. Batch checkpoints share that revision folder. Cached fits record the SAIO release tag and a key from its manifest, or the selected historical SAIO commit, along with the tinyAM revision. Existing historical results keep their original provenance.
 
