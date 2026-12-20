@@ -44,7 +44,9 @@ The **Series** column lists comparisons of spawning stock biomass (S), recruitme
 knitr::kable(s1[1:9, ], format = "pipe", row.names = FALSE, escape = FALSE)
 ```
 
+::: {custom-style="Table Note"}
 **Reading the table.** “Converged” means the fit passed the numerical checks in `check_tam()`. We retained these cases regardless of how closely the estimates agreed with the reference. M denotes natural mortality, SD denotes standard deviation, and a plus group includes fish of the indicated age and older.
+:::
 
 {{< pagebreak >}}
 
@@ -57,7 +59,9 @@ All 13 reference assessments used SAM or a variant. The notes describe the treat
 knitr::kable(s1[10:22, ], format = "pipe", row.names = FALSE, escape = FALSE)
 ```
 
+::: {custom-style="Table Note"}
 The series codes follow the first page. An asterisk marks an approximate comparison.
+:::
 
 {{< pagebreak >}}
 
@@ -72,7 +76,9 @@ Some assessments use total catches, survey indices and age or length proportions
 knitr::kable(s1[23:30, ], format = "pipe", row.names = FALSE, escape = FALSE)
 ```
 
+::: {custom-style="Table Note"}
 The series codes follow the first page. An asterisk marks an approximate comparison.
+:::
 
 **Not fit** means that available data or model features precluded a defensible comparison in this analysis. These cases did not enter optimization, even where we had explored other specifications.
 
@@ -89,7 +95,9 @@ BC denotes British Columbia, BSAI the Bering Sea and Aleutian Islands, and EBS t
 knitr::kable(s1[31:41, ], format = "pipe", row.names = FALSE, escape = FALSE)
 ```
 
+::: {custom-style="Table Note"}
 **Failed checks** for Alaska plaice included false convergence, a maximum absolute gradient of 1.16 (tolerance 0.01) and a Hessian that was not positive definite.
+:::
 
 **Timed out** indicates that the BSAI Pacific ocean perch fit exceeded the 20-minute limit. Its convergence status remains unknown.
 
@@ -98,7 +106,7 @@ knitr::kable(s1[31:41, ], format = "pipe", row.names = FALSE, escape = FALSE)
 # Figure S1. Spawning stock biomass
 
 ```{r}
-#| out-width: 6.55in
+#| out-width: 6.05in
 #| fig-align: center
 knitr::include_graphics(file.path(snapshot, "ssb.png"))
 ```
@@ -110,7 +118,7 @@ Annual spawning stock biomass in tonnes. Solid lines show the assessment referen
 # Figure S2. Recruitment
 
 ```{r}
-#| out-width: 6.55in
+#| out-width: 6.05in
 #| fig-align: center
 knitr::include_graphics(file.path(snapshot, "recruitment.png"))
 ```
@@ -122,7 +130,7 @@ Annual recruitment at the recruitment age used for each stock. Solid lines show 
 # Figure S3. Total abundance
 
 ```{r}
-#| out-width: 6.55in
+#| out-width: 6.05in
 #| fig-align: center
 knitr::include_graphics(file.path(snapshot, "abundance.png"))
 ```
@@ -134,7 +142,7 @@ Annual abundance summed over the ages included for each stock. Solid lines show 
 # Figure S4. Mean fishing mortality
 
 ```{r}
-#| out-width: 6.55in
+#| out-width: 6.05in
 #| fig-align: center
 knitr::include_graphics(file.path(snapshot, "F_bar.png"))
 ```
