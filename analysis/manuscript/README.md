@@ -21,7 +21,7 @@ The article and supplement use the same saved results. Rendering requires neithe
 ## Update the results
 
 - **Northern cod.** [cod-results.csv](cod-results.csv) has one row per configuration. The `cod-summary` chunk in [cod-results.R](cod-results.R) reads this table for both documents. The model calls in the article come from [001_models.R](../case_study/001_models.R).
-- **Numerical agreement with SAM.** [sam-results.R](sam-results.R) checks the [saved comparisons](../sam_equivalence/manuscript/). The [SAM comparison guide](../sam_equivalence/README.md) identifies the package revisions and explains how to review or rerun them.
+- **Numerical agreement with SAM.** [sam-results.R](sam-results.R) checks the [saved comparisons](../sam_equivalence/results/). The [SAM comparison guide](../sam_equivalence/README.md) explains how to review or rerun them.
 - **Assessment comparisons.** [assessment-results.R](assessment-results.R) selects the [assessment snapshot](../comp_assessments/snapshots/2026-12-19-manuscript/). Update that path in one place when replacing the data, heatmap and trend plots. Review the text, especially the reasons for missing comparisons, after any change.
 
 To refresh Northern cod results from the repository root, run the first line only if you need to refit the models. It renders dashboards and runs hindcasts with four workers. The last two lines use the saved fits in `analysis/case_study/outputs`.

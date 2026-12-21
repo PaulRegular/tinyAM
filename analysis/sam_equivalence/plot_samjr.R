@@ -1,14 +1,11 @@
-# Open the tinyAM project and run one section at a time, or source this file.
-# No fitting, SAM installation or network connection is needed.
+# From the tinyAM project root, source this script to regenerate the three PNGs.
+# Run sections 1–8 to inspect the saved results without writing files.
 
 ## 1. Read the five comparisons ----
 library(ggplot2)
 library(testthat)
 
-root <- "analysis/sam_equivalence"
-folder <- file.path(root, "manuscript")
-# To inspect a fresh run of compare_samjr.R, uncomment the next line.
-# folder <- file.path(root, "results", "review")
+folder <- "analysis/sam_equivalence/results"
 
 checks <- read.csv(file.path(folder, "checks.csv"))
 joint <- read.csv(file.path(folder, "joint.csv"))
@@ -106,12 +103,10 @@ comparison <- data.frame(metric = names(reported), case = models[sapply(reported
                          largest = sapply(reported, max))
 comparison$rounded <- signif(comparison$largest, 2)
 print(comparison, digits = 10, row.names = FALSE)
-if (folder == file.path(root, "manuscript")) {
-  test_that("the model maxima reproduce the manuscript calculations before rounding", {
-    source("analysis/manuscript/sam-results.R", local = TRUE, chdir = TRUE)
-    expect_identical(comparison$largest, c(sam_joint_max, sam_marginal_max, sam_abundance_pct))
-  })
-}
+test_that("the model maxima reproduce the manuscript calculations before rounding", {
+  source("analysis/manuscript/sam-results.R", local = TRUE, chdir = TRUE)
+  expect_identical(comparison$largest, c(sam_joint_max, sam_marginal_max, sam_abundance_pct))
+})
 
 ## 6. Compare all five models at a glance ----
 cells <- stack(by_model[-1])

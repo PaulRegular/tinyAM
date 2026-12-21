@@ -18,21 +18,20 @@ samjr_fixture_hash <- function(path) {
   unname(tools::md5sum(path))
 }
 
-samjr_fixture <- function(case, folder) {
+samjr_fixture <- function(case, folder, check_printed = FALSE) {
   pin <- "0384774a3f2f8ec3dc3330375998bd73ef6bbe7c"
-  files <- c("cn.dat", "cw.dat", "dw.dat", "lf.dat", "lw.dat", "mo.dat", "nm.dat", "pf.dat", "pm.dat", "sw.dat", "survey.dat", "script.R")
-  if (case %in% c("nscodXtraSd", "codIN3Ben")) files <- c(files, "model.cfg")
-  if (case == "nscodXtraSd") files <- c(files, "model2.cfg")
-  if (case %in% c("nscodXtraSd", "codIN3Ben", "nscodcovar")) files <- c(files, "res.EXP")
+  manifest <- read.csv("analysis/sam_equivalence/sources/fixtures.csv")
+  inputs <- manifest[dirname(manifest$path) == case, ]
+  if (!check_printed) inputs <- inputs[basename(inputs$path) != "res.EXP", ]
+  files <- basename(inputs$path)
+  stopifnot("script.R" %in% files, !anyDuplicated(files))
   dir.create(folder, recursive = TRUE, showWarnings = FALSE)
   urls <- paste0("https://raw.githubusercontent.com/fishfollower/samjr/", pin, "/testmore/", case, "/", files)
   for (i in seq_along(files)) if (!file.exists(file.path(folder, files[i]))) {
     utils::download.file(urls[i], file.path(folder, files[i]), mode = "wb", quiet = TRUE)
   }
-  manifest <- read.csv("analysis/sam_equivalence/fixtures.csv", stringsAsFactors = FALSE)
-  expected <- manifest$canonical_md5[match(paste(case, files, sep = "/"), manifest$path)]
   actual <- vapply(file.path(folder, files), samjr_fixture_hash, character(1))
-  stopifnot(!anyNA(expected), identical(unname(actual), expected))
+  stopifnot(!anyNA(inputs$canonical_md5), identical(unname(actual), inputs$canonical_md5))
   write.csv(data.frame(file = files, url = urls,
     md5 = unname(tools::md5sum(file.path(folder, files)))), file.path(folder, "provenance.csv"), row.names = FALSE)
 }
@@ -184,8 +183,8 @@ samjr_abundance <- function(native, fit, label, test, terminal) {
     case = label, test = test, SAM = as.vector(sam_N), tinyAM = as.vector(tiny_N))
 }
 
-# Keep warnings and errors beside the fits so the batch can finish other cases.
-samjr_attempt <- function(expr, folder, failure = "failure.txt", append = FALSE) {
+# Keep warnings and errors beside the fits.
+samjr_attempt <- function(expr, folder, append = FALSE) {
   dir.create(folder, recursive = TRUE, showWarnings = FALSE)
   warnings <- character()
   value <- tryCatch(withCallingHandlers(expr, warning = function(w) {
@@ -194,17 +193,17 @@ samjr_attempt <- function(expr, folder, failure = "failure.txt", append = FALSE)
   log <- file.path(folder, "warnings.txt")
   if (append && file.exists(log)) warnings <- c(readLines(log), warnings)
   writeLines(unique(warnings), log)
-  path <- file.path(folder, failure)
+  path <- file.path(folder, "failure.txt")
   if (inherits(value, "error")) {
     writeLines(conditionMessage(value), path)
-    message(path, ": ", conditionMessage(value))
-  } else unlink(path)
+    stop(value)
+  }
+  unlink(path)
   value
 }
 
 # Run the same RStudio sections in a fresh function environment for each fit.
-samjr_compare <- function(native, label) {
-  samjr_batch <- TRUE
-  source("analysis/sam_equivalence/check_samjr.R", local = TRUE)
+samjr_compare <- function(native, label, single_model = FALSE) {
+  source("analysis/sam_equivalence/helpers/check_samjr.R", local = TRUE)
   result
 }
