@@ -13,7 +13,9 @@ Set `SAIO_DATABASE_DIR` to use a copy in a custom local folder. Use
 3. `observation_readiness.R` audits the supplied `database` or reads the selected SAIO release when run alone.
 4. `stats_plots.R` and `trend_plots.R` rebuild overview figures from results matching the selected source revision. When run on their own, they read only the stock and assessment catalogues.
 
-`run_assessment(..., fit = FALSE)` prepares inputs without final or preliminary fits. The batch functions honor your existing future plan; choose `future::sequential` for troubleshooting. `run_all.R` selects a 20-minute per-assessment deadline; use `timeout = Inf` for unrestricted fitting. A finite deadline requires `callr` and records a timeout without retuning the model.
+Set `translation_tier`, `workers` and `timeout` at the top of `run_all.R`. Start with `workers <- 1L` when troubleshooting. The default is 10 workers and a 20-minute deadline per assessment. A finite deadline uses `callr` to stop the fit. Use `timeout <- Inf` to remove the deadline.
+
+`run_all.R` restores your previous future plan after fitting. If you call `run_assessments()` directly, it uses your existing plan. The parent session keeps the SAIO cache and sends each worker one assessment at a time. Use `fit = FALSE` to check the inputs without fitting.
 
 With `cache = TRUE`, each completed attempt is saved immediately under `results/<tier>/cache/<SAIO data key>/<assessment_id>/`, along with the fit when available and stage logs. Interrupted serialization preserves the previous complete checkpoint. `cache` does not reuse or skip fits. Only an intentional full batch should set `save_results = TRUE` to refresh aggregate CSVs.
 

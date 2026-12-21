@@ -553,16 +553,18 @@ run_assessment <- function(assessment_id, database = NULL, fit = TRUE,
       wd = repo_root, libpath = .libPaths(), timeout = timeout,
       stdout = if (is.null(log_file)) NULL else paste0(log_file, ".output"),
       stderr = "2>&1")
-    } else if (isolated) {
-      setwd(repo_root)
-      pkgload::load_all(repo_root, quiet = TRUE)
-      runner <- new.env(parent = globalenv())
-      sys.source(file.path(repo_root, "analysis", "comp_assessments", "R",
-        "run_assessment.R"), envir = runner)
-      runner$run_assessment(id, database = database, fit = fit,
-        cache = cache, log_file = log_file, tier = tier)
     } else {
-      run_assessment(id, database = database, fit = fit,
+      # A direct run_assessment() call makes future follow read_database()
+      # and export the entire SAIO cache, even for an unused serial branch.
+      runner <- environment(.assessment_worker)
+      if (isolated) {
+        setwd(repo_root)
+        pkgload::load_all(repo_root, quiet = TRUE)
+        runner <- new.env(parent = globalenv())
+        sys.source(file.path(repo_root, "analysis", "comp_assessments", "R",
+          "run_assessment.R"), envir = runner)
+      }
+      runner$run_assessment(id, database = database, fit = fit,
         cache = cache, log_file = log_file, tier = tier)
     }
   }, error = function(e) {
