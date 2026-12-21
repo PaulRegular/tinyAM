@@ -14,19 +14,13 @@ For a single assessment, `run_assessment()` uses the curated version when both
 tiers contain the same ID. Move a script and update the registry together after
 reviewing the source data, assumptions and comparisons.
 
-The first 20-stock expansion beyond Charbonneau–Keith is tracked in
-[expansion_batch_01.csv](expansion_batch_01.csv), using the selected stock units
-in SAIO. The registry shows which recipes from that batch have been promoted.
-The registry's `source_commit`
-records the origin of migrated scripts; new recipes leave it blank and use Git
-history and run diagnostics for their model revision. The SAIO data revision
-is recorded separately.
+The registry's `source_commit` records the origin of migrated scripts. New
+recipes leave it blank. Use Git history and run diagnostics to identify the
+model revision. The SAIO data revision is recorded separately.
 
-The batch register also records translation limitations. `source_readiness_blocked`
-means the reviewed source record does not yet support a defensible fit; it does
-not establish that data can never be recovered. `reconstruction_pending` means
-native observations are present but their age/length, sex, area or removal
-definitions still need a reviewed conversion. Neither status counts as a fit.
+The [stock notes](translation_notes/) explain data limitations and any
+conversions needed before fitting. A preliminary script that stops because
+the source data are insufficient reports `source_readiness_failed`.
 
 ## 1. Read local SAIO data
 

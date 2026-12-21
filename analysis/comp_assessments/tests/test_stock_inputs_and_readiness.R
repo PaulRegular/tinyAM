@@ -2,23 +2,7 @@ source("analysis/comp_assessments/R/run_assessment.R")
 source("analysis/comp_assessments/tests/helper_stock.R")
 database <- read_database()
 
-testthat::test_that("the expansion register keeps all twenty distinct source targets visible", {
-  batch <- read.csv("analysis/comp_assessments/expansion_batch_01.csv", stringsAsFactors = FALSE)
-  testthat::expect_equal(nrow(batch), 20L)
-  testthat::expect_false(anyDuplicated(batch$stock_id) > 0L)
-  testthat::expect_false(anyDuplicated(batch$assessment_id) > 0L)
-  testthat::expect_true(all(batch$assessment_id %in% database$assessments$assessment_id))
-  # The batch register records its original source review; do not relabel it
-  # when the selected local snapshot is refreshed.
-  testthat::expect_true(all(batch$data_revision == "6f08c06c49e4b73591427a1495bfb4568caf49f0"))
-  testthat::expect_true(all(nzchar(batch$limitation)))
-  translations <- assessment_translations()
-  testthat::expect_true(all(batch$assessment_id %in% translations$assessment_id))
-  scripts <- vapply(batch$assessment_id, .assessment_script, character(1))
-  testthat::expect_true(all(file.exists(scripts)))
-})
-
-testthat::test_that("the first expansion recipes preserve source values and never fit during preparation", {
+testthat::test_that("ling and wolffish preserve source values and never fit during preparation", {
   ids <- c("ices_ling_faroe_5b_2026", "ices_atlantic_wolffish_iceland_2026")
   testthat::local_mocked_bindings(fit_tam = function(...) {
     stop("Preparation must not fit or construct a source-start retry")

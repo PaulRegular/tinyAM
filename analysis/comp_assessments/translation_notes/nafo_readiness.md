@@ -35,7 +35,7 @@ The final fit used package-default starting values and converged. The supplied-S
 - Optimizer code 0, relative convergence; objective 932.982.
 - Maximum absolute gradient 0.00213; SD report succeeded and Hessian was positive definite.
 - 20 fixed effects, 265 random effects; fit time about 12 seconds.
-- Dashboard: [NAFO 3M cod preliminary comparison](../results/preliminary/cache/eee9dd7e2d683041e8f25d1d28e2db8d483c22b1/nafo_cod_3m_2026/dashboard.html).
+- The NAFO 3M cod preliminary comparison dashboard was a local output of this review.
 
 The comparison covers 38 common years (1988–2025). Percent differences and correlations are descriptive; age-specific mean percent differences can be inflated when official values are near zero.
 
@@ -57,4 +57,4 @@ The final-settings 3NO default fit returned after 599.7 seconds but failed numer
 
 The historical 3LNO 2021 default fit converged after 527.9 seconds (optimizer code 0, objective 1720.647, maximum gradient 0.00818, 43 fixed effects and 731 random effects; SD report succeeded and the Hessian was positive definite). `check_tam()` flagged residual spread outside 0.5–1.5 for some age/series groups and adjacent-year residual correlation above 0.5. No comparable annual reference rows are available: the accessible numerical outputs are terminal survivor estimates, not annual N/F/SSB. The fit is retained for structural exploration, but there are no annual agreement statistics or Official–tinyAM dashboard. The source has no aligned annual N/F surfaces for a source-start retry; none was needed because the default fit converged. The 2026 interim-monitoring record remains separate and is not treated as a model assessment.
 
-The final fit outcomes are recorded in `results/preliminary/nafo_fit_diagnostics.csv` and their local initialization records. The targeted `test_expansion_01_translations.R` checks passed with 153 expectations, including the redfish blocker. No tinyAM package code or core model mathematics was changed.
+The final fit outcomes are recorded in `results/preliminary/nafo_fit_diagnostics.csv` and their local initialization records. The 153 expectations passed at the time of review, including the [redfish input check](../tests/test_stock_inputs_and_readiness.R). No tinyAM package code or core model mathematics was changed.
