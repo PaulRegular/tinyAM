@@ -271,6 +271,44 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 }
 
 
+.is_arima <- function(settings) settings$process %in% c("arima", "cor_arima")
+
+.is_integrated <- function(settings) {
+  settings$process %in% c("rw", "cor_rw") ||
+    (.is_arima(settings) && settings$order[2L] == 1L)
+}
+
+.validate_process_order <- function(settings, component) {
+  order <- settings$order
+  label <- paste0(component, "_settings$order")
+  if (!.is_arima(settings)) {
+    if (!is.null(order)) cli::cli_abort("{label} applies only to ARIMA processes.")
+    return(NULL)
+  }
+  if (!is.numeric(order) || !is.null(dim(order)) || length(order) != 3L ||
+      any(!is.finite(order) | order < 0 | order > .Machine$integer.max | order != trunc(order)) ||
+      !order[2L] %in% 0:1) {
+    cli::cli_abort("{label} must be c(p, d, q) with non-negative integer orders and d = 0 or 1.")
+  }
+  as.integer(order)
+}
+
+# Count annual process observations after differencing. Shared ages or fleets
+# cannot add a missing lag, nor can years appended for projections.
+.check_arima_support <- function(settings, n, component) {
+  if (!.is_arima(settings)) return(invisible(NULL))
+  lags <- sum(settings$order[c(1L, 3L)])
+  if (!lags && (component != "R" || .is_integrated(settings))) return(invisible(NULL))
+  minimum <- lags + if (component == "R" && !is.null(settings$sd)) 1 else 2
+  if (n < minimum) {
+    unit <- if (.is_integrated(settings)) "annual differences" else "process years"
+    cli::cli_abort(c(
+      "{component}_settings$order requires at least {minimum} historical {unit}.",
+      "i" = "Only {n} available. Reduce the order or extend the historical period."
+    ))
+  }
+}
+
 #' Build a self-contained data list for TAM
 #'
 #' @description
@@ -289,6 +327,25 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #' or age selections to `NULL` to clear them. In N, F and M settings,
 #' `sd_form = NULL` restores `~ 1`. In `catch_settings` and `index_settings`,
 #' use `sd_form = ~ 1` explicitly. Required entries cannot be `NULL`.
+#'
+#' **ARIMA processes**
+#'
+#' With `process = "arima"` or `"cor_arima"`, supply `order = c(p, d, q)`.
+#' The order applies to annual deviations from the model prediction.
+#' Use `d = 0` for stationary deviations or `d = 1` for stationary annual
+#' changes. The model uses the previous `p` values and the previous `q`
+#' innovations. For example, `R_settings = list(process = "arima", mu_form = ~ 1,
+#' order = c(2, 0, 0))` fits two recruitment lags around a constant log mean.
+#' There is no automatic drift. With `d = 1`, the same starting levels and
+#' mean restrictions apply as for a random walk.
+#'
+#' Choose the order before fitting. With at least one AR or MA lag, allow
+#' at least `p + q + 2` historical process years (annual differences for
+#' `d = 1`), one fewer with a fixed recruitment SD. This minimum does not
+#' ensure precise estimates. Moving-average terms can increase computation
+#' time and memory use, especially with many ages and years. Start with
+#' short orders and check [check_tam()] for weakly identified terms.
+#' See [tinyAM-model] for the equations.
 #'
 #' **Inputs and preparation**
 #'
@@ -347,9 +404,11 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   departures from predicted log abundance are independent each year.
 #'   Use `"rw"` to accumulate annual changes or `"ar1"` for departures that
 #'   persist but tend to return to zero. Each age has its own trajectory.
-#'   Use `"cor_iid"`, `"cor_rw"` or `"cor_ar1"` to correlate annual innovations
+#'   Use `"arima"` for other annual patterns. Use `"cor_iid"`, `"cor_rw"`,
+#'   `"cor_ar1"` or `"cor_arima"` to correlate annual innovations
 #'   across neighbouring ages. For example, `"cor_iid"` can describe a shock
 #'   that affects several ages in one year. See [tinyAM-model].
+#' - `order`: ARIMA order across years, shared by all destination ages.
 #' - `init`: `"exp"` (default), `"free"`, `"latent"`, `"mono"` or `"capped"`, independently of
 #'   `process`. All use first-year recruitment `log_r0` as the starting
 #'   anchor. `"exp"` uses deterministic survivorship; `"free"` estimates fixed
@@ -361,10 +420,10 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   year and older age, after survivors are combined (including the plus group).
 #'   Recruitment and initialization are unaffected. These effects do not
 #'   identify immigration separately from mortality or observation changes.
-#'   RW residuals require independent temporal mean contrasts; constant
+#'   RW and integrated ARIMA residuals require independent temporal mean contrasts. Constant
 #'   directions cancel and are rejected. See [tinyAM-model].
 #'   Univariate `s()` terms can describe observed numeric predictors from
-#'   `pop_covariates` with off/IID/AR1 residuals; see [smooth_formulas].
+#'   `pop_covariates` with no process or stationary residuals. See [smooth_formulas].
 #' - `sd_form`: ordinary formula for log annual innovation SD at older ages,
 #'   default `~ 1`. Use `~ factor(age)` or a supplied age-sharing column in
 #'   `data$pop_covariates`. Its design must be constant across years. Recruitment
@@ -372,30 +431,32 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   separate SD. Random-effect SD terms are not enabled.
 #' @param R_settings A list controlling recruitment separately from cohort survival:
 #' - `process`: `"off"` for recruitment exactly following its mean formula,
-#'   or `"rw"` (default), `"iid"`, or `"ar1"` for annual log-recruitment
+#'   or `"rw"` (default), `"iid"`, `"ar1"` or `"arima"` for annual log-recruitment
 #'   residuals. Boundary recruitment states are controlled by `init`.
+#' - `order`: annual ARIMA order. Recruitment has one trajectory.
 #' - `init`: `"free"` (default) estimates first-year recruitment and additional
 #'   pre-parent-SSB boundary states as fixed parameters; `"latent"` integrates
 #'   them without an initial density or separate SD. Independent of `process`,
 #'   including `"off"`, and of older-age `N_settings$init`. Simulations condition
 #'   on these states; joint uncertainty draws can vary them. See [recruitment_formulas].
-#' - `mu_form`: one-sided formula for the expected log recruitment. `NULL` is
-#'   allowed for RW; off/IID/AR1 require an explicit formula, such as `~ 1` for a
-#'   constant mean. Use [bh()] or [ricker()] for a median stock-recruit curve
-#'   with no residuals or IID/AR1 residuals. Ordinary covariates come from `data$pop_covariates`
-#'   at the youngest modeled age. Use an observed-covariate [smooth][smooth_formulas]
-#'   with off, IID or AR1. See [recruitment_formulas].
+#' - `mu_form`: one-sided formula for expected log recruitment. RW and
+#'   integrated ARIMA allow `NULL`. Other processes require a formula, such
+#'   as `~ 1` for a constant mean. Use [bh()] or [ricker()] for a median
+#'   stock-recruit curve. Ordinary covariates come from `data$pop_covariates`
+#'   at the youngest modeled age. Stock-recruit curves and [smooths][smooth_formulas]
+#'   require no process or stationary residuals. See [recruitment_formulas].
 #' - `sd`: positive fixed recruitment SD, or `NULL` to estimate it. This is
-#'   an innovation SD for RW/AR1 and a marginal SD for IID. Must be `NULL`
+#'   an innovation SD for RW, AR1 and ARIMA and a marginal SD for IID. Must be `NULL`
 #'   when process is off.
 #' - `phi`: fixed AR1 correlation in `[0, 1)`, or `NULL` to estimate it.
 #'   Must be `NULL` for other processes. Estimated correlations are positive.
 #' @param F_settings A list with elements:
 #' - `process`: `"off"` makes historical F equal its mean. Use `"iid"`,
-#'   `"rw"` (default) or `"ar1"` for independent age trajectories of
-#'   departures from mean log F. The corresponding `"cor_iid"`, `"cor_rw"`
-#'   and `"cor_ar1"` processes correlate annual innovations across age
+#'   `"rw"` (default), `"ar1"` or `"arima"` for independent age trajectories of
+#'   departures from mean log F. The corresponding `"cor_iid"`, `"cor_rw"`,
+#'   `"cor_ar1"` and `"cor_arima"` processes correlate annual innovations across age
 #'   states within each fleet. See [dprocess()] and [rprocess()].
+#' - `order`: annual ARIMA order, shared across ages and fleets.
 #' - `sd_form`: ordinary age-based formula for log annual innovation SD,
 #'   default `~ 1`, evaluated on `data$catch`. Fleets can share an SD
 #'   without sharing states.
@@ -412,14 +473,15 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   fleets; `NULL` entries retain separate states by age within that fleet.
 #' - `cor_form`: categorical correlation groups constant within each fleet.
 #'   Default `~ 1` shares correlations; `~ fleet` estimates separate values.
-#'   For `"cor_ar1"`, `list(age = ~ fleet, year = ~ 1)` allows different sharing by
-#'   dimension. A single formula applies to both dimensions. Sharing parameters
+#'   For `"cor_ar1"` and `"cor_arima"`, `list(age = ~ fleet, year = ~ 1)`
+#'   shares all temporal coefficients but estimates a separate age correlation
+#'   per fleet. A single formula applies to both dimensions. Sharing parameters
 #'   never correlates innovations between fleets. Unused groups are omitted.
 #' - `mu_form`: an optional formula for mean-\eqn{F} (coefficients estimated as
-#'   **log-scale** parameters `log_mu_f`), evaluated on `data$catch`. Required except for random walks,
-#'   use `~ 1` for one estimated mean level or `~ factor(age)` for age-specific
-#'   means. Both `"rw"` and `"cor_rw"` allow `NULL`. Time-invariant mean columns
-#'   cancel from RW increments and are removed with a warning. Remaining
+#'   **log-scale** parameters `log_mu_f`), evaluated on `data$catch`. Use `~ 1`
+#'   for one estimated mean level or `~ factor(age)` for age-specific means.
+#'   Only random walks and integrated ARIMA allow `NULL`. For these processes,
+#'   constant mean columns cancel from annual changes. The model drops them with a warning. Remaining
 #'   columns must be identifiable from historical year-to-year differences.
 #'   Ordinary F mean designs use historical support only; projection rows carry
 #'   the terminal historical design by age. No future-year coefficients are fitted.
@@ -428,9 +490,9 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   support, for example one per fleet; overlapping temporal mean terms and
 #'   structured means with temporal residual processes are not enabled.
 #'   [mono()] and [logistic()] can instead describe a rising mean age curve
-#'   with no residual process or with IID/AR1 residuals, e.g. `~ logistic(age)`. Ordinary terms supply
-#'   baseline F; realized F can depart from the rising mean. Static curves are
-#'   not identifiable with RW/correlated-RW residuals. See [catchability_curves].
+#'   with no residual process or with stationary residuals, e.g. `~ logistic(age)`.
+#'   Ordinary terms supply baseline F. Realized F can depart from the rising mean.
+#'   See [catchability_curves].
 #'   [normal()] supplies a symmetric two-parameter dome and [double_logistic()]
 #'   supplies WHAM's four-parameter dome.
 #'   Catch covariates must be available even where observations are missing.
@@ -443,16 +505,17 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   scopes share their coefficients. Each inner formula includes an intercept
 #'   unless removed explicitly; avoid redundant global and scoped baselines.
 #'   [smooth_formulas] adds penalized `s()` and age-year `t2()` relationships.
-#'   Smooth means support `"off"`, IID and AR1 (including age correlation). These
+#'   Smooth means support `"off"` and stationary residuals (including age correlation). These
 #'   combinations are experimental and require mean/process separation checks.
 #' - `mean_ages`: optional vector of ages to include in population weighted
 #'   average F (`F_bar`) calculations. All ages used if absent.
 #' @param M_settings A list with elements:
 #' - `process`: `"off"` (default) uses only the supplied or estimated mean M.
-#'   Use `"iid"`, `"rw"` or `"ar1"` for departures from mean log M in each
-#'   age block. Use `"cor_iid"`, `"cor_rw"` or `"cor_ar1"` to correlate annual
+#'   Use `"iid"`, `"rw"`, `"ar1"` or `"arima"` for departures from mean log M in each
+#'   age block. Use `"cor_iid"`, `"cor_rw"`, `"cor_ar1"` or `"cor_arima"` to correlate annual
 #'   innovations across neighbouring blocks. Supply at least two active blocks
 #'   with `age_breaks` for these options.
+#' - `order`: annual ARIMA order, shared across M age blocks.
 #' - `sd_form`: ordinary age-based formula for log annual innovation SD, default `~ 1`.
 #'   Evaluated on `data$pop_covariates` and required to be constant within each fitted M
 #'   age block and across years. Use finer age_breaks for distinct state SDs.
@@ -466,7 +529,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   or the residual process off. Use `~ 0 + rw(year)` to vary supplied M through
 #'   time. All mean components must be constant within fitted M age blocks.
 #'   Univariate `s()` terms can describe observed numeric population covariates
-#'   with off/IID/AR1 residuals, subject to these same age-block requirements;
+#'   with no process or stationary residuals, subject to these same age-block requirements;
 #'   see [smooth_formulas].
 #'   [density_dependent()] can link mean M to January 1 abundance or biomass
 #'   at age (`N`, `B`) or across the stock (`N_total`, `B_total`).
@@ -569,7 +632,7 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   Registered covariate states extend through projection years under their
 #'   process. They are not held at the last observed measurement.
 #' @param proj_settings Set `proj_settings = NULL` (the default) to disable
-#'   projections. A random walk for N, F or M needs at least one historical
+#'   projections. A random walk or integrated ARIMA for N, F or M needs at least one historical
 #'   increment to estimate its innovation SD before projection.
 #'   To project, supply a list with the following entries.
 #' - `n_proj`: required number of years to project (a non-negative integer).
@@ -676,12 +739,12 @@ prepare_tam <- function(
     data,
     years = NULL,
     ages = NULL,
-    N_settings = list(process = "iid", init = "exp", mu_form = NULL, sd_form = ~1),
-    R_settings = list(process = "rw", init = "free", mu_form = NULL, sd = NULL, phi = NULL),
-    F_settings = list(process = "rw", mu_form = NULL, sd_form = ~1, age_breaks = NULL, cor_form = ~1, mean_ages = NULL),
+    N_settings = list(process = "iid", init = "exp", mu_form = NULL, sd_form = ~1, order = NULL),
+    R_settings = list(process = "rw", init = "free", mu_form = NULL, sd = NULL, phi = NULL, order = NULL),
+    F_settings = list(process = "rw", mu_form = NULL, sd_form = ~1, age_breaks = NULL, cor_form = ~1, mean_ages = NULL, order = NULL),
     M_settings = list(
       process = "off", mu_form = NULL, mu_supplied = ~ I(0.2), sd_form = ~1,
-      age_breaks = NULL, first_dev_year = NULL, mean_ages = NULL
+      age_breaks = NULL, first_dev_year = NULL, mean_ages = NULL, order = NULL
     ),
     catch_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal()),
     index_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal(),
@@ -697,16 +760,17 @@ prepare_tam <- function(
   dat$obs <- obs
   dat$projection_inputs <- .projection_inputs(data)
 
-  for (component in c("N", "F", "M")) {
+  for (component in c("N", "R", "F", "M")) {
     setting <- paste0(component, "_settings")
     process <- dat[[setting]]$process
     choices <- .model_feature_choices[[paste0(component, "_process")]]
     if (!is.character(process) || length(process) != 1L || !process %in% choices) {
       cli::cli_abort("{setting}$process must be one of {.val {choices}}.")
     }
+    dat[[setting]]["order"] <- list(.validate_process_order(dat[[setting]], component))
   }
 
-  if (!dat$F_settings$process %in% c("rw", "cor_rw") && is.null(dat$F_settings$mu_form)) {
+  if (!.is_integrated(dat$F_settings) && is.null(dat$F_settings$mu_form)) {
     cli::cli_abort(c(
       "F_settings$mu_form is required for {.val {dat$F_settings$process}} F processes.",
       "i" = "Use {.code ~ 1} for an estimated common mean or {.code ~ factor(age)} for age-specific means."
@@ -839,9 +903,11 @@ prepare_tam <- function(
                  M = length(dat$M_settings$age_block_start) > 1L)
   for (component in names(has_pairs)) {
     setting <- paste0(component, "_settings")
-    process <- dat[[setting]]$process
-    if (any(dat$is_proj) && .process_type(process) == "rw" &&
-        .historical_process_rows(dat, component) < 2L) {
+    spec <- dat[[setting]]
+    process <- spec$process
+    n <- .historical_process_rows(dat, component)
+    .check_arima_support(spec, n - as.integer(.is_integrated(spec)), component)
+    if (any(dat$is_proj) && .is_integrated(spec) && n < 2L) {
       cli::cli_abort(c(
         "Projecting {setting}$process = {.val {process}} requires at least one historical increment.",
         "i" = "Include at least two historical process years to estimate the innovation SD."
@@ -966,18 +1032,19 @@ prepare_tam <- function(
     if (ncol(historical) && qr(historical)$rank < ncol(historical)) {
       cli::cli_abort("F_settings$mu_form has a rank-deficient historical design. Remove redundant terms.")
     }
-    if (ncol(historical) && dat$F_settings$process %in% c("rw", "cor_rw")) {
+    if (ncol(historical) && .is_integrated(dat$F_settings)) {
       increments <- .rw_mean_increments(historical, dat$F_data$year[rows])
       redundant <- colSums(abs(increments)) == 0
       if (any(redundant)) {
         dropped <- colnames(historical)[redundant]
-        cli::cli_warn("Dropping time-invariant F mean columns for the RW process: {paste(dropped, collapse = ', ')}. These cancel from all process increments.")
+        cli::cli_warn("Dropping time-invariant F mean columns: {paste(dropped, collapse = ', ')}. These cancel from all process increments.")
         dat$F_modmat <- dat$F_modmat[, !redundant, drop = FALSE]
         increments <- increments[, !redundant, drop = FALSE]
         if (!ncol(increments) && !length(dat$covariate_terms$F)) dat$F_settings$mu_form <- NULL
       }
       if (ncol(increments) && qr(increments)$rank < ncol(increments)) {
-        cli::cli_abort("F_settings$mu_form is not identifiable from RW increments. Remove redundant temporal mean terms.")
+        process <- if (.is_arima(dat$F_settings)) "ARIMA" else "RW"
+        cli::cli_abort("F_settings$mu_form is not identifiable from {process} increments. Remove redundant temporal mean terms.")
       }
     }
   }

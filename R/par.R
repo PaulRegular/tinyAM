@@ -15,7 +15,7 @@
   }
   time <- par[[paste0("logit_phi_", suffix)]]
   process <- dat[[paste0(component, "_settings")]]$process
-  signed <- process == "cor_rw"
+  signed <- process %in% c("cor_rw", "cor_arima")
   across_age <- par[[paste0(if (signed) "atanh_rho_" else "logit_rho_", suffix)]]
   phi <- switch(.process_type(process),
     rw = 1,
@@ -23,7 +23,9 @@
     0
   )
   rho <- if (is.null(across_age) || is.na(age)) 0 else if (signed) tanh(across_age[[age]]) else plogis(across_age[[age]])
-  list(phi = phi, rho = rho)
+  out <- list(phi = phi, rho = rho)
+  if (.process_type(process) == "arima") out$arima <- .arima_parameters(par, dat, component, year)
+  out
 }
 
 # A rough survey scale, not a catchability estimate. Use only historical
@@ -250,6 +252,15 @@
 #' par <- make_par(dat)
 #' str(par)
 #'
+#' @section ARIMA parameters:
+#' For each ARIMA process, `raw_ar_*` and `raw_ma_*` are unconstrained
+#' parameters grouped by temporal coefficient set and lag. Transformations
+#' ensure stationary AR and invertible MA polynomials. [tidy_par()] reports
+#' the resulting `phi_*` and `theta_*` coefficients. Pure AR or MA terms
+#' start at zero. Mixed models start with a first AR coefficient of 0.5
+#' to distinguish the initial AR and MA effects. With `"cor_arima"`,
+#' `atanh_rho_*` controls signed correlation across age states.
+#'
 #' @seealso [prepare_tam()], [fit_tam()], [tinyAM-model]
 #' @export
 make_par <- function(dat) {
@@ -276,7 +287,9 @@ make_par <- function(dat) {
       # Preserve the original initial covariance at age correlation 0.5.
       par[[paste0("log_sd_", suffix)]] <- if (process == "cor_ar1") -0.5 * log1p(-0.5^2) else 0
     }
-    if (process == "cor_rw" && .historical_process_rows(dat, component) > 1L) {
+    if ((process == "cor_rw" && .historical_process_rows(dat, component) > 1L) ||
+        (process == "cor_arima" &&
+          .historical_process_rows(dat, component) > dat[[paste0(component, "_settings")]]$order[2L])) {
       par[[paste0("atanh_rho_", suffix)]] <-
         if (component == "F") .f_cor_parameters(dat, "age") else c(age = 0)
     }
@@ -305,6 +318,22 @@ make_par <- function(dat) {
     if (.process_type(process) == "ar1" && rows > 1L) {
       par[[paste0("logit_phi_", tolower(component))]] <-
         if (component == "F") .f_cor_parameters(dat, "year") else c(year = 0)
+    }
+  }
+  for (component in c("R", "N", "F", "M")) {
+    settings <- dat[[paste0(component, "_settings")]]
+    if (!.is_arima(settings)) next
+    groups <- if (component == "F") names(.f_cor_parameters(dat, "year")) else "year"
+    for (term in c("ar", "ma")) {
+      k <- settings$order[if (term == "ar") 1L else 3L]
+      if (!k) next
+      # At zero, matching AR and MA lags have identical scores. Start
+      # mixed models with a modest first-lag AR effect to separate them.
+      start <- numeric(k)
+      if (term == "ar" && settings$order[3L]) start[1L] <- atanh(0.5)
+      labels <- paste(rep(groups, each = k), "lag", seq_len(k))
+      par[[paste0("raw_", term, "_", tolower(component))]] <-
+        setNames(rep(start, length(groups)), labels)
     }
   }
   par$log_sd_catch <- numeric(ncol(dat$sd_catch_modmat))

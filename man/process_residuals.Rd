@@ -57,7 +57,9 @@ from fitted models.
 A process innovation is the difference between a state and its prediction
 under the process model. tinyAM divides annual innovations by their fitted
 SDs. Random walks use annual increments. AR(1) processes use the stationary
-SD for the first deviation. For a \code{cor_} process, tinyAM then removes
+SD for the first deviation. ARIMA processes use the one-step prediction
+error SD given the history available each year. Early errors can have a
+larger SD because earlier shocks are unknown. For a \code{cor_} process, tinyAM then removes
 correlation between neighbouring ages or age blocks within each year.
 
 The calculation adapts the single conditional draw diagnostic of Thygesen

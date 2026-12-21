@@ -417,7 +417,7 @@ tidy_rep <- function(fit) {
   )
   keep[grepl("^eta_(q|mu_[FMNR]|sd_catch|sd_index)_(increments|smooth)$", names(keep))] <- FALSE
   keep[startsWith(names(keep), "rec_")] <- FALSE
-  keep[names(keep) %in% c("initial_log_N", "log_n_projection")] <- FALSE
+  keep[names(keep) %in% c("initial_log_N", "log_n_projection", "arima_coef")] <- FALSE
   keep[names(keep) %in% c("covariate_state", "covariate_innovation")] <- FALSE
   keep[names(keep) %in% c("log_q_base", "q_power", "gengamma_Q_report",
     "observation_Q", "log_obs_positive_mean", "tweedie_power")] <- FALSE
@@ -544,6 +544,7 @@ tidy_sdrep <- function(fit, interval = 0.95) {
   vals$covariate_state <- NULL
   vals$gengamma_Q_report <- NULL
   vals$tweedie_power_report <- NULL
+  vals$arima_coef <- NULL
   ses <- ses[names(vals)]
   df <- lapply(seq_along(vals), function(i) {
     if (length(dim(vals[[i]])) >= 2L) {
@@ -650,7 +651,10 @@ tidy_pop <- function(fit, interval = 0.95) {
 #' - `logit_` → `plogis()` (and the `logit_` prefix is dropped, e.g. `logit_phi_f` → `phi_f`)
 #' - `atanh_` → `tanh()` for signed correlations (and the prefix is dropped).
 #'
-#' For N, F and M, `phi_*` measures persistence between years and `rho_*`
+#' For an ARIMA process, `phi_*` and `theta_*` give the AR and MA
+#' coefficients by lag and group. Their SEs use the delta method on the
+#' reported scale. For an AR(1) process, `phi_*` measures persistence
+#' between years. For N, F and M, `rho_*`
 #' measures the correlation of annual innovations in adjacent age states.
 #' A component reports only the correlations it uses. Process SDs such as
 #' `sd_f` refer to the annual innovation at one age.
@@ -747,6 +751,20 @@ tidy_par <- function(fit, interval = 0.95) {
 
   est <- .tam_parameter_summary(fit, "Estimate")
   se <- .tam_parameter_summary(fit, "Std. Error")
+  if (length(fit$rep$arima_coef)) {
+    errors <- if (!is.null(fit$sdrep)) as.list(fit$sdrep, "Std. Error", report = TRUE)$arima_coef
+    if (is.null(errors)) errors <- rep(NA_real_, length(fit$rep$arima_coef))
+    offset <- 0L
+    for (nm in .arima_terms(est)) {
+      rows <- offset + seq_along(est[[nm]])
+      est[[nm]][] <- fit$rep$arima_coef[rows]
+      se[[nm]][] <- errors[rows]
+      offset <- max(rows)
+    }
+    rename <- function(x) sub("^raw_ma_", "theta_", sub("^raw_ar_", "phi_", x))
+    names(est) <- rename(names(est))
+    names(se) <- rename(names(se))
+  }
   projected_n <- fit$rep$log_n_projection
   if (!is.null(projected_n)) {
     projected_se <- projected_n
@@ -1116,9 +1134,9 @@ stack_nested <- function(x, label = "model",
   dat <- fit$dat
   par <- .tam_parameter_summary(fit, "Estimate")
   out <- list()
-  table <- function(x, process, block = FALSE) {
+  table <- function(x, settings, block = FALSE) {
     x <- x[rownames(x) %in% dat$years[!dat$is_proj], , drop = FALSE]
-    walk <- .process_type(process) == "rw"
+    walk <- .is_integrated(settings)
     if (walk) {
       if (nrow(x) < 2L) return(NULL)
       x <- x[-1L, , drop = FALSE] - x[-nrow(x), , drop = FALSE]
@@ -1134,7 +1152,7 @@ stack_nested <- function(x, label = "model",
     historical <- !dat$is_proj
     mean <- if (dat$has_fleet) .F_matrix(fit$rep$mu_F_fleet, dat) else fit$rep$mu_F
     out$F <- table(par$log_f - log(.f_state_mean(mean[historical, , drop = FALSE], dat)),
-      dat$F_settings$process, .f_blocked(dat))
+      dat$F_settings, .f_blocked(dat))
     if (dat$has_fleet && !is.null(out$F)) {
       i <- match(out$F$age_block, dat$F_states$key)
       out$F$fleet <- dat$F_states$fleet[i]; out$F$age_block <- dat$F_states$block[i]
@@ -1142,15 +1160,15 @@ stack_nested <- function(x, label = "model",
   }
   if (!is.null(par[["log_m"]])) {
     out$M <- table(par[["log_m"]] - log(fit$rep$mu_M[rownames(par[["log_m"]]),
-                                                     dat$M_settings$age_block_start, drop = FALSE]), dat$M_settings$process, TRUE)
+                                                     dat$M_settings$age_block_start, drop = FALSE]), dat$M_settings, TRUE)
   }
   if (!is.null(par[["log_n"]])) {
     population <- .population_states(par, dat, fit$rep$Z, F = fit$rep$F, M = fit$rep$M,
                                      covariate_state = fit$rep$covariate_state,
                                      mortality_final = TRUE)
     out$N <- table(log(fit$rep$N[-1L, -1L, drop = FALSE]) -
-                     population$pred_log_N[-1L, -1L, drop = FALSE], dat$N_settings$process)
-    if (!is.null(out$N) && .process_type(dat$N_settings$process) != "rw") out$N$kind <- "Log deviation from cohort prediction"
+                     population$pred_log_N[-1L, -1L, drop = FALSE], dat$N_settings)
+    if (!is.null(out$N) && !.is_integrated(dat$N_settings)) out$N$kind <- "Log deviation from cohort prediction"
   }
   Filter(function(x) is.data.frame(x) && nrow(x), out)
 }
@@ -1234,7 +1252,7 @@ stack_nested <- function(x, label = "model",
 #'   at their fitted values. When samples are included, `interval_type` identifies
 #'   the interval for each annual series. Samples alone return `pop` and `obs_pred`.
 #' - **deviations** — signed N/F/M process tables, using annual increments for
-#'   RW processes and mean deviations for IID/AR1. M rows represent unique state
+#'   integrated processes and mean deviations for stationary processes. M rows represent unique state
 #'   blocks. These point estimates exclude unpenalized RW boundary rows.
 #' - **process_residuals** — standardized joint-sample `recruitment`, `N`, `F`
 #'   and `M` tables when available. `est` contains the diagnostic draw and
@@ -1604,8 +1622,9 @@ tidy_covariates <- function(fit, interval = .95) {
 #'   and, for stock-recruit models, `pairs`, `curve`, and `reference`.
 #' @details Recruitment and curve estimates are medians with log-scale SEs.
 #' Residuals are signed log-scale deviations with SEs on their reported scale.
-#' RW residuals are increments; AR1 residuals are deviations from the baseline,
-#' while innovations remove the preceding residual's predicted contribution.
+#' For random walks and ARIMA with `d = 1`, residuals are annual changes in
+#' deviations from the baseline. For stationary models they are deviations
+#' from the baseline. Innovations are one-step prediction errors on the log scale.
 #' Deterministic recruitment has no residual/innovation tables; stock-recruit
 #' pairs retain missing residual values and available derived uncertainty.
 #' The curve uses median historical values for ordinary numeric covariates and

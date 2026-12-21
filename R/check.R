@@ -44,12 +44,16 @@
 #' variance aliases are rejected before fitting.
 #' Logistic curves are flagged when the fitted midpoint is outside the observed
 #' age/size range and its 95% interval is wider than that range.
-#' Stock-recruit advisories flag limited parent-SSB contrast, wide curve or AR1
-#' intervals, and absolute correlation above 0.5 between adjacent recruitment
-#' innovations when at least 15 historical innovations are available. The first
-#' stationary AR1 residual is excluded. Innovations depend on fitted states;
+#' Stock-recruit advisories flag limited parent-SSB contrast and wide curve or
+#' AR1 intervals. For stock-recruit curves and ARIMA recruitment, a check flags
+#' absolute correlation above 0.5 between adjacent recruitment innovations.
+#' It needs 15 historical innovations after omitting the first AR1 innovation
+#' or the first `max(p, q)` ARIMA innovations. Innovations depend on fitted states;
 #' this check can reveal an unsuitable residual process but does not establish
 #' or rule out a biological stock-recruit relationship.
+#' ARIMA advisories flag roots with modulus below 1.02, AR and MA roots
+#' less than 0.1 apart and coefficients with SE above 0.5. Compare simpler
+#' orders when these checks suggest weak support for the fitted process.
 #' These descriptive thresholds identify imprecise estimates; they do not prove
 #' a structural problem or change the convergence criteria.
 #'
@@ -278,8 +282,8 @@ check_tam <- function(fit, ..., grad_tol = NULL, detailed = FALSE, model_list = 
     if (nm == "q_modmat" && !is.null(dat$q_mono_modmat)) {
       x <- cbind(x, dat$q_mono_modmat[historical, , drop = FALSE])
     }
-    if (ncol(x) && ((nm == "F_modmat" && dat$F_settings$process %in% c("rw", "cor_rw")) ||
-                    (nm == "N_modmat" && .process_type(dat$N_settings$process) == "rw"))) {
+    if (ncol(x) && ((nm == "F_modmat" && .is_integrated(dat$F_settings)) ||
+                    (nm == "N_modmat" && .is_integrated(dat$N_settings)))) {
       x <- .rw_mean_increments(x, d$year[historical])
     }
     assessable <- nrow(x) > 0L && all(is.finite(x))
@@ -524,6 +528,7 @@ check_tam <- function(fit, ..., grad_tol = NULL, detailed = FALSE, model_list = 
     .rec_process_advisories(fit$dat), .rec_fit_advisories(fit),
     .formula_uncertainty_advisories(fit), .age_correlation_advisories(fit), .q_power_advisories(fit),
     .process_sd_advisories(fit$dat), .process_sd_fit_advisories(fit),
+    .arima_advisories(fit),
     .smooth_design_advisories(fit$dat), .smooth_fit_advisories(fit),
     .y50_advisories(fit), .tweedie_advisories(fit)
   )

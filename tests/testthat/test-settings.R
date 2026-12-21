@@ -92,10 +92,10 @@ test_that("projection settings can be enabled, partially changed and disabled", 
 
 test_that("Usage shows every supported settings entry and optional projections", {
   expected <- list(
-    N_settings = c("process", "init", "mu_form", "sd_form"),
-    R_settings = c("process", "init", "mu_form", "sd", "phi"),
-    F_settings = c("process", "mu_form", "sd_form", "age_breaks", "cor_form", "mean_ages"),
-    M_settings = c("process", "mu_form", "mu_supplied", "sd_form", "age_breaks", "first_dev_year", "mean_ages"),
+    N_settings = c("process", "init", "mu_form", "sd_form", "order"),
+    R_settings = c("process", "init", "mu_form", "sd", "phi", "order"),
+    F_settings = c("process", "mu_form", "sd_form", "age_breaks", "cor_form", "mean_ages", "order"),
+    M_settings = c("process", "mu_form", "mu_supplied", "sd_form", "age_breaks", "first_dev_year", "mean_ages", "order"),
     catch_settings = c("sd_form", "sd_supplied", "cor_str", "family"),
     index_settings = c("sd_form", "sd_supplied", "cor_str", "family", "q_form", "q_link"))
   for (fun in c("fit_tam", "prepare_tam")) {
@@ -127,7 +127,7 @@ test_that("recruitment settings validate and merge independently of survival", {
   expect_error(make_test_dat(R_settings = list(mu_form = ~ iid(year))), "residual process terms")
   before <- default_fit$refit_args
   call <- update(default_fit, R_settings = list(process = "iid", mu_form = ~1), evaluate = FALSE)
-  expect_identical(call$R_settings, list(process = "iid", init = "free", mu_form = ~1, sd = NULL, phi = NULL))
+  expect_identical(call$R_settings, list(process = "iid", init = "free", mu_form = ~1, sd = NULL, phi = NULL, order = NULL))
   expect_identical(default_fit$refit_args, before)
   expect_identical(
     make_test_dat(R_settings = list())$R_settings,

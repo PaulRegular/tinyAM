@@ -339,12 +339,12 @@ fit_tam <- function(
   data,
   years = NULL,
   ages = NULL,
-  N_settings = list(process = "iid", init = "exp", mu_form = NULL, sd_form = ~1),
-  R_settings = list(process = "rw", init = "free", mu_form = NULL, sd = NULL, phi = NULL),
-  F_settings = list(process = "rw", mu_form = NULL, sd_form = ~1, age_breaks = NULL, cor_form = ~1, mean_ages = NULL),
+  N_settings = list(process = "iid", init = "exp", mu_form = NULL, sd_form = ~1, order = NULL),
+  R_settings = list(process = "rw", init = "free", mu_form = NULL, sd = NULL, phi = NULL, order = NULL),
+  F_settings = list(process = "rw", mu_form = NULL, sd_form = ~1, age_breaks = NULL, cor_form = ~1, mean_ages = NULL, order = NULL),
   M_settings = list(
     process = "off", mu_form = NULL, mu_supplied = ~ I(0.2), sd_form = ~1,
-    age_breaks = NULL, first_dev_year = NULL, mean_ages = NULL
+    age_breaks = NULL, first_dev_year = NULL, mean_ages = NULL, order = NULL
   ),
   catch_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal()),
   index_settings = list(sd_form = ~1, sd_supplied = NULL, cor_str = "independent", family = lognormal(),
@@ -423,7 +423,7 @@ fit_tam <- function(
   map <- list()
   for (process in c("n", "f", "m")) {
     settings <- dat[[paste0(toupper(process), "_settings")]]
-    if (!settings$process %in% c("rw", "cor_rw")) next
+    if (!.is_integrated(settings)) next
     states <- par[[paste0("log_", process)]]
     if (.historical_process_rows(dat, toupper(process)) < 2L) {
       design <- dat$process_sd[[toupper(process)]]
@@ -585,6 +585,7 @@ fit_tam <- function(
 #' values. Formulas and vectors are replaced in full. Explicit `NULL` clears
 #' optional entries; `proj_settings = NULL` disables projections. An empty list
 #' changes nothing. Initial fits instead fill omitted settings from package defaults.
+#' Switching from ARIMA to a different process clears the previous `order`.
 #'
 #' Supplied future rows carry over with the original data. To replace a
 #' scenario, supply updated `data`. Setting `proj_settings = NULL` or
@@ -629,6 +630,10 @@ update.tam_fit <- function(object, ..., evaluate = TRUE) {
       .merge_settings(args[[name]], changes[[name]], name)
     } else {
       changes[[name]]
+    }
+    if (name %in% c("N_settings", "R_settings", "F_settings", "M_settings") &&
+        .is_arima(args[[name]]) && !.is_arima(value) && !"order" %in% names(changes[[name]])) {
+      value["order"] <- list(NULL)
     }
     args[name] <- list(value)
     new_call[name] <- if (name %in% .settings_names) list(value) else change_expr[name]

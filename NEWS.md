@@ -1,5 +1,12 @@
 # tinyAM 0.1.1.9003
 
+* Use `process = "arima"` with `order = c(p, d, q)` to model annual
+  deviations in recruitment, cohort survival, fishing mortality or natural
+  mortality. Use `"cor_arima"` for correlated annual shocks across ages
+  or age blocks in N, F and M. Choose stationary deviations (`d = 0`) or
+  stationary annual changes (`d = 1`). Fishing projections still follow
+  the specified catch targets or F multipliers.
+
 * `make_par()` uses matched survey and catch observations to initialize
   log catchability for simple survey designs with a single fishery and
   lognormal observations. If the optimizer raises an error or returns a

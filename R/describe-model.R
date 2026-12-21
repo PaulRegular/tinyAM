@@ -118,6 +118,10 @@ describe_model <- function(fit, file = NULL, overwrite = FALSE) {
       "A zero value closes that fleet for the year. Changing the fleet mix can change the age pattern of total fishing mortality.",
     if (!by_fleet) "The same multiplier applies to terminal fishing mortality at each age and fleet.",
     "Recruitment, cohort survival and active natural mortality processes extend into projection years.",
+    if (any(vapply(list(dat$R_settings, dat$N_settings, dat$M_settings), .is_arima, logical(1))))
+      "ARIMA forecasts use the fitted process history and include uncertainty in future innovations.",
+    if (.is_arima(dat$F_settings))
+      "The fishing mortality process ends in the final historical year.",
     paste0("By default, future weight and maturity inputs use ", settings$n_mean,
            if (settings$n_mean == 1L) " terminal historical year." else " terminal historical years."),
     if (length(dat$projection_inputs)) paste0(
@@ -233,10 +237,10 @@ x_{y_0}\sim\mathcal N(\mu,\sigma_x^2/(1-\phi_x^2)).)"
 }
 
 .model_description_settings <- list(
-  N_settings = c("process", "init", "mu_form", "sd_form"),
-  R_settings = c("process", "init", "mu_form", "sd", "phi"),
-  F_settings = c("process", "mu_form", "sd_form", "age_breaks", "cor_form", "mean_ages"),
-  M_settings = c("process", "mu_form", "mu_supplied", "sd_form", "age_breaks", "first_dev_year", "mean_ages"),
+  N_settings = c("process", "order", "init", "mu_form", "sd_form"),
+  R_settings = c("process", "order", "init", "mu_form", "sd", "phi"),
+  F_settings = c("process", "order", "mu_form", "sd_form", "age_breaks", "cor_form", "mean_ages"),
+  M_settings = c("process", "order", "mu_form", "mu_supplied", "sd_form", "age_breaks", "first_dev_year", "mean_ages"),
   catch_settings = c("sd_form", "sd_supplied", "cor_str", "family"),
   index_settings = c("sd_form", "sd_supplied", "cor_str", "family", "q_form", "q_link"),
   proj_settings = c("n_proj", "n_mean", "F_mult", "catch"),

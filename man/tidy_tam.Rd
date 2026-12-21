@@ -75,7 +75,7 @@ posterior median, \code{se} is the sample standard deviation and \code{lwr} and
 at their fitted values. When samples are included, \code{interval_type} identifies
 the interval for each annual series. Samples alone return \code{pop} and \code{obs_pred}.
 \item \strong{deviations} — signed N/F/M process tables, using annual increments for
-RW processes and mean deviations for IID/AR1. M rows represent unique state
+integrated processes and mean deviations for stationary processes. M rows represent unique state
 blocks. These point estimates exclude unpenalized RW boundary rows.
 \item \strong{process_residuals} — standardized joint-sample \code{recruitment}, \code{N}, \code{F}
 and \code{M} tables when available. \code{est} contains the diagnostic draw and
