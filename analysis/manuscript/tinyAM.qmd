@@ -24,13 +24,13 @@ source("scripts/assessment-results.R", local = TRUE)
 
 # Abstract {.unnumbered}
 
-1. Understanding how recruitment and survival shape population dynamics is a central objective of population ecology. In fisheries science, age-structured population models are widely used to estimate these demographic processes, assess the status of fish populations and predict their responses to fishing. Despite decades of development, applying these models can involve a steep learning curve owing to their statistical complexity and the specialized conventions of assessment software. Adopting data structures and modelling conventions familiar to ecologists who use R could lower these barriers.
+1. In fisheries science, age-structured models are widely used to estimate demographic rates and predict how fish populations respond to ecological drivers and fishing. Applying these models can involve a steep learning curve owing to their statistical complexity and the specialized conventions of assessment software.
 
-2. Here we introduce `tinyAM`, an R package for fitting and evaluating age-structured stock assessment models using tidy data and formula-based model specification. Using Northern cod as a case study, we demonstrate how structurally different models can be readily specified, evaluated and compared within a common framework.
+2. Here we introduce a tiny assessment model, `tinyAM`, an R package designed to lower these barriers by adopting data structures and modelling conventions familiar to R users. The workflow centres on three functions: 1) `make_tam_data()` organizes assessment inputs into tidy tables; 2) `fit_tam()` fits models using formula-based specifications; and 3) `vis_tam()` brings model estimates and diagnostics together in an interactive dashboard. Using Northern cod as a case study, we demonstrate how structurally different models can be specified, evaluated and compared in relatively few lines of code.
 
-3. Under matching specifications, `tinyAM` reproduced results from the state-space assessment model (SAM) to numerical precision. To explore its broader applicability, we attempted to approximate `r nrow(cases)` stock assessments spanning `r length(unique(cases$scientific_name))` species, diverse life histories and assessment approaches across the North Atlantic and Northeast Pacific. Among the `r nrow(passed)` assessments with converged fits, median correlations between estimated and reference time series ranged from `r cor_range[1]` to `r cor_range[2]` and median absolute percentage differences ranged from `r diff_range[1]`% to `r diff_range[2]`% across `r xfun::n2w(length(differences))` population measures.
+3. We also show that `tinyAM` reproduced likelihoods from a state-space stock assessment model to numerical precision when specifications match. We then examined how closely `tinyAM` could approximate a broader range of official assessments, including those requiring simplifications to the original model structure. We considered `r nrow(cases)` assessments spanning `r length(unique(cases$scientific_name))` species, diverse life histories and assessment approaches across the North Atlantic and Northeast Pacific. Of the `r n_attempted` fits attempted, `r nrow(passed)` were successful. Across spawning stock biomass, total abundance, recruitment and mean fishing mortality, median correlations between estimated and reference time series ranged from `r cor_range[1]` to `r cor_range[2]` and median absolute percentage differences ranged from `r diff_range[1]`% to `r diff_range[2]`%.
 
-4. `tinyAM` provides an accessible research tool for exploring how alternative assumptions about demographic and observation processes influence stock assessment results. Applying a common modelling framework across populations creates opportunities to investigate when accounting for variation in recruitment and survival improves our ability to predict population change, and how this depends on life history, exploitation and environmental conditions.
+4. `tinyAM` provides an accessible framework for exploring alternative modelling assumptions in individual stock assessments, and extending this approach across stocks creates opportunities to systematically evaluate assessment methods and test ecological hypotheses about population dynamics.
 
 **Data and code for peer review.** The [analysis scripts and results](https://github.com/PaulRegular/tinyAM/tree/main/analysis) use the Northern cod data in `tinyAM` and [archived assessment data](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit). Table S1 links to the source assessments. Both documents can be regenerated from the saved results without refitting the models.
 
@@ -38,25 +38,25 @@ source("scripts/assessment-results.R", local = TRUE)
 
 # Introduction
 
-Fish populations supply the world’s largest harvest of wild food, supporting livelihoods and nourishing billions of people [@barron2022]. This reliance, together with a history of overexploitation and stock collapses, has motivated decades of monitoring and applied population ecology to inform sustainable fishing practices [@hilborn2020]. Detailed demographic data have proven useful for this task by providing information on the strength of cohorts as they age and the impact of fishing [@hjort1914; @maunder2013]. Fisheries agencies therefore routinely collect age-structured biological and fisheries data for use in stock assessment models.
+Fish populations supply the world’s largest harvest of wild food, supporting livelihoods and nourishing billions of people [@barron2022]. This reliance, together with a history of overexploitation and stock collapses, has motivated decades of monitoring and applied population ecology to inform sustainable fishing practices [@hilborn2020]. Detailed demographic data have proven useful for this task by allowing researchers to track changes in cohort abundance over time and assess the impact of fishing [@hjort1914; @maunder2013]. Fisheries agencies therefore routinely collect age-structured biological and fisheries data for use in stock assessment models.
 
 At their core, age-structured stock assessment models share the demographic logic of a Leslie matrix [@leslie1945], a staple model in population ecology, while explicitly accounting for fishing removals [@beverton1957]. They link demographic processes to observations to estimate population trends and project responses to alternative fishing scenarios [@maunder2013]. Since the development of early cohort-reconstruction methods [@fry1949; @gulland1965], fisheries stock assessment has both benefited from and contributed to advances in statistical computing, including early applications of Markov chain Monte Carlo [@lewy2003] and the development of software combining automatic differentiation and Laplace approximation [@fournier2012; @kristensen2016]. These methodological advances are reflected in the development of increasingly sophisticated stock assessment software, including ADAPT [@gavaris1988], Stock Synthesis [@methot2013], SAM [@nielsen2014], WHAM [@stock2021], and FIMS [@stawitz2026].
 
 As stock assessment models and their estimation methods have become more sophisticated, the task of specifying and evaluating alternative model configurations has become increasingly demanding [@punt2020]. For biologists and ecologists familiar with formula-based model specification in R, learning the conventions of specialized assessment software may present a barrier to exploring alternative hypotheses about population, fishing, and observation processes. An interface built around familiar data structures and model formulas could lower this barrier [@jardim2015].
 
-Here we introduce a tiny assessment model, `tinyAM`, an R package designed around such an interface. The package uses tidy tables [@wickham2014] for model inputs and outputs, interactive plots for data exploration and model diagnostics [@regular2020], and formulas to specify assumptions about recruitment, cohort survival, fishing and natural mortality, survey catchability, and observation error. Like the `a4a` framework [@jardim2015], `tinyAM` draws on familiar R modelling conventions, with an emphasis on state-space formulations fit using `RTMB` [@kristensen2026]. Rather than match the full range of capabilities of existing assessment platforms, `tinyAM` prioritizes a compact interface intended to make model assumptions easier to express, modify, and evaluate. We demonstrate the approach by comparing models with fixed and time-varying natural mortality for Northern cod, checking numerical agreement with matched SAM specifications, and translating a collection of assessments from across the North Atlantic and Northeast Pacific.
+Here we introduce a tiny assessment model, `tinyAM`, an R package designed around such an interface. The package uses tidy tables for model inputs and outputs [@wickham2014], R formulas for model specification, and interactive plots for data exploration and model diagnostics [@regular2020]. Like the `a4a` framework [@jardim2015], `tinyAM` draws on familiar R modelling conventions, with an emphasis on state-space formulations fit using `RTMB` [@kristensen2026]. Rather than match the full range of capabilities of existing assessment platforms, `tinyAM` prioritizes a compact interface intended to make model assumptions easier to express, modify, and evaluate. We demonstrate the approach by comparing models with fixed and time-varying natural mortality for Northern cod, checking numerical agreement with matched SAM specifications, and translating a collection of assessments from across the North Atlantic and Northeast Pacific.
 
 # The `tinyAM` package
 
 ## Installation
 
-In R 4.1.0 or later, run `install.packages("pak")` if needed, then `pak::pak("PaulRegular/tinyAM")` to install `tinyAM` from [GitHub](https://github.com/PaulRegular/tinyAM). Load the package with `library(tinyAM)`. Dashboards require Pandoc, included with RStudio.
+In R 4.1.0 or later, run `install.packages("pak")` if needed, then `pak::pak("PaulRegular/tinyAM")` to install `tinyAM` from [GitHub](https://github.com/PaulRegular/tinyAM). Load the package with `library(tinyAM)`. Dashboards require Pandoc, included with RStudio. [TODO: submit to CRAN and revise instructions accordingly].
 
 ## Model overview
 
-The standard cohort survival equation lies at the core of `tinyAM`, tracking each year class as fishing and natural mortality reduce its abundance. Recruitment supplies the youngest age group each year. The Baranov catch equation predicts removals by fleet [@baranov1918], while survey indices depend on abundance at the time of sampling and survey catchability.
+The standard cohort survival equation lies at the core of `tinyAM`, tracking the abundance of each year class from recruitment onwards as fish are lost to fishing and natural mortality. The Baranov catch equation predicts removals by fleet [@baranov1918], while survey indices depend on catchability and abundance at the time of sampling.
 
-In its simplest form, `tinyAM` treats population dynamics as deterministic and attributes discrepancies between predicted and observed catches and survey indices to observation error. A state-space formulation additionally allows recruitment, cohort survival, fishing mortality and natural mortality to deviate from their expected values. These deviations can be independent across years or follow random walks or autoregressive processes, with optional correlations across ages. Catch and survey observations have separate error models, with lognormal distributions assumed by default for positive observations. `tinyAM` fits models by maximum likelihood using `RTMB` and integrates random effects using the Laplace approximation [@kristensen2026]. Methods S1 gives the full formulation.
+In its simplest form, `tinyAM` treats population dynamics as deterministic and attributes discrepancies between predicted and observed catches and survey indices to observation error. State-space formulations additionally allow recruitment, cohort survival, fishing mortality and natural mortality to deviate from their expected values. These deviations can be independent across years or follow random walks or autoregressive processes, with optional correlations across ages. Catch and survey observations have separate error models, with lognormal distributions assumed by default for positive observations. `tinyAM` fits models by maximum likelihood using `RTMB` and integrates random effects using the Laplace approximation [@kristensen2026]. Methods S1 gives the full formulation.
 
 ## Package workflow {#sec-package-workflow}
 
@@ -64,7 +64,7 @@ The `tinyAM` workflow involves preparing data, fitting models and comparing resu
 
 ### Data inputs {#sec-data-inputs}
 
-Users supply four tidy tables of catch numbers, survey indices, weights and maturity at age (@fig-data). Each row identifies a year and age, with additional columns distinguishing fleets, surveys or weight series. An optional table supplies predictors of population processes, such as temperature. `make_tam_data()` checks the tables before fitting. The catch table retains missing observations as `NA`, whereas survey tables may omit unsampled year–age combinations. Sampled zeros are recorded as zero.
+Users supply four tidy tables of catch numbers, survey indices, weights and maturity at age (@fig-data). Each row identifies a year and age, with additional columns distinguishing fleets, surveys or weight series. An optional table supplies predictors of population processes, such as temperature. The catch table retains missing observations as `NA`, whereas survey tables may omit unsampled year–age combinations. Sampled zeros are recorded as zero.
 
 ```{r fig-data, fig.cap="Tidy input tables, required columns, and selected additional columns for `make_tam_data()`. A complete grid contains every year–age pair in the input range, with separate rows for each fleet or weight group where applicable.", out.width="100%", fig.align="center"}
 knitr::include_graphics("figures/tinyam-data-inputs.svg")
@@ -80,9 +80,9 @@ knitr::include_graphics("figures/tinyam-specification.svg")
 
 ### Diagnostics and model comparison {#sec-model-diagnostics}
 
-Each fit triggers numerical checks. Observation residuals reveal systematic discrepancies in catches or survey indices. Process residuals help assess whether the assumed variation and correlations among latent states are plausible [@thygesen2017]. Users can examine how estimates change as recent years are removed (`fit_retro()`) and test forecasts against withheld observations (`fit_hindcast()`). Methods S2 describes the diagnostics and comparison criteria.
+`vis_tam()` brings together automated numerical checks, residual diagnostics and population estimates from one or more models in a self-contained interactive dashboard (@fig-dashboard). Observation residuals (`residuals()`) help identify systematic discrepancies between observed and predicted catches or survey indices, while process residuals (`process_residuals()`) help assess whether deviations in population processes are consistent with their assumed distributions and correlations [@thygesen2017].
 
-`vis_tam()` brings the fits together in a self-contained interactive dashboard (@fig-dashboard). `tidy_tam()` returns tables for further analysis. Users can also project population trajectories under alternative catch targets or fishing mortality scenarios.
+Users can explore individual results interactively using `plot_*()` functions or extract tidy tables for further analysis and visualization using `get_*()` functions for selected quantities and `tidy_tam()` for multiple outputs. To compare models, users can examine marginal and conditional Akaike information criteria, assess the stability of historical estimates (`fit_retro()`) and evaluate predictions against withheld observations (`fit_hindcast()`). Methods S2 describes these diagnostics and comparison criteria.
 
 ```{r fig-dashboard, fig.cap="Observed and predicted Northern cod survey indices and residuals in the dashboard.", out.width="100%", fig.align="center"}
 knitr::include_graphics("figures/tinyam-dashboard.png")
@@ -90,64 +90,57 @@ knitr::include_graphics("figures/tinyam-dashboard.png")
 
 # Northern cod case study {#sec-case-study}
 
+To demonstrate the use of `tinyAM`, we fit `r xfun::n2w(nrow(comparison))` illustrative model configurations to a subset of the data used in the 2026 assessment of Northern cod, the Atlantic cod (*Gadus morhua*) stock in Northwest Atlantic Fisheries Organization (NAFO) Divisions 2J3KL off Newfoundland and Labrador, Canada [@dfo2026]. These data are included with `tinyAM` as the `cod_obs` object. We restricted the analysis to `r cod_years[1]`–`r cod_years[2]` and ages `r cod_ages[1]`–`r cod_ages[2]`+, incorporating commercial catch and fall research vessel (RV) survey observations at age.
+
+The configurations represent contrasting approaches to age-structured stock assessment: (1) a statistical catch-at-age (SCAA) model with deterministic cohort survival [@fournier1982], (2) a state-space assessment model (SAM) with stochastic cohort survival, recruitment, and fishing mortality, following an approach widely used in ICES assessments [@nielsen2014], and (3) a model inspired by the Northern Cod Assessment Model (NCAM), with stochastic recruitment, fishing mortality, and natural mortality [@cadigan2016]. These configurations deliberately differ in several assumptions to demonstrate the range of model structures supported by `tinyAM`.
+
 ## Model configurations
 
-We used commercial catches and fall survey indices for Northern cod (*Gadus morhua*) off Newfoundland and Labrador [@dfo2026], selecting ages `r cod_ages[1]`–`r cod_ages[2]`+ in `r cod_years[1]`–`r cod_years[2]` from `cod_obs`. We scaled mean numbers per tow by the number of standard trawl units in the survey area.
-
-Our statistical catch-at-age (SCAA) model assumed deterministic cohort survival [@fournier1982]. We fixed natural mortality at 0.3 per year based on a 20-year lifespan [@then2015]. Survey catchability could increase until age 6 and was constant thereafter.
+We first fit an SCAA-style model using `fit_tam()`.
 
 ```{r scaa-model, eval=FALSE, echo=TRUE}
 ```
 
-A SAM-inspired configuration introduced independent deviations in cohort survival and random walks for recruitment and fishing mortality, with fishing mortality changes correlated across ages [@nielsen2014].
+In this configuration, cohort survival is deterministic, recruitment is estimated using annual fixed effects, and fishing mortality follows a separable age–year relationship. Natural mortality is fixed at 0.3 per year, consistent with the expected rate for a fish with a maximum lifespan of approximately 20 years [@then2015]. We constrained survey catchability to be non-decreasing with age and constant from age 6 onwards. This allows catchability to level off at an earlier age.
+
+We then used `update()` to modify the SCAA configuration to follow a more typical SAM approach.
 
 ```{r sam-model, eval=FALSE, echo=TRUE}
 ```
 
-For a configuration inspired by the Northern Cod Assessment Model (NCAM) [@cadigan2016], we retained deterministic cohort survival. Fishing and natural mortality followed autoregressive processes. Natural mortality varied around the supplied baseline in three age groups (2–4, 5–7 and 8–14+), with correlated annual innovations.
+This configuration introduces independent process deviations in cohort survival, models recruitment as a random walk, and allows annual changes in fishing mortality to be correlated across ages. Initial abundances at older ages and initial recruitment states are also treated as latent variables, replacing their respective defaults of exponential initialization and fixed-parameter estimation. All other settings are retained from the SCAA configuration.
+
+Finally, we fit an NCAM-inspired model by retaining deterministic cohort survival while allowing recruitment to follow a random walk. Deviations in fishing and natural mortality follow AR1 processes across years, with annual innovations correlated across ages or age blocks (`"cor_ar1"`).
 
 ```{r ncam-model, eval=FALSE, echo=TRUE}
 ```
 
+Here, natural mortality is allowed to vary around a baseline rate of 0.3 per year in three age groups (2–4, 5–7, and 8–14+). These groups distinguish younger, intermediate, and older cod, allowing mortality trajectories to differ among groups while remaining correlated. All other settings are retained from the SCAA configuration.
+
 ## Model evaluation and comparison
 
-We compared residuals and population estimates in the dashboard (@fig-dashboard).
+We used `vis_tam()` to compare model diagnostics, fits to observations and estimated population trends across the three configurations (@fig-dashboard). The interactive dashboard is available as Supporting Information.
 
 ```{r vis-tam-interactive, eval=FALSE, echo=TRUE}
 ```
 
-Both SCAA and SAM overpredicted survey indices after the collapse (@fig-residuals). For ages `r min(resid_ages)`–`r max(resid_ages)` in `r min(resid_years)`–`r max(resid_years)`, all `r n_indices` quantile residuals were negative under both configurations, compared with `r negative_residuals[["ncam"]]` under NCAM in the realization shown.
-
-```{r fig-residuals, fig.cap=sprintf("Northern cod survey residuals. Circle area shows absolute magnitude and colour shows sign. Quantile residuals use seed %d (Methods S2).", cod_seed), out.width="100%", fig.align="center"}
-knitr::include_graphics("../case_study/outputs/rv_residuals.png")
-```
-
-We calculated marginal and conditional Akaike information criteria (AIC and cAIC) and conducted a hindcast [@kell2021]. Lower values of each criterion indicate a better balance between fit and complexity. Marginal AIC integrates over random effects, whereas cAIC assesses prediction of new observations sharing the fitted random effects (Methods S2).
+We compared marginal and conditional AIC and used `fit_hindcast()` to evaluate retrospective stability and predictive performance. We sequentially removed up to `r hc$requested_peels` years of observations and predicted survey indices at age one year ahead, conditional on observed catch biomass in the forecast year.
 
 ```{r case-study-evaluation, ref.label=c('information-criteria', 'fit-hindcast'), eval=FALSE, echo=TRUE}
 ```
 
-We removed up to `r hc$requested_peels` years, one year at a time, and refit each model to predict the next survey indices given the observed catch biomass that year. We calculated Mohn’s ρ from the `r hc$common_peels` truncations for which all models converged and scored the `r hc$scored_peels` with comparable survey observations.
+The SCAA configuration exhibited the greatest retrospective stability but the poorest predictive performance (@tbl-comparison), illustrating the importance of considering complementary measures of model performance [@carvalho2021; @kell2021].
 
-```{r tbl-comparison, echo=FALSE, tab.cap="Northern cod model comparisons. Mohn’s ρ measures signed retrospective differences in spawning stock biomass (SSB), recruitment (R) and abundance-weighted mean fishing mortality (F). Root mean squared error (RMSE, thousands of fish) and mean absolute scaled error (MASE) describe one-year survey forecasts."}
+```{r tbl-comparison, echo=FALSE, tab.cap="Model fit, retrospective stability and predictive performance of the Northern cod configurations. Mohn's $\\rho$ is reported for spawning stock biomass (SSB), recruitment ($R$) and mean fishing mortality ($\\bar{F}$). Root mean squared error (RMSE, thousands of fish) and mean absolute scaled error (MASE) describe one-year-ahead predictions of survey indices at age."}
 #| tbl-colwidths: [13, 13, 13, 12, 12, 12, 13, 12]
 knitr::kable(
   comparison[, c("model", "AIC", "cAIC", "rho_ssb", "rho_recruitment",
                  "rho_F_bar", "RMSE", "MASE")],
-  col.names = c("Model", "AIC", "cAIC", "ρ~SSB~", "ρ~R~", "ρ~F~", "RMSE", "MASE"),
+  col.names = c("Model", "AIC", "cAIC", "$\\rho_{SSB}$", "$\\rho_R$",
+                "$\\rho_{\\bar{F}}$", "RMSE", "MASE"),
   digits = c(0, 1, 1, 3, 3, 3, 0, 2),
   row.names = FALSE, escape = FALSE
 )
-```
-
-The criteria favoured different configurations (@tbl-comparison). NCAM had lower marginal AIC than SCAA, whereas SAM had the lowest cAIC. Differences in the treatment of initial states preclude a simple three-way ranking by marginal AIC. Some estimates also reached parameter bounds. SCAA had the largest forecast errors even though its Mohn’s ρ was closest to zero for all three quantities. This statistic measures directional bias, so opposite-signed revisions can cancel. Only NCAM outperformed persistence, which predicts that each age’s index will equal its previous value. Its MASE of `r sprintf("%.2f", cod_mase)` was approximately `r cod_reduction`% below this benchmark.
-
-Estimated survey catchability levelled off at age `r cod_q_age` in all configurations. For fish of this age and older, estimates were `r cod_q_text` for SCAA, SAM and NCAM, respectively. Values above one can arise if the trawl herds fish from outside its nominal swept area. Values approaching two warrant scrutiny of survey efficiency and model assumptions [@benoit2025].
-
-For a given survey index, higher catchability implies lower abundance at sampling. All configurations captured the early 1990s decline in spawning stock biomass (SSB) and the increase beginning in the mid-2000s (@fig-ssb). Yet in `r cod_years[2]`, SCAA, SAM and NCAM estimated SSB at `r cod_ssb_text` kt, respectively.
-
-```{r fig-ssb, fig.cap="Northern cod spawning stock biomass with approximate 95% confidence intervals.", out.width="85%", fig.align="center"}
-knitr::include_graphics("../case_study/outputs/ssb.png")
 ```
 
 # Numerical agreement with SAM {#sec-sam-verification}
@@ -186,6 +179,8 @@ Under matched specifications, `tinyAM` reproduced SAM likelihoods to numerical p
 
 Stock assessment remains statistically demanding. With tidy tables and familiar R formulas, ecologists can prepare data once, express competing hypotheses as models and quickly compare the resulting diagnostics and population trajectories.
 
-Together, `tinyAM` and SAIO could extend recent simulation studies [@miller2026reliability; @miller2026mortality] to comparisons across many monitored populations. Does allowing for deviations from expected cohort survival improve forecasts more often in short-lived species? When do autoregressive processes predict better than random walks? Under what ecological and sampling conditions can we reliably estimate changes in natural mortality? As next-generation models allow more demographic rates to vary over time [@punt2020], cross-stock comparisons could reveal when this flexibility improves forecasts.
+Together, `tinyAM` and SAIO could complement recent simulation studies [@miller2026reliability; @miller2026mortality] with empirical comparisons across many monitored populations. As next-generation assessment models allow more demographic rates to vary over time [@punt2020], cross-stock comparisons could reveal when this flexibility improves forecasts. Does allowing for deviations from expected cohort survival improve forecasts more often in short-lived species? When do autoregressive processes predict better than random walks? Under what ecological and sampling conditions can we reliably estimate changes in natural mortality?
+
+Applying a common modelling framework across stocks could also facilitate the testing of ecological hypotheses. For example, how widespread is depensation among exploited fish populations, and are certain life-history strategies associated with greater susceptibility to Allee effects? Addressing such questions across diverse populations could help identify general patterns in the demographic processes underlying population dynamics.
 
 # References
