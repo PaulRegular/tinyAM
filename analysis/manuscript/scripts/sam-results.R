@@ -1,4 +1,4 @@
-# Run source("sam-results.R") from analysis/manuscript. No model fits are needed.
+# Run from analysis/manuscript to read the saved SAM comparisons.
 sam_dir <- "../sam_equivalence/results"
 sam_checks <- read.csv(file.path(sam_dir, "checks.csv"))
 sam_joint <- read.csv(file.path(sam_dir, "joint.csv"))

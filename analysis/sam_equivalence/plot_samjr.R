@@ -104,7 +104,8 @@ comparison <- data.frame(metric = names(reported), case = models[sapply(reported
 comparison$rounded <- signif(comparison$largest, 2)
 print(comparison, digits = 10, row.names = FALSE)
 test_that("the model maxima reproduce the manuscript calculations before rounding", {
-  source("analysis/manuscript/sam-results.R", local = TRUE, chdir = TRUE)
+  withr::local_dir("analysis/manuscript")
+  source("scripts/sam-results.R", local = TRUE)
   expect_identical(comparison$largest, c(sam_joint_max, sam_marginal_max, sam_abundance_pct))
 })
 

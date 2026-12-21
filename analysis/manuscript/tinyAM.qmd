@@ -2,10 +2,10 @@
 title: "`tinyAM`: An accessible R framework for exploring the assumptions behind age-structured stock assessment models"
 format:
   docx:
-    reference-doc: template.docx
-bibliography: references.bib
+    reference-doc: resources/template.docx
+bibliography: resources/references.bib
 # Methods in Ecology and Evolution uses the APA 7 parent style.
-csl: apa.csl
+csl: resources/apa.csl
 number-sections: true
 number-depth: 4
 execute:
@@ -17,12 +17,9 @@ execute:
 
 ```{r results, include=FALSE}
 knitr::read_chunk("../case_study/001_models.R")
-knitr::read_chunk("cod-results.R")
-source("sam-results.R", local = TRUE)
-source("assessment-results.R", local = TRUE)
-```
-
-```{r cod-summary, include=FALSE}
+source("scripts/cod-results.R", local = TRUE)
+source("scripts/sam-results.R", local = TRUE)
+source("scripts/assessment-results.R", local = TRUE)
 ```
 
 # Abstract {.unnumbered}
@@ -70,7 +67,7 @@ The `tinyAM` workflow involves preparing data, fitting models and comparing resu
 Users supply four tidy tables of catch numbers, survey indices, weights and maturity at age (@fig-data). Each row identifies a year and age, with additional columns distinguishing fleets, surveys or weight series. An optional table supplies predictors of population processes, such as temperature. `make_tam_data()` checks the tables before fitting. The catch table retains missing observations as `NA`, whereas survey tables may omit unsampled year–age combinations. Sampled zeros are recorded as zero.
 
 ```{r fig-data, fig.cap="Tidy input tables, required columns, and selected additional columns for `make_tam_data()`. A complete grid contains every year–age pair in the input range, with separate rows for each fleet or weight group where applicable.", out.width="100%", fig.align="center"}
-knitr::include_graphics("tinyam-data-inputs.svg")
+knitr::include_graphics("figures/tinyam-data-inputs.svg")
 ```
 
 ### Model specification {#sec-model-specification}
@@ -78,7 +75,7 @@ knitr::include_graphics("tinyam-data-inputs.svg")
 In `fit_tam()`, users select the years and ages to analyse. Fish at or above the oldest selected age form a plus group. Within each component, formulas describe systematic variation and `process` specifies how departures from the expected pattern are related over time (@fig-specification). For example, `q_form = ~ factor(age)` estimates a separate survey catchability at each age, whereas `q_form = ~ mono(age)` constrains catchability to increase or level off with age. `update()` refits the model while retaining settings the user leaves unchanged.
 
 ```{r fig-specification, fig.cap="Model settings and example formulas. Solid arrows connect inputs to settings. Dashed arrows show how abundance, weight and maturity determine spawning biomass for recruitment.", out.width="95%", fig.align="center"}
-knitr::include_graphics("tinyam-specification.svg")
+knitr::include_graphics("figures/tinyam-specification.svg")
 ```
 
 ### Diagnostics and model comparison {#sec-model-diagnostics}
@@ -88,7 +85,7 @@ Each fit triggers numerical checks. Observation residuals reveal systematic disc
 `vis_tam()` brings the fits together in a self-contained interactive dashboard (@fig-dashboard). `tidy_tam()` returns tables for further analysis. Users can also project population trajectories under alternative catch targets or fishing mortality scenarios.
 
 ```{r fig-dashboard, fig.cap="Observed and predicted Northern cod survey indices and residuals in the dashboard.", out.width="100%", fig.align="center"}
-knitr::include_graphics("tinyam-dashboard.png")
+knitr::include_graphics("figures/tinyam-dashboard.png")
 ```
 
 # Northern cod case study {#sec-case-study}
@@ -170,7 +167,7 @@ We paired annual estimates of SSB, recruitment, total abundance and mean fishing
 For each stock and quantity, we calculated the median absolute percentage difference from the reference and the Pearson correlation between annual estimates (@fig-assessment-agreement). Across quantities, median differences among stocks ranged from `r diff_range[1]`% to `r diff_range[2]`% and median correlations from `r cor_range[1]` to `r cor_range[2]`. Agreement was closest in the Northeast Atlantic, where all `r regions[["Northeast Atlantic"]]` assessments used SAM or a variant. For SSB, the median difference was `r ssb_pct[["Northeast Atlantic"]]`% there, compared with `r ssb_pct[["Northwest Atlantic"]]`% in the Northwest Atlantic and `r ssb_pct[["Northeast Pacific"]]`% in the Northeast Pacific.
 
 ```{r fig-assessment-agreement, echo=FALSE, fig.cap=sprintf("Agreement for %d stocks (Table S1). Darker green indicates smaller median absolute percentage differences (left) or stronger positive correlations (right). Grey indicates unavailable or non-equivalent quantities.", nrow(passed)), out.width="100%", fig.align="center"}
-knitr::include_graphics(file.path(snapshot, "agreement_heatmap.png"))
+knitr::include_graphics("../comp_assessments/results/figures/agreement_heatmap.png")
 ```
 
 # Limitations

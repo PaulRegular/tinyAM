@@ -1,6 +1,6 @@
 # Comparing tinyAM with SAM
 
-**[View the five-model comparison](results/overview.png)** from the [paper](../manuscript/tinyAM.qmd) and [Methods S3](../manuscript/supplement.qmd). The four tables below contain the values used by [both documents](../manuscript/sam-results.R). You can inspect them without installing SAM.
+**[View the five-model comparison](results/overview.png)** from the [paper](../manuscript/tinyAM.qmd) and [Methods S3](../manuscript/supplement.qmd). The four tables below contain the values used by [both documents](../manuscript/scripts/sam-results.R). You can inspect them without installing SAM.
 
 | Question | Evidence |
 |---|---|
@@ -15,7 +15,7 @@ Open the tinyAM project in RStudio. Run each script from the **project root** wi
 
 | Goal | Script | What it writes |
 |---|---|---|
-| Recreate the figures from the saved tables | [plot_samjr.R](plot_samjr.R) | Three PNGs in `results/`. Only `ggplot2`, `scales` and `testthat` are needed. |
+| Recreate the figures from the saved tables | [plot_samjr.R](plot_samjr.R) | Three PNGs in `results/`. Uses `ggplot2`, `scales`, `testthat` and `withr`. |
 | Refit one or all five models | [compare_samjr.R](compare_samjr.R) | One saved comparison per model. A successful full run replaces the four CSVs in `results/`. |
 | Open a comparison dashboard | [render_samjr.R](render_samjr.R) | A self-contained `comparison.html` in `results/samjr/<model>/`. |
 

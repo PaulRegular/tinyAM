@@ -16,23 +16,32 @@ quarto render analysis/manuscript/tinyAM.qmd
 quarto render analysis/manuscript/supplement.qmd
 ```
 
-The article and supplement use the same saved results. Rendering requires neither local model objects nor a fresh round of fitting. Edit the model and diagnostic sections in [model.qmd](model.qmd) and [diagnostics.qmd](diagnostics.qmd). Both are included in [supplement.qmd](supplement.qmd). Each document uses its own Word template and the same [bibliography](references.bib) and citation style.
+The [article](tinyAM.qmd) and [supplement](supplement.qmd) render from the files tracked in Git. Both Word documents appear in this folder. You can render them without fitting models or downloading the assessment database.
+
+## Find the source files
+
+| Folder | Contents |
+|---|---|
+| [sections](sections/) | The supplement includes [model.qmd](sections/model.qmd) and [diagnostics.qmd](sections/diagnostics.qmd). |
+| [scripts](scripts/) | Both documents source the same three scripts to read the results and check statements in the text. |
+| [figures](figures/) | The two diagrams and the [dashboard screenshot](figures/tinyam-dashboard.png). Replace the screenshot if the layout or survey data change. |
+| [resources](resources/) | Word templates, [bibliography](resources/references.bib) and [citation style](resources/apa.csl). |
 
 ## Update the results
 
-- **Northern cod.** [cod-results.csv](cod-results.csv) has one row per configuration. The `cod-summary` chunk in [cod-results.R](cod-results.R) reads this table for both documents. The model calls in the article come from [001_models.R](../case_study/001_models.R).
-- **Numerical agreement with SAM.** [sam-results.R](sam-results.R) checks the [saved comparisons](../sam_equivalence/results/). The [SAM comparison guide](../sam_equivalence/README.md) explains how to review or rerun them.
-- **Assessment comparisons.** [assessment-results.R](assessment-results.R) selects the [assessment snapshot](../comp_assessments/snapshots/2026-12-19-manuscript/). Update that path in one place when replacing the data, heatmap and trend plots. Review the text, especially the reasons for missing comparisons, after any change.
+- **Northern cod.** [cod-results.R](scripts/cod-results.R) reads [one row per configuration](../case_study/outputs/cod-results.csv). The article uses `knitr::read_chunk()` only to show the model calls from [001_models.R](../case_study/001_models.R).
+- **Numerical agreement with SAM.** [sam-results.R](scripts/sam-results.R) checks the [saved comparisons](../sam_equivalence/results/). The [SAM comparison guide](../sam_equivalence/README.md) explains how to review or rerun them.
+- **Assessment comparisons.** [assessment-results.R](scripts/assessment-results.R) checks the [tables](../comp_assessments/results/tables/) behind the [heatmap and trends](../comp_assessments/results/figures/). Follow the [assessment guide](../comp_assessments/README.md) to update them together. Review the reasons for missing comparisons after each update.
 
-To refresh Northern cod results from the repository root, run the first line only if you need to refit the models. It renders dashboards and runs hindcasts with four workers. The last two lines use the saved fits in `analysis/case_study/outputs`.
+To refresh Northern cod results from the repository root, run the first line only if you need to refit the models. It renders dashboards and runs hindcasts with four workers. The next two scripts read the saved fits in `analysis/case_study/outputs` and write the figures and CSV there.
 
 ```r
 source("analysis/case_study/001_models.R")
 source("analysis/case_study/002_plots.R")
-source("analysis/manuscript/cod-results.R", chdir = TRUE)
+source("analysis/case_study/003_results.R")
 ```
 
-The dashboard illustration is a screenshot. Replace `tinyam-dashboard.png` if the displayed survey data or dashboard layout change. Render both documents after refreshing results and keep the updated figures and CSV together.
+Render both documents after refreshing results and keep the updated figures and tables together.
 
 ## Prepare the review copy
 

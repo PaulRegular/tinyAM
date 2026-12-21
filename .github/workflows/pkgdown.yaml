@@ -105,7 +105,7 @@ jobs:
           stopifnot(file.copy("cheatsheet/tinyAM_cheatsheet.pdf", "docs/cheatsheet/tinyAM_cheatsheet.pdf", overwrite = TRUE))
           writeLines('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0; url=../index.html"><a href="../index.html">Open dashboard</a>', "docs/cheatsheet/output/tinyAM_dashboard.html")
           dir.create("docs/analysis/manuscript", recursive = TRUE, showWarnings = FALSE)
-          figures <- file.path("analysis/manuscript",
+          figures <- file.path("analysis/manuscript/figures",
             c("tinyam-data-inputs.svg", "tinyam-specification.svg"))
           stopifnot(all(file.copy(figures, "docs/analysis/manuscript", overwrite = TRUE)))
           stopifnot(all(file.exists(c("docs/index.html", "docs/reference/index.html",

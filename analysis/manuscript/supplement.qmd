@@ -1,10 +1,10 @@
 ---
 title: "Supporting information for the tinyAM age-structured stock assessment framework"
-bibliography: references.bib
-csl: apa.csl
+bibliography: resources/references.bib
+csl: resources/apa.csl
 format:
   docx:
-    reference-doc: supplement-template.docx
+    reference-doc: resources/supplement-template.docx
 execute:
   echo: false
   message: false
@@ -12,9 +12,10 @@ execute:
 ---
 
 ```{r}
-source("assessment-results.R", local = TRUE)
-source("sam-results.R", local = TRUE)
-knitr::read_chunk("cod-results.R")
+source("scripts/cod-results.R", local = TRUE)
+source("scripts/sam-results.R", local = TRUE)
+source("scripts/assessment-results.R", local = TRUE)
+
 nw <- cases$ocean == "Northwest Atlantic"
 ne <- cases$ocean == "Northeast Atlantic"
 pacific <- cases$ocean == "Northeast Pacific"
@@ -42,14 +43,11 @@ s1 <- data.frame(stock, cases$outcome, series, cases$translation_note)
 names(s1) <- c("Stock and assessment", "Outcome", "Series", "Translation choice or limitation")
 ```
 
-```{r cod-summary, include=FALSE}
-```
-
-{{< include model.qmd >}}
+{{< include sections/model.qmd >}}
 
 {{< pagebreak >}}
 
-{{< include diagnostics.qmd >}}
+{{< include sections/diagnostics.qmd >}}
 
 {{< pagebreak >}}
 
@@ -155,7 +153,7 @@ knitr::kable(s1[pacific & cases$number > hake, ], format = "pipe", row.names = F
 ```{r}
 #| out-width: 6.05in
 #| fig-align: center
-knitr::include_graphics(file.path(snapshot, "ssb.png"))
+knitr::include_graphics("../comp_assessments/results/figures/ssb.png")
 ```
 
 Annual spawning stock biomass in tonnes. Solid lines show the assessment reference, recalculated from estimates at age where appropriate. Dotted lines show `tinyAM` estimates. Each panel has its own axes. K and M indicate thousands and millions.
@@ -167,7 +165,7 @@ Annual spawning stock biomass in tonnes. Solid lines show the assessment referen
 ```{r}
 #| out-width: 6.05in
 #| fig-align: center
-knitr::include_graphics(file.path(snapshot, "recruitment.png"))
+knitr::include_graphics("../comp_assessments/results/figures/recruitment.png")
 ```
 
 Annual recruitment by stock. For yellowfin sole (`r sole`), both models estimate recruitment at age 1. We use female abundance at age 2 to measure cohort strength over the common age range. Solid lines show the reference and dotted lines show `tinyAM`. Pale lines show `tinyAM` alone where definitions differ. M and B denote millions and billions of fish.
@@ -179,7 +177,7 @@ Annual recruitment by stock. For yellowfin sole (`r sole`), both models estimate
 ```{r}
 #| out-width: 6.05in
 #| fig-align: center
-knitr::include_graphics(file.path(snapshot, "abundance.png"))
+knitr::include_graphics("../comp_assessments/results/figures/abundance.png")
 ```
 
 Annual abundance summed over the ages included for each stock. Solid lines show the reference and dotted lines show `tinyAM`. Pale lines identify stocks without a comparable reference. Axes vary by stock. M and B denote millions and billions of fish.
@@ -191,7 +189,7 @@ Annual abundance summed over the ages included for each stock. Solid lines show 
 ```{r}
 #| out-width: 6.05in
 #| fig-align: center
-knitr::include_graphics(file.path(snapshot, "F_bar.png"))
+knitr::include_graphics("../comp_assessments/results/figures/F_bar.png")
 ```
 
 Annual mean fishing mortality over the ages selected for each stock. `tinyAM` weights ages by beginning-of-year abundance. Solid lines show the reference and dotted lines show `tinyAM`. Pale lines identify missing or non-equivalent reference series. Each panel has its own axes.
