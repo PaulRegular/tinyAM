@@ -109,19 +109,15 @@ samjr_estimated_covariance_match <- function(actual, expected) {
   identical(row(actual), row(expected))
 }
 
-samjr_testmore <- function(case, folder, output) {
-  dir.create(output, recursive = TRUE, showWarnings = FALSE)
-  warnings <- character()
-  capture <- function(expr) withCallingHandlers(expr, warning = function(w) {
-    warnings <<- c(warnings, conditionMessage(w))
-  })
-  on.exit(writeLines(unique(warnings), file.path(output, "warnings.txt")), add = TRUE)
+samjr_testmore <- function(case, folder, output, native) {
   # The upstream setup is executed without fitting: intercept sam.fit and keep
   # its data/conf/defpar arguments. This prevents optimized starts leaking in.
-  specs <- capture(samjr_source_models(case, folder, function(data, conf, parameters, ...) {
+  specs <- samjr_source_models(case, folder, function(data, conf, parameters, ...) {
     list(data = data, conf = conf, pl = parameters)
-  }))
-  fits <- protocol <- native <- list()
+  })
+  # Use the same native fits for the printed and numerical comparisons.
+  stopifnot(identical(names(specs), names(native)))
+  fits <- protocol <- list()
   for (name in names(specs)) {
     spec <- specs[[name]]
     input <- samjr_inputs(spec)
@@ -130,13 +126,12 @@ samjr_testmore <- function(case, folder, output) {
     start <- samjr_parameters(spec, dat)
     saveRDS(list(source = spec, start = start, initialization = "source defpar()"),
       file.path(output, paste0(name, "-inputs.rds")))
-    fits[[name]] <- capture(do.call(fit_tam, c(list(data = input$obs,
-      years = input$years, ages = input$ages, start_par = start, silent = TRUE), input$settings)))
+    fits[[name]] <- do.call(fit_tam, c(list(data = input$obs,
+      years = input$years, ages = input$ages, start_par = start, silent = TRUE), input$settings))
     saveRDS(list(source = spec, start = start, fit = fits[[name]]),
       file.path(output, paste0(name, "-public.rds")))
-    protocol[[name]] <- capture(samjr_optimizer(fits[[name]], start))
+    protocol[[name]] <- samjr_optimizer(fits[[name]], start)
     saveRDS(protocol[[name]], file.path(output, paste0(name, "-samjr-controls.rds")))
-    native[[name]] <- capture(stockassessment::sam.fit(spec$data, spec$conf, spec$pl, silent = TRUE))
     saveRDS(native[[name]], file.path(output, paste0(name, "-native.rds")))
   }
   expected <- file.path(folder, "res.EXP")

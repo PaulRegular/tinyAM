@@ -24,10 +24,10 @@ ignored local caches. Their blob identifiers and canonical content hashes are
 tracked in `fixtures.csv`; expected outputs are never regenerated from tinyAM.
 The existing source fixtures and the new expected files are checked before use.
 
-The ICES readers, configuration loader and `defpar()` come from pinned native
-SAM (`stockassessment` 0.12.0, revision
-`1cc464b80f6f2a4a38b35cce276f13e521761da3`). This deliberately tests tinyAM's
-models, not its ability to reproduce SAMjr's input-reader implementations.
+The ICES readers, configuration loader and `defpar()` come from the installed
+`stockassessment` package. The saved manuscript comparisons used version 0.12.0,
+revision `1cc464b80f6f2a4a38b35cce276f13e521761da3`. The comparisons test
+tinyAM's models using a common set of readers.
 No SAMjr likelihood code is copied or used to calculate tinyAM predictions.
 `samjr_helpers.R` is tinyAM-specific translation and numerical comparison code.
 

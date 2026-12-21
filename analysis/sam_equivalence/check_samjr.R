@@ -1,5 +1,6 @@
-# From the tinyAM root, choose one model and run each section in order.
-# For a quick look without fitting, open review_samjr.R instead.
+# From the tinyAM root, source this file to compare one model with your installed stockassessment.
+# To inspect the comparison, choose the example below and run each section in order.
+# For a quick look without fitting, open plot_samjr.R instead.
 
 ## 1. Choose the example and fit native SAM ----
 # The batch runner supplies native and label. In RStudio run this block.
@@ -191,7 +192,7 @@ if (single_model) print(joint[c("test", "SAM", "tinyAM")], digits = 16, row.name
 joint_checks <- show_checks(section_checks)
 
 ## 5. Fit from SAM estimates and compare the marginal likelihoods ----
-# The independent default-start fits are in collect_samjr.R.
+# compare_samjr.R also fits all five models from tinyAM defaults.
 section_checks <- list()
 fit <- do.call(fit_tam, c(list(data = input$obs, years = input$years, ages = input$ages,
   start_par = par, silent = TRUE), input$settings))
@@ -278,7 +279,8 @@ perturbed_trace <- capture.output(fitted_native <- stockassessment::sam.fit(src,
 fitted_tiny <- do.call(fit_tam, c(list(data = input$obs, years = input$years, ages = input$ages,
   start_par = start, silent = TRUE), input$settings))
 add("perturbed_optimized_objective", abs(fitted_tiny$opt$objective - fitted_native$opt$objective), 1e-4)
-add("perturbed_N", max(abs(fitted_tiny$rep$N / exp(t(fitted_native$pl$logN)) - 1)), 1e-4)
+perturbed_N <- samjr_abundance(fitted_native, fitted_tiny, label, "perturbed_N", max(input$years))
+add("perturbed_N", max(abs(perturbed_N$tinyAM / perturbed_N$SAM - 1)), 1e-4)
 add("perturbed_numerical_success", as.numeric(!isTRUE(fitted_tiny$is_converged) || fitted_native$opt$convergence != 0), 0)
 perturbed_checks <- show_checks(section_checks)
 
@@ -289,7 +291,7 @@ retro_trace <- capture.output(
   native_peels <- stockassessment::retro(native, year = max(input$years) - 0:1, ncores = 1)
 )
 retro <- fit_retro(fit, folds = 2, start_from_fit = TRUE, progress = FALSE)
-trials <- list()
+trials <- retro_N <- list()
 for (peel in native_peels) {
   terminal <- max(peel$data$years)
   if (terminal == max(input$years)) next
@@ -298,7 +300,10 @@ for (peel in native_peels) {
     add(paste0("retro_", terminal, "_available"), Inf, 0)
   } else {
     add(paste0("retro_", terminal, "_objective"), abs(attempt$opt$objective - peel$opt$objective), 1e-4)
-    add(paste0("retro_", terminal, "_N"), max(abs(attempt$rep$N / exp(t(peel$pl$logN)) - 1)), 1e-4)
+    test <- paste0("retro_", terminal, "_N")
+    pair <- samjr_abundance(peel, attempt, label, test, terminal)
+    retro_N[[as.character(terminal)]] <- pair
+    add(test, max(abs(pair$tinyAM / pair$SAM - 1)), 1e-4)
     add(paste0("retro_", terminal, "_numerical_success"), as.numeric(!isTRUE(attempt$is_converged) || peel$opt$convergence != 0), 0)
   }
   trials[[as.character(terminal)]] <- peel
@@ -309,12 +314,13 @@ retro_checks <- show_checks(section_checks)
 all_checks <- rbind(joint_checks, fit_checks, parameter_checks, stock_checks, perturbed_checks, retro_checks)
 rownames(all_checks) <- NULL
 cat(label, "passed", sum(all_checks$passed), "of", nrow(all_checks), "checks.\n")
-if (single_model) {
-  testthat::test_that("the selected specification passes every numerical check", {
-    testthat::expect_setequal(names(trials), as.character(max(input$years) - 1:2))
-    testthat::expect_equal(nrow(all_checks), if (has_ar) 35L else 33L)
-    testthat::expect_true(all(all_checks$passed))
-  })
-}
+peel_years <- as.character(max(input$years) - 1:2)
+testthat::test_that("the comparison covers both peels and all expected checks", {
+  testthat::expect_setequal(names(trials), peel_years)
+  testthat::expect_equal(nrow(all_checks), if (has_ar) 35L else 33L)
+  if (single_model) testthat::expect_true(all(all_checks$passed))
+})
+abundance <- do.call(rbind, c(list(perturbed_N), retro_N[peel_years]))
 result <- list(checks = all_checks, joint = joint, fit = fit, native = native, input = input,
+  abundance = abundance,
   perturbed = list(tinyAM = fitted_tiny, SAM = fitted_native), retro = list(tinyAM = retro, SAM = trials))

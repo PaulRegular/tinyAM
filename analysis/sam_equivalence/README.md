@@ -4,13 +4,19 @@ The [manuscript](../manuscript/tinyAM.qmd) compares tinyAM with [SAM](https://gi
 
 ## Start here in RStudio
 
-Open the tinyAM project and run the code from the repository root. Choose one workflow.
+From the tinyAM project root, choose **one** script. Both fitting scripts use your installed `stockassessment` and download any missing example inputs.
 
-| Goal | What to run |
+| Goal | Script |
 |---|---|
-| Review the manuscript without refitting | Run sections 1–8 of [review_samjr.R](review_samjr.R) to check the reported differences and plot the saved estimates. |
-| Step through one model | [Set up SAM](#set-up-sam), then run sections 1–10 of [check_samjr.R](check_samjr.R) to compare likelihoods, derivatives, estimates and refits. |
-| Rebuild all five comparisons | [Set up SAM](#set-up-sam), then run [compare_samjr.R](compare_samjr.R) → [collect_samjr.R](collect_samjr.R) → [review_samjr.R](review_samjr.R) using the [new results](#rebuild-all-five-comparisons). |
+| Step through one model | [check_samjr.R](check_samjr.R) fits the model and prints the numerical checks. |
+| Run all five models | [compare_samjr.R](compare_samjr.R) runs the checks, refits from tinyAM defaults and saves the four review tables. |
+| Inspect saved results without fitting | [plot_samjr.R](plot_samjr.R) plots the [manuscript results](#review-the-saved-results) or [your new results](#rebuild-all-five-comparisons). |
+
+```r
+source("analysis/sam_equivalence/check_samjr.R")
+```
+
+For one model, choose `case` in section 1 of `check_samjr.R` and run sections 1–10 in order. The default example (`nscodcovar`) has survey errors correlated across ages. For `nscodXtraSd`, also choose `variant` (`"standard"` or `"extra_sd"`). Inspect `result$checks` for differences and tolerances and `result$abundance` for paired estimates by age and year.
 
 ### Review the saved results
 
@@ -27,26 +33,17 @@ View(detail)   # Both estimates for every year at the selected age
 
 Section 5 checks the maxima against the [manuscript calculations](../manuscript/sam-results.R) before rounding. The largest absolute differences were `2.3e-12` for joint negative log-likelihood and `1.7e-8` for marginal negative log-likelihood from tinyAM defaults. Across 15 paired refits, the largest absolute percentage difference in abundance at age relative to SAM was `0.0033%`. The manuscript and overview round all three maxima to two significant figures.
 
-### Set up SAM
-
-Start a fresh R 4.4 session. Several SAM revisions share version 0.12.0. If the [required revision](#native-sam-likelihood-comparisons) is in a separate library, set `SAM_LIBRARY` to the directory containing `stockassessment` before loading the package. The scripts download missing SAMjr inputs automatically.
-
-```r
-Sys.setenv(SAM_LIBRARY = "path/to/SAM-library")
-```
-
-**For one model**, choose `case` in section 1 of `check_samjr.R`. For `nscodXtraSd`, also choose `variant` (`"standard"` or `"extra_sd"`). Inspect `joint_checks` after section 4, `fit` after section 5 and `result` after section 10.
-
 ### Rebuild all five comparisons
 
-Leave `selection <- "all"` in `compare_samjr.R`. It runs `check_samjr.R` automatically for each model and saves the fits started from SAM estimates in `results/samjr/`. Then `collect_samjr.R` refits each model from tinyAM defaults and writes four CSVs to `results/review/`.
+Leave `selection <- "all"` in `compare_samjr.R`. It uses the same SAM fits for the printed-output and numerical checks. It runs `check_samjr.R` for each model, saves the comparisons in `results/samjr/` and independently refits all five models from tinyAM defaults.
 
 ```r
 source("analysis/sam_equivalence/compare_samjr.R")
-source("analysis/sam_equivalence/collect_samjr.R")
 ```
 
-**By default, `review_samjr.R` still reads `manuscript/`.** To review the new fits, run the commented line in section 1 after the default `folder` assignment and before reading the CSVs.
+Only a successful full run writes `checks.csv`, `joint.csv`, `default_starts.csv` and `abundance.csv` to `results/review/`. Partial runs leave the previous review tables in place.
+
+**By default, `plot_samjr.R` still reads `manuscript/`.** To review the new fits, run the commented line in section 1 after the default `folder` assignment and before reading the CSVs.
 
 ```r
 folder <- file.path(root, "results", "review")
@@ -58,7 +55,7 @@ Continue through sections 2–8. The overview and `comparison` now show the maxi
 
 | Script | Role |
 |---|---|
-| [samjr_helpers.R](samjr_helpers.R) | Loaded automatically. Checks the SAM revision and inputs, translates model settings and parameters, and runs the single-model checks for each batch fit. |
+| [samjr_helpers.R](samjr_helpers.R) | Loaded automatically. Reports the installed SAM version, verifies inputs, translates model settings and parameters, and runs the single-model checks for each batch fit. |
 | [samjr_testmore.R](samjr_testmore.R) | Loaded automatically. Reads the SAMjr examples and compares printed output from tinyAM and SAM with the reference output. |
 | [test_testmore.R](test_testmore.R) | Tests the comparison code without fitting models or downloading data. |
 | [render_samjr.R](render_samjr.R) | Builds an HTML dashboard from one saved comparison in `results/samjr/` without refitting. |
@@ -80,8 +77,9 @@ For example, the largest relative difference comes from the fit of `codIN3Ben` w
 
 ## SAMjr printed-output tests
 
+To run only the printed-output comparisons, set `selection <- "testmore"` in section 1 of `compare_samjr.R`. To test the comparison code itself without fitting or downloading data, run this command from the repository root.
+
 ```sh
-Rscript analysis/sam_equivalence/compare_samjr.R SAM-library testmore
 Rscript analysis/sam_equivalence/test_testmore.R
 ```
 
@@ -102,9 +100,7 @@ The runner verifies input hashes and compares printed output, ignoring trailing 
 
 ## Estimated observation correlation
 
-```sh
-Rscript analysis/sam_equivalence/compare_samjr.R SAM-library covariance
-```
+Set `selection <- "covariance"` in section 1 of `compare_samjr.R` to run the printed-output and numerical checks for `nscodcovar` alone.
 
 The `ESTMATED` row of `nscodcovar` uses a shared positive adjacent-age
 correlation for the second survey, with separate marginal SDs at ages 1–4.
@@ -126,13 +122,23 @@ largest difference is `5.69e-14`.
 
 ## Native SAM likelihood comparisons
 
-Run from the repository root with R 4.4 and the pinned SAM library:
+The command-line equivalent of sourcing `compare_samjr.R` runs all five models with your installed SAM.
 
 ```sh
-Rscript analysis/sam_equivalence/compare_samjr.R SAM-library all
+Rscript analysis/sam_equivalence/compare_samjr.R
 ```
 
-Use `baseline` for `nscodbiopro`'s supplied-biology `fit0`. The `all` option includes the printed-output and covariance tests. Sources are pinned to SAMjr `0384774a3f2f8ec3dc3330375998bd73ef6bbe7c` and SAM `1cc464b80f6f2a4a38b35cce276f13e521761da3` (stockassessment 0.12.0). `fixtures.csv` records provenance and hashes. Results and failures are retained under ignored `results/`.
+The default `all` includes the printed-output and covariance tests. Use `baseline` for the supplied-biology fit in `nscodbiopro`. The batch saves the R session, SAM version and Git revision (when available) in `results/sessionInfo.txt`. All runs check the same SAMjr inputs against [fixtures.csv](fixtures.csv).
+
+### Reproduce the manuscript environment
+
+The saved results used R 4.4.1, `stockassessment` 0.12.0 ([SAM revision 1cc464b8](https://github.com/fishfollower/SAM/tree/1cc464b80f6f2a4a38b35cce276f13e521761da3/stockassessment)) and [SAMjr examples 0384774a](https://github.com/fishfollower/samjr/tree/0384774a3f2f8ec3dc3330375998bd73ef6bbe7c/testmore). To use a separate copy of SAM, start a fresh session and point `SAM_LIBRARY` at the directory containing `stockassessment` before running either script.
+
+```r
+Sys.setenv(SAM_LIBRARY = "path/to/SAM-library")
+```
+
+### Numerical checks
 
 **All five specifications pass 167 numerical checks on R 4.4.1.** The four independent-observation specifications have 33 checks each and the correlated specification has 35. The comparisons cover objectives, derivatives, Laplace likelihoods, parameter estimates and SEs, N/F, predictions, AIC and aligned stock summaries. Both packages pass a 0.01-SD perturbed-start fit and two retrospective peels per specification.
 
@@ -158,7 +164,7 @@ OSA residual and process-draw equivalence remain untested. An exploratory, non-f
 
 ## Checking SAMjr examples from tinyAM defaults
 
-After running `compare_samjr.R` with `all`, use the saved inputs to fit a specification independently. For example, run these lines from the repository root.
+Section 4 of `compare_samjr.R` fits all five specifications from tinyAM defaults. To repeat just one of these fits, use its saved inputs.
 
 ```r
 pkgload::load_all(".")

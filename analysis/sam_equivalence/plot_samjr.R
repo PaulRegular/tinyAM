@@ -7,7 +7,7 @@ library(testthat)
 
 root <- "analysis/sam_equivalence"
 folder <- file.path(root, "manuscript")
-# To inspect a fresh run of collect_samjr.R instead, uncomment the next line.
+# To inspect a fresh run of compare_samjr.R, uncomment the next line.
 # folder <- file.path(root, "results", "review")
 
 checks <- read.csv(file.path(folder, "checks.csv"))

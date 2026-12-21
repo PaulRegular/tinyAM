@@ -2,10 +2,10 @@
 samjr_setup <- function(sam_library = Sys.getenv("SAM_LIBRARY")) {
   if (nzchar(sam_library)) .libPaths(c(normalizePath(sam_library, mustWork = TRUE), .libPaths()))
   library(stockassessment)
-  revision <- "1cc464b80f6f2a4a38b35cce276f13e521761da3"
-  if (!identical(utils::packageDescription("stockassessment")$RemoteSha, revision)) {
-    stop("Use the pinned SAM installation described in analysis/sam_equivalence/README.md.")
-  }
+  # Some installations omit the Git revision. Compare the models in either case.
+  sam <- utils::packageDescription("stockassessment")
+  revision <- if (is.null(sam$RemoteSha)) "unknown" else sam$RemoteSha
+  message("Using stockassessment ", sam$Version, " (revision ", substr(revision, 1, 8), ")")
   pkgload::load_all(".", quiet = TRUE, helpers = FALSE)
   invisible(revision)
 }
@@ -169,6 +169,37 @@ samjr_dense_observation_nll <- function(dat, report, correlation, survey) {
     z <- forwardsolve(t(upper), error[i])
     sum(log(diag(upper))) + (sum(z^2) + length(i) * log(2 * pi)) / 2
   }, numeric(1)))
+}
+
+# SAM stores ages in rows. Match both axes before pairing the estimates.
+samjr_abundance <- function(native, fit, label, test, terminal) {
+  years <- as.integer(native$data$years)
+  ages <- native$conf$minAge:native$conf$maxAge
+  sam_N <- exp(t(native$pl$logN))
+  tiny_N <- fit$rep$N
+  stopifnot(max(years) == terminal, identical(dim(sam_N), dim(tiny_N)),
+    identical(years, as.integer(rownames(tiny_N))),
+    identical(ages, as.integer(colnames(tiny_N))))
+  data.frame(expand.grid(year = years, age = ages, KEEP.OUT.ATTRS = FALSE),
+    case = label, test = test, SAM = as.vector(sam_N), tinyAM = as.vector(tiny_N))
+}
+
+# Keep warnings and errors beside the fits so the batch can finish other cases.
+samjr_attempt <- function(expr, folder, failure = "failure.txt", append = FALSE) {
+  dir.create(folder, recursive = TRUE, showWarnings = FALSE)
+  warnings <- character()
+  value <- tryCatch(withCallingHandlers(expr, warning = function(w) {
+    warnings <<- c(warnings, conditionMessage(w))
+  }), error = identity)
+  log <- file.path(folder, "warnings.txt")
+  if (append && file.exists(log)) warnings <- c(readLines(log), warnings)
+  writeLines(unique(warnings), log)
+  path <- file.path(folder, failure)
+  if (inherits(value, "error")) {
+    writeLines(conditionMessage(value), path)
+    message(path, ": ", conditionMessage(value))
+  } else unlink(path)
+  value
 }
 
 # Run the same RStudio sections in a fresh function environment for each fit.

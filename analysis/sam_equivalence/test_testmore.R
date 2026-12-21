@@ -51,6 +51,32 @@ stopifnot(identical(models$baseline$start$logN, 123), identical(getwd(), cwd))
 writeLines("stop('source failure')", file.path(folder, "script.R"))
 error <- try(samjr_source_models("codIN3Ben", folder, identity), silent = TRUE)
 stopifnot(inherits(error, "try-error"), identical(getwd(), cwd))
+testthat::test_that("a failed fit is recorded and a successful retry clears its error", {
+  failure <- file.path(folder, "failure.txt")
+  testthat::expect_message(
+    failed <- suppressWarnings(samjr_attempt({ warning("first"); stop("failed") }, folder)),
+    "failure.txt"
+  )
+  testthat::expect_true(inherits(failed, "error"))
+  testthat::expect_equal(readLines(failure), "failed")
+  suppressWarnings(samjr_attempt(warning("second"), folder, append = TRUE))
+  testthat::expect_false(file.exists(failure))
+  testthat::expect_equal(readLines(file.path(folder, "warnings.txt")), c("first", "second"))
+})
+testthat::test_that("abundance pairs preserve calendar years and ages", {
+  N <- matrix(1:6, 3, dimnames = list(2001:2003, 2:3))
+  native <- list(data = list(years = 2001:2003), conf = list(minAge = 2L, maxAge = 3L),
+    pl = list(logN = log(t(N))))
+  fit <- list(rep = list(N = N))
+  pair <- samjr_abundance(native, fit, "example", "perturbed_N", 2003)
+  testthat::expect_equal(pair$SAM, pair$tinyAM)
+  testthat::expect_equal(pair$tinyAM[pair$year == 2002 & pair$age == 3], 5)
+  testthat::expect_error(samjr_abundance(native, fit, "example", "perturbed_N", 2002))
+  fit$rep$N <- N[, 2:1]
+  testthat::expect_error(samjr_abundance(native, fit, "example", "perturbed_N", 2003))
+  fit$rep$N <- N[3:1, ]
+  testthat::expect_error(samjr_abundance(native, fit, "example", "perturbed_N", 2003))
+})
 stopifnot(normalizePath(dirname(normalizePath(folder))) == normalizePath(tempdir()))
 unlink(folder, recursive = TRUE)
 cat("SAMjr-style runner: deterministic checks passed.\n")
