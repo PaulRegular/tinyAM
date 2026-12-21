@@ -83,16 +83,20 @@ Pass the same `database` to the fitting and overview scripts.
 
 For one stock, open `scripts/run_stock.R`, select `translation_tier` and `assessment_id`, and source its Fit section. The literal model call remains in the registered recipe. The workspace exposes its inputs, fit and comparison context. Rerun the Preview line after editing the model; previewing never refits it.
 
-For a batch, open `scripts/run_all.R`. Its stages are deliberately separate:
+For a batch, open [run_all.R](scripts/run_all.R) and set `translation_tier`, `workers` and `timeout` at the top. The defaults are the curated set, ten workers and 20 minutes per assessment. Use `workers <- 1L` for troubleshooting. The script restores your previous future plan after fitting.
+
+To fit a batch directly in R, choose a plan first.
 
 ```r
-future::plan(future::multisession, workers = 10)
+source("analysis/comp_assessments/R/run_assessment.R")
 database <- read_database()
+future::plan(future::multisession, workers = 10)
 runs <- run_assessments(database = database, tier = "curated",
   cache = TRUE, save_results = TRUE, timeout = 20 * 60)
+future::plan(future::sequential)
 ```
 
-Use `future::plan(future::sequential)` to troubleshoot. `run_assessments()` honors the caller's plan and never changes it. Its default `timeout = Inf` is unbounded; the batch script visibly selects a 20-minute deadline. A finite limit uses a supervised R subprocess so native optimizer code can be stopped. Every failed or timed-out attempt remains in diagnostics; model settings and starting-value policies are unchanged.
+`run_assessments()` uses the caller's plan. The parent session keeps the full SAIO database in memory and sends each worker the data for one assessment at a time. The default `timeout = Inf` allows unrestricted fitting. A finite limit uses a supervised R subprocess so native optimizer code can be stopped. Failed and timed-out attempts remain in the diagnostics.
 
 Each completed assessment is checkpointed immediately when caching is enabled. Checkpoints are replaced only after serialization completes. `cache` saves results; it never skips fitting. Aggregate CSVs are written only with `save_results = TRUE`, after workers finish. Targeted trials must not overwrite the canonical batch summaries.
 
@@ -106,7 +110,18 @@ This stage uses returned fits and their original source context. It does not rer
 
 Open `results/<tier>/index.html`. Inspect Fisheries/Surveys residuals, Tables → Diagnostics and Model structure before interpreting trends. Rerun dashboard generation independently after fixing a plotting problem. For an edited individual fit, use `view_assessment(fit, assessment)`; explicit mismatches between fit and source revisions remain errors.
 
-The overview scripts `scripts/stats_plots.R` and `scripts/trend_plots.R` can also run separately. They reject result tables from another data revision.
+## 4. Update the manuscript comparison
+
+The last section of `run_all.R` updates the [tables](results/tables/) and [figures](results/figures/) after a complete curated run. You can also run it on its own from the repository root using saved results. Dashboard rendering is optional.
+
+```r
+translation_tier <- "curated"
+source("analysis/comp_assessments/scripts/manuscript_comparison.R")
+source("analysis/comp_assessments/scripts/stats_plots.R")
+source("analysis/comp_assessments/scripts/trend_plots.R")
+```
+
+The scripts check coverage and data revisions before replacing the tracked files. Review the updated [Table S1](results/tables/table_s1.csv) and [agreement heatmap](results/figures/agreement_heatmap.png) together. Git retains previous versions. Preliminary plots stay in `results/preliminary/figures/`.
 
 ## Retrospectives and hindcasts
 
@@ -127,7 +142,7 @@ The printed summary pools forecast errors by age for each survey. Its root mean 
 
 ## Results and translation guidance
 
-The [manuscript comparison](snapshots/2026-12-19-manuscript/README.md) records the outcome of each of the 41 translations, the definitions of comparable quantities and the figures. The [earlier 29-stock comparison](snapshots/2026-12-18-manuscript/README.md) documents the previous selection.
+The [19 December audit](snapshots/2026-12-19-manuscript/README.md) describes the 41 translations and the definitions of comparable quantities. The [earlier 29-stock comparison](snapshots/2026-12-18-manuscript/README.md) documents the previous selection.
 
 Generated results remain local and ignored under `results/curated/` and `results/preliminary/`. Fits, checkpoints and dashboards are separated by `cache/<SAIO data key>/<assessment_id>/`. Batch checkpoints share that revision folder. Cached fits record the SAIO release tag and a key from its manifest, or the selected historical SAIO commit, along with the tinyAM revision. Existing historical results keep their original provenance.
 

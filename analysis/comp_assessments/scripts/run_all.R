@@ -23,6 +23,9 @@ cli::cli_inform("Fitting complete. Inspect results/{translation_tier}/fit_diagno
 ## Render separately; a render failure never loses a fit ----
 dashboards <- render_assessment_dashboards(runs)
 
-## Overview figures can also be rerun without fitting ----
+## Refresh tables and figures from saved results ----
+if (translation_tier == "curated") {
+  source(file.path(root, "scripts", "manuscript_comparison.R"))
+}
 source(file.path(root, "scripts", "stats_plots.R"))
 source(file.path(root, "scripts", "trend_plots.R"))

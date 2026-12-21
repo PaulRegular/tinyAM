@@ -87,12 +87,70 @@ assessment_translations <- function(tier = NULL) {
 .assessment_check_results_revision <- function(folder, database = NULL) {
   file <- file.path(folder, "fit_diagnostics.csv")
   if (!file.exists(file)) cli::cli_abort("Run the selected assessment batch before plotting; its source-revision diagnostics are unavailable.")
-  diagnostics <- read.csv(file, stringsAsFactors = FALSE)
+  diagnostics <- readr::read_csv(file, show_col_types = FALSE)
   keys <- if ("database_key" %in% names(diagnostics)) diagnostics$database_key else diagnostics$database_revision
   if (!length(keys) || anyNA(keys) || any(keys != .assessment_cache_key(database))) {
     cli::cli_abort("These result tables use another or unknown SAIO revision. Regenerate the selected batch before plotting current results, or explicitly select its historical revision.")
   }
-  invisible(TRUE)
+  diagnostics
+}
+
+# Use the same checked stock set for the heatmap, trends and manuscript tables.
+.assessment_overview <- function(tier, database) {
+  folder <- .assessment_results(tier)
+  checks <- .assessment_check_results_revision(folder, database)
+  if (!all(checks$translation_tier %in% tier)) {
+    cli::cli_abort("The saved diagnostics do not match the selected translation tier.")
+  }
+  ids <- assessment_translations(tier)$assessment_id
+  metrics <- c("ssb", "recruitment", "abundance", "F_bar")
+  estimates <- readr::read_csv(file.path(folder, "comparison_summary.csv"), show_col_types = FALSE)
+  estimates <- estimates[estimates$metric %in% metrics, ]
+  series <- readr::read_csv(file.path(folder, "population_timeseries.csv"), show_col_types = FALSE)
+  if (tier == "preliminary") {
+    estimates <- estimates[estimates$assessment_id %in% ids, ]
+    series <- series[series$assessment_id %in% estimates$assessment_id, ]
+  } else {
+    # The December 2026 audit included three reviewed refits with unchanged package code.
+    archived <- ifelse(checks$assessment_id == "nafo_cod_3m_2026",
+                       "6412a0338ea71793c3501d0281c8f25f3c744f4f",
+                       "409962b3b1b3c591c73f0388ed5fbe0820e31938")
+    revised <- c("dfo_american_plaice_4t_2016", "afsc_yellowfin_sole_ebs_2024")
+    archived[checks$assessment_id %in% revised] <- "8b0f1f80486f3e6d775c3da3a7ee6d27c3fdd6e7"
+    if (anyNA(checks$tinyAM_revision) || (length(unique(checks$tinyAM_revision)) != 1L &&
+        !identical(checks$tinyAM_revision, archived))) {
+      cli::cli_abort("Use one tinyAM revision for the curated comparison.")
+    }
+    # These five translations deliberately stop before fitting.
+    blocked <- c("dfo_herring_sog_2025", "afsc_cod_ai_2024", "afsc_arrowtooth_flounder_bsai_2022",
+                 "dfo_petrale_bc_2024", "dfo_pop_bc_2023")
+    if (!setequal(ids, checks$assessment_id) || anyDuplicated(checks$assessment_id) ||
+        !setequal(checks$assessment_id[checks$status == "translation_failed"], blocked) ||
+        !all(checks$status %in% c("translation_failed", "not_converged", "timed_out", "converged"))) {
+      cli::cli_abort("Review the fit diagnostics and run the complete curated batch before updating the comparison.")
+    }
+    passed <- checks$assessment_id[checks$status == "converged"]
+    if (!length(passed) || !setequal(estimates$assessment_id, passed) ||
+        anyDuplicated(estimates[c("assessment_id", "metric")]) ||
+        nrow(estimates) != length(passed) * length(metrics)) {
+      cli::cli_abort("Each converged assessment needs one comparison for each of the four population metrics.")
+    }
+    # Check the trends before any script replaces a manuscript table or figure.
+    paired <- series |>
+      dplyr::filter(is.finite(source), is.finite(tinyAM)) |>
+      dplyr::summarise(n = dplyr::n(), terminal_year = max(year),
+        mean_absolute_difference = mean(abs(tinyAM - source)),
+        .by = c(assessment_id, metric, comparison_status, unit)) |>
+      dplyr::arrange(assessment_id, metric)
+    expected <- estimates[estimates$n > 0, names(paired)] |>
+      dplyr::arrange(assessment_id, metric)
+    if (anyDuplicated(series[c("assessment_id", "metric", "year")]) ||
+        !isTRUE(all.equal(paired, expected, check.attributes = FALSE))) {
+      cli::cli_abort("The annual comparisons do not match the curated summary. Rebuild both from the same batch.")
+    }
+  }
+  list(checks = checks, estimates = estimates, series = series, metrics = metrics,
+       figure_dir = file.path(if (tier == "curated") dirname(folder) else folder, "figures"))
 }
 
 .index_assessment_dashboards <- function(tier = "curated", database = NULL) {

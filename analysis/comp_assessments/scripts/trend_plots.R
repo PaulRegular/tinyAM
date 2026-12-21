@@ -1,7 +1,6 @@
 
 library(dplyr)
 library(tidyr)
-library(readr)
 library(stringr)
 library(ggplot2)
 
@@ -12,35 +11,18 @@ root <- "analysis/comp_assessments"
 source(file.path(root, "R", "read_database.R"))
 source(file.path(root, "R", "translation_registry.R"))
 if (!exists("translation_tier", inherits = FALSE)) translation_tier <- "curated"
-results_dir <- .assessment_results(translation_tier)
 plot_database <- if (exists("database", inherits = FALSE)) database else
   read_database(tables = c("stocks", "assessments"))
-.assessment_check_results_revision(results_dir, plot_database)
-translation_ids <- assessment_translations(translation_tier)$assessment_id
+overview <- .assessment_overview(translation_tier, plot_database)
+comparison <- overview$estimates
 source(file.path(root, "R", "plot_stock_order.R"))
 
-# Read annual comparisons and stock metadata.
-ts <- read_csv(
-  file.path(results_dir, "population_timeseries.csv"),
-  show_col_types = FALSE
-)
+ts <- overview$series
 batch_runs <- .assessment_cached_runs(translation_tier, plot_database)
 
-assessments <- plot_database$assessments
-
-stocks <- plot_database$stocks
-
-ts <- ts |> filter(assessment_id %in% translation_ids)
-
 # Match the heatmap: ocean, phylogenetic group, species and stock.
-comparison <- read_csv(
-  file.path(results_dir, "comparison_summary.csv"),
-  show_col_types = FALSE
-)
-comparison <- comparison |> filter(assessment_id %in% translation_ids)
-stock_info <- assessment_plot_stocks(assessments, stocks,
-  comparison$assessment_id[comparison$metric %in% c("ssb", "recruitment", "abundance", "F_bar")],
-  manuscript = translation_tier == "curated")
+stock_info <- assessment_plot_stocks(plot_database$assessments, plot_database$stocks,
+  comparison$assessment_id, manuscript = translation_tier == "curated")
 
 # Colours from the tinyAM palette.
 cols <- c(
@@ -356,14 +338,11 @@ plots <- list(
   F_bar = p_f
 )
 
-dir.create(
-  file.path(results_dir, "figures"),
-  showWarnings = FALSE
-)
+dir.create(overview$figure_dir, recursive = TRUE, showWarnings = FALSE)
 
 for (metric in names(plots)) {
   ggsave(
-    filename = file.path(results_dir, "figures", paste0(metric, ".png")),
+    filename = file.path(overview$figure_dir, paste0(metric, ".png")),
     plot = plots[[metric]],
     width = 10,
     height = max(8, 1.8 * ceiling(nrow(stock_info) / 5)),

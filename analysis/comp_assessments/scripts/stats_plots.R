@@ -1,8 +1,5 @@
-source("analysis/comp_assessments/R/read_database.R")
-
 library(dplyr)
 library(tidyr)
-library(readr)
 library(ggplot2)
 library(patchwork)
 
@@ -12,30 +9,14 @@ root <- "analysis/comp_assessments"
 source(file.path(root, "R", "read_database.R"))
 source(file.path(root, "R", "translation_registry.R"))
 if (!exists("translation_tier", inherits = FALSE)) translation_tier <- "curated"
-results_dir <- .assessment_results(translation_tier)
 plot_database <- if (exists("database", inherits = FALSE)) database else
   read_database(tables = c("stocks", "assessments"))
-.assessment_check_results_revision(results_dir, plot_database)
-translation_ids <- assessment_translations(translation_tier)$assessment_id
+overview <- .assessment_overview(translation_tier, plot_database)
 source(file.path(root, "R", "plot_stock_order.R"))
 
-plot_agreement_heatmap <- function(root) {
-
-  # Read comparison results and stock metadata.
-  comparison <- read_csv(
-    file.path(results_dir, "comparison_summary.csv"),
-    show_col_types = FALSE
-  )
-
-  assessments <- plot_database$assessments
-
-  stocks <- plot_database$stocks
-
-  comparison <- comparison |> filter(assessment_id %in% translation_ids)
-
+plot_agreement_heatmap <- function(comparison) {
   # Population metrics.
-  metrics <- c("ssb", "recruitment", "abundance", "F_bar")
-
+  metrics <- overview$metrics
   metric_labels <- c(
     ssb = "SSB",
     recruitment = "Recruitment",
@@ -43,12 +24,9 @@ plot_agreement_heatmap <- function(root) {
     F_bar = "Average F"
   )
 
-  comparison <- comparison |>
-    filter(metric %in% metrics)
-
   # Stock names and ocean-basin classification.
-  stock_info <- assessment_plot_stocks(assessments, stocks, comparison$assessment_id,
-    manuscript = translation_tier == "curated")
+  stock_info <- assessment_plot_stocks(plot_database$assessments, plot_database$stocks,
+    comparison$assessment_id, manuscript = translation_tier == "curated")
 
   stock_order <- stock_info$assessment_id
 
@@ -330,20 +308,14 @@ plot_agreement_heatmap <- function(root) {
 }
 
 # Generate plot.
-p_agreement <- plot_agreement_heatmap(root)
+p_agreement <- plot_agreement_heatmap(overview$estimates)
 p_agreement
 
 # Export.
-figure_dir <- file.path(results_dir, "figures")
-
-dir.create(
-  figure_dir,
-  recursive = TRUE,
-  showWarnings = FALSE
-)
+dir.create(overview$figure_dir, recursive = TRUE, showWarnings = FALSE)
 
 ggsave(
-  file.path(figure_dir, "agreement_heatmap.png"),
+  file.path(overview$figure_dir, "agreement_heatmap.png"),
   plot = p_agreement,
   width = 10,
   height = 8,

@@ -11,7 +11,8 @@ Set `SAIO_DATABASE_DIR` to use a copy in a custom local folder. Use
 1. `run_stock.R` chooses a stock and tier, reads the selected assessment, fits its recipe, and previews the supplied fit independently.
 2. `run_all.R` reads the database once, configures the worker count, fits and checkpoints the batch, then renders dashboards and overview figures in separate sections.
 3. `observation_readiness.R` audits the supplied `database` or reads the selected SAIO release when run alone.
-4. `stats_plots.R` and `trend_plots.R` rebuild overview figures from results matching the selected source revision. When run on their own, they read only the stock and assessment catalogues.
+4. `manuscript_comparison.R` writes Table S1 and the heatmap data to [results/tables](../results/tables/) from a complete curated batch.
+5. `stats_plots.R` and `trend_plots.R` rebuild the [heatmap and trend figures](../results/figures/) from the saved comparisons. For preliminary runs they write to `results/preliminary/figures/`.
 
 Set `translation_tier`, `workers` and `timeout` at the top of `run_all.R`. Start with `workers <- 1L` when troubleshooting. The default is 10 workers and a 20-minute deadline per assessment. A finite deadline uses `callr` to stop the fit. Use `timeout <- Inf` to remove the deadline.
 
@@ -23,4 +24,4 @@ Run `render_assessment_dashboards(runs)` after fitting. It records rendered, tro
 
 For retrospectives or hindcasts, configure the same future plan and call `fit_retro(fit, folds = 5)` or `fit_hindcast(fit, folds = 5)`, then `vis_tam(result)`. Close workers with `future::plan(future::sequential)` when finished. See the [workflow](../README.md) for catch conditioning and score interpretation.
 
-Generated fits, dashboards and figures stay local and ignored. [SAIO source curation, extraction and validation](https://github.com/PaulRegular/saio)
+Git tracks the curated figures and manuscript tables. For consistent PNG text and spacing, install `ragg` for your version of R before plotting. Fits, dashboards and raw batch outputs stay local. [SAIO source curation, extraction and validation](https://github.com/PaulRegular/saio)

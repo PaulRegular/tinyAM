@@ -22,7 +22,7 @@
 ## Ranked development priorities
 
 The ranking favours changes that preserve the most information across the
-[41 assessment translations](snapshots/2026-12-19-manuscript/table_s1.csv)
+[41 assessment translations](results/tables/table_s1.csv)
 while keeping the model simple.
 
 1. Fit survey and catch totals in numbers or biomass, including years without age samples ([#35](https://github.com/PaulRegular/tinyAM/issues/35)).
