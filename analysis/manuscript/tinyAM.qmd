@@ -63,11 +63,7 @@ In its simplest form, `tinyAM` treats population dynamics as deterministic and a
 
 ## Package workflow {#sec-package-workflow}
 
-The same data can be used to fit and compare alternative models (@fig-workflow).
-
-```{r fig-workflow, fig.cap="Preparing data, fitting models and comparing results in tinyAM.", out.width="100%", fig.align="center"}
-knitr::include_graphics("tinyam-workflow.svg")
-```
+The `tinyAM` workflow involves preparing data, fitting models and comparing results. First, `make_tam_data()` assembles and validates the input data. Users can then fit a model using `fit_tam()` and explore alternative assumptions using `update()`, retaining the same data and any unchanged model settings. Finally, `vis_tam()` generates an interactive dashboard for comparing model diagnostics, population estimates and predictions.
 
 ### Data inputs {#sec-data-inputs}
 
