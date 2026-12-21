@@ -1,7 +1,8 @@
 # Deterministic tests of the SAMjr-style runner, without fitting or downloads.
-# Run from the repository root: Rscript analysis/sam_equivalence/test_testmore.R
-source("analysis/sam_equivalence/samjr_testmore.R")
-source("analysis/sam_equivalence/samjr_helpers.R")
+# Run from the repository root with source("analysis/sam_equivalence/helpers/test_testmore.R").
+source("analysis/sam_equivalence/helpers/samjr_testmore.R")
+source("analysis/sam_equivalence/helpers/samjr_helpers.R")
+source("analysis/sam_equivalence/helpers/sam_reference.R")
 folder <- tempfile("samjr-testmore-"); dir.create(folder)
 expected <- file.path(folder, "expected")
 actual <- file.path(folder, "actual")
@@ -44,20 +45,25 @@ writeLines(c("library(samjr)", "par <- list(logN = 123)",
   "fit <- sam.fit(list(obs = 456), list(age = 1), par)",
   "stop('Downstream expression must not run')"), file.path(folder, "script.R"))
 cwd <- getwd()
-models <- samjr_source_models("codIN3Ben", folder, function(data, conf, parameters) {
-  list(data = data, conf = conf, start = parameters)
+models <- samjr_specs("codIN3Ben", folder)
+stopifnot(identical(models$baseline$pl$logN, 123), identical(getwd(), cwd))
+testthat::test_that("both catch-SD variants retain their own source starts", {
+  writeLines(c("fit <- sam.fit(1, 2, 3)", "fit2 <- sam.fit(1, 4, 5)",
+    "stop('Downstream expression must not run')"), file.path(folder, "script.R"))
+  specs <- samjr_specs("nscodXtraSd", folder)
+  testthat::expect_named(specs, c("standard", "extra_sd"))
+  testthat::expect_equal(specs$standard$pl, 3)
+  testthat::expect_equal(specs$extra_sd$pl, 5)
 })
-stopifnot(identical(models$baseline$start$logN, 123), identical(getwd(), cwd))
 writeLines("stop('source failure')", file.path(folder, "script.R"))
-error <- try(samjr_source_models("codIN3Ben", folder, identity), silent = TRUE)
+error <- try(samjr_specs("codIN3Ben", folder), silent = TRUE)
 stopifnot(inherits(error, "try-error"), identical(getwd(), cwd))
 testthat::test_that("a failed fit is recorded and a successful retry clears its error", {
   failure <- file.path(folder, "failure.txt")
-  testthat::expect_message(
-    failed <- suppressWarnings(samjr_attempt({ warning("first"); stop("failed") }, folder)),
-    "failure.txt"
+  testthat::expect_error(
+    suppressWarnings(samjr_attempt({ warning("first"); stop("failed") }, folder)),
+    "failed"
   )
-  testthat::expect_true(inherits(failed, "error"))
   testthat::expect_equal(readLines(failure), "failed")
   suppressWarnings(samjr_attempt(warning("second"), folder, append = TRUE))
   testthat::expect_false(file.exists(failure))
@@ -76,6 +82,16 @@ testthat::test_that("abundance pairs preserve calendar years and ages", {
   testthat::expect_error(samjr_abundance(native, fit, "example", "perturbed_N", 2003))
   fit$rep$N <- N[3:1, ]
   testthat::expect_error(samjr_abundance(native, fit, "example", "perturbed_N", 2003))
+})
+testthat::test_that("dashboards direct users to the right comparison and reject matched starts", {
+  path <- file.path(folder, "comparison.rds")
+  testthat::expect_error(read_sam_comparison(folder, "compare_samjr.R"), "compare_samjr.R")
+  saveRDS(list(), path)
+  testthat::expect_error(read_sam_comparison(folder, "compare_haddock.R"), "compare_haddock.R")
+  x <- list(fit = structure(list(is_converged = TRUE, refit_args = list(start_par = 1)), class = "tam_fit"),
+            native = structure(list(), class = "sam"))
+  saveRDS(x, path)
+  testthat::expect_error(read_sam_comparison(folder, "compare_samjr.R"), "tinyAM defaults")
 })
 stopifnot(normalizePath(dirname(normalizePath(folder))) == normalizePath(tempdir()))
 unlink(folder, recursive = TRUE)

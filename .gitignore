@@ -60,7 +60,15 @@ analysis/comp_assessments/source_cache/
 analysis/formula_expansion/results/
 analysis/family_expansion/results/
 analysis/information_criteria/results/
-analysis/sam_equivalence/results/
+# Only the four SAM comparison tables and three reviewer figures are published.
+analysis/sam_equivalence/results/*
+!analysis/sam_equivalence/results/checks.csv
+!analysis/sam_equivalence/results/joint.csv
+!analysis/sam_equivalence/results/default_starts.csv
+!analysis/sam_equivalence/results/abundance.csv
+!analysis/sam_equivalence/results/overview.png
+!analysis/sam_equivalence/results/abundance.png
+!analysis/sam_equivalence/results/series.png
 
 # Reproducible cheatsheet examples and rendering assets
 cheatsheet/cache/

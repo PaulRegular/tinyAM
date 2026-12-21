@@ -1,31 +1,15 @@
-# From the tinyAM root, source this file to compare one model with your installed stockassessment.
-# To inspect the comparison, choose the example below and run each section in order.
-# For a quick look without fitting, open plot_samjr.R instead.
+# compare_samjr.R supplies native, label and single_model for each specification.
+# To step through these checks after section 2 of compare_samjr.R, run
+# label <- models[1]
+# native <- native_fits[[label]]
+# single_model <- TRUE
 
-## 1. Choose the example and fit native SAM ----
-# The batch runner supplies native and label. In RStudio run this block.
-single_model <- !exists("samjr_batch", inherits = FALSE)
-if (single_model) {
-  case <- "nscodcovar"  # codIN3Ben, nscodbiopro, nscodXtraSd or nscodcovar
-  variant <- "standard" # for nscodXtraSd only, choose standard or extra_sd
-  root <- "analysis/sam_equivalence"
-  source(file.path(root, "samjr_helpers.R"))
-  source(file.path(root, "samjr_testmore.R"))
-  samjr_setup()
-  folder <- file.path(root, "results", "fixtures", case)
-  samjr_fixture(case, folder)
-  sam_trace <- capture.output(models <- samjr_source_models(case, folder, stockassessment::sam.fit))
-  if (case == "nscodXtraSd") names(models) <- c("standard", "extra_sd")
-  if (length(models) == 1L) variant <- names(models)[1L]
-  stopifnot(variant %in% names(models))
-  native <- models[[variant]]
-  label <- paste(case, variant, sep = "-")
-  print(data.frame(case = label, SAM_nll = native$opt$objective))
-  testthat::test_that("SAM converged with a positive-definite Hessian", {
-    testthat::expect_equal(native$opt$convergence, 0)
-    testthat::expect_true(native$sdrep$pdHess)
-  })
-}
+## 1. Inspect the SAM fit ----
+if (single_model) print(data.frame(case = label, SAM_nll = native$opt$objective))
+testthat::test_that("SAM converged with a positive-definite Hessian", {
+  testthat::expect_equal(native$opt$convergence, 0)
+  testthat::expect_true(native$sdrep$pdHess)
+})
 
 ## 2. Translate the data and build both joint likelihoods ----
 input <- samjr_inputs(native)
@@ -192,7 +176,7 @@ if (single_model) print(joint[c("test", "SAM", "tinyAM")], digits = 16, row.name
 joint_checks <- show_checks(section_checks)
 
 ## 5. Fit from SAM estimates and compare the marginal likelihoods ----
-# compare_samjr.R also fits all five models from tinyAM defaults.
+# compare_samjr.R also fits each selected model from tinyAM defaults.
 section_checks <- list()
 fit <- do.call(fit_tam, c(list(data = input$obs, years = input$years, ages = input$ages,
   start_par = par, silent = TRUE), input$settings))

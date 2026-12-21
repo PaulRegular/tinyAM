@@ -6,11 +6,12 @@
 #   Makefile, testmore-%: exact output comparison, ignoring trailing CR
 # SAMjr authors: Anders Nielsen and Christoffer Moesgaard Albertsen.
 # Upstream license: GPL-2. This adapted file: SPDX-License-Identifier: GPL-2.0-only
-# See SOURCES.md for links, modifications and scope. No SAMjr likelihood is copied.
+# See ../sources/SOURCES.md for links, modifications and scope. No SAMjr likelihood is copied.
 
-samjr_source_models <- function(case, folder, fit_function) {
+# Read only the source data, configuration and unoptimized defpar() starts.
+samjr_specs <- function(case, folder) {
   env <- new.env(parent = globalenv())
-  env$sam.fit <- fit_function
+  env$sam.fit <- function(data, conf, parameters) list(data = data, conf = conf, pl = parameters)
   old <- setwd(folder); on.exit(setwd(old))
   last <- if (case == "nscodbiopro") "fit0" else if (case == "nscodXtraSd") "fit2" else "fit"
   for (expression in parse("script.R")) {
@@ -19,7 +20,7 @@ samjr_source_models <- function(case, folder, fit_function) {
     if (exists(last, env, inherits = FALSE)) break
   }
   if (case == "nscodbiopro") list(baseline = env$fit0) else if (case == "nscodXtraSd") {
-    list(Standard = env$fit, XtraSd = env$fit2)
+    list(standard = env$fit, extra_sd = env$fit2)
   } else if (case == "nscodcovar") list(ESTMATED = env$fit) else list(baseline = env$fit)
 }
 
@@ -109,14 +110,9 @@ samjr_estimated_covariance_match <- function(actual, expected) {
   identical(row(actual), row(expected))
 }
 
-samjr_testmore <- function(case, folder, output, native) {
-  # The upstream setup is executed without fitting: intercept sam.fit and keep
-  # its data/conf/defpar arguments. This prevents optimized starts leaking in.
-  specs <- samjr_source_models(case, folder, function(data, conf, parameters, ...) {
-    list(data = data, conf = conf, pl = parameters)
-  })
-  # Use the same native fits for the printed and numerical comparisons.
+samjr_testmore <- function(case, folder, output, specs, native) {
   stopifnot(identical(names(specs), names(native)))
+  if (case == "nscodXtraSd") names(specs) <- names(native) <- c("Standard", "XtraSd")
   fits <- protocol <- list()
   for (name in names(specs)) {
     spec <- specs[[name]]
