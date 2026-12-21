@@ -73,3 +73,22 @@ hind
 saveRDS(list(scaa = scaa, sam = sam, ncam = ncam),
         file.path(out_dir, "models.rds"))
 saveRDS(hind, file.path(out_dir, "hindcasts.rds"))
+
+## ---- dashboard-s1
+s1_file <- file.path(out_dir, "Dashboard-S1.html")
+s1_background <- readLines("analysis/case_study/dashboard-s1.md", encoding = "UTF-8")
+vis_tam(scaa, sam, ncam, background = s1_background,
+        output_file = s1_file, open_file = FALSE)
+
+# Omit the authors' help links only in the review copy. Binary I/O preserves
+# embedded Plotly code that Windows text connections can truncate at Ctrl-Z.
+s1_html <- rawToChar(readBin(s1_file, "raw", n = file.size(s1_file)))
+s1_html <- gsub(
+  r"(<p>\s*<a href="https://paulregular[.]github[.]io/tinyAM/reference/[^"]+">[^<]+</a>\s*</p>)",
+  "", s1_html, perl = TRUE, useBytes = TRUE
+)
+stopifnot("Check Dashboard S1 for identifying links." =
+            !grepl("paulregular", s1_html, ignore.case = TRUE, useBytes = TRUE))
+writeBin(charToRaw(s1_html), s1_file)
+rm(s1_html)
+zip::zipr(file.path(out_dir, "Dashboard-S1.zip"), files = s1_file)

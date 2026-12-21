@@ -18,6 +18,12 @@ quarto render analysis/manuscript/supplement.qmd
 
 The [article](tinyAM.qmd) and [supplement](supplement.qmd) render from the files tracked in Git. Both Word documents appear in this folder. You can render them without fitting models or downloading the assessment database.
 
+## Dashboard S1
+
+Download [Dashboard-S1.zip](../case_study/outputs/Dashboard-S1.zip), extract `Dashboard-S1.html` and open it in a browser. The dashboard works offline and shows the three full-series Northern cod fits. Table 1 in the article reports hindcast performance.
+
+The `dashboard-s1` section of [001_models.R](../case_study/001_models.R) uses the [case study guide](../case_study/dashboard-s1.md) and the R package `zip` to rebuild the archive. With `scaa`, `sam`, `ncam` and `out_dir` in your R session, you can rerun that section alone. The separate `vis-tam-save` section builds the website dashboard.
+
 ## Find the source files
 
 | Folder | Contents |

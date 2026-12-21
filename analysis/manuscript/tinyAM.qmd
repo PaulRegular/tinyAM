@@ -119,7 +119,7 @@ Here, natural mortality is allowed to vary around a baseline rate of 0.3 per yea
 
 ## Model evaluation and comparison
 
-We used `vis_tam()` to compare model diagnostics, fits to observations and estimated population trends across the three configurations (@fig-dashboard). The interactive dashboard is available as Supporting Information.
+We used `vis_tam()` to compare model diagnostics, fits to observations and estimated population trends across the three configurations (@fig-dashboard). Readers can explore the fitted models, examine residual patterns and compare estimated population trajectories using the interactive dashboard provided as Supporting Information (Dashboard S1).
 
 ```{r vis-tam-interactive, eval=FALSE, echo=TRUE}
 ```
