@@ -1,5 +1,5 @@
 root <- file.path("analysis", "comp_assessments")
-pkgload::load_all(".", quiet = TRUE)
+source("analysis/comp_assessments/tests/helper_stock.R")
 source(file.path(root, "R", "run_assessment.R"))
 
 id <- "ices_cod_northern_coastal_2026"
@@ -88,17 +88,7 @@ expected_biomass <- source_n$value[match(
   paste(comparison_biomass$year, comparison_biomass$age),
   paste(source_weight$year, source_weight$age)
 )]
-tam_data <- tinyAM::prepare_tam(
-  data = obs,
-  years = 1995:2025,
-  ages = 3:10,
-  N_settings = list(process = "rw", init = "exp"),
-  R_settings = list(process = "rw", mu_form = NULL),
-  F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 4:8),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-  catch_settings = list(sd_form = ~1),
-  index_settings = list(q_form = ~0 + q_key, sd_form = ~1)
-)
+tam_data <- .test_stock(assessment)$dat
 
 stopifnot(
   prepared$diagnostics$status == "not_fitted",
@@ -114,9 +104,11 @@ stopifnot(
   identical(levels(obs$index$q_key), c("age3", "age4", "ages5_9", "age10_plus")),
   all(obs$maturity$spawn_time == 0.8),
   is.null(tam_data$plus_ages),
-  tam_data$N_settings$process == "rw",
+  tam_data$N_settings$process == "iid",
   tam_data$R_settings$process == "rw",
   tam_data$F_settings$process == "cor_rw",
+  identical(tam_data$F_settings$state_index, c(1:5, 5L, 5L, 6L)),
+  setequal(tam_data$obs_correlation$groups, "index:Coastal swept-area index"),
   all(is.finite(obs$pop_covariates$M_assumption))
 )
 

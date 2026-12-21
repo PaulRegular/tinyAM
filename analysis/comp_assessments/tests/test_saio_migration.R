@@ -3,6 +3,11 @@ registry <- assessment_translations()
 stopifnot(all(file.exists(registry$script)),
   !anyDuplicated(paste(registry$assessment_id, registry$tier)),
   nrow(assessment_translations("curated")) == 41L)
+for (tier in c("curated", "preliminary")) {
+  scripts <- list.files(file.path("analysis", "comp_assessments", "scripts", tier),
+    pattern = "[.]R$", full.names = TRUE)
+  stopifnot(setequal(scripts, assessment_translations(tier)$script))
+}
 
 local({
   original_wd <- getwd()
@@ -149,7 +154,8 @@ local({
       "fit_diagnostics.csv"))$assessment_id,
     setequal(read.csv(file.path(.assessment_results("preliminary"),
       "fit_diagnostics.csv"))$assessment_id, c("shared", "extra")))
-  stopifnot(isTRUE(.assessment_check_results_revision(.assessment_results("curated"), pinned)))
+  checked <- .assessment_check_results_revision(.assessment_results("curated"), pinned)
+  stopifnot(identical(checked$assessment_id, "shared"), checked$database_key == revision)
   stale <- tryCatch(.assessment_check_results_revision(.assessment_results("curated"), current), error = identity)
   stopifnot(inherits(stale, "error"), grepl("another or unknown SAIO revision", conditionMessage(stale), fixed = TRUE))
   latest_result <- run_assessment("shared", current, fit = FALSE)

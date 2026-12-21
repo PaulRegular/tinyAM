@@ -172,17 +172,10 @@ This avoids treating biologically different states as equivalent.
 
 #### Starting parameters
 
-The revised fit retains:
-
-`start_par = start_par`
-
-These starting values assist numerical optimization of the annualized model.
-
-They do not fix the population or fishing-mortality states to the official SESAM estimates.
-
-Any official N or F values supplied as initial parameter values are re-estimated freely during the tinyAM fit.
-
-Retaining informed starting values is reasonable for this translation, given the substantial differences between quarterly SESAM dynamics and the annual tinyAM parameterization.
+The October revision used official SESAM estimates to initialize the annual
+model. The current curated script uses the default starting values from
+`make_par()`. It still uses the quarterly SESAM estimates to calculate the
+annual reference series for comparison.
 
 #### Interpretation of the revision
 

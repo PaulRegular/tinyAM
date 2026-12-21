@@ -325,7 +325,19 @@
       reason <- cells$reason
       source <- tiny <- NULL
     }
-    if (metric == "recruitment") {
+    # A comparison can retain its original age range after the fit is
+    # extended to younger ages. Sum the same cells on both sides.
+    selected <- comparison_definition$ages
+    if (!is.null(selected)) {
+      field <- switch(metric, recruitment = "N", abundance = "N", ssb = "S")
+      if (is.null(field) || !length(selected) || anyDuplicated(selected) ||
+          any(!selected %in% ages) || (metric == "recruitment" && length(selected) != 1L)) {
+        stop("Invalid comparison ages for ", metric, ".")
+      }
+      source <- .assessment_age_summary(native[[field]], selected, model_ages = ages)
+      tiny <- .assessment_age_summary(fit$pop[[field]], selected, model_ages = ages)
+      definition <- paste(field, "at ages", paste(selected, collapse = ","))
+    } else if (metric == "recruitment") {
       source_age <- if (!is.null(source$age)) unique(na.omit(source$age)) else integer()
       if (!length(source_age) && !is.null(assumptions)) {
         values <- unique(assumptions$value[assumptions$setting == "recruitment_age"])
@@ -339,7 +351,7 @@
         definition <- paste("Recruitment at age", source_age)
       }
     }
-    if (metric %in% c("abundance", "biomass", "ssb")) {
+    if (is.null(selected) && metric %in% c("abundance", "biomass", "ssb")) {
       if (metric == "abundance") {
         cells <- .assessment_age_comparison_cells(
           native$N, fit$pop$N, ages, comparison_age_groups[["N"]]

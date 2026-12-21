@@ -67,9 +67,9 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Main difference |",
   "|---|---|---|---|",
   "| Years and ages | 1971-2025, ages 1-10+, with age 10 as the plus group. | Fit the same years and ages. | The source grids are retained. |",
-  "| N and recruitment | SAM uses a random walk on log age-1 abundance; N-at-age is reported. | Exponential initial abundance, an IID cohort process, and a separate random walk for recruitment. | tinyAM simplifies SAM's age-specific process and initial-state integration. |",
-  "| F and M | AR(1) F process; Fbar ages 3-8; M is fixed at 0.1 for all ages and years. | AR(1) F with mean ages 3-8; the reported M value is supplied as fixed. | Other SAM process and likelihood details are simplified; M is an input check, not an estimated comparison. |",
-  "| Catch | Catch numbers-at-age and catch weights-at-age; the SAM configuration omits ages 1 and 2 before 2004. | Keep source scales and omit those same catch cells only in the analysis observations. | Canonical source values remain unchanged. |",
+  "| N and recruitment | SAM uses a random walk on log age-1 abundance; N-at-age is reported. | Integrated initial states, IID cohort innovations and a separate random walk for recruitment. | A single process SD applies across older ages. |",
+  "| F and M | AR(1) F structure, Fbar ages 3-8 and M fixed at 0.1. | Age-correlated F increments, one state for ages 8-10+ and fixed source M. | The oldest ages share a state to reduce the number of F paths. The exact source age grouping was unavailable. |",
+  "| Catch | Catch numbers-at-age and catch weights-at-age; the SAM configuration omits ages 1 and 2 before 2004. | Omit those catch cells and estimate separate log SDs at ages 1-2 and 3+. | Canonical source values remain unchanged. |",
   "| Indices and q | Five commercial beam-trawl biomass indices and the UK(E&W)-BTS-Q3 age-specific index at ages 1-5. | Fit the age-specific BTS-Q3 series with age-specific q; retain commercial indices in the database only. | tinyAM's current direct index likelihood cannot represent the aggregate biomass series faithfully. |",
   "| Biology and SSB | Annual stock weights, maturity by age, and fixed M. | Use the reported stock weights, maturity and M. | The report's exact SSB timing is not clear; tinyAM uses a start-of-year default. |",
   "| Outputs | N-at-age and F-at-age are reported; recruitment, total biomass, SSB, catch and Fbar include low/value/high values. | Compare N/F and available aggregate series. | The low/high level is not identified in the table; age-specific uncertainty is unavailable. |",
@@ -83,16 +83,15 @@ if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
 
-  # An earlier default-start fit failed convergence checks. A source-based retry passed.
   fit <- tinyAM::fit_tam(
     data = obs,
     years = years,
     ages = ages,
-    N_settings = list(process = "iid", init = "exp"),
-    R_settings = list(process = "rw", mu_form = NULL),
-    F_settings = list(process = "cor_ar1", mu_form = ~factor(age), mean_ages = 3:8),
+    N_settings = list(process = "iid", init = "latent"),
+    R_settings = list(process = "rw", init = "latent"),
+    F_settings = list(process = "cor_rw", mu_form = NULL, age_breaks = c(1:8, 11), mean_ages = 3:8),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-    catch_settings = list(sd_form = ~1),
+    catch_settings = list(sd_form = ~ factor(age <= 2)),
     index_settings = list(q_form = ~0 + q_key, sd_form = ~1),
     silent = silent
   )

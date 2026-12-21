@@ -1,5 +1,5 @@
 root <- file.path("analysis", "comp_assessments")
-pkgload::load_all(".", quiet = TRUE)
+source(file.path(root, "tests", "helper_stock.R"))
 source(file.path(root, "R", "run_assessment.R"))
 
 assessment_id <- "ices_herring_west_scotland_ireland_2020"
@@ -9,18 +9,16 @@ translated <- run_assessment(
   assessment_id, database = database, fit = FALSE, silent = TRUE
 )
 obs <- translated$obs
+dat <- .test_stock(source_data)$dat
 
 source_catch <- source_data$inputs[
   source_data$inputs$type == "catch" &
     source_data$inputs$measure == "numbers_at_age",
   , drop = FALSE
 ]
-source_catch_key <- paste(source_catch$year, source_catch$age, sep = "/")
-source_catch_total <- tapply(
-  as.numeric(source_catch$value), source_catch_key, sum
-)
-translated_key <- paste(obs$catch$year, obs$catch$age, sep = "/")
-expected_catch <- as.numeric(source_catch_total[translated_key])
+catch_key <- function(x) paste(x$fleet, x$year, x$age, sep = "/")
+at <- match(catch_key(obs$catch), catch_key(source_catch))
+expected_catch <- as.numeric(source_catch$value[at])
 
 source_F <- source_data$outputs[
   source_data$outputs$type == "mortality" &
@@ -41,9 +39,19 @@ stopifnot(
   is.null(translated$fit),
   inherits(obs, "tam_data"),
   tinyAM::check_tam_data(obs),
-  sum(is.finite(obs$catch$obs)) == 567L,
+  sum(is.finite(obs$catch$obs)) == 2L * 567L,
+  !anyNA(at), !anyDuplicated(at),
   isTRUE(all.equal(obs$catch$obs, expected_catch, tolerance = 1e-12)),
   identical(unique(source_catch$fleet), c("Catch 6aN", "Catch 6aS/7bc")),
+  setequal(dat$fleets, unique(source_catch$fleet)),
+  dat$N_settings$init == "latent", dat$R_settings$init == "latent",
+  dat$R_settings$process == "rw", dat$F_settings$process == "cor_rw",
+  identical(dat$F_settings$mean_ages, 3:6),
+  all(vapply(dat$F_blocks, function(blocks) {
+    identical(as.character(blocks), c(as.character(1:7), "8-9", "8-9"))
+  }, logical(1))),
+  ncol(dat$process_sd$F$matrix) == 6L, ncol(dat$sd_catch_modmat) == 8L,
+  setequal(dat$obs_correlation$groups, c("index:MS_HERAS", "index:IBTS_Q1", "index:IBTS_Q4")),
   setequal(unique(obs$index$survey), c("MS_HERAS", "IBTS_Q1", "IBTS_Q4")),
   sum(is.finite(obs$index$obs)) == 640L,
   length(unique(obs$index$q_key[obs$index$survey == "MS_HERAS"])) == 8L,
@@ -61,8 +69,7 @@ stopifnot(
     as.numeric(source_F_total[comparison_F_key]),
     tolerance = 1e-12
   )),
-  identical(translated$comparison$age_plus_group, 9L),
-  any(grepl("independent survey-age residuals", translated$background, fixed = TRUE))
+  identical(translated$comparison$age_plus_group, 9L)
 )
 
 cat("West of Scotland/Ireland herring tinyAM translation preparation passed.\n")

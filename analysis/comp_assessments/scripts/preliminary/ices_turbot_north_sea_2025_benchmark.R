@@ -120,11 +120,11 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Main difference |",
   "|---|---|---|---|",
   "| Years and ages | The final 2025 benchmark run M9 covers 1981-2023 at ages 1-8+, with age 8 as the plus group. | Fit the same historical years and age groups. | The assessment's fitted range is retained. |",
-  "| Catch and surveys | One residual catch-at-age fleet; BTS+COAST ages 1-7 and BSAS ages 1-8. Both indices are sampled at 0.705 of the year. | Retain the same catch and survey observations and timing. | The source index scale is relative and its physical multiplier is not stated; tinyAM estimates q. BTS+COAST residuals use an age AR(1) structure that tinyAM does not represent. |",
-  "| Recruitment and abundance | SAM uses a random-walk recruitment model and age-specific log-N process variances, with one shared survival variance for ages 2-8. | Use random-walk recruitment, IID cohort-survival deviations, and exponential initial abundance. | The survival process covariance and initial-state treatment are simplified. |",
-  "| Fishing mortality | SAM uses AR(1) correlation across age states, four variance groups, and a shared age-7/8 state; Fbar covers ages 2-6. | Use correlated random-walk F increments across ages, four age-based process SD groups, and population-weighted Fbar ages 2-6. | tinyAM does not tie age-7 and age-8 F states and its correlated-increment process is an approximation to the SAM covariance. |",
+  "| Catch and surveys | One residual catch-at-age fleet; BTS+COAST ages 1-7 and BSAS ages 1-8. Both indices are sampled at 0.705 of the year. | Retain the same catch and survey observations and timing. | The source index scale is relative and its physical multiplier is not stated; tinyAM estimates q. BTS+COAST residuals use an age AR(1) structure. |",
+  "| Recruitment and abundance | SAM uses a random-walk recruitment model and age-specific log-N process variances, with one shared survival variance for ages 2-8. | Use random-walk recruitment, IID cohort-survival deviations, and integrated initial states. | Ages 2-8 share a survival SD. |",
+  "| Fishing mortality | SAM uses AR(1) correlation across age states, four variance groups, and a shared age-7/8 state; Fbar covers ages 2-6. | Use correlated random-walk F increments across ages, four age-based process SD groups, and population-weighted Fbar ages 2-6. | A single F state covers ages 7-8. Age correlation applies across the seven ordered states. |",
   "| Natural mortality and biology | M is fixed to age-varying Lorenzen values. SAM estimates latent stock and catch weight surfaces from the supplied annual observations; maturity is fixed. Pre-spawning F and M fractions are zero. | Use the same fixed M and maturity. Retain observed stock weights and fill the 102 missing year-age cells with fitted M9 stock weights; treat the full surface as fixed. | tinyAM does not estimate SAM's latent weight surfaces; only missing stock-weight cells borrow fitted M9 estimates. |",
-  "| Observation error and q | Catch SDs are shared across ages 2-6 and 7-8; index SDs follow their configured age groups. BTS+COAST index residuals have AR(1) age correlation. q is shared over ages 6-7 for BTS+COAST and 7-8 for BSAS. | Match the q and SD sharing groups; use independent index observation residuals. | The BTS+COAST residual age correlation is omitted. |",
+  "| Observation error and q | Catch SDs are shared across ages 2-6 and 7-8; index SDs follow their configured age groups. BTS+COAST index residuals have AR(1) age correlation. q is shared over ages 6-7 for BTS+COAST and 7-8 for BSAS. | Match the q and SD sharing groups with AR(1) age errors for BTS+COAST. | BSAS retains independent errors. |",
   "| Outputs | SAM reports N, F, SSB, recruitment, total biomass and Fbar. M is fixed. | Compare age-specific N/F, SSB, recruitment, biomass, abundance and common-definition Fbar; show fixed M as an input. | Derived annual sums have no propagated uncertainty. Native Fbar is retained separately; comparison uses N-weighted F over ages 2-6. |",
   "",
   "The 2026 ICES summary is stored separately and is not used in this 2025 benchmark fit. The M9 fitted stock-weight surface is used only for year-age cells absent from the canonical observed weight series. Observed stock-weight inputs remain unchanged, and tinyAM treats the completed surface as fixed."
@@ -138,11 +138,11 @@ if (do_fit) {
     data = obs,
     years = years,
     ages = ages,
-    N_settings = list(process = "iid", init = "exp"),
-    R_settings = list(process = "rw", mu_form = NULL),
+    N_settings = list(process = "iid", init = "latent"),
+    R_settings = list(process = "rw", init = "latent"),
     F_settings = list(
       process = "cor_rw", mu_form = NULL,
-      sd_form = ~0 + F_sd_group, mean_ages = 2:6
+      sd_form = ~0 + F_sd_group, age_breaks = c(1:7, 9), mean_ages = 2:6
     ),
     M_settings = list(
       process = "off", mu_form = NULL,
@@ -151,7 +151,8 @@ if (do_fit) {
     catch_settings = list(sd_form = ~0 + sd_group),
     index_settings = list(
       q_form = ~0 + q_key,
-      sd_form = ~0 + sd_group
+      sd_form = ~0 + sd_group,
+      cor_str = stats::setNames("ar1", surveys[1])
     ),
     silent = silent
   )

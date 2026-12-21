@@ -8,17 +8,21 @@ Row {.tabset}
 
 ```{r}
 if (!is.null(yield_data)) {
-  plot_obs_pred(yield_data, color = ~model, colors = cols,
+  plot_obs_pred(yield_data, color = ~model, colors = annual_cols,
     ylab = tinyAM:::.unit_label(yield_data, "Yield"))
 } else plotly::plot_ly()
 ```
+
+`r prediction_note(yield_data)`
 
 ### Numbers-at-age
 
 ```{r}
 plot_age_year(catch_data, plot = plot_obs_pred, frame = ~age, color = ~model,
-  colors = cols, ylab = tinyAM:::.unit_label(catch_data, "Catch"))
+  colors = annual_cols, ylab = tinyAM:::.unit_label(catch_data, "Catch"))
 ```
+
+`r prediction_note(catch_data)`
 
 ### F-at-age
 
@@ -43,6 +47,7 @@ Row {.tabset}
 
 ```{r}
 resid_plots <- make_resid_plots(catch_data)
+across <- residual_summary_plot("catch", fishery_page$fleet)
 ```
 
 ### Residuals (age, year)
@@ -73,4 +78,13 @@ resid_plots$cohort
 
 ```{r}
 resid_plots$expected
+```
+
+### Q-Q
+
+```{r}
+resid_plots$qq
+```
+
+```{r, child = if (!is.null(across)) "across_draws.Rmd" else NULL}
 ```

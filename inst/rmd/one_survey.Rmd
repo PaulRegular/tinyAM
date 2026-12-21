@@ -8,20 +8,25 @@ Row {.tabset}
 ### Aggregate index
 
 ```{r}
-plot_aggregate_index(d, cols)
+plot_aggregate_index(d, annual_cols, pop$total_index_pred)
 ```
+
+`r prediction_note(d)`
 
 ### Index-at-age
 
 ```{r}
 plot_age_year(d, plot = plot_obs_pred, frame = ~age, color = ~model,
-                     colors = cols, ylab = tinyAM:::.unit_label(d, "Abundance index"))
+  colors = annual_cols, ylab = tinyAM:::.unit_label(d, "Abundance index"))
 ```
+
+`r prediction_note(d)`
 
 ### Catchability
 
 ```{r}
 qest <- plot_rows(d, "q")
+qest$model <- factor(qest$model, levels = names(fits))
 for (nm in c("q_lwr", "q_upr")) {
   if (is.null(qest[[nm]])) qest[[nm]] <- rep(NA_real_, nrow(qest))
 }
@@ -55,6 +60,7 @@ Row {.tabset}
 
 ```{r}
 resid_plots <- make_resid_plots(d)
+across <- residual_summary_plot("index", survey_name)
 ```
 
 ### Residuals (age, year)
@@ -85,6 +91,15 @@ resid_plots$cohort
 
 ```{r}
 resid_plots$expected
+```
+
+### Q-Q
+
+```{r}
+resid_plots$qq
+```
+
+```{r, child = if (!is.null(across)) "across_draws.Rmd" else NULL}
 ```
 
 

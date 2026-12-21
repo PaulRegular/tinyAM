@@ -60,7 +60,7 @@ comparison_definitions <- list(
   F = list(
     status = "approximate",
     definition = "Annual F-at-age on ages 1–10+, with source Fbar defined as the mean over ages 3–7.",
-    reason = "The SAM model has no estimated age-1 F state and shares the age-7–9 state; tinyAM estimates F over its full age grid."
+    reason = "Both models set F to zero at age 1 and share one state for ages 7-9. Initial conditions may differ."
   ),
   M = list(
     status = "matched",
@@ -78,10 +78,10 @@ background <- c(
   "|---|---|---|---|",
   "| Years and ages | SAM fits 1959–2025 at ages 1–10+, with age 10 as the terminal plus group. | Fit the same 1959–2025 and 1–10+ grid. | The full fitted period and age range are retained. |",
   "| N and recruitment | Recruitment enters at age 1 with its own variance; older ages 2–10 share a survival-process variance. | Use a random-walk recruitment process and IID cohort-survival deviations with one shared SD for older ages. | The source's recruitment and older-survival processes are represented separately; initial-state treatment remains simplified. |",
-  "| F | SAM estimates F at ages 2–10, shares the age-7–9 state, separates age-2 process variance from ages 3–10, and reports Fbar for ages 3–7. | Use a correlated random walk across the tinyAM age grid and define mean F over ages 3–7. | tinyAM estimates age-1 F, uses one F-process SD, and does not reproduce SAM's shared age-state or full covariance structure. |",
+  "| F | SAM estimates F at ages 2–10, shares the age-7–9 state, separates age-2 process variance from ages 3–10, and reports Fbar for ages 3–7. | Set F to zero at age 1. Use correlated random walks with one state at ages 7-9, a separate SD at age 2 and a common SD above it. Average F over ages 3-7. | The variance groups and age-state pattern follow the documented SAM configuration. |",
   "| M and biology | M is fixed at 0.2 per year; annual stock, catch, landings, and discard weights, maturity, and spawning fractions are supplied. | Use the same fixed M and biological surfaces. | Native biological inputs and zero pre-spawning mortality fractions are retained. |",
   "| Catch | Total catch-at-age in thousand fish; ages 2–9 share an observation SD and age 10+ has a separate SD. | Keep the observed catch-at-age and both source SD groups. | The remaining source likelihood structure is simplified. |",
-  "| Surveys and q | FO-GFS-Q3 and FO-GFS-Q1 observe ages 1–9 at times 0.65 and 0.225. Each has separate q at ages 1–7 and a shared q for ages 8–9; summer residuals are AR(1) across ages. | Retain both native index series, timing, q groups, and age-specific observation-SD groups. | tinyAM treats survey residuals as independent and omits the summer age correlation. |",
+  "| Surveys and q | FO-GFS-Q3 and FO-GFS-Q1 observe ages 1–9 at times 0.65 and 0.225. Each has separate q at ages 1–7 and a shared q for ages 8–9; summer residuals are AR(1) across ages. | Retain timing, q and SD groups. Fit AR(1) errors over age in Q3 and independent errors in Q1. | One coefficient describes the Q3 age correlation. |",
   "| Comparisons | Native SAM reports N, F, age-1 recruitment, SSB, total biomass, and Fbar. | Compare N/F at age and the common annual metrics; derive total abundance by summing N at age. | Derived total abundance has no uncertainty; age-1 F remains an approximate comparison. |"
 )
 
@@ -90,20 +90,20 @@ fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  # Earlier fits from default and source-based starts both failed convergence checks.
   fit <- tinyAM::fit_tam(
     data = obs,
     years = years,
     ages = ages,
     N_settings = list(process = "iid", init = "exp", sd_form = ~1),
     R_settings = list(process = "rw", mu_form = NULL),
-    F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 3:7),
+    F_settings = list(process = "cor_rw", mu_form = NULL,
+      age_breaks = c(2:7, 10, 11), sd_form = ~ factor(age == 2), mean_ages = 3:7),
     M_settings = list(
       process = "off", mu_form = NULL,
       mu_supplied = ~M_assumption
     ),
     catch_settings = list(sd_form = ~0 + sd_block),
-    index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + sd_block),
+    index_settings = list(cor_str = c("FO-GFS-Q3" = "ar1"), q_form = ~0 + q_key, sd_form = ~0 + sd_block),
     silent = silent
   )
 }

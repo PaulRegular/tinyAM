@@ -6,8 +6,16 @@ assessment_ids <- c("ices_cod_north_sea_2025", "dfo_cod_2j3kl_2025")
 current_ids <- intersect(assessment_translations("curated")$assessment_id,
   database$assessments$assessment_id)
 current_batch <- run_assessments(database = database, fit = FALSE)
+diagnostics <- attr(current_batch, "diagnostics")
+blocked <- diagnostics$status == "translation_failed"
 stopifnot(
   setequal(names(current_batch), current_ids),
+  identical(diagnostics$assessment_id, names(current_batch)),
+  all(diagnostics$translation_tier == "curated"),
+  sum(blocked) == 5L,
+  all(nzchar(diagnostics$reason[blocked], keepNA = TRUE)),
+  all(is.na(diagnostics$optimizer_code[blocked])),
+  all(diagnostics$status[!blocked] == "not_fitted"),
   "ices_norway_pout_north_sea_2026_benchmark" %in% names(current_batch),
   current_batch$ices_norway_pout_north_sea_2026_benchmark$diagnostics$status ==
     "not_fitted"
@@ -31,6 +39,14 @@ constant_comparison <- .assessment_comparison_summary(
 )
 stopifnot(is.na(constant_comparison$trend_correlation))
 
+# Leave the full release cached, as in run_all.R. Even a one-worker plan
+# checks the worker's globals before starting the first assessment.
+stopifnot(identical(.saio_read_cache$data, database),
+  !".saio_read_cache" %in% names(future::getGlobalsAndPackages(
+    .assessment_worker, envir = environment(.assessment_worker))$globals))
+rm(current_batch)
+
+previous_plan <- future::plan(future::multisession, workers = 1)
 serial <- run_assessments(assessment_ids, database = database, fit = FALSE)
 stopifnot(
   identical(names(serial), assessment_ids),
@@ -39,7 +55,6 @@ stopifnot(
   "assessment_id" %in% names(attr(serial, "comparison_summary"))
 )
 
-previous_plan <- future::plan()
 future::plan(future::multisession, workers = 2)
 configured_plan <- future::plan("list")[[1L]]
 previous_workers <- future::nbrOfWorkers()
@@ -55,6 +70,9 @@ parallel <- run_assessments(
 )
 stopifnot(
   identical(names(parallel), assessment_ids),
+  identical(.saio_read_cache$data, database),
+  isTRUE(all.equal(lapply(serial, `[[`, "obs"), lapply(parallel, `[[`, "obs"),
+    tolerance = 0)),
   identical(
     attr(future::plan("list")[[1L]], "call"),
     attr(configured_plan, "call")
@@ -66,7 +84,11 @@ stopifnot(
   identical(attr(parallel, "diagnostics")$assessment_id, assessment_ids)
 )
 
+# Copy only the two stocks under test before dropping one maturity series.
 bad_database <- database
+bad_database$inputs <- database$inputs[
+  database$inputs$assessment_id %in% assessment_ids, , drop = FALSE
+]
 bad_database$inputs <- bad_database$inputs[
   !(bad_database$inputs$assessment_id == "dfo_cod_2j3kl_2025" &
     bad_database$inputs$type == "maturity"), ,

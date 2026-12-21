@@ -8,6 +8,9 @@ test_that("S3 dispatch preserves fit, reference and list labels", {
   expect_identical(vis_tam(reference, first), c("reference", "first"))
   expect_identical(vis_tam(list(a = first, b = second)), c("a", "b"))
   expect_identical(vis_tam(model_list = list(a = first)), "a")
+  draws <- structure(list(), class = "tam_samples")
+  expect_identical(vis_tam(first, draws), c("first", "draws"))
+  expect_identical(vis_tam(model_list = list(d = draws, a = first)), c("d", "a"))
 })
 
 test_that("dashboard dispatch retains reproducible process controls", {

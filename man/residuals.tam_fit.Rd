@@ -9,7 +9,10 @@
   type = c("quantile", "standardized", "log", "response", "osa"),
   method = NULL,
   ...,
-  residual_seed = NULL
+  residual_seed = NULL,
+  draws = NULL,
+  iteration = NULL,
+  chain = NULL
 )
 }
 \arguments{
@@ -20,8 +23,9 @@ minus log positive median), \code{"response"} (observation minus prediction), or
 \code{"osa"}.}
 
 \item{method}{For \code{type = "quantile"}, use \code{"mle-mvn"} for a Gaussian draw of
-the random effects, \code{"mle-eb"} for the fitted states, or \code{"auto"} to choose
-by model. With \code{NULL}, use the retained method or the automatic choice.
+the random effects, \code{"mle-mcmc"} for a retained Stan draw, \code{"mle-eb"} for the
+fitted states, or \code{"auto"} to choose by model. With \code{NULL}, use the supplied
+draws, the retained method or the automatic choice, in that order.
 For \code{type = "osa"}, select an algorithm from \code{\link[=add_osa_residuals]{add_osa_residuals()}}.
 Supplying a method explicitly requests a fresh calculation.}
 
@@ -32,9 +36,17 @@ unrequested rows retain missing residuals.
 Explicit controls request a fresh calculation; other residual types reject them.}
 
 \item{residual_seed}{Optional nonnegative integer for \code{type = "quantile"}.
-Controls the Gaussian state draw and randomization of recorded zeros.
+Controls the Gaussian state draw or the selection from retained draws
+and the randomization of recorded zeros.
 Defaults to the stored seed, or 123456. Supplying a seed requests a fresh
 calculation. The caller's random-number state is preserved.}
+
+\item{draws}{Optional \code{\link[=sample_tam]{sample_tam()}} output from this fit. The method
+defaults to the one used by the sampler. Required for \code{"mle-mcmc"}.}
+
+\item{iteration, chain}{Optional one-based positions in \code{draws}. Iteration
+counts from the first retained draw after warmup. The seed selects
+each position that you leave unspecified.}
 }
 \value{
 A data frame with year, age, type (catch/index), survey, observations,
@@ -42,7 +54,10 @@ predictions, residuals, and available unit/fleet columns. OSA output also
 identifies \code{osa_method}. The \code{residual_type} attribute names the requested
 scale. Quantile output identifies the method and any fallback in the table.
 The \code{quantile} attribute records the requested and used methods, status and
-seed. The \code{osa} attribute retains available method, settings and coverage.
+seed, plus the iteration and chain for retained draws. For sampled states,
+\code{quantile_pred} and \code{quantile_sd} give the prediction and dispersion used
+for the quantile residual. The \code{osa} attribute retains available method,
+settings and coverage.
 }
 \description{
 Return catch and survey residuals with their year, age and series labels.
@@ -68,14 +83,19 @@ For delta and Tweedie families this prediction is the mean including zeros.
 
 Transform each observation's cumulative probability to a standard Normal
 quantile. These residuals account for each family's distribution shape.
-For \code{"mle-mvn"}, fixed effects stay at their estimates and all fitted random
-effects are sampled together. The Gaussian approximation uses their
+For \code{"mle-mvn"} and \code{"mle-mcmc"}, fixed effects stay at their estimates and
+all fitted random effects are sampled together. The Gaussian approximation uses their
 conditional mode and precision (inverse covariance). Evaluate the catch and
 survey distributions at this draw, using the approach described in the
 \href{https://sdmtmb.github.io/sdmTMB/reference/residuals.sdmTMB.html}{sdmTMB residual documentation}.
+With \code{draws}, use one complete Gaussian or Stan state for all ages, years,
+fisheries and surveys. Use the same \code{residual_seed} to randomize recorded
+zeros consistently between methods. Check Stan convergence before interpreting
+these diagnostics. Changing the selected draw can change residual patterns.
+
 The fitted-state method \code{"mle-eb"} evaluates the same distributions at the
 mode, the fitted states. For lognormal observations at the mode, quantile and standardized
-residuals agree. Both quantile methods randomize uniformly across the
+residuals agree. All quantile methods randomize uniformly across the
 cumulative probability step at each sampled zero. Positive continuous
 observations do not need this randomization. Missing observations,
 projections and structural zeros have missing quantile residuals.
@@ -96,9 +116,9 @@ together with one algorithm at fitted parameter values. This can be expensive,
 but does not refit the model or re-estimate fixed parameters. OSA is available
 for all-lognormal fits without measured latent covariates.
 
-The supplied fit is unchanged. To retain results for later extraction and
-dashboard use, use \code{\link[=add_residuals]{add_residuals()}} or assign
-\code{fit_osa <- add_osa_residuals(fit, method = "oneStepGeneric", trace = FALSE)}.
+The supplied fit is unchanged. Use \code{vis_tam(fit, draws)} to compare the
+fitted model and conditional samples. Use \code{\link[=add_residuals]{add_residuals()}} to retain
+fitted-model diagnostics for later extraction and dashboard use.
 }
 }
 \examples{
@@ -107,6 +127,8 @@ residuals(fit)
 residuals(fit, type = "log")
 residuals(fit, type = "standardized")
 residuals(fit, method = "mle-eb")
+draws <- sample_tam(fit)
+residuals(fit, method = "mle-mcmc", draws = draws, iteration = 1, chain = 1)
 residuals(fit, type = "osa", method = "oneStepGeneric", trace = FALSE)
 }
 }

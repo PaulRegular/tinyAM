@@ -60,7 +60,15 @@ analysis/comp_assessments/source_cache/
 analysis/formula_expansion/results/
 analysis/family_expansion/results/
 analysis/information_criteria/results/
-analysis/sam_equivalence/results/
+# Only the four SAM comparison tables and three reviewer figures are published.
+analysis/sam_equivalence/results/*
+!analysis/sam_equivalence/results/checks.csv
+!analysis/sam_equivalence/results/joint.csv
+!analysis/sam_equivalence/results/default_starts.csv
+!analysis/sam_equivalence/results/abundance.csv
+!analysis/sam_equivalence/results/overview.png
+!analysis/sam_equivalence/results/abundance.png
+!analysis/sam_equivalence/results/series.png
 
 # Reproducible cheatsheet examples and rendering assets
 cheatsheet/cache/
@@ -71,8 +79,19 @@ data-raw/cache/
 
 .positai
 
-# Curated and preliminary assessment outputs are local generated artifacts.
-analysis/comp_assessments/results/
+# Publish the curated comparison figures and manuscript tables only.
+analysis/comp_assessments/results/*
+!analysis/comp_assessments/results/figures/
+!analysis/comp_assessments/results/tables/
+analysis/comp_assessments/results/figures/*
+analysis/comp_assessments/results/tables/*
+!analysis/comp_assessments/results/figures/agreement_heatmap.png
+!analysis/comp_assessments/results/figures/ssb.png
+!analysis/comp_assessments/results/figures/recruitment.png
+!analysis/comp_assessments/results/figures/abundance.png
+!analysis/comp_assessments/results/figures/F_bar.png
+!analysis/comp_assessments/results/tables/table_s1.csv
+!analysis/comp_assessments/results/tables/comparison_summary.csv
 
 # Local SAIO snapshots from earlier analysis revisions.
 analysis/comp_assessments/cache/saio/

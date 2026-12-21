@@ -1,0 +1,7 @@
+### Across draws
+
+```{r}
+across
+```
+
+> Points show medians and whiskers show central ranges across draws. The dotted line marks the normal reference value. All combines ages within each draw.

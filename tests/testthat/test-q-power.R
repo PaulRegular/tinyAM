@@ -9,6 +9,7 @@ test_that("q_power parses categorical groups without dropping inactive observati
     index_settings = list(q_form = ~q_block + q_power(N, by = power_group)))
   p <- make_par(d)
   expect_setequal(names(p$log_q_power), c("age2", "age3"))
+  expect_true(all(p$log_q == 0))
   expect_equal(length(d$q_power$index), nrow(d$obs$index))
   expect_equal(d$q_power$index == 0L, is.na(d$obs$index$power_group))
   expect_false(any(grepl("sd.*power|eta.*power", names(p))))
@@ -53,8 +54,11 @@ test_that("p equal to one preserves the original likelihood and other derivative
   plain <- make_test_dat(years = 2000:2005)
   powered <- make_test_dat(years = 2000:2005,
     index_settings = list(q_form = ~q_block + q_power(N)))
-  a <- RTMB::MakeADFun(function(p) nll_fun(p, plain), make_par(plain), silent = TRUE)
-  b <- RTMB::MakeADFun(function(p) nll_fun(p, powered), make_par(powered), silent = TRUE)
+  p <- make_par(plain)
+  pp <- make_par(powered)
+  pp$log_q <- p$log_q  # Compare at the same q despite the different defaults.
+  a <- RTMB::MakeADFun(function(p) nll_fun(p, plain), p, silent = TRUE)
+  b <- RTMB::MakeADFun(function(p) nll_fun(p, powered), pp, silent = TRUE)
   expect_equal(a$fn(), b$fn(), tolerance = 1e-10)
   expect_equal(a$gr(), b$gr()[names(b$par) != "log_q_power"], ignore_attr = TRUE, tolerance = 1e-9)
   expect_equal(a$report()$log_pred, b$report()$log_pred, tolerance = 1e-10)

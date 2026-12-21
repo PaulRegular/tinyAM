@@ -12,8 +12,8 @@ obs <- database_to_tam_obs(source$assessment$assessment_id, inputs,
 obs$index$q_group <- factor(ifelse(obs$index$age == 0, "age0", "ages1_2"))
 obs$index$sd_group <- obs$index$q_group
 
-N_settings <- list(process = "iid", init = "free")
-R_settings <- list(process = "rw", mu_form = NULL)
+N_settings <- list(process = "iid", init = "latent")
+R_settings <- list(process = "rw", init = "latent")
 F_settings <- list(process = "cor_rw", mu_form = NULL,
   age_breaks = c(0:6, 8), mean_ages = 2:5)
 M_settings <- list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption)
@@ -32,7 +32,7 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Reason for difference |",
   "|---|------|------|------|",
   "| Years and ages | 1999–2025; ages 0–7+. | The same historical grid; no 2026 forecasts are fitted. | No source years or ages are removed. |",
-  "| N | SAM cohort dynamics; exact current configuration unavailable. | IID survival deviations, random-walk recruitment and free initial abundance. | Initial-state treatment and process variance sharing are approximate. |",
+  "| N | SAM cohort dynamics; exact current configuration unavailable. | IID survival deviations, random-walk recruitment and integrated first-year states. | Initial densities are omitted. The production variance configuration is unavailable. |",
   "| F | The framework shares F for ages 6+ and correlates age increments. | A correlated random walk with one state for ages 6–7+. | The structure follows framework evidence, not a recovered 2026 parameter file. |",
   "| M | Fixed production values 1.22, 0.86, 0.65, 0.50, 0.43, 0.40, 0.38, 0.36. | Supply the same age vector. | No earlier annex vector is substituted. |",
   "| Catch | Reported total numbers; early older-age discards were estimated by SAM. | Retain those reported counts with one estimated lognormal SD. | Composition and aggregate catch likelihoods and unknown landings fractions are not reproduced. |",

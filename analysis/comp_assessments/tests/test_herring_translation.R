@@ -11,10 +11,8 @@ translated <- .test_stock(source_data)
 obs <- translated$obs
 
 tinyAM::check_tam_data(obs)
-dat <- do.call(tinyAM::prepare_tam, c(
-  list(data = obs, years = translated$years, ages = translated$ages),
-  translated$settings
-))
+dat <- translated$dat
+par <- tinyAM::make_par(dat)
 
 stopifnot(
   identical(translated$years, 1947:2025),
@@ -40,7 +38,8 @@ stopifnot(
   dat$N_settings$init == "free",
   dat$F_settings$process == "cor_rw",
   identical(as.character(dat$F_settings$age_blocks), c(as.character(0:6), "7-8", "7-8")),
-  identical(colnames(translated$start_par$log_f), levels(dat$F_settings$age_blocks)),
+  is.null(translated$fit_call$start_par),
+  identical(colnames(par$log_f), levels(dat$F_settings$age_blocks)),
   identical(as.integer(obs$catch$F_sd_group[match(0:8, obs$catch$age)]),
     c(1L, 1L, 2L, 2L, 2L, 2L, 3L, 3L, 3L)),
   ncol(dat$process_sd$F$matrix) == 3L,
@@ -48,10 +47,7 @@ stopifnot(
   dat$M_settings$process == "off",
   max(dat$years) == 2025,
   translated$comparison_scales[["F_bar"]] == 1,
-  all(is.finite(translated$start_par$log_f)),
-  all(is.finite(translated$start_par$log_r)),
-  all(is.finite(translated$start_par$log_n)),
-  all(is.finite(translated$start_par$log_n0))
+  all(is.finite(unlist(par)))
 )
 
 m_source <- source_data$inputs[

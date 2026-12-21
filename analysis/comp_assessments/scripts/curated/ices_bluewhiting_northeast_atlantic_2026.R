@@ -18,43 +18,6 @@ obs$index$q_key <- interaction(obs$index$survey, q_group,
   drop = TRUE, sep = "."
 )
 
-source_N <- .translation_start_surface(source$outputs, "population", "numbers_at_age", years, ages, 1)
-source_F <- .translation_start_surface(source$outputs, "mortality", "fishing_mortality_at_age", years, ages)
-names(dimnames(source_N)) <- names(dimnames(source_F)) <- c("year", "age")
-q_rows <- source$outputs[source$outputs$measure == "q" &
-  source$outputs$survey == "IBWSS", , drop = FALSE]
-q_age_groups <- c("1", "2", "3", "4", "5-8")
-q_start <- vapply(q_age_groups, function(group) {
-  if (group == "5-8") {
-    rows <- q_rows[as.character(q_rows$age_group) == group, , drop = FALSE]
-  } else {
-    rows <- q_rows[as.character(q_rows$age) == group, , drop = FALSE]
-  }
-  unique(as.numeric(rows$value)) * 1000
-}, numeric(1))
-names(q_start) <- paste0("q_keyIBWSS.", q_age_groups)
-process_sd <- source$outputs[source$outputs$measure == "process_sd", , drop = FALSE]
-catch_sd <- source$outputs[source$outputs$type == "catch" &
-  source$outputs$measure == "observation_sd", , drop = FALSE]
-index_sd <- source$outputs[source$outputs$type == "index" &
-  source$outputs$measure == "observation_sd", , drop = FALSE]
-sd_starts <- function(rows, groups) {
-  values <- as.numeric(rows$value[match(groups, as.character(rows$age_group))])
-  setNames(log(values), paste0("sd_group", groups))
-}
-start_par <- list(
-  log_r0 = log(source_N[1, 1]),
-  log_n0 = setNames(log(source_N[1, -1]), as.character(ages[-1])),
-  log_r = setNames(log(source_N[-1, 1]), as.character(years[-1])),
-  log_f = log(source_F),
-  log_sd_r = log(as.numeric(process_sd$value[process_sd$type == "population" &
-    process_sd$age_group == "1"])),
-  log_sd_f = log(as.numeric(process_sd$value[process_sd$type == "mortality"])),
-  log_sd_catch = sd_starts(catch_sd, c("1", "2", "3-8", "9-10")),
-  log_sd_index = sd_starts(index_sd, c("1", "2", "3", "4-6", "7-8")),
-  log_q = log(q_start)
-)
-
 ## Background and comparisons ----
 age_plus_group <- 10
 
@@ -63,13 +26,13 @@ background <- c(
   "", "| Component | Official assessment | tinyAM representation | Reason for difference |", "|---|------|------|------|",
   "| Years | Catch covers 1981–2026; IBWSS covers 2004–2026 except 2010 and 2020. | Fit 1981–2026. | All native model years are retained. |",
   "| Ages | Ages 1–10+, with recruitment at age 1 and age 10 as the plus group. | Ages 1–10, with age 10 as the plus group. | The source age range is retained. |",
-  "| N | Age-1 recruitment follows a random walk; age-specific abundance deviations have separate age-1 and shared ages 2–10 variances. | Random-walk recruitment and integrated older first-year abundance, with fixed r0, followed by deterministic cohort survival. | The fuller N-process fit did not converge; older initial ages have no density, as in SAM, but r0 remains fixed. |",
-  "| F | Annual random-walk F has age-correlated increments; age 10+ shares the age-9 state. Fbar is ages 3–7. | Random-walk F with separate age increments; Fbar is set to ages 3–7. | tinyAM does not reproduce the source correlation between age increments. |",
+  "| N | Age-1 recruitment follows a random walk. Older ages share a process variance. | Integrate initial recruitment and older abundance. Use a log recruitment random walk and independent cohort deviations with one SD across ages 2–10. | Recruitment and older ages have separate process SDs. |",
+  "| F | Annual log-F increments are correlated across ages. Ages 9 and 10+ share F. | Use a correlated random walk with nine F states and mean ages 3–7. | Adjacent increments follow an AR(1) age correlation with one shared SD. |",
   "| M | Fixed natural mortality is 0.2 per year at all ages. | The same fixed M surface is supplied to tinyAM. | This assumption is retained. |",
-  "| Catch | One commercial catch-at-age series in thousands of fish; lognormal errors are age-correlated and use four age groups. | Native catch retained in thousand fish; independent lognormal errors share SDs over the same four age groups. | tinyAM does not model age-correlated observation errors. |",
-  "| Index | IBWSS ages 1–8, in millions of fish, sampled at 0.245 of the year. Catchability uses age groups 1, 2, 3, 4, and 5–8; observation SD uses 1, 2, 3, 4–6, and 7–8. | Values are converted to thousand fish, with the source catchability and observation-SD groupings preserved separately. | tinyAM omits age correlation in observation errors. |",
+  "| Catch | One commercial catch series in thousands of fish with age-correlated lognormal errors and four SD groups. | Fit age-correlated lognormal errors with the same four SD groups. | One AR(1) coefficient describes correlation across ages. |",
+  "| Index | IBWSS ages 1–8 in millions of fish at 0.245 of the year. Catchability groups are 1, 2, 3, 4 and 5–8. SD groups are 1, 2, 3, 4–6 and 7–8. | Convert to thousands of fish and retain both sets of groups and survey timing. | Estimate a separate AR(1) age correlation for the survey. |",
   "| Weights and maturity | Annual stock and catch weights; time-invariant maturity-at-age. | Native biological surfaces are retained. | No biological inputs are substituted. |",
-  "", "Initial N, F, and q values are taken from the official SAM fit only as starting values; tinyAM re-estimates them. tinyAM converts count units to thousand fish internally, with biomass in tonnes. Native source units and explicit comparison conversions remain documented. The 2026 advice replaces the fitted recruitment estimate with a forecast assumption; the comparison reference keeps the native fitted estimate."
+  "", "The fit uses tinyAM's default starting values. tinyAM converts count units to thousand fish internally, with biomass in tonnes. Native source units and explicit comparison conversions remain documented. The 2026 advice replaces the fitted recruitment estimate with a forecast assumption; the comparison reference keeps the native fitted estimate."
 )
 
 ## Model ----
@@ -81,12 +44,14 @@ if (do_fit) {
     data = obs,
     years = years,
     ages = ages,
-    N_settings = list(process = "off", init = "latent"),
-    F_settings = list(process = "rw", mu_form = NULL, mean_ages = 3:7),
+    N_settings = list(process = "iid", init = "latent"),
+    R_settings = list(process = "rw", init = "latent"),
+    F_settings = list(
+      process = "cor_rw", mu_form = NULL, age_breaks = c(1:9, 11), mean_ages = 3:7
+    ),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
-    catch_settings = list(sd_form = ~ 0 + sd_group),
-    index_settings = list(q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_group),
-    silent = silent,
-    start_par = start_par
+    catch_settings = list(sd_form = ~ 0 + sd_group, cor_str = "ar1"),
+    index_settings = list(cor_str = "ar1", q_form = ~ 0 + q_key, sd_form = ~ 0 + sd_group),
+    silent = silent
   )
 }

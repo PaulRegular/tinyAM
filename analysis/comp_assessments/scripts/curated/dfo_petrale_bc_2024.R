@@ -1,14 +1,13 @@
 ## Source readiness ----
 background <- c(
-  "### British Columbia petrale sole: official 2024 assessment", "",
+  "### British Columbia petrale sole, 2024 assessment", "",
   print_sources(source$assessment), "",
-  "The official model is a two-sex, coastwide Stock Synthesis assessment combining three fixed-M models. Its catches end in 2023; the beginning-2024 state is reported separately.",
-  "The database contains public female SSB posterior summaries for 1938-2024, published terminal/reference values, and the three reported M scalars. The public subset summaries are distinct from exact published full-ensemble quantiles.",
-  "Original catch/survey age compositions, biological weights and maturity, survey timing, model ages and the final configuration remain unavailable from the searched public sources. Fitted SSB cannot replace these inputs.",
-  "This is a partial summary/output record, not a current detailed assessment. Translation is blocked before preparation or fitting. No start parameters, catch-only substitute or borrowed U.S. inputs are used. See source_reviews/dfo_petrale_bc.md."
+  "The coastwide Stock Synthesis assessment combines three fixed-M models. The final catch year is 2023 and the January 2024 biomass is a boundary estimate.",
+  "The base-M supplement provides catches, survey indices, joint-sex age compositions and biological settings. The public female SSB posterior subset and the published ensemble summaries represent different sources of uncertainty.",
+  "The pooled age-based approximation remains sensitive to the plus age and fit period. Catch-at-age observations overlap only part of the survey series. The comparison is on hold pending a defensible treatment of unsampled years and the sex-specific age data."
 )
 cli::cli_abort(c(
-  "BC petrale translation is blocked: original catch/survey age compositions and biological inputs have not been recovered.",
-  "i" = "Weight, maturity, timing and the model age grid must be verified before preparing a fit. Available SSB output and component M scalars are insufficient.",
-  "i" = "See source_reviews/dfo_petrale_bc.md for public-source coverage and the missing-input inventory."
+  "BC petrale comparison is on hold pending a stable translation of the base-M assessment.",
+  "i" = "Review the joint-sex age compositions and coverage of catch and survey years before fitting.",
+  "i" = "See the SAIO source review for dfo_petrale_bc_2024."
 ))

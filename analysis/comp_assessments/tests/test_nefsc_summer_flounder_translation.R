@@ -12,6 +12,8 @@ dat <- do.call(tinyAM::prepare_tam, c(
   translated$settings
 ))
 par <- tinyAM::make_par(dat)
+catch <- translated$obs$catch
+period <- ifelse(catch$year < 1995, "1982-94", ifelse(catch$year < 2008, "1995-2007", "2008-17"))
 
 published_catch <- source_data$inputs[
   source_data$inputs$type == "catch" &
@@ -33,18 +35,26 @@ stopifnot(
   nrow(translated$obs$catch) == 35L * 8L,
   nrow(translated$obs$weight) == 35L * 8L,
   nrow(translated$obs$maturity) == 35L * 8L,
-  nrow(translated$obs$index) == 16L * 8L,
+  nrow(translated$obs$index) == 8L * (7L + 8L),
+  !any(translated$obs$index$survey == "NEFSC Bigelow spring trawl" &
+    translated$obs$index$age == 0),
+  length(par$log_q) == 15L,
   isTRUE(all.equal(translated$obs$catch$obs, expected_catch)),
   setequal(
     unique(translated$obs$index$survey),
     c("NEFSC Bigelow spring trawl", "NEFSC Bigelow fall trawl")
   ),
   setequal(unique(translated$obs$index$samp_time), c(.25, .75)),
-  identical(dat$N_settings$process, "iid"),
-  identical(dat$F_settings$process, "cor_ar1"),
+  identical(dat$N_settings$process, "off"),
+  identical(dat$N_settings$init, "exp"),
+  identical(dat$F_settings$process, "off"),
+  levels(catch$F_shape)[1L] == "age4",
+  all(catch$F_shape == ifelse(catch$age == 4, "age4", paste(period, catch$age))),
+  length(par$log_mu_f) == 35L + 3L * 7L,
+  is.finite(tinyAM::nll_fun(par, dat)),
   identical(dat$F_settings$mean_ages, 4),
   identical(dat$M_settings$process, "off"),
-  identical(dim(par$log_n), c(34L, 7L)),
+  is.null(par[["log_n"]]), is.null(par[["log_f"]]),
   all(is.finite(translated$obs$weight$obs)),
   all(is.finite(translated$obs$pop_covariates$M_assumption)),
   grepl("published total numbers-at-age once", paste(translated$background, collapse = " "))

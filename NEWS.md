@@ -7,6 +7,13 @@
   stationary annual changes (`d = 1`). Fishing projections still follow
   the specified catch targets or F multipliers.
 
+* `make_par()` uses matched survey and catch observations to initialize
+  log catchability for simple survey designs with a single fishery and
+  lognormal observations. If the optimizer raises an error or returns a
+  nonzero convergence code with these defaults, `fit_tam()` retries once
+  with zero log catchability coefficients.
+  Explicit `start_par` values still take precedence and disable this retry.
+
 * Set `proj_settings$F_mult` or `proj_settings$catch` for each fleet with
   a named list or a year-by-fleet matrix. A zero closes that fleet for
   the year. Joint catch projections account for removals by all fleets.
@@ -17,6 +24,30 @@
   Fishing mortality retains terminal selectivity. Retrospectives and
   hindcasts exclude these scenario rows. Transformations such as `scale()`
   and `poly()` use historical data to define the predictor in all years.
+
+* Use `sample_tam()` to compare conditional Stan draws (`"mle-mcmc"`, the
+  default, requires tmbstan) with a Gaussian approximation (`"mle-mvn"`).
+  Both hold fitted fixed parameters constant. The annual getters,
+  `tidy_tam(fit, draws)` and `vis_tam(fit, draws)` show medians and central
+  intervals. Predictions include catch and survey indices at age, annual
+  survey totals, and fleet and total yield. Trends include annual biomass.
+
+* Use `residuals(fit, draws = draws)` to evaluate quantile residuals at
+  one retained state across fisheries and surveys. Set `iteration` and
+  `chain` to inspect a particular draw. Dashboard residual plots identify
+  the selected state and include normal Q-Q plots.
+
+* Use `add_residual_summary()` to compare the spread of observation
+  diagnostics across retained states. Inspect the results by age with
+  `plot_residual_summary()` or in the dashboard's Across draws tab.
+
+* Use `plot_draws()` to inspect individual population trajectories from
+  `sample_tam()` or `sim_tam()`. The median and interval use all draws.
+
+* Use `check_laplace()` to check agreement between simulation and the
+  likelihood and estimate parameter bias from the Laplace approximation.
+  This optional check supports historical lognormal fits without measured
+  covariate processes. It leaves model fitting and convergence checks unchanged.
 
 * For N, F and M, `"iid"`, `"rw"` and `"ar1"` now describe independent age
   trajectories. Use `"cor_iid"`, `"cor_rw"` or `"cor_ar1"` to correlate annual

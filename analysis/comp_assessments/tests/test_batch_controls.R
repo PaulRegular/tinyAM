@@ -3,7 +3,8 @@ source("analysis/comp_assessments/R/run_assessment.R")
 
 # The script exposes one caller-owned future plan and a separate render stage.
 script <- paste(readLines("analysis/comp_assessments/scripts/run_all.R"), collapse = "\n")
-stopifnot(grepl("future::plan(future::multisession, workers = 10)", script, fixed = TRUE),
+stopifnot(grepl("future::plan(future::multisession, workers = workers)", script, fixed = TRUE),
+  grepl("finally = future::plan(previous_plan)", script, fixed = TRUE),
   grepl("timeout <- 20 * 60", script, fixed = TRUE),
   grepl("render_assessment_dashboards(runs)", script, fixed = TRUE),
   !any(c("parallel", "workers", "dashboard") %in% names(formals(run_assessments))),
@@ -91,6 +92,9 @@ unlink(checkpoint)
 
 # Rendering never refits, rereads the source, changes eligibility or loses failures.
 local({
+  # Real runs retain only their stock's source. Serializing the full release
+  # once per mock dashboard would require several gigabytes per assertion.
+  example <- read_assessment(ids[[1L]], database)
   old_root <- .assessment_root; old_view <- view_assessment
   old_reader <- read_database; old_runner <- run_assessment
   output <- tempfile("assessment_render_"); dir.create(output)
@@ -105,11 +109,11 @@ local({
     writeLines("<html>Rendered</html>", output_file)
   }
   result <- function(id, convergence) list(assessment_id = id,
-    translation_tier = "curated", source = database,
+    translation_tier = "curated", source = example,
     fit = structure(list(is_converged = convergence), class = "tam_fit"),
     diagnostics = data.frame(database_key = database$database_key),
     summary = data.frame(marker = "unchanged"))
-  failed_source <- database; failed_source$translation_tier <- "curated"
+  failed_source <- example; failed_source$translation_tier <- "curated"
   empty <- .failed_assessment_run("absent", failed_source, simpleError("No fitted model"))
   runs <- list(absent = empty, good = result("good", TRUE),
     uncertain = result("uncertain", FALSE), failed = result("failed", TRUE))

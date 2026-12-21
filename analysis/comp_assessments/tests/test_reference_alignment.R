@@ -50,6 +50,25 @@ stopifnot(
   all(is.na(ref$pop$N$se[ref$pop$N$age == 3]))
 )
 
+# A comparison may start one age later than the model. Dashboard series
+# must still use the model's recruitment age and all modeled ages.
+extended <- fit
+extended$pop$N$est <- 1000 * extended$pop$N$age
+extended$pop$abundance <- annual
+extended$pop$ssb <- transform(annual, unit = "kg")
+extended$pop$S <- transform(extended$pop$N, unit = "kg")
+spawning <- transform(output, type = "biomass", measure = "mature_biomass_at_age", unit = "t")
+restricted <- database_to_tam_ref("aligned", rbind(outputs, spawning), template = extended,
+  comparison_definitions = list(recruitment = list(ages = 3L),
+                                abundance = list(ages = 3L), ssb = list(ages = 3L)))
+paired <- subset(restricted$comparisons, metric %in% c("recruitment", "abundance", "ssb"))
+stopifnot(
+  nrow(paired) == 9L, all(paired$source == paired$year * 10 + 3),
+  all(paired$tinyAM == 3), all(restricted$pop$recruitment$est == expected),
+  all(restricted$pop$abundance$est == 2 * expected + 1),
+  all(restricted$pop$ssb$est == 2 * expected + 1)
+)
+
 # A derived common-definition series takes precedence over an aggregate native row
 # when both otherwise map to the same fitted grid cell.
 output$region <- NA_character_

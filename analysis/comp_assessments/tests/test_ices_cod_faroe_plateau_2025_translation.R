@@ -1,16 +1,11 @@
 root <- file.path("analysis", "comp_assessments")
-pkgload::load_all(".", quiet = TRUE)
+source("analysis/comp_assessments/tests/helper_stock.R")
 source(file.path(root, "R", "run_assessment.R"))
 source(file.path(root, "R", "database_to_tam_obs.R"))
 
 id <- "ices_cod_faroe_plateau_2025"
 source_data <- read_assessment(id, read_database())
-env <- new.env(parent = globalenv())
-env$source <- source_data
-env$do_fit <- FALSE
-env$silent <- TRUE
-env$print_sources <- function(x) character()
-sys.source(.assessment_script(id), env)
+env <- .test_stock(source_data)
 
 stopifnot(
   identical(env$years, 1959:2025),
@@ -32,20 +27,14 @@ stopifnot(
   env$comparison_definitions$F$status == "approximate"
 )
 
-prepared <- tinyAM::prepare_tam(
-  data = env$obs,
-  years = env$years,
-  ages = env$ages,
-  N_settings = list(process = "iid", init = "exp", sd_form = ~1),
-  R_settings = list(process = "rw", mu_form = NULL),
-  F_settings = list(process = "cor_rw", mu_form = NULL, mean_ages = 3:7),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-  catch_settings = list(sd_form = ~0 + sd_block),
-  index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + sd_block)
-)
+prepared <- env$dat
 
 stopifnot(
   ncol(prepared$process_sd$N$matrix) == 1L,
+  ncol(prepared$process_sd$F$matrix) == 2L,
+  prepared$F_settings$process == "cor_rw",
+  identical(prepared$F_settings$state_index, c(0L, 1:6, 6L, 6L, 7L)),
+  setequal(prepared$obs_correlation$groups, "index:FO-GFS-Q3"),
   all(is.finite(prepared$obs$catch$obs[is.finite(prepared$obs$catch$obs)])),
   all(is.finite(prepared$obs$index$obs[is.finite(prepared$obs$index$obs)]))
 )

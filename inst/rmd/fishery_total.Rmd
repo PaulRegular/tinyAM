@@ -4,5 +4,7 @@ Aggregate fishery {#fishery-aggregate data-navmenu="Fisheries"}
 ### Total yield
 
 ```{r}
-plot_total_yield(pop, cols)
+plot_total_yield(pop, annual_cols)
 ```
+
+`r prediction_note(pop$total_yield_pred)`

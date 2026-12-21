@@ -56,8 +56,10 @@
 #'   TAM fit (i.e. contains components `dat`, `opt`, and `pop`).
 #'
 #' @noRd
-.dots_or_list <- function(dots, dot_expr, model_list = NULL, list_arg_name = "model_list") {
+.dots_or_list <- function(dots, dot_expr, model_list = NULL, list_arg_name = "model_list",
+                          allow_samples = FALSE) {
   using_dots <- is.null(model_list)
+  accepted <- function(x) .is_reporting_fit(x) || (allow_samples && inherits(x, "tam_samples"))
 
   if (!using_dots && length(dots)) {
     cli::cli_abort("Supply models either through `...` or `{list_arg_name}`, not both.")
@@ -68,7 +70,7 @@
       cli::cli_abort("No models supplied.")
     }
 
-    if (length(dots) == 1L && is.list(dots[[1]]) && !.is_reporting_fit(dots[[1]])) {
+    if (length(dots) == 1L && is.list(dots[[1]]) && !accepted(dots[[1]])) {
       fits <- dots[[1]]
     } else {
       current_names <- names(dots)
@@ -88,11 +90,12 @@
   arg_label <- if (using_dots) "models" else list_arg_name
   fits <- .validate_named_list(fits, arg = arg_label)
 
-  is_fit <- vapply(fits, .is_reporting_fit, logical(1))
+  is_fit <- vapply(fits, accepted, logical(1))
   if (any(!is_fit)) {
     bad <- names(fits)[!is_fit]
     cli::cli_abort(c(
-      "All supplied models must be {.cls tam_fit} objects or {.cls tam_ref} reference objects.",
+      if (allow_samples) "All supplied models must be {.cls tam_fit}, {.cls tam_ref} or {.cls tam_samples} objects."
+      else "All supplied models must be {.cls tam_fit} objects or {.cls tam_ref} reference objects.",
       "x" = "Problematic element{?s}: {cli::format_inline('{.val {bad}}')}"
     ))
   }

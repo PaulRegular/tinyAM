@@ -14,6 +14,8 @@ obs <- database_to_tam_obs(
 obs$maturity$spawn_time <- 0
 obs$index$q_key <- interaction(obs$index$survey, obs$index$age, drop = TRUE)
 obs$catch$relative_sd <- sqrt(log1p(0.05^2))
+obs$catch$sd_multiplier <- 1
+obs$catch$F_period <- cut(obs$catch$year, c(1981, 1988, 2004, 2019))
 
 ## Background and comparisons ----
 age_plus_group <- 9
@@ -52,9 +54,9 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Main difference |",
   "|---|---|---|---|",
   "| Years and ages | 1982–2019, ages 1–9+, with recruitment at age 1. | Fit 1982–2019, ages 1–9, with age 9 as the plus group. | The reported model grid is retained. |",
-  "| N and recruitment | ASAP age-structured model with annual age-1 recruitment deviations. | Deterministic cohort survival with IID recruitment around a constant mean and exponential initial abundance. | tinyAM does not reproduce the source initial-state integration or recruitment likelihood. |",
-  "| F and M | One combined fishery, three selectivity periods, fixed M=0.2 per year. | AR1 F process with logistic age means; fixed source M. | Selectivity blocks and the source catch likelihood are simplified; M is an input check, not an estimated comparison. |",
-  "| Catch | Total fishery catch-at-age after gear-specific commercial discard mortality and 15% recreational release mortality; source CV 0.05. | One total catch-at-age stream with the source CV converted to log-residual SD. | tinyAM uses one lognormal age-specific likelihood, not the source's full likelihood structure. |",
+  "| N and recruitment | ASAP age-structured model with annual age-1 recruitment deviations. | Deterministic cohort survival with IID recruitment around a constant mean and estimated initial abundance at each older age. | tinyAM does not reproduce the source initial-state integration or recruitment likelihood. |",
+  "| F and M | One fishery, three selectivity periods, fixed M of 0.2. | A shared annual log-F random walk with a logistic age curve for each source period. Supply fixed M. | Annual intensity is regularized and the source catch likelihood is simplified. |",
+  "| Catch | Total fishery catch-at-age after gear-specific commercial discard mortality and 15% recreational release mortality; source CV 0.05. | Apply a common estimated multiplier to the log SD derived from the total catch CV, allowing extra age-composition error. | tinyAM uses one lognormal age-specific likelihood, not the source's full likelihood structure. |",
   "| Surveys and q | NEFSC spring and fall, plus MADMF spring; survey catchability is time-constant. The source also applies survey-specific CV reweighting. | Use NEFSC spring and fall abundance-at-age with survey-specific age-logistic q and estimated survey-level observation SD. | Published abundance-at-age estimates stand in for the source's index and composition likelihoods. MADMF age values and annual survey errors were not recovered. Sampling times 0.25 and 0.75 are seasonal approximations. |",
   "| Biology and SSB | Female time-series-average maturity and January 1 / stock weights; exact numeric M02 maturity values are not published. | Use weights from Table 8.3 and a rounded digitization of the female maturity curve; set spawn time to 0. | The digitized maturity values and January 1 timing choice are approximate. |",
   "| Outputs | SSB, age-1 recruitment, and fully selected F are tabulated for 2012–2019; fitted N-at-age and F-at-age are shown only in figures. | Compare SSB and recruitment over 2012–2019. | F-at-age, total abundance, and uncertainty cannot be recovered. The fully selected F age range is not specified, so it is not compared to tinyAM F summaries. |",
@@ -67,14 +69,15 @@ fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  # An earlier default-start fit passed convergence checks. No source starts were tried.
   fit <- tinyAM::fit_tam(
     data = obs, years = years, ages = ages,
-    N_settings = list(process = "off", init = "exp"),
+    N_settings = list(process = "off", init = "free"),
     R_settings = list(process = "iid", mu_form = ~ 1),
-    F_settings = list(process = "cor_ar1", mu_form = ~ logistic(age)),
+    F_settings = list(
+      process = "off", mu_form = ~ rw(year) + logistic(age, by = F_period)
+    ),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
-    catch_settings = list(sd_form = ~ 0, sd_supplied = ~ relative_sd),
+    catch_settings = list(sd_form = ~ 0 + sd_multiplier, sd_supplied = ~ relative_sd),
     index_settings = list(
       q_form = ~ 0 + survey + logistic(age, by = survey),
       sd_form = ~ 0 + survey

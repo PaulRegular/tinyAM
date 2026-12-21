@@ -62,15 +62,24 @@ plot_bubbles <- function(data, res = NULL, y = ~age, ylab = "Age", title = NULL,
 
 #' @name plot_tam
 #' @rdname plot_tam
+#' @param qq If `TRUE`, `plot_resid()` compares ordered residuals with theoretical
+#'   standard normal quantiles. It replaces `x` and ranks observations separately
+#'   within each model and frame. The diagonal marks equal quantiles.
 #' @export
 plot_resid <- function(
   data,
   x = ~year,
   xlab = "Year",
   residual_type = c("auto", "standardized", "osa", "quantile"),
-  ...
+  ...,
+  qq = FALSE
 ) {
-  .plot_observation_residuals(data, match.arg(residual_type), "scatter",
+  if (!is.logical(qq) || length(qq) != 1L || is.na(qq)) cli::cli_abort("{.arg qq} must be TRUE or FALSE.")
+  if (qq) {
+    x <- ~.normal_quantile
+    if (missing(xlab)) xlab <- "Theoretical normal quantile"
+  }
+  .plot_observation_residuals(data, match.arg(residual_type), if (qq) "qq" else "scatter",
     list(...), x = x, xlab = xlab)
 }
 
@@ -86,7 +95,7 @@ plot_resid <- function(
   tweedie <- family %in% "tweedie"
   non_lognormal <- !is.na(family) & family != "lognormal"
   quantile_method <- as.character(values("quantile_method"))
-  sampled <- quantile_method %in% "mle-mvn"
+  sampled <- quantile_method %in% c("mle-mvn", "mle-mcmc")
   distinct_quantile <- non_lognormal | sampled
   # Plain lognormal tables without quantile metadata also support the fitted-
   # state quantile view. Keep values and gaps exactly as retained otherwise.
@@ -108,7 +117,10 @@ plot_resid <- function(
   method <- if ("osa_method" %in% names(data)) as.character(data$osa_method) else rep(NA_character_, nrow(data))
   method[is.na(method) | !nzchar(method)] <- "method unspecified"
   quantile_label <- rep("Quantile residuals", nrow(data))
-  quantile_label[sampled] <- "State-sampled quantile residuals (mle-mvn)"
+  quantile_label[sampled] <- paste0("State-sampled quantile residuals (", quantile_method[sampled], ")")
+  retained <- sampled & !is.na(values("quantile_iteration"))
+  quantile_label[retained] <- paste0(quantile_label[retained], ", chain ", values("quantile_chain")[retained],
+    ", iteration ", values("quantile_iteration")[retained])
   quantile_label[quantile_method %in% "mle-eb"] <- "Fitted-state quantile residuals (mle-eb)"
   fallback <- values("quantile_status") %in% "fallback"
   quantile_label[fallback] <- paste0(quantile_label[fallback], " [fallback]")
@@ -137,9 +149,14 @@ plot_resid <- function(
     data.frame(model = name, residual_type = selected,
       osa_method = if (selected == "osa" && length(finite)) paste(unique(method[finite]), collapse = ", ") else NA_character_,
       has_quantile = has_quantile, has_osa = has_osa,
+      draw_only = has_quantile && all(retained[rows]),
       combine_quantile = !any(distinct_quantile[rows]),
       n = length(finite), stringsAsFactors = FALSE)
   })
+  # Quantile residuals and their predicted values must describe the same state.
+  draw <- which(sampled & data$.residual_type == "quantile" & is.finite(values("quantile_pred")))
+  if (length(draw) && !is.null(data$pred)) data$pred[draw] <- data$quantile_pred[draw]
+  if (length(draw) && !is.null(data$sd) && !is.null(data$quantile_sd)) data$sd[draw] <- data$quantile_sd[draw]
   list(data = data, status = do.call(rbind, status))
 }
 
@@ -268,6 +285,16 @@ plot_resid <- function(
   }
   p <- plotly::plotly_build(p)
   if (!nrow(d)) p$x$data <- list()
+  if (kind == "bubbles") {
+    # Plotly groups coordinates and text by sign but can leave a nested
+    # marker-size vector in the original row order.
+    values <- d$.residual_value
+    p$x$data <- lapply(p$x$data, function(trace) {
+      if (identical(trace$name, "+")) trace$marker$size <- abs(values[values > 0])
+      if (identical(trace$name, "-")) trace$marker$size <- abs(values[values <= 0])
+      trace
+    })
+  }
   p$x$layout$xaxis$title <- if (kind == "bubbles") "Year" else xlab
   p$x$layout$yaxis$title <- if (kind == "bubbles") ylab else label
   if (kind == "bubbles") p$x$layout$title <- if (is.null(title)) "" else title
@@ -315,7 +342,7 @@ plot_resid <- function(
   default_views <- match(defaults, types) - 1L
   models <- if (is.factor(data$model)) levels(data$model) else unique(as.character(data$model))
   model_colors <- NULL
-  if (kind == "scatter" && inherits(args$color, "formula") && identical(all.vars(args$color), "model")) {
+  if (kind != "bubbles" && inherits(args$color, "formula") && identical(all.vars(args$color), "model")) {
     palette <- args$colors
     if (is.null(palette)) palette <- tam_pal(length(models))
     if (is.function(palette)) palette <- palette(length(models))
@@ -327,14 +354,30 @@ plot_resid <- function(
     chosen <- .observation_residual_data(data, view)
     selection <- stats::setNames(chosen$status$residual_type, chosen$status$model)
     chosen <- chosen$data
+    if (kind == "qq") {
+      rows <- which(is.finite(chosen$.residual_value))
+      group <- frame$values[rows]
+      if (!is.null(chosen$model)) group <- interaction(group, chosen$model[rows], drop = TRUE)
+      normal <- rep(NA_real_, nrow(chosen))
+      for (i in split(rows, group)) {
+        normal[i[order(chosen$.residual_value[i])]] <- stats::qnorm(stats::ppoints(length(i)))
+      }
+      data$.normal_quantile <- chosen$.normal_quantile <- normal
+    }
     valid <- chosen[is.finite(chosen$.residual_value), , drop = FALSE]
     xrange <- .residual_axis_range(valid, if (kind == "bubbles") ~year else x)
     yrange <- .residual_axis_range(valid, if (kind == "bubbles") y else ~.residual_value)
+    if (kind == "qq" && nrow(valid)) xrange <- yrange <- range(xrange, yrange)
     cells <- lapply(frame$levels, function(level) {
       d <- if (has_frames) data[frame$values == level, , drop = FALSE] else data
       cell <- .residual_plot_cell(d, view, kind, args, x, xlab, y, ylab, title, selection)
       if (!is.null(xrange)) cell$layout$xaxis <- utils::modifyList(cell$layout$xaxis, list(range = xrange, autorange = FALSE))
       if (!is.null(yrange)) cell$layout$yaxis <- utils::modifyList(cell$layout$yaxis, list(range = yrange, autorange = FALSE))
+      if (kind == "qq") {
+        cell$layout$shapes <- if (!length(cell$data)) list() else list(list(type = "line",
+          x0 = xrange[1], y0 = xrange[1], x1 = xrange[2], y1 = xrange[2],
+          layer = "below", line = list(dash = "dot", width = 1)))
+      }
       for (j in seq_along(cell$data)) {
         trace <- cell$data[[j]]
         if (kind == "bubbles") trace$marker$line <- list(width = 0)
@@ -355,10 +398,17 @@ plot_resid <- function(
   # Show OSA on explicit selection even when its retained values are unavailable.
   if (type == "osa") selectors <- seq_along(types)
   labels <- c("Standardized", "OSA", "Quantile")[seq_along(types)]
-  view_options <- lapply(combine_quantile, function(combine) {
+  draw_only <- if (model_frame) available$draw_only[model_rows] else
+    rep(all(available$draw_only), length(frame$levels))
+  view_options <- lapply(seq_along(combine_quantile), function(i) {
+    # A retained state has quantile residuals only. Do not offer empty
+    # standardized or OSA panels when switching from a fitted model.
+    if (type == "auto" && isTRUE(draw_only[i])) {
+      return(list(values = 2L, labels = "Quantile", display = rep(2L, length(types)), drawOnly = TRUE))
+    }
     display <- seq_along(types)
     frame_labels <- labels
-    if (combine) {
+    if (combine_quantile[i]) {
       display[types == "quantile"] <- 1L
       frame_labels[1L] <- "Standardized / Quantile"
     }

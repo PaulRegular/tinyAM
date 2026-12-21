@@ -4,7 +4,7 @@
 
 Canonical records, importers, source reviews, discovery registers, DATABASE_STRUCTURE.md and PROTOCOL.md are maintained in SAIO. Read the source instructions there before proposing corrections. Both translation tiers read a local compressed SAIO release and record the data key and release in their outputs. [Source selection and reproduction](README.md#1-read-local-saio-data)
 
-Translations are registered in translations.csv and stored under scripts/curated/ or preliminary/. The curated set is inherited from main; preliminary scripts and alternatives require explicit selection. A successful fit does not promote a script. Default batches and plots select only curated entries.
+Register each translation in [translations.csv](translations.csv) under the tier that matches its folder. Default batches use [curated scripts](scripts/curated/) for all 41 assessments selected for the manuscript. Retain the record of each attempt, including any reason for stopping before fitting. Report numerical outcomes separately from agreement with the reference. Keep additional assessments and alternative specifications in [preliminary scripts](scripts/preliminary/).
 
 Organize runnable stock scripts into **Observations**, **Background and comparisons**,
 and **Model**. Use the shared observation converter where it supports the source data.
@@ -15,7 +15,8 @@ Use **Source readiness** for a stock blocked by missing data.
 
 Stock-specific model choices and inherited fitting notes are kept in [translation_notes/](translation_notes/README.md). Official source evidence belongs in SAIO, even when a downstream comparison revealed the issue. The registered recipe and its tier define current settings; transferred notes do not constitute a new fit or review.
 
-Keep exported results under `results/<tier>/` and fitted models and checkpoints
+Track the curated comparison in `results/figures/` and `results/tables/`.
+Keep raw batch results under `results/<tier>/` and fitted models and checkpoints
 in its `cache/<revision>/` folder. Retain historical initialization logs with
 the corresponding fits. Source evidence
 is maintained in SAIO. Migrated results retain their original provenance and
@@ -160,12 +161,15 @@ analysis/comp_assessments/
 │   ├── run_stock.R
 │   ├── run_all.R
 │   ├── observation_readiness.R
+│   ├── manuscript_comparison.R
 │   ├── stats_plots.R
 │   ├── trend_plots.R
 │   ├── curated/<assessment_id>.R
 │   └── preliminary/<assessment_id>.R
 ├── tests/
-├── results/<tier>/                # ignored shared CSVs and figures
+├── results/figures/               # tracked curated heatmap and trends
+├── results/tables/                # tracked Table S1 and heatmap data
+├── results/<tier>/                # local CSVs and preliminary plots
 │   └── cache/<commit>/            # fits, checkpoints and dashboards
 └── source_cache/                  # optional ignored native-reference artifacts
 ```
@@ -206,9 +210,8 @@ exploratory previews, not successful batch results. The batch convergence rules
 are unchanged. `run_assessment()` reruns the recipe rather than previewing an
 edited fit, and retains its optional cache control. Rendering is separate.
 
-`scripts/run_all.R` reads the local SAIO tables once and configures
-`future::plan(future::multisession, workers = 10)` visibly. The batch runner
-honors that plan; choose `future::sequential` for troubleshooting. Workers load
+`scripts/run_all.R` reads the local SAIO tables once. Set `workers` at the top
+of the script or use `workers <- 1L` for troubleshooting. Workers load
 the current tinyAM checkout and save per-stock checkpoints. The parent writes
 aggregate CSVs after fitting. Rendering is separate:
 `render_assessment_dashboards(runs)` records successful, troubleshooting,

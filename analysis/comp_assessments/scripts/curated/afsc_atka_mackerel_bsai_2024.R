@@ -21,7 +21,7 @@ obs$index$q_age <- pmin(obs$index$age, 7)
 obs$index$q_block <- factor(pmin(obs$index$age, 7))
 
 # The report supplies rounded aggregate survey CVs. Convert CV to lognormal SD
-# and repeat across reconstructed age observations as a documented approximation.
+# and retain annual ratios while estimating one multiplier for all age observations.
 # These SDs do not capture the original age-composition covariance or effective N.
 cv <- source$inputs[
   source$inputs$type == "index" &
@@ -40,6 +40,7 @@ if (anyNA(cv_row) ||
   stop("Atka survey CVs do not cover the reconstructed index years.", call. = FALSE)
 }
 obs$index$relative_sd <- sqrt(log1p(cv$value[cv_row]^2))
+obs$index$sd_multiplier <- 1
 
 ## Background and comparisons ----
 age_plus_group <- 11
@@ -85,11 +86,9 @@ background <- c(
   "| M | Fixed M = 0.3 at every age. | `process = 'off'`, `mu_supplied = ~ M_assumption`; same M. | Agreement in M is input consistency, not independent parameter recovery. |",
   "| Catch | Total biomass with 5% CV, plus separate multinomial age compositions with supplied effective sample sizes. | Source biomass and age composition converted to catch-at-age using original catch weights; estimated common lognormal catch SD. | Separate biomass and composition likelihoods, covariance, sampling weights and years lacking compositions are not fully represented. |",
   "| Survey / q | One Aleutian Islands bottom-trawl biomass index and age composition; time-invariant nonparametric selectivity (potentially dome-shaped), with separately estimated scalar q, its prior and normalization across ages 4–10; source selectivity shared at ages 10+. | `q_form = ~ 1 + mono(q_block)`, with `q_block = factor(pmin(age, 7))` and `q_link = 'log'`. Effective q is non-decreasing through age 7 and identical from age 7 onward, with no year effect. | The age-7 plateau is a deliberate regularization to avoid extreme high-age q estimates, not a source assumption. The curve cannot descend at older ages and is not decomposed into normalized selectivity × scalar q or constrained to q < 1. |",
-  "| Survey uncertainty | Year-specific supplied survey CVs for aggregate biomass plus a separate multinomial composition likelihood. | Rounded published CVs converted to log-observation SD by `sqrt(log1p(CV^2))`, passed as `sd_supplied = ~ relative_sd` with `sd_form = ~ 0`. | Source aggregate index uncertainty is applied to reconstructed age rows treated as independent; original age-composition uncertainty and covariance remain unrepresented. No SD multiplier is estimated. |",
+  "| Survey uncertainty | Annual survey CVs describe biomass uncertainty. A separate multinomial likelihood describes age composition. | Convert biomass CVs to log SDs using `sqrt(log1p(CV^2))` and estimate one common multiplier across years and ages. | The multiplier preserves relative annual precision and allows additional dispersion in reconstructed age indices. Age-composition covariance remains unmodeled. |",
   "| Biology / SSB | Population, catch and survey weights distinct; female maturity and 0.5 sex fraction; survey time 6.5/12, spawning at 7/12. | Retain original biological data and timing; `maturity_multiplier = 0.5`. | Approximate common-age SSB comparison is constructed from rounded official N/F; native aggregate SSB and its uncertainty remain separate. |",
-  "", "The selected model is a single direct fit_tam call without a fallback initialization or source-fitted states supplied as starting values. The user reports this specification as a reasonable practical translation, including improved behaviour after coupling q at ages 7+; current optimizer diagnostics and numerical comparison metrics were not provided with the revised script.",
-  "", "The earlier objective 511.565 and comparison summaries (SSB MAPD 25.7%, terminal difference -23.6%, correlation 0.966) belong to an older independent-F-RW / independent age-q fit and must NOT be attributed to this AR1-F / monotone-q specification.",
-  "", "The source allows more flexible, potentially dome-shaped survey selectivity and time-varying fishery selectivity. Here, monotone effective q regularizes the high-age behaviour while stationary age/year F deviations approximate changing selectivity. The model remains a simplified age-specific lognormal reconstruction rather than the accepted separate aggregate and age-composition likelihoods."
+  "", "The fit uses default starting values. The monotone survey catchability curve stabilizes estimates at older ages. The source model also allows dome-shaped survey selectivity and time-varying fishery selectivity."
 )
 
 ## Model ----
@@ -113,7 +112,7 @@ if (do_fit) {
     index_settings = list(
       q_form = ~ 1 + mono(q_block),
       q_link = "log",
-      sd_form = ~ 0,
+      sd_form = ~ 0 + sd_multiplier,
       sd_supplied = ~ relative_sd
     ),
     silent = silent

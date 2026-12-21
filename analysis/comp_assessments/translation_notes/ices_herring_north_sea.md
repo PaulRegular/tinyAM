@@ -46,7 +46,8 @@ Initial abundance for older ages is freely estimated.
 
 The revised model uses one shared SD for older-cohort survival deviations. This broadly matches the separation between recruitment and older-age survival variation in the official assessment, but does not reproduce every aspect of FLSAM's state initialization or process specification.
 
-The official N and F estimates are used as optimizer starting values only. They do not constrain the fitted tinyAM states.
+The October revision used official N and F estimates as starting values.
+The current curated script uses the default starting values from `make_par()`.
 
 #### Fishing-mortality process
 

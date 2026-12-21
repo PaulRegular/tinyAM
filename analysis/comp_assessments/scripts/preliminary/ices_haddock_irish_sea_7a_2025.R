@@ -57,8 +57,8 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Main difference |",
   "|---|---|---|---|",
   "| Years and ages | 1993-2024, ages 0-5. | Fit 1993-2024 and ages 0-5, with age 5 as the plus group. | The source grids are retained. |",
-  "| N and recruitment | Single-fleet ASAP; recruitment is at age 0. | IID N process with exponential initialization and a separate random-walk recruitment process. | Process variances and initial-state integration differ from ASAP. |",
-  "| F and M | Fbar ages 2-4; M is based on Lorenzen (1996). | Correlated random-walk F, with mean ages 2-4; use the 2016 Lorenzen M vector as fixed input. | Exact final-fit M values and the full ASAP process settings were not recovered. |",
+  "| N and recruitment | Single-fleet ASAP; recruitment is at age 0. | Use deterministic cohort survival and random-walk recruitment at age 0. Initialize abundance with an exponential age profile. | This approximates catch-at-age cohort accounting. Recruitment penalties and initial conditions may differ. |",
+  "| F and M | Fbar ages 2-4; M is based on Lorenzen (1996). | Fit separate age and year effects for log F. Use mean ages 2-4 and fixed 2016 Lorenzen M. | A common age pattern approximates the four native selectivity blocks. Final-fit M values remain uncertain. |",
   "| Catch | Catch numbers-at-age; landings and discards are combined in the model catch. | Retain catch-at-age with one estimated lognormal observation SD. | Catch scale is inferred as thousands of fish from table values. |",
   "| Indices and q | NIGFS-WIBTS-Q1, NIGFS-WIBTS-Q4, NI-MIK and UK-FSPW with age ranges and survey-specific likelihood settings. | Keep all four series and estimate survey-age q and survey-specific observation SDs. | Native index multipliers are unstated; CV/ESS settings and the complete ASAP likelihood are simplified. |",
   "| Biology and SSB | Annual stock weights and female maturity are reported. | Use the reported age-specific tables to calculate tinyAM mature biomass. | Stock-weight units are inferred and spawning-time details are not fully documented. |",
@@ -66,7 +66,7 @@ background <- c(
   "",
   "The report table includes missing survey cells and zeros. Missing cells are excluded from the analysis observation table. tinyAM treats zero observations as missing under its lognormal likelihood. Source values remain unchanged in the database.",
   "",
-  "The default-start fit converged (optimizer code 0, maximum absolute gradient 0.00087, and successful positive-definite sdreport). Agreement remains poor: mean absolute percent differences are 178.9% for recruitment and 523.5% for approximate SSB; terminal differences are +258.5% and +842.3%, respectively. Recruitment trend correlation is 0.695. This is a runnable structural approximation, not a close replication. Official N-at-age and F-at-age are unavailable, so no source-aligned population-start retry was possible."
+  "The source reports aggregate outputs only. Age-specific abundance and fishing mortality cannot be checked against the official model."
 )
 
 ## Model ----
@@ -74,14 +74,14 @@ fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  # An earlier default-start fit passed convergence checks. No source starts were tried.
   fit <- tinyAM::fit_tam(
     data = obs,
     years = years,
     ages = ages,
-    N_settings = list(process = "iid", init = "exp"),
+    N_settings = list(process = "off", init = "exp"),
     R_settings = list(process = "rw", mu_form = NULL),
-    F_settings = list(process = "cor_rw", mean_ages = 2:4),
+    F_settings = list(process = "off", mu_form = ~ factor(age) + factor(year),
+      mean_ages = 2:4),
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
     catch_settings = list(sd_form = ~1),
     index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + survey),

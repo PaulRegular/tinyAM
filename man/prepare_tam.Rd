@@ -190,11 +190,6 @@ at age (\code{N}, \code{B}) or across the stock (\code{N_total}, \code{B_total})
 It can also use a positive annual covariate per unit of stock biomass
 (\code{covariate / biomass}). Use single-age blocks for age-specific density
 effects if M is stochastic.
-With AR1 residuals, one age-defined IID random slope is also supported,
-e.g. \code{~ 0 + capelin + iid(M_age_group, by = capelin)}. The grouping column
-must be constant across years at each age and the \code{by} column numeric.
-This experimental combination retains shared actual M within blocks;
-see \link{formula_effects} for the model and statistical cautions.
 \item \code{mu_supplied}: optional one-sided formula giving supplied (non-estimated)
 \eqn{M}, e.g. \code{~ I(0.2)} or a column reference such as
 \code{~ M_assumption} stored in the \code{data$pop_covariates} data.frame.

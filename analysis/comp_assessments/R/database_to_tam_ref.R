@@ -716,6 +716,17 @@ database_to_tam_ref <- function(assessment_id, outputs, obs = NULL, years = NULL
     )
     out$comparisons <- common
     out$comparison_scales <- attr(common, "scales")
+    # Dashboard population totals accompany the full fitted age range.
+    # Only the comparison tables use explicitly restricted age ranges.
+    restricted <- vapply(comparison_definitions, function(x) !is.null(x$ages), logical(1))
+    if (any(restricted)) {
+      common <- .tam_reference_comparisons(
+        template, out, assumptions = assumptions,
+        comparison_aggregates = comparison_aggregates,
+        comparison_age_groups = comparison_age_groups,
+        comparison_definitions = comparison_definitions[!restricted]
+      )
+    }
     for (metric in intersect(
       c("abundance", "biomass", "ssb", "F_bar", "M_bar"),
       names(out$pop)

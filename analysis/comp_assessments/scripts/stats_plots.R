@@ -1,8 +1,5 @@
-source("analysis/comp_assessments/R/read_database.R")
-
 library(dplyr)
 library(tidyr)
-library(readr)
 library(ggplot2)
 library(patchwork)
 
@@ -12,30 +9,14 @@ root <- "analysis/comp_assessments"
 source(file.path(root, "R", "read_database.R"))
 source(file.path(root, "R", "translation_registry.R"))
 if (!exists("translation_tier", inherits = FALSE)) translation_tier <- "curated"
-results_dir <- .assessment_results(translation_tier)
 plot_database <- if (exists("database", inherits = FALSE)) database else
   read_database(tables = c("stocks", "assessments"))
-.assessment_check_results_revision(results_dir, plot_database)
-translation_ids <- assessment_translations(translation_tier)$assessment_id
+overview <- .assessment_overview(translation_tier, plot_database)
 source(file.path(root, "R", "plot_stock_order.R"))
 
-plot_agreement_heatmap <- function(root) {
-
-  # Read comparison results and stock metadata.
-  comparison <- read_csv(
-    file.path(results_dir, "comparison_summary.csv"),
-    show_col_types = FALSE
-  )
-
-  assessments <- plot_database$assessments
-
-  stocks <- plot_database$stocks
-
-  comparison <- comparison |> filter(assessment_id %in% translation_ids)
-
+plot_agreement_heatmap <- function(comparison) {
   # Population metrics.
-  metrics <- c("ssb", "recruitment", "abundance", "F_bar")
-
+  metrics <- overview$metrics
   metric_labels <- c(
     ssb = "SSB",
     recruitment = "Recruitment",
@@ -43,16 +24,14 @@ plot_agreement_heatmap <- function(root) {
     F_bar = "Average F"
   )
 
-  comparison <- comparison |>
-    filter(metric %in% metrics)
-
   # Stock names and ocean-basin classification.
-  stock_info <- assessment_plot_stocks(assessments, stocks, comparison$assessment_id)
+  stock_info <- assessment_plot_stocks(plot_database$assessments, plot_database$stocks,
+    comparison$assessment_id, manuscript = translation_tier == "curated")
 
   stock_order <- stock_info$assessment_id
 
   stock_labels <- setNames(
-    stock_info$stock,
+    stock_info$label,
     stock_info$assessment_id
   )
 
@@ -166,6 +145,15 @@ plot_agreement_heatmap <- function(root) {
         colour = "white",
         linewidth = 0.4
       ) +
+      geom_text(
+        aes(label = if (is_difference) {
+          ifelse(difference > 0 & difference < 0.1, "<0.1", sprintf("%.1f", difference))
+        } else {
+          sprintf("%.2f", correlation)
+        }),
+        data = plot_data[is.finite(plot_data[[value]]), ],
+        colour = "#183540", family = "Arial", size = 2.6
+      ) +
       scale_x_discrete(
         position = "top",
         expand = expansion(add = 0.5)
@@ -179,9 +167,8 @@ plot_agreement_heatmap <- function(root) {
         },
         expand = expansion(add = 0.5)
       ) +
-      scale_fill_gradient(
-        low = if (is_difference) green else "white",
-        high = if (is_difference) "white" else green,
+      scale_fill_gradientn(
+        colours = if (is_difference) c(green, "white") else c("#C35626", "white", green),
         limits = limits,
         breaks = if (is_difference) {
           pretty(limits, n = 5)
@@ -189,7 +176,7 @@ plot_agreement_heatmap <- function(root) {
           seq(limits[1], limits[2], length.out = 5)
         },
         labels = if (is_difference) {
-          scales::label_number(accuracy = 1)
+          function(x) ifelse(x == 100, "100+", x)
         } else {
           scales::label_number(accuracy = 0.01)
         },
@@ -237,7 +224,7 @@ plot_agreement_heatmap <- function(root) {
   p_corr <- make_heatmap(
     value = "correlation",
     title = "Trajectory correlation",
-    limits = c(0, 1),
+    limits = c(-1, 1),
     show_stocks = FALSE
   ) +
     theme(
@@ -321,23 +308,17 @@ plot_agreement_heatmap <- function(root) {
 }
 
 # Generate plot.
-p_agreement <- plot_agreement_heatmap(root)
+p_agreement <- plot_agreement_heatmap(overview$estimates)
 p_agreement
 
 # Export.
-figure_dir <- file.path(results_dir, "figures")
-
-dir.create(
-  figure_dir,
-  recursive = TRUE,
-  showWarnings = FALSE
-)
+dir.create(overview$figure_dir, recursive = TRUE, showWarnings = FALSE)
 
 ggsave(
-  file.path(figure_dir, "agreement_heatmap.png"),
+  file.path(overview$figure_dir, "agreement_heatmap.png"),
   plot = p_agreement,
   width = 10,
-  height = 7,
+  height = 8,
   dpi = 300,
   bg = "white"
 )

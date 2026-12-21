@@ -108,13 +108,17 @@ NULL
   invisible(TRUE)
 }
 
-.aic_warnings <- function(object, conditional = FALSE) {
-  dat <- object$dat
+.has_unpenalized_states <- function(dat) {
   intrinsic <- vapply(c("N", "F", "M"), function(x) {
     .is_integrated(dat[[paste0(x, "_settings")]])
   }, logical(1))
-  if (any(intrinsic) || identical(dat$N_settings$init, "latent") ||
-      identical(dat$R_settings$init, "latent")) {
+  any(intrinsic) || identical(dat$N_settings$init, "latent") ||
+    identical(dat$R_settings$init, "latent")
+}
+
+.aic_warnings <- function(object, conditional = FALSE) {
+  dat <- object$dat
+  if (.has_unpenalized_states(dat)) {
     cli::cli_warn(c("Information criterion uses an improper process distribution.",
       "i" = "Unpenalized process levels or latent initial abundances make marginal normalization arbitrary; cAIC is exploratory. Comparisons across different unpenalized structures are uncertain."
     ))

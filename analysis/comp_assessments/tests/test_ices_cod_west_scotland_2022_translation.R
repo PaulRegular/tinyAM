@@ -1,28 +1,19 @@
-pkgload::load_all(".", quiet = TRUE)
+source("analysis/comp_assessments/tests/helper_stock.R")
 source("analysis/comp_assessments/R/run_assessment.R")
 record <- read_assessment("ices_cod_west_scotland_2022", read_database())
 before <- record
-stock <- .assessment_stock(record, do_fit = FALSE, silent = TRUE)
-stopifnot(is.null(stock$error), is.null(stock$env$fit), identical(record, before))
-env <- stock$env
+env <- .test_stock(record)
+stopifnot(is.null(env$fit), identical(record, before))
 obs <- env$obs
-dat <- tinyAM::prepare_tam(
-  data = obs, years = env$years, ages = env$ages,
-  N_settings = list(process = "iid", init = "latent", sd_form = ~1),
-  R_settings = list(process = "rw", mu_form = NULL),
-  F_settings = list(process = "cor_rw", mu_form = NULL,
-    sd_form = ~I(age == 1), mean_ages = 2:5),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-  catch_settings = list(sd_form = ~0 + sd_block, sd_supplied = ~relative_sd),
-  index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + survey,
-    sd_supplied = ~relative_sd)
-)
+dat <- env$dat
 par <- tinyAM::make_par(dat)
 stopifnot(
   identical(env$years, 1981:2021), identical(env$ages, 1:7),
-  identical(dim(par$log_f), c(41L, 7L)),
+  identical(dim(par$log_f), c(41L, 4L)),
+  identical(as.character(dat$F_settings$age_blocks), c(as.character(1:3), rep("4-7", 4))),
+  dat$F_settings$process == "cor_rw", ncol(dat$process_sd$F$matrix) == 2L,
   identical(dim(par$log_n), c(40L, 6L)), length(par$log_n0) == 6,
-  dat$N_settings$init == "latent",
+  dat$N_settings$init == "latent", dat$R_settings$init == "latent",
   ncol(dat$q_modmat) == 21, ncol(dat$sd_catch_modmat) == 3,
   ncol(dat$sd_index_modmat) == 5,
   all(obs$catch$relative_sd[obs$catch$year < 2006] == 1),

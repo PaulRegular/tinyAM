@@ -1,7 +1,6 @@
 
 library(dplyr)
 library(tidyr)
-library(readr)
 library(stringr)
 library(ggplot2)
 
@@ -12,65 +11,40 @@ root <- "analysis/comp_assessments"
 source(file.path(root, "R", "read_database.R"))
 source(file.path(root, "R", "translation_registry.R"))
 if (!exists("translation_tier", inherits = FALSE)) translation_tier <- "curated"
-results_dir <- .assessment_results(translation_tier)
 plot_database <- if (exists("database", inherits = FALSE)) database else
   read_database(tables = c("stocks", "assessments"))
-.assessment_check_results_revision(results_dir, plot_database)
-translation_ids <- assessment_translations(translation_tier)$assessment_id
+overview <- .assessment_overview(translation_tier, plot_database)
+comparison <- overview$estimates
 source(file.path(root, "R", "plot_stock_order.R"))
 
-# Read annual comparisons and stock metadata.
-ts <- read_csv(
-  file.path(results_dir, "population_timeseries.csv"),
-  show_col_types = FALSE
-)
+ts <- overview$series
 batch_runs <- .assessment_cached_runs(translation_tier, plot_database)
 
-assessments <- plot_database$assessments
-
-stocks <- plot_database$stocks
-
-ts <- ts |> filter(assessment_id %in% translation_ids)
-
 # Match the heatmap: ocean, phylogenetic group, species and stock.
-comparison <- read_csv(
-  file.path(results_dir, "comparison_summary.csv"),
-  show_col_types = FALSE
-)
-comparison <- comparison |> filter(assessment_id %in% translation_ids)
-stock_info <- assessment_plot_stocks(assessments, stocks,
-  comparison$assessment_id[comparison$metric %in% c("ssb", "recruitment", "abundance", "F_bar")])
+stock_info <- assessment_plot_stocks(plot_database$assessments, plot_database$stocks,
+  comparison$assessment_id, manuscript = translation_tier == "curated")
 
 # Colours from the tinyAM palette.
 cols <- c(
-  Official = tam_cols()[1],
+  Reference = tam_cols()[1],
   tinyAM = tail(tam_cols(), 1)
 )
 
 plot_comparison <- function(metric_name) {
 
   # Common units for each metric.
+  fish <- c("fish" = 1, "thousand fish" = 1e3, "million fish" = 1e6, "billion fish" = 1e9)
   unit_factors <- list(
     ssb = c("kg" = 1e-3, "t" = 1, "tonnes" = 1, "kt" = 1000),
-    recruitment = c(
-      "fish" = 1e-3,
-      "thousand fish" = 1,
-      "million fish" = 1000,
-      "billion fish" = 1e6
-    ),
-    abundance = c(
-      "fish" = 1e-3,
-      "thousand fish" = 1,
-      "million fish" = 1000,
-      "billion fish" = 1e6
-    ),
+    recruitment = fish,
+    abundance = fish,
     F_bar = c("per year" = 1)
   )
 
   axis_labels <- c(
     ssb = "SSB (tonnes)",
-    recruitment = "Recruitment (thousand fish)",
-    abundance = "Total abundance (thousand fish)",
+    recruitment = "Recruitment (fish)",
+    abundance = "Total abundance (fish)",
     F_bar = "Average fishing mortality (yr\u207b\u00b9)"
   )
 
@@ -115,11 +89,7 @@ plot_comparison <- function(metric_name) {
     mutate(
       has_pairs = coalesce(has_pairs, FALSE),
       panel = factor(assessment_id, levels = assessment_id),
-      strip = paste0(
-        gsub("\n", "<br>", str_wrap(stock, width = 22)),
-        "<br><span style='color:#888888; font-size:7pt;'>",
-        basin, "</span>"
-      )
+      strip = paste0(str_wrap(label, width = 21), "\n", basin)
     )
 
   panel_labels <- setNames(
@@ -147,39 +117,29 @@ plot_comparison <- function(metric_name) {
     mutate(
       model = recode(
         model,
-        source = "Official",
+        source = "Reference",
         tinyAM = "tinyAM"
       ),
       model = factor(
         model,
-        levels = c("Official", "tinyAM")
+        levels = c("Reference", "tinyAM")
       )
     )
 
   # Identify panels without comparable estimates.
   unavailable <- panels |>
     filter(!has_pairs) |>
+    left_join(comparison |> filter(metric == metric_name) |>
+                select(assessment_id, comparison_status), by = "assessment_id") |>
     mutate(
       label = case_when(
-        metric_name == "F_bar" &
-          assessment_id == "afsc_pollock_ebs_2024" ~
-          "Fbar definition\nunresolved",
-
-        metric_name == "recruitment" &
-          assessment_id == "afsc_cod_goa_2026" ~
-          "Different\nrecruitment ages",
-
-        metric_name == "abundance" &
-          assessment_id ==
-          "ices_norway_pout_north_sea_2026_benchmark" ~
-          "Different\nreference timing",
-
-        TRUE ~ "Official estimates\nunavailable"
+        comparison_status == "non_equivalent" ~ "Definitions\ndiffer",
+        TRUE ~ "Reference\nunavailable"
       )
     )
 
   # Extract tinyAM trajectories for unavailable comparisons.
-  target_unit <- if (metric_name == "ssb") "tonnes" else if (metric_name == "F_bar") "per year" else "thousand fish"
+  target_unit <- if (metric_name == "ssb") "tonnes" else if (metric_name == "F_bar") "per year" else "fish"
   kind <- if (metric_name == "ssb") "mass" else if (metric_name == "F_bar") "rate" else "numbers"
 
   model_rows <- lapply(unavailable$assessment_id, function(id) {
@@ -225,13 +185,11 @@ plot_comparison <- function(metric_name) {
     )
 
   # Centre annotations on each tinyAM-only trajectory.
-  # Join the original stock-specific labels rather than
-  # replacing them with a generic message.
   annotations <- model_only |>
     group_by(assessment_id, panel) |>
     summarise(
-      year = mean(range(year)),
-      estimate = mean(range(estimate)),
+      year = if (n()) mean(range(year)) else NA_real_,
+      estimate = if (n()) mean(range(estimate)) else NA_real_,
       .groups = "drop"
     ) |>
     left_join(
@@ -288,14 +246,13 @@ plot_comparison <- function(metric_name) {
       inherit.aes = FALSE,
       colour = "grey45",
       fill = scales::alpha("white", 0.85),
-      label.size = 0,
+      linewidth = 0,
       size = 2.7,
       lineheight = 0.9
     ) +
     facet_wrap(
       ~panel,
-      ncol = 7,
-      nrow = max(4, ceiling(nrow(panels) / 7)),
+      ncol = 5,
       scales = "free",
       drop = FALSE,
       labeller = labeller(
@@ -305,18 +262,18 @@ plot_comparison <- function(metric_name) {
     scale_colour_manual(values = cols, drop = FALSE) +
     scale_linetype_manual(
       values = c(
-        Official = "solid",
+        Reference = "solid",
         tinyAM = "11"
       ),
       drop = FALSE
     ) +
     scale_x_continuous(
-      breaks = scales::breaks_pretty(n = 3),
+      breaks = function(x) unique(round(seq(ceiling(x[1]), floor(x[2]), length.out = 3))),
       labels = function(x) sprintf("%.0f", x),
-      expand = expansion(mult = 0.02)
+      expand = expansion(add = 0.4)
     ) +
     scale_y_continuous(
-      labels = scales::label_number(big.mark = ","),
+      labels = scales::label_number(scale_cut = scales::cut_short_scale()),
       limits = c(0, NA),
       expand = expansion(mult = c(0.03, 0.05))
     ) +
@@ -327,8 +284,8 @@ plot_comparison <- function(metric_name) {
       linetype = NULL
     ) +
     guides(
-      colour = guide_legend(ncol = 1),
-      linetype = guide_legend(ncol = 1)
+      colour = guide_legend(nrow = 1),
+      linetype = guide_legend(nrow = 1)
     ) +
     theme_minimal(
       base_family = "Arial",
@@ -342,7 +299,7 @@ plot_comparison <- function(metric_name) {
       ),
       panel.spacing.x = grid::unit(0.4, "lines"),
       panel.spacing.y = grid::unit(0.45, "lines"),
-      strip.text.x = ggtext::element_markdown(
+      strip.text.x = element_text(
         size = 8,
         face = "plain",
         hjust = 0,
@@ -354,14 +311,13 @@ plot_comparison <- function(metric_name) {
         size = 11,
         margin = margin(r = 8)
       ),
-      legend.position = "right",
-      legend.justification = "top",
-      legend.direction = "vertical",
+      legend.position = "bottom",
+      legend.direction = "horizontal",
       legend.text = element_text(size = 9),
       legend.key.width = grid::unit(1.3, "cm"),
       legend.margin = margin(0, 0, 0, 0),
       legend.box.margin = margin(0, 0, 0, 0),
-      plot.margin = margin(3, 5, 3, 5)
+      plot.margin = margin(3, 13, 3, 5)
     )
 }
 
@@ -382,17 +338,14 @@ plots <- list(
   F_bar = p_f
 )
 
-dir.create(
-  file.path(results_dir, "figures"),
-  showWarnings = FALSE
-)
+dir.create(overview$figure_dir, recursive = TRUE, showWarnings = FALSE)
 
 for (metric in names(plots)) {
   ggsave(
-    filename = file.path(results_dir, "figures", paste0(metric, ".png")),
+    filename = file.path(overview$figure_dir, paste0(metric, ".png")),
     plot = plots[[metric]],
-    width = 14,
-    height = max(8, 2 * ceiling(nrow(stock_info) / 7)),
+    width = 10,
+    height = max(8, 1.8 * ceiling(nrow(stock_info) / 5)),
     dpi = 300,
     bg = "white"
   )

@@ -8,11 +8,8 @@ source(file.path(root, "R", "database_to_tam_obs.R"))
 assessment_id <- "ices_sprat_baltic_2026"
 source_data <- read_assessment(assessment_id, read_database())
 translated <- .test_stock(source_data)
-dat <- do.call(tinyAM::prepare_tam, c(
-  list(data = translated$obs, years = translated$years, ages = translated$ages),
-  translated$settings
-))
-par <- translated$start_par
+dat <- translated$dat
+par <- tinyAM::make_par(dat)
 
 inputs <- source_data$inputs
 outputs <- source_data$outputs
@@ -63,14 +60,19 @@ stopifnot(
   )),
   any(grepl("2026 is an intermediate-year estimate", total_numbers$notes)),
   identical(dat$N_settings$process, "iid"),
-  identical(dat$N_settings$init, "exp"),
-  identical(dat$F_settings$process, "rw"),
+  identical(dat$N_settings$init, "latent"),
+  identical(dat$R_settings$process, "rw"),
+  identical(dat$R_settings$init, "latent"),
+  identical(dat$F_settings$process, "cor_rw"),
+  identical(dat$F_settings$state_index, c(1:7, 7L)),
   identical(dat$F_settings$mean_ages, 3:5),
-  identical(dim(par$log_f), c(52L, 8L)),
-  is.null(par$log_n0),
-  all(is.finite(par$log_f)),
-  all(is.finite(par$log_q)),
-  isTRUE(all.equal(par$log_r0, log(76636 * 1000)))
+  identical(dim(par$log_f), c(52L, 7L)),
+  length(par$log_n0) == 7L,
+  length(par$log_q_power) == 4L,
+  setequal(names(par$log_q_power), unique(dat$obs$index$survey)),
+  all((dat$q_power$index > 0L) == (dat$obs$index$age == 1)),
+  is.null(translated$fit_call$start_par),
+  all(is.finite(unlist(par)))
 )
 
 cat("Baltic sprat translation structure passed.\n")

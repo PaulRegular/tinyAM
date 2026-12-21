@@ -157,8 +157,15 @@ Estimated AR1 correlations start at 0.5. These process SDs measure
 variation in log observation dispersion, not observation error itself.
 The family defines the dispersion scale; see \link{observation_families}.
 \item \code{log_q} for \code{q_link = "log"}, or \code{logit_q} for \code{q_link = "logit"}
-(length \code{ncol(dat$q_modmat)}). Zero coefficients start q at 1 or 0.5,
-respectively, before any \code{\link[=mono]{mono()}} increments.
+(length \code{ncol(dat$q_modmat)}). For a single fishery with lognormal
+observations and a log link, the starting survey scale is the median
+of \code{log(index) - log(catch)} over positive observations matched by
+year and age within each survey. This sets a single survey's intercept
+or the levels of a grouping factor specific to each survey. It is a
+starting value only. Other coefficients, surveys without matching
+observations and models with \code{\link[=q_power]{q_power()}}, nonlinear curves, Gaussian
+formula effects or latent covariates in q keep zero starts. With a logit
+link, q starts at 0.5 before any \code{\link[=mono]{mono()}} increments.
 \item \code{log_q_power}: log positive exponents for \code{\link[=q_power]{q_power()}}, named by group,
 initialized at zero (p = 1), estimated as fixed effects.
 \item \code{dq} only for \code{\link[=mono]{mono()}} terms (length \code{ncol(dat$q_mono_modmat)}):

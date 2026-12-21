@@ -66,11 +66,11 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Reason for difference |",
   "|---|---|---|---|",
   "| Years and ages | Fitted years 1960-2025; ages 3-12+, with recruitment at age 3. | Fit the same years and ages, with age 12 as the plus group. | The separate 2026 forecast is not part of the historical fit. |",
-  "| N and recruitment | Beverton-Holt recruitment with a three-year SSB lag; separate recruitment and survival variances; no initial process density. | IID recruitment deviations around a three-year-lag Beverton-Holt curve, IID survival deviations and free initial abundance. | tinyAM retains the broad process structure but not SAM's variance grouping and initial-state treatment. |",
-  "| F | Log-F random walk with AR(1) correlation across age increments; ages 3-7 have separate states and ages 8-12 share one state. Fbar covers ages 4-7. | Correlated log-F random walks across ages, with age-specific states and one shared process SD; Fbar covers ages 4-7. | The shared state for ages 8-12 and other SAM-specific process details are not represented. |",
+  "| N and recruitment | Beverton-Holt recruitment with a three-year SSB lag; separate recruitment and survival variances; no initial process density. | IID recruitment deviations around a three-year-lag Beverton-Holt curve, IID survival deviations and integrated initial states. | The boundary states have no separate initial density. |",
+  "| F | Log-F random walk with AR(1) correlation across age increments; ages 3-7 have separate states and ages 8-12 share one state. Fbar covers ages 4-7. | Correlated log-F random walks across ages, with one state for ages 8-12 and separate states for younger ages; Fbar covers ages 4-7. | A common innovation SD applies to all F states. |",
   "| M | Fixed M=0.2 per year at ages 3-12. | Use the same fixed annual M surface. | M is an input, not an estimated comparison. |",
   "| Catch | One catch-at-age series in thousand fish, with a shared lognormal SD and a prediction-variance link. | Retain the catch-at-age observations and estimate one lognormal SD. | The prediction-variance link is not represented. |",
-  "| Acoustic indices | Two Norwegian acoustic surveys, ages 3-7, at sampling time 0.8; FLT13 errors are independent and FLT14 errors are AR(1) across age. Relative precision weights are available for part of FLT14. | Retain both surveys, source timing, source q-sharing by age, and relative precision weights; estimate one SD per survey. | The FLT14 cross-age error correlation is not represented. Unweighted rows use the source model's unit multiplier. |",
+  "| Acoustic indices | Two Norwegian acoustic surveys, ages 3-7, at sampling time 0.8; FLT13 errors are independent and FLT14 errors are AR(1) across age. Relative precision weights are available for part of FLT14. | Retain both surveys, source timing, source q-sharing by age, and relative precision weights; estimate one SD per survey. | Estimate AR(1) age correlation in FLT14 only. Unweighted rows use the source model's unit multiplier. |",
   "| Biology and SSB | Annual stock and catch weights, maturity, and spawning fractions are supplied; no mortality occurs before spawning. | Retain the source annual biological surfaces and compare SSB at the same beginning-of-year timing. | Native SSB uncertainty is retained only for the official reference. |",
   "| Other outputs | SAM reports N-at-age, F-at-age, fitted observations, q, recruitment, SSB, total biomass and arithmetic Fbar. | Compare available age-specific and aggregate outputs; derive total abundance from N-at-age. | Derived abundance has no propagated uncertainty; Fbar definitions differ. |",
   "",
@@ -82,14 +82,13 @@ fit <- NULL
 if (do_fit) {
   fit_stage <- "fit"
   fit_started <- Sys.time()
-  # An earlier default-start fit failed convergence checks. A source-based retry passed.
   fit <- tinyAM::fit_tam(
     data = obs,
     years = years,
     ages = ages,
-    N_settings = list(process = "iid", init = "free"),
-    R_settings = list(process = "iid", mu_form = ~ bh(ssb, lag = 3)),
-    F_settings = list(process = "cor_rw", mean_ages = 4:7),
+    N_settings = list(process = "iid", init = "latent"),
+    R_settings = list(process = "iid", init = "latent", mu_form = ~ bh(ssb, lag = 3)),
+    F_settings = list(process = "cor_rw", age_breaks = c(3:8, 13), mean_ages = 4:7),
     M_settings = list(
       process = "off", mu_form = NULL, mu_supplied = ~M_assumption
     ),
@@ -97,8 +96,9 @@ if (do_fit) {
     index_settings = list(
       q_form = ~0 + q_key,
       sd_form = ~0 + survey,
-      sd_supplied = ~relative_sd
+      sd_supplied = ~relative_sd,
+      cor_str = stats::setNames("ar1", surveys[2])
     ),
     silent = silent
-)
+  )
 }

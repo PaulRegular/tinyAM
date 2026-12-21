@@ -6,7 +6,7 @@ database <- read_database()
 for (id in c(
   "ices_haddock_north_sea_2026", "ices_haddock_iceland_2025",
   "ices_norway_pout_north_sea_2026_benchmark",
-  "nefsc_summer_flounder_2018"
+  "dfo_haddock_4x5y_2016"
 )) {
   source_data <- read_assessment(id, database)
   stock <- new.env(parent = globalenv())
@@ -16,7 +16,7 @@ for (id in c(
     translated$settings
   ))
   par <- tinyAM::make_par(dat)
-  stationary <- id == "nefsc_summer_flounder_2018"
+  stationary <- id == "dfo_haddock_4x5y_2016"
   stopifnot(
     dat$F_settings$process == if (stationary) "cor_ar1" else "cor_rw",
     if (stationary) length(par$log_mu_f) == length(translated$ages) else is.null(par$log_mu_f),

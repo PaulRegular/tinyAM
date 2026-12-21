@@ -1,8 +1,22 @@
 # Southern Gulf of St. Lawrence 4T American plaice: tinyAM translation notes
 
-Transferred from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ck_dfo_platessoides_4t.md) during the repository cleanup. These are previously recorded settings, caveats and diagnostics, not new fitting results. The registered stock script defines the current model; check its curated or preliminary tier before using these notes.
+The [curated script](../scripts/curated/dfo_american_plaice_4t_2016.R) defines the current model. The earlier trials below retain the history of the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ck_dfo_platessoides_4t.md) and subsequent sensitivity checks.
 
 Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/ck_dfo_platessoides_4t.md).
+
+## Current curated translation
+
+The translation uses the SAIO age and year keys and the [original 2016 VPA input file](https://github.com/ricardd/NAFO-4T-plaice-VPA-2016/blob/38c9dc4be92ce14108af2e4b338a62b305166ecd/pla16m14p.dat) for catches, survey indices, weights and maturity. On first use it reads the pinned file from GitHub, checks the values against the precision of the SAIO tables and caches it in `analysis/comp_assessments/results/inputs/pla16m14p-38c9dc4.dat`. For offline use, place a copy there before running. Seven catches that rounded to zero in the report are positive in the original file. The 2003 age-16+ weight is zero in both sources. As in the VPA, the 2003 research vessel survey is excluded.
+
+The [VPA specification](https://github.com/ricardd/NAFO-4T-plaice-VPA-2016/blob/38c9dc4be92ce14108af2e4b338a62b305166ecd/pla16m14p.tpl) confirms an initial M prior SD of 0.05 per year for both age groups. The translation uses lognormal priors with matching means and SDs, followed by independent log M random walks with increment SD 0.075. Ages 15 and 16+ share F. Survey timing follows the original code. Separate age-specific catchabilities have upper limits of 1 for the research vessel survey and exp(0.5) for the mobile Sentinel survey. The Sentinel series is divided by exp(0.5) before fitting with the logit link. Multiply its fitted q, observations and predictions by exp(0.5) to return to the survey's original scale.
+
+The VPA conditions on catch. The forward translation allows a catch log SD of 0.05, a recruitment random walk and correlated random walks in log F. It uses package starting values. The reference SSB series combines the January numbers at age from [Table 7](https://waves-vagues.dfo-mpo.gc.ca/Library/365839.pdf#page=27) with the original weights and maturity. The 2015 sum is 59,900 t, compared with 59,928 t using rounded tables and the reported posterior median of 55,023 t.
+
+The revised trial passed numerical checks. Over 1976–2015 the median absolute differences were 28.2% for SSB, 45.5% for recruitment and 39.2% for abundance. All three trend correlations exceeded 0.99. The median ratio of estimated to reference numbers increased from 0.545 at age 4 to 0.895 at age 9 and ranged from 0.987 to 1.007 at ages 10–16+. These differences illustrate the sensitivity of the abundance scale to the treatment of young ages.
+
+## Historical trials
+
+References below to registered settings, data precision or translation tiers describe the corresponding historical snapshots.
 
 ## Expanded-library review
 

@@ -29,8 +29,11 @@ dat <- stock$dat
 stopifnot(
   nrow(dat$obs$catch) == nrow(result$obs$catch),
   identical(settings$M_settings$process, "off"),
-  identical(settings$N_settings$init, "exp"),
-  identical(settings$F_settings$process, "cor_ar1"),
+  identical(settings$N_settings$init, "free"),
+  identical(settings$F_settings$process, "off"),
+  identical(as.integer(stock$obs$catch$F_period), findInterval(stock$obs$catch$year, c(1982, 1989, 2005))),
+  identical(deparse(settings$F_settings$mu_form), deparse(~ rw(year) + logistic(age, by = F_period))),
+  ncol(dat$sd_catch_modmat) == 1L,
   is.null(stock$warm_call),
   !"start_par" %in% names(stock$fit_call)
 )

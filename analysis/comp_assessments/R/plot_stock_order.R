@@ -4,7 +4,7 @@
 # Species records: Molva (Lotidae), Argentina (Argentinidae), Anarhichas
 # (Anarhichadidae), Anoplopoma (Anoplopomatidae); flatfishes remain Pleuronectidae.
 # Scientific names break ties within groups; stocks of a species stay together.
-assessment_plot_stocks <- function(assessments, stocks, assessment_ids) {
+assessment_plot_stocks <- function(assessments, stocks, assessment_ids, manuscript = FALSE) {
   groups <- list(
     Clupeiformes = c("Clupea", "Sprattus", "Engraulis"),
     Gadidae = c("Gadus", "Melanogrammus", "Merlangius", "Micromesistius",
@@ -66,5 +66,18 @@ assessment_plot_stocks <- function(assessments, stocks, assessment_ids) {
   label <- unname(labels[info$stock_id])
   use_label <- !is.na(label)
   info$stock[use_label] <- label[use_label]
+  if (manuscript) {
+    # Preserve Table S1 numbers even for panels with no comparable estimates.
+    notes <- read.csv("analysis/comp_assessments/translation_notes/manuscript.csv",
+                      fileEncoding = "UTF-8", stringsAsFactors = FALSE)
+    number <- match(info$assessment_id, notes$assessment_id)
+    stopifnot(!anyNA(number), !anyDuplicated(notes$assessment_id))
+    info$number <- number
+    info$short_name <- notes$short_name[number]
+    info$label <- paste0(number, ". ", info$short_name)
+    info$translation_note <- notes$translation_note[number]
+  } else {
+    info$label <- info$stock
+  }
   info
 }

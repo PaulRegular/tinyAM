@@ -16,7 +16,7 @@ stopifnot(
   identical(translated$ages, 2:11),
   tinyAM::check_tam_data(obs),
   nrow(obs$catch) == 460L,
-  nrow(obs$index) == 526L,
+  nrow(obs$index) == 374L,
   nrow(obs$weight) == 460L,
   nrow(obs$maturity) == 460L,
   setequal(
@@ -37,6 +37,13 @@ stopifnot(
   all(is.na(translated$comparison_outputs$age_group[
     translated$comparison_outputs$measure %in% c("total_numbers", "total_biomass")
   ]))
+)
+
+cpue <- obs$index[obs$index$survey == "Spring fixed-gear CPUE", ]
+stopifnot(
+  setequal(cpue$age, 4:10),
+  setequal(cpue$year, 1990:2021),
+  all(table(cpue$year, cpue$age) == 1L)
 )
 
 cpue_rw <- Filter(function(term) term$type == "rw", translated$dat$q_terms)
@@ -84,13 +91,13 @@ stopifnot(
   )),
   acoustic_source$value[acoustic_source$year == 1994 & acoustic_source$age == 3] == 231932,
   acoustic_source$value[acoustic_source$year == 2023 & acoustic_source$age == 10] == 140,
-  nrow(acoustic_observed) == 270L,
-  nrow(acoustic_match) == 270L,
+  setequal(acoustic_observed$age, 4:8),
+  setequal(acoustic_observed$year, 1994:2023),
+  all(table(acoustic_observed$year, acoustic_observed$age) == 1L),
+  nrow(acoustic_match) == 150L,
   isTRUE(all.equal(acoustic_match$obs, acoustic_match$value)),
-  acoustic_observed$obs[acoustic_observed$year == 1994 & acoustic_observed$age == 3] == 231932,
-  acoustic_observed$obs[acoustic_observed$year == 2023 & acoustic_observed$age == 10] == 140,
-  !anyNA(obs$index$cpue_period),
-  all(as.character(acoustic_observed$cpue_period) == "baseline"),
+  acoustic_observed$obs[acoustic_observed$year == 1994 & acoustic_observed$age == 4] == 100062,
+  acoustic_observed$obs[acoustic_observed$year == 2023 & acoustic_observed$age == 8] == 2003,
   identical(translated$settings$index_settings$q_link, "log")
 )
 
@@ -135,13 +142,21 @@ dat <- do.call(tinyAM::prepare_tam, c(
   translated$settings
 ))
 par <- tinyAM::make_par(dat)
+stopifnot(length(dat$M_terms) == 1L)
+M_rw <- dat$M_terms[[1L]]
 stopifnot(
-  as.character(dat$M_settings$age_blocks["2"]) == "2-6",
-  as.character(dat$M_settings$age_blocks["7"]) == "7-11",
+  dat$M_settings$process == "off",
+  all(dat$log_mu_supplied_m == log(0.2)),
+  length(par$mu_m) == 0L,
+  is.null(par$log_m),
+  M_rw$type == "rw", M_rw$variable == "year", M_rw$sd == 0.075,
+  length(M_rw$groups) == 2L,
+  identical(names(par[[M_rw$parameter]]),
+    c(paste0("2-6:", 1979:2023), paste0("7-11:", 1979:2023))),
+  identical(M_rw$groups[[1L]]$rows, which(dat$obs$pop_covariates$age <= 6)),
+  identical(M_rw$groups[[2L]]$rows, which(dat$obs$pop_covariates$age >= 7)),
   identical(dim(par$log_f), c(46L, 10L)),
-  identical(dim(par$log_m), c(46L, 2L)),
   !"missing" %in% names(par),
-  isTRUE(all.equal(rownames(par$log_m), as.character(translated$years))),
   is.null(translated$start_par),
   all(is.finite(par$log_r)),
   all(is.finite(par$log_f)),
@@ -150,8 +165,11 @@ stopifnot(
   length(par$atanh_rho_f) == 1L,
   identical(translated$settings$N_settings$process, "iid"),
   identical(translated$settings$N_settings$init, "exp"),
-  identical(translated$settings$M_settings$process, "cor_ar1"),
-  identical(translated$settings$M_settings$first_dev_year, 1978L)
+  dat$R_settings$process == "iid",
+  dat$R_settings$sd == 0.5,
+  dat$R_settings$init == "free",
+  length(par$rec_beta) == 1L,
+  identical(names(par$log_r), as.character(1979:2023))
 )
 
 reference <- database_to_tam_ref(

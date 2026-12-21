@@ -59,10 +59,10 @@ background <- c(
   "| Component | Official assessment | tinyAM representation | Reason for difference |",
   "|---|---|---|---|",
   "| Years and ages | Survey observations extend through 2026; catch ends in 2025. Population ages are 3-13+, with age 13 as the plus group. | Fit 1950-2026 at ages 3-13+, retaining missing 2026 catch and 2026 survey observations. | The source population grid and the latest Q1 survey data are retained. |",
-  "| N and recruitment | Age-3 recruitment follows a random walk; SAM has age-keyed abundance-state variances and its own initial-state integration. | Random-walk recruitment and IID cohort-survival deviations with exponential initial abundance. | tinyAM uses a simpler initial-state treatment and one shared SD for older abundance states. |",
-  "| F | F states are separate at ages 3-7; ages 8-13+ share the age-8 state. Annual F variation has AR(1) correlation across ages; age 3 has a separate process SD. | Correlated F random walk with AR(1) cross-age increments, independent F states by age, and separate age-3 versus age-4+ increment SDs. | tinyAM does not share the official ages 8-13+ F state. |",
+  "| N and recruitment | Age-3 recruitment follows a random walk; SAM has age-keyed abundance-state variances and its own initial-state integration. | Random-walk recruitment and IID cohort-survival deviations with integrated first-year abundances. | Ages 4-13 share a survival SD. |",
+  "| F | F states are separate at ages 3-7; ages 8-13+ share the age-8 state. Annual F variation has AR(1) correlation across ages; age 3 has a separate process SD. | Correlated F random walk with AR(1) cross-age increments, one shared F state at ages 8-13+, and separate age-3 versus age-4+ increment SDs. | The age-state and variance groups are retained. |",
   "| M | Fixed at 0.2 plus reconstructed cod-predation mortality at ages 3-6; ages 7-13+ remain 0.2. | Use the final source M-at-age as fixed M. | Numerical fixed M is retained; no M process is estimated. |",
-  "| Catch and indices | Residual catch-at-age is the only catch likelihood. Four lognormal survey series use quarter-specific timing, age-shared q and observation SD groups; survey residuals are AR(1)-correlated across age. | Retain the residual catch and four indices, with matching sampling times, q sharing groups, and catch/index SD groups. | tinyAM uses constant q within groups; SAM's fitted q table reports baseline coefficients, while effective q also varies with abundance through q-power terms. Survey residual correlation is not represented. Grouped terminal index ages are retained in the database but omitted as single-age tinyAM observations. |",
+  "| Catch and indices | Residual catch-at-age is the only catch likelihood. Four lognormal survey series use quarter-specific timing, age-shared q and observation SD groups; survey residuals are AR(1)-correlated across age. | Retain the residual catch and four indices, with matching sampling times, q sharing groups, and catch/index SD groups. | Estimate one AR(1) age correlation per survey. Catchability is constant within groups and omits the six source abundance powers. Grouped terminal index ages are retained in the database but omitted as single-age tinyAM observations. |",
   "| Biology | Annual stock weight, maturity and fixed M are supplied; pre-spawning F and M fractions are zero. | Retain those biological surfaces and the beginning-of-year spawning convention. | The source biology and SSB calculation are preserved. |",
   "| Comparisons | N-at-age, recruitment, SSB and total biomass extend through 2026; F-at-age, M-at-age and Fbar ages 4-7 end in 2025. Only aggregate estimates have Low/High bounds, with coverage unspecified. | Compare the available outputs over 1950-2026; derive total abundance from reported N-at-age. | Fixed-M agreement is by construction; age-specific uncertainty is unavailable. |",
   "",
@@ -77,11 +77,11 @@ if (do_fit) {
     data = obs,
     years = years,
     ages = ages,
-    N_settings = list(process = "iid", init = "exp"),
-    R_settings = list(process = "rw", mu_form = NULL),
+    N_settings = list(process = "iid", init = "latent"),
+    R_settings = list(process = "rw", init = "latent"),
     F_settings = list(
       process = "cor_rw", mu_form = NULL,
-      sd_form = ~0 + F_sd_group, mean_ages = 4:7
+      sd_form = ~0 + F_sd_group, age_breaks = c(3:8, 14), mean_ages = 4:7
     ),
     M_settings = list(
       process = "off", mu_form = NULL, mu_supplied = ~M_assumption
@@ -89,7 +89,8 @@ if (do_fit) {
     catch_settings = list(sd_form = ~0 + catch_sd_group),
     index_settings = list(
       q_form = ~0 + q_key,
-      sd_form = ~0 + survey
+      sd_form = ~0 + survey,
+      cor_str = "ar1"
     ),
     silent = silent
   )

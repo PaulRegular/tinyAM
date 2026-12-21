@@ -51,7 +51,9 @@ Suggests:
     lifecycle,
     pkgload,
     jsonlite,
+    rstan,
     testthat (>= 3.1.8),
+    tmbstan (>= 1.2.1),
     tweedie (>= 3.2.0),
     withr
 Config/testthat/edition: 3

@@ -37,6 +37,16 @@ if ("dfo_yellowtail_bc_2024" %in% assessments$assessment_id) {
 }
 stopifnot(setequal(pacific$stock[grepl("^dfo_", pacific$stock_id)], pacific_labels))
 
+# Table S1 numbers identify the same cases on figures that omit blocked stocks.
+cases <- assessment_plot_stocks(assessments, stocks, ids, manuscript = TRUE)
+panels <- assessment_plot_stocks(assessments, stocks,
+  setdiff(ids, c("dfo_herring_sog_2025", "afsc_cod_ai_2024")), manuscript = TRUE)
+stopifnot(identical(cases$assessment_id, info$assessment_id),
+  identical(cases$number, seq_along(ids)),
+  all(nzchar(cases$short_name, keepNA = TRUE)), !anyDuplicated(cases$short_name),
+  all(nzchar(cases$translation_note, keepNA = TRUE)),
+  identical(panels$label, cases$label[match(panels$assessment_id, cases$assessment_id)]))
+
 missing <- stocks
 selected_stock <- match(info$stock_id[1L], stocks$stock_id)
 missing$scientific_name[selected_stock] <- "Unclassified fish"

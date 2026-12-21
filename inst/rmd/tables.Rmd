@@ -88,6 +88,16 @@ d$se <- format(d$se, digits = 1)
 .dashboard_table(d, digits = 0, format.args = list(big.mark = ","))
 ```
 
+### Biomass
+
+```{r, eval = !is.null(pop$biomass)}
+table_link(pop$biomass, table_name = "biomass")
+d <- pop$biomass
+d$year <- as.character(d$year)
+d$se <- format(d$se, digits = 1)
+.dashboard_table(d, digits = 0, format.args = list(big.mark = ","))
+```
+
 ### Recruitment
 
 ```{r, eval = !is.null(pop$recruitment)}

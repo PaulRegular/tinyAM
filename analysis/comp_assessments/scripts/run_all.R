@@ -1,20 +1,21 @@
 # Run from the tinyAM repository root after downloading the SAIO release.
 root <- file.path("analysis", "comp_assessments")
 translation_tier <- "curated"
+workers <- 10L # Use 1L to run one assessment at a time.
 timeout <- 20 * 60 # Seconds per assessment; Inf removes the hard deadline.
 
 pkgload::load_all(".", quiet = TRUE)
 source(file.path(root, "R", "run_assessment.R"))
 database <- read_database()
 
-# Configure parallelism here, as for fit_retro() and fit_hindcast().
-# Use future::plan(future::sequential) when troubleshooting.
-future::plan(future::multisession, workers = 1)
-
 ## Fit and save first ----
 source(file.path(root, "scripts", "observation_readiness.R"))
-runs <- run_assessments(database = database, tier = translation_tier,
-  cache = TRUE, save_results = TRUE, timeout = timeout)
+previous_plan <- future::plan(future::multisession, workers = workers)
+runs <- tryCatch(
+  run_assessments(database = database, tier = translation_tier,
+    cache = TRUE, save_results = TRUE, timeout = timeout),
+  finally = future::plan(previous_plan)
+)
 .assessment_save_rds(runs, file.path(.assessment_cache_root(translation_tier, database),
   "assessment_runs.rds"))
 cli::cli_inform("Fitting complete. Inspect results/{translation_tier}/fit_diagnostics.csv for failures and timeouts.")
@@ -22,7 +23,9 @@ cli::cli_inform("Fitting complete. Inspect results/{translation_tier}/fit_diagno
 ## Render separately; a render failure never loses a fit ----
 dashboards <- render_assessment_dashboards(runs)
 
-## Overview figures can also be rerun without fitting ----
+## Refresh tables and figures from saved results ----
+if (translation_tier == "curated") {
+  source(file.path(root, "scripts", "manuscript_comparison.R"))
+}
 source(file.path(root, "scripts", "stats_plots.R"))
 source(file.path(root, "scripts", "trend_plots.R"))
-future::plan(future::sequential)

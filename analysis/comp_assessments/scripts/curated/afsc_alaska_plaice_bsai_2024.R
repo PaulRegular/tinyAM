@@ -84,7 +84,7 @@ background <- c(
   "### Alaska plaice: official 2024 Model 24.1b", "", print_sources(source$assessment), "",
   "| Component | Official assessment | tinyAM representation | Reason for difference |",
   "|---|------|------|------|",
-  "| Years and ages | 1975–2024, ages 0–25+, separate sexes. | 2000–2023, ages 5–25+, pooled sexes. | Start with the first fishery age sample; end with the last survey age sample. Young ages without useful catch data are omitted. Totals are converted before age restriction. |",
+  "| Years and ages | 1975–2024, ages 0–25+, separate sexes. | 2000–2023, ages 5–25+, pooled sexes. | The first fishery age sample is from 2000. The last survey age sample is from 2021, leaving two years without survey ages. Young ages without useful catch data are omitted. Totals are converted before age restriction. |",
   "| N and recruitment | Deterministic survival, early recruitment deviations; constant recruitment mean (fixed steepness 1), fixed log SD 0.4243, terminal bias rules. | Deterministic survival, free initial ages, IID age-5 recruitment with estimated SD. | Initial distribution, juvenile survival and terminal fixing are approximated. |",
   "| F | Annual intensity and time-invariant sex-specific selectivity. | Independent F random walks at age. | Sex and common-intensity constraints are omitted; the random-walk penalty is an approximation. |",
   "| M | Fixed 0.13 for both sexes. | Same fixed M. | Input consistency, not estimated agreement. |",

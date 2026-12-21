@@ -49,9 +49,20 @@ htmltools::tagList(htmltools::tags$style(htmltools::HTML('
 
 tabs <- tidy_tam(model_list = fits, label = "model", label_type = "factor", interval = interval,
   process_seed = process_seed, residual_seed = residual_seed)
+# Keep one palette for predictions and trends. Only fits and references
+# supply model descriptions, settings and parameter tables.
+annual_cols <- stats::setNames(tam_pal(length(fits)), names(fits))
+samples <- vapply(fits, inherits, logical(1), "tam_samples")
+sample_methods <- vapply(fits[samples], function(x) {
+  if (identical(x$method, "mle-mvn")) "Gaussian" else "Stan"
+}, character(1))
+fits <- fits[!samples]
+cols <- unname(annual_cols[names(fits)])
 set_model_levels <- function(x, model_names) {
   if (is.data.frame(x) && "model" %in% names(x)) {
-    x$model <- factor(as.character(x$model), levels = model_names)
+    ids <- if (any(x$model %in% names(sample_methods))) names(annual_cols) else model_names
+    x$model <- factor(as.character(x$model), levels = ids)
+    if ("interval_type" %in% names(x)) attr(x, "interval") <- interval
   } else if (is.list(x)) {
     x[] <- lapply(x, set_model_levels, model_names = model_names)
   }
@@ -68,11 +79,6 @@ random_par <- tabs$random_par
 formula_effects <- tabs$formula_effects
 check_models <- Filter(function(fit) inherits(fit, "tam_fit"), fits)
 checks <- if (length(check_models)) check_tam(model_list = check_models) else list()
-ssb_timing <- data.frame(Model = names(fits), Timing = vapply(fits, function(fit) {
-  if (!inherits(fit, "tam_fit")) return("Reference definition; see Background")
-  tinyAM:::.ssb_timing_label(fit$dat)
-}, character(1)))
-ssb_label <- "SSB"
 
 ```
 
@@ -150,7 +156,21 @@ ssb_label <- "SSB"
   paste(c(notes, "", background), collapse = "\n")
 }
 
-cols <- tam_pal(length(fits))
+plot_annual <- function(d, label) {
+  colours <- unname(annual_cols[levels(d$model)])
+  plot_trend(d, color = ~model, legendgroup = ~model, colors = colours,
+    ylab = tinyAM:::.unit_label(d, label))
+}
+
+prediction_note <- function(d) {
+  ids <- intersect(names(sample_methods), as.character(d$model))
+  if (!length(ids)) return("")
+  methods <- sample_methods[ids]
+  labels <- paste0("**", .dashboard_label(ids), "**",
+    ifelse(tolower(ids) == tolower(methods), "", paste0(" (", methods, ")")))
+  paste0("> Lines for ", paste(labels, collapse = ", "),
+    " show medians conditional on fitted parameters. Hover for ", 100 * interval, "% intervals.")
+}
 
 historical_years <- lapply(Filter(function(fit) inherits(fit, "tam_fit"), fits), function(fit) {
   fit$dat$years[!fit$dat$is_proj]
@@ -158,6 +178,7 @@ historical_years <- lapply(Filter(function(fit) inherits(fit, "tam_fit"), fits),
 dashboard_zero_counts <- function(d) {
   if (!is.data.frame(d)) return(NULL)
   d <- d[d$model %in% names(historical_years), , drop = FALSE]
+  d$model <- factor(d$model, levels = names(fits))
   tinyAM:::.annual_zero_counts(d, years = historical_years)
 }
 
@@ -171,17 +192,23 @@ plot_total_yield <- function(pop, cols) {
   obs$obs <- obs$est
   obs$obs[obs$is_proj] <- NA
   names(pred)[names(pred) == "est"] <- "pred"
-  merge(obs[c("year", "model", "obs")], pred, by = c("year", "model")) |>
-    tinyAM::plot_obs_pred(color = ~model, colors = cols, ylab = tinyAM:::.unit_label(pred, "Yield"))
+  d <- merge(pred, obs[c("year", "model", "obs")], by = c("year", "model"), all.x = TRUE)
+  attr(d, "interval") <- attr(pred, "interval", exact = TRUE)
+  tinyAM::plot_obs_pred(d, color = ~model, colors = cols, ylab = tinyAM:::.unit_label(pred, "Yield"))
 }
 
-plot_aggregate_index <- function(d, cols) {
+plot_aggregate_index <- function(d, cols, totals = NULL) {
+  # Sampled indices were summed within each draw before taking quantiles.
+  if (NROW(totals)) {
+    totals <- totals[totals$survey %in% d$survey, , drop = FALSE]
+    d <- d[!d$model %in% totals$model, , drop = FALSE]
+  }
   groups <- if ("fold" %in% names(d)) {
     plotly::group_by(d, year, model, fold, horizon)
   } else {
     plotly::group_by(d, year, model)
   }
-  groups |>
+  annual <- groups |>
     plotly::summarise(
       obs = if (any(is.finite(obs))) sum(obs, na.rm = TRUE) else NA_real_,
       pred = if (any(is.finite(pred))) sum(pred, na.rm = TRUE) else NA_real_,
@@ -192,12 +219,14 @@ plot_aggregate_index <- function(d, cols) {
     ) |>
     plotly::mutate(
       obs = ifelse(obs == 0 & !tinyAM:::.is_zero_family(family), NA, obs)
-    ) |>
-    tinyAM::plot_obs_pred(
-      color = ~model,
-      colors = cols,
-      ylab = tinyAM:::.unit_label(d, "Abundance index")
     )
+  if (NROW(totals)) {
+    names(totals)[names(totals) == "est"] <- "pred"
+    annual <- tinyAM:::.bind_rows(list(as.data.frame(annual), totals))
+    attr(annual, "interval") <- attr(totals, "interval", exact = TRUE)
+  }
+  tinyAM::plot_obs_pred(annual, color = ~model, colors = cols,
+    ylab = tinyAM:::.unit_label(annual, "Abundance index"))
 }
 
 plot_rows <- function(d, columns) {
@@ -250,24 +279,28 @@ plot_mortality <- function(data, mean_line = list(dash = "dot", width = .5), ...
 }
 
 make_resid_plots <- function(d) {
-  if (!is.data.frame(d) || !nrow(d)) {
-    return(setNames(rep(list(plotly::plot_ly()), 5),
-                    c("bubbles", "year", "age", "cohort", "expected")))
-  }
-  fitted_models <- names(fits)[vapply(fits, inherits, logical(1), "tam_fit")]
-  d <- d[d$model %in% fitted_models, , drop = FALSE]
-  d <- droplevels(d)
-  if (!nrow(d)) {
-    return(setNames(rep(list(plotly::plot_ly()), 5),
-                    c("bubbles", "year", "age", "cohort", "expected")))
+  models <- c(names(check_models), names(sample_methods))
+  if (NROW(d)) d <- droplevels(d[d$model %in% models, , drop = FALSE])
+  if (!NROW(d)) {
+    return(stats::setNames(rep(list(plotly::plot_ly()), 6),
+                          c("bubbles", "year", "age", "cohort", "expected", "qq")))
   }
   frame <- if (length(unique(d$model)) > 1L) ~model else NULL
-  resid_cols <- cols[match(levels(d$model), names(fits))]
+  resid_cols <- unname(annual_cols[levels(d$model)])
   list(bubbles = plot_bubbles(d, frame = frame, colors = tam_pal(2)),
        year = plot_resid(d, x = ~year, xlab = "Year", frame = frame, color = ~model, colors = resid_cols),
        age = plot_resid(d, x = ~age, xlab = "Age", frame = frame, color = ~model, colors = resid_cols),
        cohort = plot_resid(d, x = ~(year - age), xlab = "Cohort", frame = frame, color = ~model, colors = resid_cols),
-       expected = plot_resid(d, x = ~log(pred), xlab = "Expected", frame = frame, color = ~model, colors = resid_cols))
+       expected = plot_resid(d, x = ~log(pred), xlab = "Expected", frame = frame, color = ~model, colors = resid_cols),
+       qq = plot_resid(d, qq = TRUE, frame = frame, color = ~model, colors = resid_cols))
+}
+
+residual_summary_plot <- function(type, series = NA_character_) {
+  d <- tabs$residual_summary
+  if (!NROW(d)) return(NULL)
+  key <- if (type == "index") d$survey else d$fleet
+  d <- d[d$type == type & key %in% as.character(series), , drop = FALSE]
+  if (any(is.finite(d$est))) plot_residual_summary(d, colors = annual_cols)
 }
 
 table_link <- function(x, table_name) {

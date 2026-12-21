@@ -130,16 +130,14 @@ obs <- database_to_tam_obs(
   assumptions = source$assumptions
 )
 
-obs$pop_covariates$M_process_center <- 0.2
-obs$pop_covariates$age_blocks <- cut_ages(
-  obs$pop_covariates$age,
-  c(2, 4, 6, 8, 11)
-)
+# The SCA fits a narrower age range than the published index tables (DFO 2022/068, p. 11).
+obs$index <- droplevels(subset(obs$index,
+  (survey == "Spring fixed-gear CPUE" & age %in% 4:10) |
+    (survey == "4Tmno acoustic survey" & age %in% 4:8)
+))
 
-obs$catch$fishery_period <- cut_years(
-  obs$catch$year,
-  c(1978, 1990, 2005, max(obs$catch$year))
-)
+obs$pop_covariates$M_process_center <- 0.2
+obs$pop_covariates$M_group <- cut_ages(obs$pop_covariates$age, c(2, 7, 11))
 
 ## Background and comparisons ----
 age_plus_group <- 11
@@ -181,19 +179,21 @@ background <- c(
 
   "| Ages | Ages 2–11+, with age 11 as the plus group. | Retain ages 2–11+, including the plus group. | The official population age structure is preserved. |",
 
-  "| N | Age-2 recruitment varies annually; older cohorts follow survival with initial-cohort deviations. | Random-walk recruitment, IID older-cohort survival deviations and exponential initial abundance. | The IID survival process adds flexibility absent from the documented SCA survival model; initial states also differ. |",
+  "| Recruitment | Log recruitment at age 2 varies around a common mean with independent annual deviations of SD 0.5. | Estimate recruitment freely in 1978 and apply the documented mean and deviation structure from 1979 onward. | The initial year is treated separately. |",
+
+  "| N | Older cohorts follow survival with initial-cohort deviations. | Use independent survival deviations and exponential initial abundance. | The translation adds process variation to cohort survival and simplifies the initial age structure. |",
 
   "| F | The documented SCA uses logistic fishery selectivity in three periods, with annual variation in fishing mortality. | Correlated F random walks (cor_rw), allowing annual log-F increments to be correlated across ages. | The translation represents persistent time variation but does not impose period-specific logistic selectivity or a shared annual fishing intensity. |",
 
-  "| M | Log-M follows separate random walks for ages 2–6 and 7–11+, with initial-M prior means of 0.2 and fixed increment SD of 0.075. | Two age-blocked AR1 M processes centered on 0.2, with estimated process variation. | Stationary AR1 dynamics provide a mortality anchor but do not reproduce the source random walks, initial-state priors or fixed increment SD. |",
+  "| M | Log M follows independent random walks for ages 2–6 and 7–11+, with initial M estimated under priors centred on 0.2. | Use the same age groups and annual log increment SD of 0.075. Fix M at 0.2 in 1978 for both groups. | Fixing the starting values removes uncertainty in initial M. |",
 
   "| Catch | Fixed- and mobile-gear catch-at-age are reported separately in thousand fish. The official SCA uses total catch and age-composition likelihoods. | Sum both gears into one age-specific catch stream in thousand fish and estimate one lognormal catch-error SD. | The total-plus-composition observation likelihood is not reproduced. |",
 
-  "| CPUE catchability | The 2022 methods describe annual random-walk variation in log catchability, beginning in 1990, with fixed increment SD of 0.1. | Estimate a CPUE baseline and annual log-q random walk with an estimated increment SD. The initial random-walk deviation is zero. | The temporal structure is similar, but its process SD is estimated because the fixed 0.1 specification did not converge in the translation. |",
+  "| CPUE catchability | Log catchability follows a random walk from 1990 with increment SD 0.1. | Estimate the baseline and increment SD, with the first deviation fixed at zero. | Estimating the SD improved convergence when survey years were withheld. |",
 
   "| Survey selectivity | The documented SCA uses age-dependent survey selectivity, including logistic CPUE selectivity and an acoustic selectivity curve. | Estimate separate non-decreasing age-q curves for CPUE and acoustic observations using mono(age, by = survey). | The flexible monotone curves do not impose the source's logistic shapes or historical CPUE selectivity periods. |",
 
-  "| Indices | Spring fixed-gear CPUE and acoustic observations enter age-composition and aggregate-biomass likelihoods. The documented acoustic biomass likelihood has weight 3. | Fit CPUE ages 4–11 and acoustic ages 2–10 as age-specific lognormal indices, with separate survey SDs and approximate timings of 0.25 and 0.75. | Composition, aggregate-biomass likelihoods and the acoustic likelihood weight are not reproduced. |",
+  "| Indices | The SCA uses ages 4–10 for CPUE and 4–8 for the acoustic survey in age compositions and aggregate biomass indices. | Fit the same ages as lognormal indices with separate survey SDs and approximate timings of 0.25 and 0.75. | The age-specific likelihoods omit pooling of rare ages, aggregate biomass and the acoustic biomass weight of 3. |",
 
   "| Index scale | The acoustic age-index series is documented in thousand fish in DFO 2016/060, Table 16. | Retain the translated thousand-fish scale through canonical database units and retain a log-q link. | The documented numerical scale is retained without a manual multiplier. |",
 
@@ -202,13 +202,9 @@ background <- c(
   "| Comparison | January 1 N, biomass-at-age, F-at-age, recruitment and Fbar are reported. | Compare age-specific estimates and derived total abundance, total biomass and January 1 mature biomass. | The SSB comparison is January 1 mature biomass, not official April 1 SSB. Source age-specific M and uncertainty are unavailable. |",
 
   "",
-  "The revised translation uses correlated F random walks rather than stationary AR1 F around age-blocked means. Period-specific logistic fishery selectivity was explored but is not retained; the final model does not use fishery_period in its F specification.",
+  "The survey age ranges, recruitment deviations and natural mortality increments follow DFO Research Document 2022/068 (pp. 11–13). Only CPUE catchability varies over time.",
   "",
-  "The catchability formula uses for_survey() to give CPUE its own annual random walk on log q. Its first-year random-walk effect is fixed at zero, while the baseline determines absolute catchability. The random-walk increment SD is estimated rather than fixed at the 0.1 value documented in the 2022 SCA methods.",
-  "",
-  "The acoustic survey has a separate baseline and monotone age-q curve but no temporal catchability random walk. Both surveys retain their published observations and separate estimated observation SDs.",
-  "",
-  "The translation is a structural approximation, not a reproduction of the official likelihood. The main remaining differences concern aggregate-biomass and age-composition observations, logistic selectivity, M initial-state priors and process penalties.",
+  "Fish recruiting at age 2 in 2022 and 2023 had not reached survey age by the end of the assessment. With no positive catch observations for these cohorts, both recruitment estimates equal the fitted median.",
   "",
   "Acoustic values are converted using canonical units. The January 1 mature-biomass comparison is distinct from official April 1 SSB, and the 2026 assessment's updated biomass data are not mixed into the 2024 record."
 )
@@ -227,17 +223,21 @@ if (do_fit) {
       process = "iid",
       init = "exp"
     ),
+    R_settings = list(
+      process = "iid",
+      mu_form = ~ 1,
+      sd = 0.5
+    ),
     F_settings = list(
       process = "cor_rw",
       mu_form = NULL,
       mean_ages = 6:8
     ),
     M_settings = list(
-      process = "cor_ar1",
-      mu_form = NULL,
+      # The formula supplies both log-M walks, anchored at the 1978 level.
+      process = "off",
       mu_supplied = ~ M_process_center,
-      age_breaks = c(2, 7, 11),
-      first_dev_year = 1978L
+      mu_form = ~ 0 + rw(year, by = M_group, sd = 0.075)
     ),
     catch_settings = list(
       sd_form = ~ 1
