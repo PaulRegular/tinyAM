@@ -165,6 +165,8 @@ where the autoregressive coefficient $\phi$ determines how much of the previous 
 
 The annual innovations, $\boldsymbol{\epsilon}_y$, are independent between years. Their standard deviation at age $a$, $\sigma_{\eta,a}$, measures the variation that remains after accounting for the previous year's deviation.
 
+Population process innovations are centred at zero on the log scale, without adjustment for lognormal bias. Given the previous states and current predictors, setting the innovation to zero yields the conditional median of the corresponding transition on the original scale. This formulation follows the recommendation of @li2026bias, who found that applying a lognormal bias correction could increase bias in estimates of recruitment and spawning stock biomass when both recruitment and cohort survival were stochastic.
+
 For cohort survival, fishing mortality, and natural mortality, innovations can be independent or correlated across ages. In the independent case, $\boldsymbol{\Sigma}$ is diagonal with entries $\sigma_{\eta,a}^2$. In the correlated case,
 
 $$

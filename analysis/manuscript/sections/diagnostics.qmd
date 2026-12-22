@@ -72,7 +72,7 @@ The estimates of $X$ come from the truncated and full time series for the same m
 
 ## Hindcast performance
 
-In the Northern cod hindcasts, `fit_hindcast()` scaled fishing mortality at age in the last retained year to match observed catch biomass the following year. We scored predictions against withheld survey indices at age [@kell2016]. For lognormal indices, the forecast arithmetic mean equals the predicted median multiplied by $\exp(\sigma_{Y,i}^2/2)$.
+In the Northern cod hindcasts, `fit_hindcast()` scaled fishing mortality at age in the last retained year to match observed catch biomass the following year. We scored predictions against withheld survey indices at age [@kell2016]. Given the projected population states and fitted parameters, we calculated the arithmetic mean of each lognormal survey observation by multiplying its predicted median by $\exp(\sigma_{Y,i}^2/2)$, where $\sigma_{Y,i}^2$ is the observation variance on the log scale. This conversion leaves the population transitions unchanged.
 
 Let $e_{a,y}$ be the observed index $I_{a,y}$ minus its forecast mean. At age $a$, we calculated the mean squared error $D_a$ and mean absolute error $E_a$ over years with comparable observations and forecasts across all models. The persistence benchmark $B_a$ uses observed pairs at the same age [@hyndman2006; @kell2021]. The three quantities are
 

@@ -356,7 +356,7 @@
     if (has_fleet) "Total fishing mortality sums the rates from all fleets. Fleet process deviations are independent even when fleets share correlation parameters.",
     if (!is.null(F$mu_form)) paste("The mean formula", .model_description_population_formula(F$mu_form),
                                   "uses predictors from the catch table on the log scale."),
-    if (is.null(F$mu_form)) "The mean log fishing mortality is zero, and the random walk determines its level.",
+    if (is.null(F$mu_form)) "Log fishing mortality follows a random walk with an estimated initial level. The annual change has mean zero.",
     if (length(dat$F_scopes)) "Scoped formulas have separate coefficients for their fleet. Formula terms outside scopes share coefficients across fleets.",
     if (.process_type(F$process) == "rw" && length(predictor))
       "Mean covariates enter through changes between successive years. Constant directions cancel from the increments.",

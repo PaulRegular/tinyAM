@@ -188,7 +188,10 @@ hind
 
 The summary compares forecasts of survey indices by age. It uses the
 same held-out age and year observations for every model and includes sampled
-zeros. Forecasts are arithmetic means in the original survey units.
+zeros. The summary scores the arithmetic mean of each survey observation
+given the projected population states and fitted parameters. For these
+lognormal indices, it converts the predicted median to a mean using the
+observation variance on the log scale.
 
 For the root mean squared error (RMSE), average squared errors within each age,
 then average those values across ages and take the square root. Mean absolute

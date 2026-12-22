@@ -290,6 +290,12 @@ previous year's deviation persists.
 Innovations are independent across years. The process SD
 \eqn{\sigma_{\eta,a}} measures the variation in one age's deviation
 given previous years. It has the same meaning for all six processes.
+
+Recruitment, cohort survival and mortality innovations have mean zero
+on the log scale. Given the previous states and current predictors,
+setting the innovation to zero gives the conditional median of the
+individual transition on the original scale.
+
 For independent ages, \eqn{\boldsymbol\Sigma} is diagonal with entries
 \eqn{\sigma_{\eta,a}^2}. With the \code{cor_} prefix,
 \deqn{\Sigma_{a,a'}=\sigma_{\eta,a}\sigma_{\eta,a'}\rho^{|a-a'|},}
