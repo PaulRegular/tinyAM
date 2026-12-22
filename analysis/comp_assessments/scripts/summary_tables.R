@@ -1,5 +1,5 @@
 # Run from the repository root after the complete curated batch.
-# Build Table S1 and the data behind the heatmap from the saved results.
+# Build Table S1 and the stock comparison summary from the saved results.
 library(dplyr)
 library(tidyr)
 library(readr)
@@ -19,7 +19,7 @@ cases <- assessment_plot_stocks(plot_database$assessments, plot_database$stocks,
   checks$assessment_id, manuscript = TRUE)
 stopifnot(identical(cases$number, 1:41))
 
-## 2. Assemble Table S1 and the data behind the heatmap ----
+## 2. Assemble Table S1 and the stock comparison summary ----
 table_s1 <- cases |>
   select(number, assessment_id, short_name, stock, scientific_name, ocean, translation_note) |>
   left_join(plot_database$assessments |>

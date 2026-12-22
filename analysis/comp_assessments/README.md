@@ -110,7 +110,7 @@ The last section of `run_all.R` updates the [tables](results/tables/) and [figur
 
 ```r
 translation_tier <- "curated"
-source("analysis/comp_assessments/scripts/manuscript_comparison.R")
+source("analysis/comp_assessments/scripts/summary_tables.R")
 source("analysis/comp_assessments/scripts/stats_plots.R")
 source("analysis/comp_assessments/scripts/trend_plots.R")
 ```
