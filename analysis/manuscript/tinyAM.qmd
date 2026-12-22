@@ -173,14 +173,12 @@ As with other age-structured assessment models, distinguishing variation in recr
 
 # Final remarks
 
-We specified structurally different Northern cod models in a few lines of R code. All captured the timing of the collapse but differed substantially in estimated biomass. `tinyAM` diagnostics help users evaluate statistical fit and the ecological plausibility of estimated patterns [@carvalho2021].
+Age-structured stock assessment models draw on demographic principles familiar to population ecologists [@leslie1945; @beverton1957]. We developed `tinyAM` in the hope that adopting familiar R modelling conventions would make it easier for ecologists and fisheries biologists to explore the assumptions underlying these models.
 
-Under matched specifications, `tinyAM` reproduced SAM likelihoods to numerical precision. Although translations often required simplifications, `tinyAM` approximated North Atlantic and Northeast Pacific assessments spanning diverse life histories and modelling frameworks.
+The Northern cod case study illustrates how structurally different models can be specified and compared in relatively few lines of code. Despite its relatively simple structure, `tinyAM` reproduced SAM likelihoods to numerical precision under matched specifications and approximated assessments spanning diverse life histories and modelling frameworks across the North Atlantic and Northeast Pacific.
 
-Stock assessment remains statistically demanding. With tidy tables and familiar R formulas, ecologists can prepare data once, express competing hypotheses as models and quickly compare the resulting diagnostics and population trajectories.
+Together, `tinyAM` and SAIO create opportunities for empirical comparisons across many stocks that could complement recent simulation studies [@miller2026reliability; @miller2026mortality]. For example, under what conditions can we reliably estimate temporal variation in natural mortality? When does modelling this variation yield more accurate forecasts than allowing for deviations from expected cohort survival?
 
-Together, `tinyAM` and SAIO could complement recent simulation studies [@miller2026reliability; @miller2026mortality] with empirical comparisons across many monitored populations. As next-generation assessment models allow more demographic rates to vary over time [@punt2020], cross-stock comparisons could reveal when this flexibility improves forecasts. Does allowing for deviations from expected cohort survival improve forecasts more often in short-lived species? When do autoregressive processes predict better than random walks? Under what ecological and sampling conditions can we reliably estimate changes in natural mortality?
-
-Applying a common modelling framework across stocks could also facilitate the testing of ecological hypotheses. For example, how widespread is depensation among exploited fish populations, and are certain life-history strategies associated with greater susceptibility to Allee effects? Addressing such questions across diverse populations could help identify general patterns in the demographic processes underlying population dynamics.
+The same comparative approach could help address long-standing ecological questions. For example, how widespread is depensation among exploited fish populations [@perala2017; @albertsen2025]? Where it occurs, to what extent can it be attributed to changes in recruitment, growth, maturation or natural mortality [@turcotte2026]? The wealth of demographic data collected to inform fisheries management provides considerable scope for such comparative studies of population dynamics.
 
 # References

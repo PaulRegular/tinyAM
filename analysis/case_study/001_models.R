@@ -75,7 +75,8 @@ saveRDS(list(scaa = scaa, sam = sam, ncam = ncam),
 saveRDS(hind, file.path(out_dir, "hindcasts.rds"))
 
 ## ---- dashboard-s1
-s1_file <- file.path(out_dir, "Dashboard-S1.html")
+manuscript_dir <- "analysis/manuscript"
+s1_file <- file.path(manuscript_dir, "Dashboard-S1.html")
 s1_background <- readLines("analysis/case_study/dashboard-s1.md", encoding = "UTF-8")
 vis_tam(scaa, sam, ncam, background = s1_background,
         output_file = s1_file, open_file = FALSE)
@@ -91,4 +92,4 @@ stopifnot("Check Dashboard S1 for identifying links." =
             !grepl("paulregular", s1_html, ignore.case = TRUE, useBytes = TRUE))
 writeBin(charToRaw(s1_html), s1_file)
 rm(s1_html)
-zip::zipr(file.path(out_dir, "Dashboard-S1.zip"), files = s1_file)
+zip::zipr(file.path(manuscript_dir, "Dashboard-S1.zip"), files = s1_file)
