@@ -11,7 +11,7 @@ Set `SAIO_DATABASE_DIR` to use a copy in a custom local folder. Use
 1. `run_stock.R` chooses a stock and tier, reads the selected assessment, fits its recipe, and previews the supplied fit independently.
 2. `run_all.R` reads the database once, configures the worker count, fits and checkpoints the batch, then renders dashboards and overview figures in separate sections.
 3. `observation_readiness.R` audits the supplied `database` or reads the selected SAIO release when run alone.
-4. `manuscript_comparison.R` writes Table S1 and the heatmap data to [results/tables](../results/tables/) from a complete curated batch.
+4. `summary_tables.R` writes [Table S1](../results/tables/table_s1.csv) and the [stock comparison summary](../results/tables/comparison_summary.csv) from a complete curated batch.
 5. `stats_plots.R` and `trend_plots.R` rebuild the [heatmap and trend figures](../results/figures/) from the saved comparisons. For preliminary runs they write to `results/preliminary/figures/`.
 
 Set `translation_tier`, `workers` and `timeout` at the top of `run_all.R`. Start with `workers <- 1L` when troubleshooting. The default is 10 workers and a 20-minute deadline per assessment. A finite deadline uses `callr` to stop the fit. Use `timeout <- Inf` to remove the deadline.

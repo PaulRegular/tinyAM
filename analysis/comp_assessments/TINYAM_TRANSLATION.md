@@ -161,14 +161,14 @@ analysis/comp_assessments/
 │   ├── run_stock.R
 │   ├── run_all.R
 │   ├── observation_readiness.R
-│   ├── manuscript_comparison.R
+│   ├── summary_tables.R
 │   ├── stats_plots.R
 │   ├── trend_plots.R
 │   ├── curated/<assessment_id>.R
 │   └── preliminary/<assessment_id>.R
 ├── tests/
 ├── results/figures/               # tracked curated heatmap and trends
-├── results/tables/                # tracked Table S1 and heatmap data
+├── results/tables/                # tracked Table S1 and stock comparison summary
 ├── results/<tier>/                # local CSVs and preliminary plots
 │   └── cache/<commit>/            # fits, checkpoints and dashboards
 └── source_cache/                  # optional ignored native-reference artifacts
