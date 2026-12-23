@@ -151,7 +151,7 @@ All `r xfun::n2w(sam_n_models)` models converged from the default starting value
 
 # Comparing assessments across the North Atlantic and Northeast Pacific {#sec-assessment-comparison}
 
-To assess the general applicability of `tinyAM`, we selected `r nrow(cases)` stock assessments from the Stock Assessment Inputs and Outputs Database (SAIO) [@regular2026saio]. We chose `r length(unique(cases$scientific_name))` species to span contrasting life histories and a range of assessment methods in three regions. We sought to approximate each assessment using its inputs and documented assumptions about recruitment, cohort survival, fishing and natural mortality, and observation error (Table S1). We used OpenAI GPT-6 models to assist with data extraction, coding and drafting. Methods S3 describes the source checks.
+To assess the general applicability of `tinyAM`, we selected `r nrow(cases)` stock assessments from the Stock Assessment Inputs and Outputs Database [SAIO\; @regular2026saio] [TODO: publish to Zenodo and use that as a reference]. We chose `r length(unique(cases$scientific_name))` species to span contrasting life histories and a range of assessment methods in three regions. We sought to approximate each assessment using its inputs and documented assumptions about recruitment, cohort survival, fishing and natural mortality, and observation error (Table S1). Methods S3 describes the source checks.
 
 For `r xfun::n2w(length(unverified))` assessments we could not verify essential inputs or reference estimates. For `r xfun::n2w(length(observation))` others we could not adequately represent the observation model. Of the `r n_attempted` models we fit, `r nrow(passed)` passed numerical checks, `r xfun::n2w(nrow(failed))` failed and `r xfun::n2w(nrow(timeout))` exceeded the time limit. All `r xfun::n2w(nrow(cases) - nrow(passed))` cases without a usable fit were in the Northeast Pacific.
 
@@ -180,5 +180,13 @@ The Northern cod case study illustrates how structurally different models can be
 Together, `tinyAM` and SAIO create opportunities for empirical comparisons across many stocks that could complement recent simulation studies [@miller2026reliability; @miller2026mortality]. For example, under what conditions can we reliably estimate temporal variation in natural mortality? When does modelling this variation yield more accurate forecasts than allowing for deviations from expected cohort survival?
 
 The same comparative approach could help address long-standing ecological questions. For example, how widespread is depensation among exploited fish populations [@perala2017; @albertsen2025]? Where it occurs, to what extent can it be attributed to changes in recruitment, growth, maturation or natural mortality [@turcotte2026]? The wealth of demographic data collected to inform fisheries management provides considerable scope for such comparative studies of population dynamics.
+
+# Use of artificial intelligence
+
+OpenAI's ChatGPT and Codex (GPT-6 models) were used extensively to assist with package development, testing and documentation, the extraction and processing of assessment data, statistical programming and manuscript preparation. All AI-assisted contributions were reviewed by the authors, who take full responsibility for the resulting code, analyses and text.
+
+# Acknowledgements
+
+We thank Nathan Hebert and Tim Barrett for their constructive feedback on earlier versions of tinyAM, which helped improve both the design and documentation of the package.
 
 # References

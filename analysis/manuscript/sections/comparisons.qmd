@@ -1,0 +1,18 @@
+# Methods S3. Assessment comparisons
+
+## Matched model specifications
+
+We compared the [reference implementation of SAM](https://github.com/fishfollower/SAM/tree/1cc464b80f6f2a4a38b35cce276f13e521761da3/stockassessment) [@nielsen2014] with `tinyAM` using `r xfun::n2w(sam_n_examples)` cod examples from `samjr` [@nielsen2026samjr]. The examples included unfished ages, changes in catch precision over time and correlations in survey errors across ages. We fit one example both with and without an additional parameter for catch precision.
+
+We compared the joint negative log-likelihood, gradient and Hessian at the SAM estimates and after perturbing the same parameters and states in both implementations (standard deviation 0.001). For one example, SAM represents missing observations with auxiliary Gaussian states. Their densities integrate to one. We removed these terms and their derivatives only for comparisons restricted to shared states. Separately, we compared maximized marginal log-likelihoods after fitting `tinyAM` from its default starting values.
+
+For each specification, we repeated the comparison of abundance at age with three refits. We perturbed starting values (standard deviation 0.01), omitted the final year or omitted the final two years. We paired `r format(sam_n_cells, big.mark = ",")` estimates by specification, refit, year and age and expressed absolute differences as percentages of the corresponding SAM estimates.
+
+## Selection and alignment of assessments
+
+We obtained assessment inputs and outputs from the Stock Assessment Inputs and Outputs Database (SAIO), which we compiled from publicly available assessment reports and model files [@regular2026saio]. The initial list of stocks was drawn from the Age-structured Marine Fish Database [@charbonneau2022]. We retained all selected assessments in Table S1 regardless of the outcome of translation or agreement with the source.
+
+We compared each series over common years. When the modelled ages or biological inputs differed, we recalculated reference quantities from published estimates at age wherever possible. We classified a series as matched when both estimates represented the same quantity, and approximate when a difference in definition remained but a comparison was informative. We omitted unavailable or non-equivalent series. An asterisk in Table S1 identifies each approximate comparison.
+
+For each stock and quantity, we divided each absolute annual difference by its reference estimate, expressed the result as a percentage and took the median across years. Years with a zero reference were omitted from this calculation. We calculated Pearson correlations using paired annual levels. In regional and overall summaries, each stock with a usable series contributed one value per quantity, irrespective of time-series length.
+

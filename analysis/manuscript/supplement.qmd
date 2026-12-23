@@ -1,5 +1,5 @@
 ---
-title: "Supporting information for the tinyAM age-structured stock assessment framework"
+title: "Supporting information for the `tinyAM` age-structured stock assessment framework"
 bibliography: resources/references.bib
 csl: resources/apa.csl
 format:
@@ -51,25 +51,7 @@ names(s1) <- c("Stock and assessment", "Outcome", "Series", "Translation choice 
 
 {{< pagebreak >}}
 
-# Methods S3. Assessment comparisons
-
-## Matched model specifications
-
-We compared the [reference implementation of SAM](https://github.com/fishfollower/SAM/tree/1cc464b80f6f2a4a38b35cce276f13e521761da3/stockassessment) [@nielsen2014] with `tinyAM` using `r xfun::n2w(sam_n_examples)` cod examples from `samjr` [@nielsen2026samjr]. The examples included unfished ages, changes in catch precision over time and correlations in survey errors across ages. We fit one example both with and without an additional parameter for catch precision.
-
-We compared the joint negative log-likelihood, gradient and Hessian at the SAM estimates and after perturbing the same parameters and states in both implementations (standard deviation 0.001). For one example, SAM represents missing observations with auxiliary Gaussian states. Their densities integrate to one. We removed these terms and their derivatives only for comparisons restricted to shared states. Separately, we compared maximized marginal log-likelihoods after fitting `tinyAM` from its default starting values.
-
-For each specification, we repeated the comparison of abundance at age with three refits. We perturbed starting values (standard deviation 0.01), omitted the final year or omitted the final two years. We paired `r format(sam_n_cells, big.mark = ",")` estimates by specification, refit, year and age and expressed absolute differences as percentages of the corresponding SAM estimates.
-
-## Selection and alignment of assessments
-
-The initial list of stocks drew on the Age-structured Marine Fish Database [@charbonneau2022]. We selected examples spanning different life histories, regions and assessment methods from the Stock Assessment Inputs and Outputs Database (SAIO) [@regular2026saio]. We retained all selected assessments in Table S1 regardless of the outcome of translation or agreement with the source.
-
-We used OpenAI GPT-6 models to assist with data extraction, programming and manuscript drafting. For each assessment, selected inputs, assumptions or estimates were checked against source tables or model files. The [SAIO audit register](https://github.com/PaulRegular/saio/blob/saio-2026-12-19-audit/data-raw/validation.csv) records the scope of these checks, corrections and unresolved gaps. Table S1 links to individual assessments and describes stock-specific decisions.
-
-We compared each series over common years. When the modelled ages or biological inputs differed, we recalculated reference quantities from published estimates at age wherever possible. We classified a series as matched when both estimates represented the same quantity, and approximate when a difference in definition remained but a comparison was informative. We omitted unavailable or non-equivalent series. An asterisk in Table S1 identifies each approximate comparison.
-
-For each stock and quantity, we divided each absolute annual difference by its reference estimate, expressed the result as a percentage and took the median across years. Years with a zero reference were omitted from this calculation. We calculated Pearson correlations using paired annual levels. In regional and overall summaries, each stock with a usable series contributed one value per quantity, irrespective of time-series length.
+{{< include sections/comparisons.qmd >}}
 
 {{< pagebreak >}}
 
@@ -82,7 +64,7 @@ For each stock and quantity, we divided each absolute annual difference by its r
 
 # Table S1. Translating `r nrow(cases)` stock assessments
 
-We selected `r nrow(cases)` assessments of `r length(unique(cases$scientific_name))` species from the [Stock Assessment Inputs and Outputs Database](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit) (SAIO). Stock numbers correspond to the main heatmap and Figures S1–S4. Each model name and year links to the source assessment.
+We selected `r nrow(cases)` assessments of `r length(unique(cases$scientific_name))` species from the [Stock Assessment Inputs and Outputs Database](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit) (SAIO). Each model name and year links to the source assessment.
 
 The **Series** column lists comparisons of spawning stock biomass (S), recruitment (R), total abundance (N) and mean fishing mortality (F). An asterisk marks an approximate comparison. Omitted letters indicate missing or non-equivalent reference estimates. A dash indicates that no series entered the comparison.
 
@@ -131,7 +113,7 @@ Series codes are defined at the start of Table S1. An asterisk marks an approxim
 
 **Failed checks** applies to Alaska plaice (`r failed$number`). The optimizer reported false convergence, the maximum absolute gradient was `r sprintf('%.2f', failed$max_abs_gradient)` (tolerance 0.01) and the Hessian was not positive definite.
 
-**Timed out** means that the Pacific ocean perch fit (`r timeout$number`) exceeded the `r minutes`-minute limit. Its convergence status remains unknown.
+**Timed out** means that the Pacific ocean perch fit (`r timeout$number`) exceeded the `r minutes`-minute limit.
 
 {{< pagebreak >}}
 
@@ -158,8 +140,6 @@ knitr::include_graphics("../comp_assessments/results/figures/ssb.png")
 
 Annual spawning stock biomass in tonnes. Solid lines show the assessment reference, recalculated from estimates at age where appropriate. Dotted lines show `tinyAM` estimates. Each panel has its own axes. K and M indicate thousands and millions.
 
-{{< pagebreak >}}
-
 # Figure S2. Recruitment
 
 ```{r}
@@ -168,9 +148,7 @@ Annual spawning stock biomass in tonnes. Solid lines show the assessment referen
 knitr::include_graphics("../comp_assessments/results/figures/recruitment.png")
 ```
 
-Annual recruitment by stock. For yellowfin sole (`r sole`), both models estimate recruitment at age 1. We use female abundance at age 2 to measure cohort strength over the common age range. Solid lines show the reference and dotted lines show `tinyAM`. Pale lines show `tinyAM` alone where definitions differ. M and B denote millions and billions of fish.
-
-{{< pagebreak >}}
+Annual recruitment by stock. Lines show reference (solid) and `tinyAM` (dotted) estimates, or `tinyAM` alone (pale) where definitions differ. For yellowfin sole (`r sole`), both models estimate age-1 recruitment, but we use age-2 female abundance to measure cohort strength within the shared age range. M and B denote millions and billions of fish.
 
 # Figure S3. Total abundance
 
@@ -181,8 +159,6 @@ knitr::include_graphics("../comp_assessments/results/figures/abundance.png")
 ```
 
 Annual abundance summed over the ages included for each stock. Solid lines show the reference and dotted lines show `tinyAM`. Pale lines identify stocks without a comparable reference. Axes vary by stock. M and B denote millions and billions of fish.
-
-{{< pagebreak >}}
 
 # Figure S4. Mean fishing mortality
 

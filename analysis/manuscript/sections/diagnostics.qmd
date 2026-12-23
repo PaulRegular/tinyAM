@@ -2,11 +2,17 @@
 
 ## Numerical checks
 
-Numerical convergence alone cannot establish that parameters are well estimated [@augermethe2021]. `check_tam()` requires optimizer success, finite objective and parameter values, valid predictions and positive observation standard deviations. It also checks for a positive-definite Hessian and a finite covariance matrix for the fixed parameters. By default, the maximum absolute gradient must be at most 0.01 after adjustment for active bounds. The function reports redundant formula terms, strong parameter correlations and unusual residual patterns separately.
+Assessing numerical convergence is an essential first step in evaluating a fitted model [@carvalho2021]. For this reason, each call to `fit_tam()` automatically runs `check_tam()`. This function checks the convergence status reported by `nlminb()` and verifies that the objective value and parameter estimates are finite, predictions are valid and observation-error scale parameters are positive and finite. The Hessian must be positive definite and the covariance matrix for the fixed parameters must have finite entries and non-negative diagonal elements. By default, check_tam() flags fits for which the maximum absolute component of the gradient exceeds 0.01 after adjustment for active parameter bounds.
+
+Even when these numerical checks pass, `check_tam()` may flag potentially redundant formula terms, strong parameter correlations or unusual patterns in standardized residuals. Such findings warrant further investigation. The absence of warnings, however, does not guarantee that individual parameters are well estimated [@augermethe2021], underscoring the importance of examining a broader range of model diagnostics.
 
 ## Observation residuals
 
-For each catch or survey observation $Y_i$, let $G_i$ denote its cumulative distribution conditional on the fixed parameters and latent states. The quantile residual is
+Observation residuals help identify systematic discrepancies between observed and predicted catches or survey indices. The `residuals()` method provides quantile and standardized residuals for all observation families and one-step-ahead (OSA) residuals for lognormal models without measured latent covariates. Users can also extract differences on the response or log scale.
+
+Standardized residuals express discrepancies relative to the assumed observation error. In models with random effects, conditioning on states estimated from the same observations can reduce residual variation. OSA residuals compare each observation with its predictive distribution given the preceding observations in a specified sequence [@thygesen2017]. When several ages or surveys are sampled in the same year, the choice of ordering can influence residual patterns [@babyn2025].
+
+Quantile residuals are the default because they are computationally efficient and place observations from different distributions on a common scale without requiring a particular ordering. For each observation $Y_i$, let $G_i$ denote its cumulative distribution function conditional on the fixed parameters and latent states. The quantile residual is
 
 $$
 r_i=\Phi^{-1}(u_i), \qquad
@@ -17,13 +23,24 @@ U_i G_i(0), & Y_i=0,
 \end{cases}
 $$ {#eq-quantile-residual}
 
-where $\Phi$ is the standard normal cumulative distribution function and $U_i$ is an independent uniform draw on $(0,1)$ [@dunn1996]. Randomization applies to sampled zeros in Tweedie and delta models. Structural zeros and missing observations are excluded. Residuals can remain correlated across ages.
+where $\Phi$ is the standard normal cumulative distribution function and the $U_i$ are independent uniform draws on $(0,1)$ [@dunn1996]. Randomization applies to sampled zeros in Tweedie and delta models. Structural zeros, missing observations and projection years are excluded. Because observations are transformed individually, residuals can remain correlated across ages.
 
-For the Northern cod example, we held the fixed parameters at their maximum likelihood estimates. We evaluated $G_i$ at the fitted values for SCAA. For each of the other two configurations, we drew all random effects together from their approximate conditional Gaussian distribution given the observations, following the approach used in `sdmTMB` [@anderson2025]. The same draw was used for all observations within a fit (seed `r cod_seed`). Repeating the calculation with different seeds can reveal whether a pattern depends on the particular draw.
+For models without random effects, `tinyAM` evaluates $G_i$ at the maximum likelihood estimates of the fixed parameters. For models with random effects, `tinyAM` follows the approach used in `sdmTMB` [@anderson2025] to account for uncertainty in the latent states. By default, it draws all random effects jointly from a Gaussian approximation to their conditional distribution given the observations (`method = "mle-mvn"`). The same draw is used for all observations in a given calculation. If a Gaussian draw is unavailable, the automatic calculation uses the conditional modes of the random effects (`method = "mle-eb"`).
+
+To assess how sensitive residual patterns are to the Gaussian approximation, users can instead sample the conditional distribution of the random effects by Markov chain Monte Carlo (MCMC). For a historical model with random effects, `sample_tam()` generates draws using `tmbstan` [@monnahan2018]. Once chain convergence has been assessed, `residuals()` uses one retained draw to calculate quantile residuals.
+
+```{r conditional-residuals, eval=FALSE, echo=TRUE}
+draws <- sample_tam(fit, method = "mle-mcmc")
+residuals(fit, type = "quantile", draws = draws)
+```
+
+Repeating the calculation with different values of `residual_seed` helps distinguish persistent patterns from those specific to a single draw. Both methods hold the fixed parameters at their maximum likelihood estimates.
 
 ## Process residuals
 
-`process_residuals()` accounts for the temporal and age correlations specified in Methods S1 for recruitment, cohort survival, fishing mortality and natural mortality. For a vector of process deviations $\boldsymbol{\eta}_y$ in year $y$, the standardized innovations are
+It is also important to assess whether deviations in recruitment, cohort survival, fishing mortality and natural mortality are consistent with their assumed distributions and correlations. For example, several consecutive years of above-average recruitment may be consistent with a model that allows for positive autocorrelation in recruitment deviations.
+
+To account for this dependence, `process_residuals()` examines innovations, the component of each deviation that cannot be predicted from the preceding state. For a vector of process deviations $\boldsymbol{\eta}_y$ in year $y$, the standardized innovations are
 
 $$
 \mathbf{z}_y = \mathbf{L}^{-1}
@@ -31,9 +48,9 @@ $$
 \qquad \mathbf{L}\mathbf{L}^{\top}=\boldsymbol{\Sigma},
 $$ {#eq-standard-innovations}
 
-where $\mathbf{L}$ is the lower triangular Cholesky factor of the annual innovation covariance. This transformation removes correlation across ages or ordered age blocks. For recruitment, the vector has one entry. For a stationary process, the first deviation is multiplied by $\sqrt{1-\phi^2}$ before applying $\mathbf{L}^{-1}$. Random walks contribute only increments. Projections and unpenalized initial states are excluded.
+where $\phi$ is the temporal autoregressive coefficient and $\mathbf{L}$ is the lower triangular Cholesky factor of the annual innovation covariance matrix $\boldsymbol{\Sigma}$ (Methods S1). This transformation accounts for the assumed correlations across years and ages or age blocks. For recruitment, the vector has one entry. For a stationary process, the first deviation is multiplied by $\sqrt{1-\phi^2}$ before applying $\mathbf{L}^{-1}$. Random walks contribute only increments. Projections and unpenalized initial states are excluded.
 
-To account for estimation uncertainty, `tinyAM` adapts the single-sample diagnostic of @thygesen2017. Let $\mathbf{z}(\boldsymbol{\theta})$ stack the standardized innovations across processes and years, where $\boldsymbol{\theta}$ includes both fixed parameters and random effects. Using the joint precision matrix $\mathbf{Q}$ at the fitted values $\widehat{\boldsymbol{\theta}}$, the diagnostic draw is
+To account for uncertainty in both fixed parameters and latent states, `tinyAM` adapts the single-sample diagnostic of @thygesen2017. Let $\mathbf{z}(\boldsymbol{\theta})$ stack the standardized innovations across processes and years, where $\boldsymbol{\theta}$ includes fixed parameters and random effects. Given the joint precision matrix $\mathbf{Q}$ at the fitted values $\widehat{\boldsymbol{\theta}}$, `tinyAM` generates a single diagnostic draw
 
 $$
 \mathbf{r}=\mathbf{z}(\widehat{\boldsymbol{\theta}})
@@ -41,11 +58,11 @@ $$
 \boldsymbol{\delta}\sim\mathcal{N}(\mathbf{0},\mathbf{Q}^{-1}),
 $$ {#eq-process-residual}
 
-where $\mathbf{J}$ is the Jacobian of $\mathbf{z}$ at the fitted values, evaluated by automatic differentiation. A single perturbation preserves the local covariance across processes. Patterns by age or year and departures from a standard normal distribution warrant scrutiny, particularly when the Gaussian or linear approximations may be poor.
+where $\mathbf{J}$ is the Jacobian of $\mathbf{z}$ at the fitted values, evaluated by automatic differentiation. Using one perturbation preserves the local covariance across processes. In the tables returned by `process_residuals()`, `est` contains the diagnostic draw and `fitted` contains the standardized innovations at the fitted mode. Independent standard normal residuals provide a reference for interpretation. Persistent patterns by age or year and departures from standard normality may indicate misspecification of population processes or limitations of the Gaussian and linear approximations.
 
 ## Information criteria
 
-The marginal Akaike information criterion (AIC) uses the maximized marginal log-likelihood $\ell_m$ and the number $p$ of estimated parameters remaining after integrating over random effects [@akaike1974]. Conditional AIC assesses prediction of new observations sharing the same random effects [@vaida2005]. Following @zheng2026 for the conditional penalty, we calculated
+Diagnostics of model assumptions can be complemented by measures of relative model performance [@carvalho2021; @kell2021]. The marginal Akaike information criterion (`AIC()`) evaluates model fit after integrating over the random effects [@akaike1974]. Conditional AIC (`cAIC()`) assesses prediction of new observations sharing the same random effects, such as a repeat survey of the same population [@vaida2005]. Using the conditional penalty of @zheng2026, `tinyAM` calculates
 
 $$
 \begin{aligned}
@@ -54,13 +71,13 @@ $$
 \end{aligned}
 $$ {#eq-information-criteria}
 
-Here $\ell_c$ is the observation log-likelihood at the conditional mode, $p_c$ counts parameters among the $p$ that enter the observation model, and $d$ is the number of integrated random effects. The matrices $\mathbf{H}_j$ and $\mathbf{H}_r$ are Hessians of the joint and process negative log-likelihoods with respect to those effects.
+Here $\ell_m$ is the maximized marginal log-likelihood, $p$ counts the estimated fixed parameters and $d$ counts the integrated random effects. The observation log-likelihood $\ell_c$ is evaluated at the conditional mode of the random effects, and $p_c$ counts the fixed parameters entering the observation likelihood. The matrices $\mathbf{H}_j$ and $\mathbf{H}_r$ are Hessians of the joint and process negative log-likelihoods with respect to the random effects.
 
-Both criteria require the same observations across fits. In the SAM configuration, unpenalized initial states make the marginal likelihood normalization arbitrary. We therefore compared marginal AIC only between the SCAA and NCAM-inspired configurations. Interpret cAIC as exploratory when random effects depart from joint normality. Parameter estimates on bounds also weaken the usual penalty approximations.
+Within each criterion, lower values indicate a better balance between fit and complexity. Both criteria require the same observations across fits. Unpenalized latent states make marginal likelihood normalization arbitrary, compromising comparisons across different unpenalized structures. Conditional AIC is exploratory when random effects depart from joint normality. Parameter estimates on bounds also weaken the usual penalty approximations.
 
 ## Retrospective analysis
 
-Each retrospective fit omits one or more recent years. By default, each refit starts from the corresponding full-series estimates. We retained the $K$ terminal years $y_k$ in which all configurations passed numerical checks. For each model, Mohn's coefficient [@mohn1999] is
+Retrospective analysis examines how estimates for a given year change as new observations become available [@mohn1999]. The `fit_retro()` function successively removes recent years and refits each model to the retained data. For each quantity $X$, Mohn's $\rho$ measures the average proportional difference between estimates from the truncated and full time series. Let $y_k$ denote the terminal year of the $k$th truncated series. For $K$ such series,
 
 $$
 \rho_{\mathrm{Mohn}}=\frac{1}{K}\sum_{k=1}^K
@@ -68,26 +85,29 @@ $$
      {\widehat{X}^{\mathrm{full}}_{y_k}}.
 $$ {#eq-retrospective-bias}
 
-The estimates of $X$ come from the truncated and full time series for the same model and year. We evaluated spawning stock biomass, recruitment and abundance-weighted mean fishing mortality. Positive values indicate that truncated fits tend to give higher estimates. Large revisions of opposite sign can cancel.
+When comparing models, the printed summary includes only terminal years for which all models passed numerical checks. It reports Mohn's $\rho$ for spawning stock biomass, recruitment and abundance-weighted mean fishing mortality. Positive values indicate that truncated fits tend to give higher estimates. Large revisions of opposite sign can cancel.
 
 ## Hindcast performance
 
-In the Northern cod hindcasts, `fit_hindcast()` scaled fishing mortality at age in the last retained year to match observed catch biomass the following year. We scored predictions against withheld survey indices at age [@kell2016]. Given the projected population states and fitted parameters, we calculated the arithmetic mean of each lognormal survey observation by multiplying its predicted median by $\exp(\sigma_{Y,i}^2/2)$, where $\sigma_{Y,i}^2$ is the observation variance on the log scale. This conversion leaves the population transitions unchanged.
+Stable historical estimates do not necessarily translate into accurate forecasts. The `fit_hindcast()` function extends the retrospective analysis by comparing predictions from each refit with withheld observations [@kell2016; @kell2021]. By default, `fit_hindcast()` generates one-year-ahead predictions of survey indices at age, conditional on observed catch biomass in the forecast year. It scales the pattern of fishing mortality at age in the last retained year to match that biomass. Alternatively, users can specify a multiplier for terminal fishing mortality.
 
-Let $e_{a,y}$ be the observed index $I_{a,y}$ minus its forecast mean. At age $a$, we calculated the mean squared error $D_a$ and mean absolute error $E_a$ over years with comparable observations and forecasts across all models. The persistence benchmark $B_a$ uses observed pairs at the same age [@hyndman2006; @kell2021]. The three quantities are
+The printed summary scores survey forecasts on the original observation scale, separately for each survey and forecast horizon. For lognormal observations, the arithmetic mean conditional on the projected states and fitted parameters equals the predicted median multiplied by $\exp(\sigma_{Y,i}^2/2)$, where $\sigma_{Y,i}^2$ is the observation variance on the log scale. This conversion leaves population transitions unchanged.
+
+Root mean squared error (RMSE) gives greater weight to large errors. Mean absolute scaled error (MASE) compares absolute errors with those of a persistence forecast [@hyndman2006; @kell2021]. For a horizon of $h$ years, persistence uses the observed index at age $a$ in year $y-h$ to predict the index at that age in year $y$. Let $e_{a,y}=I_{a,y}-\widehat{I}_{a,y\mid y-h}$ denote the observed index minus its forecast mean. At age $a$, let $\mathcal{F}_a$ denote the years with comparable forecasts and observations across all models. The years with valid observed pairs for persistence form a separate set $\mathcal{B}_a$. The mean squared error $D_a$, mean absolute error $E_a$ and mean absolute persistence error $B_a$ are
 
 $$
 \begin{aligned}
-D_a &= \mathrm{mean}_y(e_{a,y}^2), \qquad E_a = \mathrm{mean}_y(|e_{a,y}|),\\
-B_a &= \mathrm{mean}_y(|I_{a,y}-I_{a,y-1}|).
+D_a &= \mathrm{mean}_{y\in\mathcal{F}_a}(e_{a,y}^2), \qquad
+E_a = \mathrm{mean}_{y\in\mathcal{F}_a}(|e_{a,y}|),\\
+B_a &= \mathrm{mean}_{y\in\mathcal{B}_a}(|I_{a,y}-I_{a,y-h}|).
 \end{aligned}
 $$ {#eq-hindcast-errors}
 
-For $B_a$, the window for year $y$ starts one year before the first requested forecast year and ends with the last. Missing pairs are omitted. Let $\mathcal{A}$ denote ages with valid forecasts and $\mathcal{A}^*$ the subset with persistence errors. The pooled root mean squared error (RMSE) and mean absolute scaled error (MASE) are
+Following @kell2021, the benchmark window for $y$ starts $h$ years before the first requested forecast year and ends with the last. Pairs with either observation missing are omitted. Let $\mathcal{A}$ denote ages with valid forecast errors and $\mathcal{A}^*$ the subset with valid persistence errors. The pooled scores are
 
 $$
 \mathrm{RMSE} = \sqrt{\frac{1}{|\mathcal{A}|}\sum_{a\in\mathcal{A}}D_a}, \qquad
 \mathrm{MASE} = \frac{\sum_{a\in\mathcal{A}^*}E_a}{\sum_{a\in\mathcal{A}^*}B_a}.
 $$ {#eq-hindcast-scores}
 
-Each age receives equal weight. A MASE below one indicates lower average absolute error than persistence.
+Each age receives equal weight. A MASE below one indicates lower mean absolute error than persistence. MASE is undefined if no valid benchmark pairs are available or their errors are all zero.
