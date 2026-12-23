@@ -35,6 +35,8 @@ plot_agreement_heatmap <- function(comparison) {
     stock_info$assessment_id
   )
 
+  # Older archived summaries predate the optional figure flag.
+  if (is.null(comparison$figure_derived)) comparison$figure_derived <- NA
   # Complete stock-by-metric grid.
   plot_data <- expand_grid(
     assessment_id = stock_order,
@@ -46,6 +48,7 @@ plot_agreement_heatmap <- function(comparison) {
           assessment_id,
           metric,
           comparison_status,
+          figure_derived,
           median_absolute_percent_difference,
           trend_correlation
         ),
@@ -145,6 +148,8 @@ plot_agreement_heatmap <- function(comparison) {
         colour = "white",
         linewidth = 0.4
       ) +
+      geom_text(data = filter(plot_data, figure_derived, is.finite(.data[[value]])),
+        label = "\u2020", size = 3) +
       # geom_text(
       #   aes(label = if (is_difference) {
       #     ifelse(difference > 0 & difference < 1, "<1", sprintf("%.0f", difference))
@@ -301,10 +306,14 @@ plot_agreement_heatmap <- function(comparison) {
     )
 
   # Combine: magnitude | correlation | ocean brackets.
-  p_diff + p_corr + p_basin +
+  plot <- p_diff + p_corr + p_basin +
     plot_layout(
       widths = c(1, 1, 0.10)
     )
+  if (any(plot_data$figure_derived %in% TRUE)) {
+    plot <- plot + plot_annotation(caption = "\u2020 Some official estimates were read from a published graph.")
+  }
+  plot
 }
 
 # Generate plot.

@@ -24,47 +24,46 @@ the source data are insufficient reports `source_readiness_failed`.
 
 ## 1. Read local SAIO data
 
-Install the SAIO package once in RStudio. Download the latest release before
-starting a comparison.
+Run these commands from the tinyAM repository root in RStudio. Install SAIO
+once, then download the [digitization release](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-23-digitization)
+used for the manuscript. SAIO verifies the files and reuses an intact copy.
 
 ```r
 install.packages("pak")
 pak::pak("PaulRegular/saio")
-saio::download_database()
-```
 
-Both tiers read this local compressed copy and verify its files against the
-release manifest. You can run fits and plots offline. A single-stock run
-scans the compressed tables and keeps only the selected assessment in memory.
-A batch reads the data once. Overview plots read just the two catalogue tables.
-[SAIO releases](https://github.com/PaulRegular/saio/releases)
-
-Run the analysis scripts from the tinyAM repository root. The current local
-review uses [`saio-2026-12-19-audit`](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit) under
-`analysis/comp_assessments/results/saio/`. When present, this local copy
-takes precedence over the standard download folder. Its manifest gives
-the audited fits a separate cache key.
-
-To override the local selection, set `SAIO_DATABASE_DIR` for the current R
-session. The following example selects the published November snapshot.
-
-```r
-saio_dir <- saio::download_database(
-  release = "saio-2026-11-16-curation",
-  database_dir = "D:/SAIO/curation"
+tag <- "saio-2026-12-23-digitization"
+saio::download_database(
+  release = tag,
+  database_dir = file.path("analysis", "comp_assessments", "results", "saio", tag)
 )
-Sys.setenv(SAIO_DATABASE_DIR = saio_dir)
 ```
 
-You can also pass `database_dir` directly to `read_database()`. Supply
-`release` to check that the local copy matches the tag you want to use.
+Both tiers can now run offline. To inspect one assessment before fitting, use
 
 ```r
 source("analysis/comp_assessments/R/run_assessment.R")
-database <- read_database(release = "saio-2026-11-16-curation",
-  database_dir = saio_dir)
-database$database_release
+plaice <- read_database(assessment_id = "dfo_american_plaice_4t_2016")
+plaice$database_release
 ```
+
+A single-stock run scans the compressed tables and keeps the selected rows in
+memory. A batch reads all five tables once. Plots need only the two catalogues
+and saved results. The scripts look for the manuscript release in the folder
+above, then in SAIO's standard download folder. To select another copy, use
+`Sys.setenv(SAIO_DATABASE_DIR = "D:/SAIO/data")` or pass `database_dir` to
+`read_database()`. Supply `release` to check a specific tag.
+
+SAIO identifies values read from graphs with `source_type = "digitized"`.
+Check `notes` to see which fields were digitized. A dagger marks comparisons
+that use a digitized point estimate. It does not apply when only the
+uncertainty limits came from a graph.
+
+The saved fits predate publication. All five tables were checked for the
+41 curated assessments and their rows were identical to the published data.
+[Table S1](results/tables/table_s1.csv) records the published release and
+retains the original fit identifiers in `fit_database_ref` and `fit_database_key`.
+This check applies only to that curated batch.
 
 For the historical 28-stock comparison, use
 `read_database(revision = "c36cc22df29dc0efb9a96b7e2500caf4bec36c86")`.

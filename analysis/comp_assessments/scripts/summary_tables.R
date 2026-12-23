@@ -13,6 +13,14 @@ plot_database <- if (exists("database", inherits = FALSE)) database else
   read_database(tables = c("stocks", "assessments"))
 overview <- .assessment_overview("curated", plot_database)
 checks <- overview$checks
+# Keep the fit provenance when reporting the verified equivalent published data.
+if (!is.null(checks$database_key) &&
+    !identical(unique(checks$database_key), plot_database$database_key)) {
+  checks <- checks |>
+    mutate(fit_database_ref = database_ref, fit_database_key = database_key,
+           database_ref = plot_database$database_ref, database_key = plot_database$database_key,
+           database_revision = plot_database$commit)
+}
 estimates <- overview$estimates
 metrics <- overview$metrics
 cases <- assessment_plot_stocks(plot_database$assessments, plot_database$stocks,
