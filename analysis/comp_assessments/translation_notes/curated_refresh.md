@@ -36,7 +36,7 @@ Haddock comparisons retain 55 SSB and recruitment years, 486 F-at-age cells and 
 | `dfo_herring_4tvn_spring_2024` | Revised. CPUE scope preserves the fitted likelihood. Separate gear observations cannot reproduce the native total-catch and composition likelihoods. |
 | `dfo_herring_sog_2025` | Blocked. The survey reports spawning biomass without age samples. |
 | `dfo_petrale_bc_2024` | Blocked. Native compositions, biology, timing and final model configuration are unresolved. |
-| `dfo_pop_bc_2023` | Blocked. Comparable coastwide official population outputs are unavailable. |
+| `dfo_pop_bc_2023` | Blocked. Coastwide figure estimates are available. Spawning units and recruitment definitions prevent comparison. |
 | `ices_bluewhiting_northeast_atlantic_2026` | Mixed. Source F sharing and correlated increments improved median F-at-age and SSB agreement but worsened recruitment and terminal SSB. The age AR(1) approximation also worsened several series. |
 | `ices_cod_northeast_arctic_2026` | Mixed. Age-3 F SD worsened terminal F and recruitment. Approximate survey AR(1) improved median SSB difference from 7.15% to 3.83% and terminal difference from +30.24% to +2.06%, while SSB trend correlation fell from 0.963 to 0.950. SAM uses several correlation groups and shares some across surveys. |
 | `ices_cod_north_sea_2025` | Retained. The native model couples three substocks. Fleet-specific F does not represent substock dynamics. |

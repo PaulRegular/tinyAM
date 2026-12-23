@@ -9,6 +9,8 @@ source(file.path(root, "R", "database_to_tam_ref.R"))
 source_data <- read_assessment("dfo_herring_4tvn_spring_2024", read_database())
 original <- source_data
 translated <- .test_stock(source_data)
+stopifnot(!any(translated$comparison_outputs$season %in% "April 1"),
+          sum(translated$comparison_outputs$measure == "SSB") == 46L)
 obs <- translated$obs
 
 stopifnot(
@@ -31,7 +33,7 @@ stopifnot(
   !"M_assumption" %in% names(obs$weight),
   identical(attr(obs, "translation")$M$status, "estimated_in_source"),
   identical(source_data, original),
-  !any(translated$comparison_outputs$measure == "natural_mortality_at_age"),
+  sum(translated$comparison_outputs$measure == "natural_mortality_at_age") == 92L,
   all(c("total_numbers", "total_biomass", "SSB", "mature_biomass_at_age") %in%
     translated$comparison_outputs$measure),
   all(is.na(translated$comparison_outputs$age_group[
@@ -179,8 +181,8 @@ reference <- database_to_tam_ref(
   comparison_scales = translated$comparison_scales
 )
 stopifnot(
-  is.null(reference$pop$M),
-  !"M" %in% names(reference$pop),
+  all(is.na(reference$pop$M$est)),
+  nrow(attr(reference, "native_pop")$M) == 92L,
   nrow(reference$pop$abundance) == 46L,
   nrow(reference$pop$biomass) == 46L,
   nrow(reference$pop$ssb) == 46L,
@@ -210,16 +212,20 @@ stopifnot(
 
 matched_fit <- list(
   dat = list(years = translated$years, ages = translated$ages),
-  pop = list(S = reference$pop$S)
+  pop = list(S = reference$pop$S, M = transform(reference$pop$N, est = 0.2, unit = "per year"))
 )
 matched_fit$rep <- matched_fit$obs_pred <- matched_fit$random_par <- list()
 matched_fit$fixed_par <- data.frame()
 matched_reference <- database_to_tam_ref(
   "dfo_herring_4tvn_spring_2024", translated$comparison_outputs,
   years = translated$years, ages = translated$ages,
+  comparison_age_groups = translated$comparison_age_groups,
   comparison_scales = translated$comparison_scales, template = matched_fit
 )
 differences <- .assessment_percent_differences(matched_reference)
+m <- subset(differences, metric == "M")
+stopifnot(nrow(m) == 92L, setequal(m$age, c("2-6", "7-11+")),
+          all(m$comparison_status == "matched"), all(abs(m$tinyAM - 0.2) < 1e-10))
 matched <- differences[differences$metric == "S", ]
 stopifnot(
   nrow(matched) == 460L, all(matched$comparison_status == "matched"),

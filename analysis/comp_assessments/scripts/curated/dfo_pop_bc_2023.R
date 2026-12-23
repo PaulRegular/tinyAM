@@ -1,12 +1,11 @@
 ## Source readiness ----
 background <- c(
-  "### British Columbia Pacific ocean perch: official 2023 assessment", "",
+  "### British Columbia Pacific ocean perch, official 2023 assessment", "",
   print_sources(source$assessment), "",
-  "The original three-area inputs and fixed biology remain in the database. Historical official N, F, recruitment and a complete matching coastwide SSB series have not been recovered.",
-  "Available outputs include constant sex-specific M, January 2024 biomass summaries and historical biomass draws for 3CD and 5DE. The public 5ABC posterior object ends in 2017. These do not support the intended coastwide comparison; the native spawning-output definition also remains unresolved.",
-  "This case is blocked from fitting and comparison until matching numerical historical outputs are available. Earlier exploratory fits remain archived locally and in Git history. See source_reviews/dfo_pop_bc.md."
+  "DFO Figures F.30 and F.31 show coastwide spawning estimates and age-0 recruitment for both sexes. SAIO flags readings from the graphs. Recruitment medians overlap in 1972–1975.",
+  "The trial model represents females aged 5–60+. Age-0 recruitment cannot supply age-5 female abundance. The report labels spawning biomass in tonnes, but the SS3 control distinguishes mature biomass and reproductive output. The final posterior files are needed to confirm the quantity plotted."
 )
 cli::cli_abort(c(
-  "BC Pacific ocean perch comparison is blocked: matching coastwide historical official population outputs have not been recovered.",
-  "i" = "Partial regional biomass, constant M and boundary summaries are insufficient. See source_reviews/dfo_pop_bc.md."
+  "BC Pacific ocean perch comparison is blocked. The definition of spawning output is unresolved.",
+  "i" = "No equivalent age-5 female recruitment, N or F series is available. See the SAIO review for dfo_pop_bc."
 ))

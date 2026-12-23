@@ -256,6 +256,14 @@ local({
   previous_blob <- git("rev-parse", paste0("HEAD:", previous_path))[[1L]]
   manifest_blob <- git("rev-parse", paste0("HEAD:", latest_path))[[1L]]
 
+  # The manuscript defaults to its published release. A selected folder takes precedence.
+  paper_dir <- file.path(relative_root, "results", "saio", .saio_comparison_release)
+  dir.create(paper_dir, recursive = TRUE)
+  write_release(.saio_comparison_release, paper_dir, "Manuscript species")
+  paper <- read_database(tables = "stocks")
+  stopifnot(identical(paper$database_release, .saio_comparison_release),
+            identical(paper$stocks$scientific_name, "Manuscript species"))
+
   Sys.setenv(SAIO_DATABASE_DIR = latest_dir)
   selected <- read_database(assessment_id = "002")
   latest <- read_database()

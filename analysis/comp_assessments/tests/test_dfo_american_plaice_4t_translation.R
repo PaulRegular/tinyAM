@@ -48,4 +48,41 @@ stopifnot(
   identical(x$comparison$comparison_age_groups$M[["10+"]], 10:16)
 )
 
-cat("Curated 4T American plaice translation prepares both survey series and the mortality processes without fitting.\n")
+# Check the full input grid after the one model-specific change of scale.
+inputs <- x$source$inputs
+check_values <- function(obs, rows, scale = 1) {
+  keys <- paste(rows$year, rows$age)
+  at <- match(paste(obs$year, obs$age), keys)
+  stopifnot(nrow(obs) == nrow(rows), !anyDuplicated(keys), !anyDuplicated(at),
+            !anyNA(at), all(obs$obs == rows$value[at] / scale))
+}
+stopifnot(all(inputs$source_type == "native_model"),
+          any(grepl(x$source$assessment$data_url, x$background, fixed = TRUE)))
+check_values(x$obs$catch, subset(inputs, type == "catch"))
+check_values(x$obs$weight, subset(inputs, type == "weight"))
+check_values(x$obs$maturity, subset(inputs, type == "maturity"))
+check_values(rv, subset(inputs, survey == "DFO Research Vessel Trawl Survey"))
+check_values(sentinel, subset(inputs, survey == "Mobile Gear Sentinel Survey"), exp(0.5))
+
+# The two group rates can only be combined when both groups and all ages are present.
+out <- x$source$outputs
+f <- transform(subset(out, measure == "fishing_mortality_at_age"), est = value)
+n <- transform(subset(out, measure == "numbers_at_age"), est = value)
+groups <- x$comparison$comparison_age_groups$F
+rate <- .assessment_grouped_rate(f, groups, 4:16, n)
+last <- subset(n, year == 2015)
+expected <- weighted.mean(ifelse(last$age < 10, 0.0001, 0.0019), last$est)
+stopifnot(setequal(rate$year, 1976:2015),
+          abs(rate$est[rate$year == 2015] - expected) < 1e-12,
+          nrow(.assessment_grouped_rate(f[-1, ], groups, 4:16, n)) == 39,
+          nrow(.assessment_grouped_rate(f, groups, 4:16, n[-1, ])) == 39,
+          is.null(.assessment_grouped_rate(f, groups, 4:15, n)))
+
+# A release with rounded catches should fail before optimization.
+rounded <- x$source
+catch <- rounded$inputs$type == "catch"
+rounded$inputs$value[catch] <- round(rounded$inputs$value[catch])
+err <- .assessment_stock(rounded, do_fit = FALSE, silent = TRUE)$error
+stopifnot(inherits(err, "error"), grepl("original 2016 VPA inputs", conditionMessage(err)))
+
+cat("Curated 4T American plaice translation uses the native SAIO inputs and preserves survey timing and scale.\n")

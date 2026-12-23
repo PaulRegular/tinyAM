@@ -141,14 +141,16 @@ obs$pop_covariates$M_group <- cut_ages(obs$pop_covariates$age, c(2, 7, 11))
 
 ## Background and comparisons ----
 age_plus_group <- 11
+comparison_age_groups <- list(M = list(`2-6` = 2:6, `7-11+` = 7:11))
 
 comparison_outputs <- source$outputs[
   source$outputs$measure %in% c(
-    "numbers_at_age", "fishing_mortality_at_age",
+    "numbers_at_age", "fishing_mortality_at_age", "natural_mortality_at_age",
     "biomass_at_age", "recruitment", "Fbar",
     "total_numbers", "total_biomass", "SSB",
     "mature_biomass_at_age"
   ) &
+    !source$outputs$season %in% "April 1" &
     !(source$outputs$measure %in% c("total_numbers", "total_biomass") &
         !is.na(source$outputs$age_group)), ,
   drop = FALSE
@@ -199,9 +201,10 @@ background <- c(
 
   "| Weights and maturity | Maturity is knife-edge between ages 3 and 4. Beginning-year weights combine gear-specific weights and use adjacent age-year geometric means. | Combine fixed/mobile weights using catch-number weighting, interpolate gaps and apply the adjacent-cell geometric mean and maturity schedule. | Gear weighting is inferred; its median difference from weights implied by published biomass/N is 0.073%. Boundary cells remain approximate. |",
 
-  "| Comparison | January 1 N, biomass-at-age, F-at-age, recruitment and Fbar are reported. | Compare age-specific estimates and derived total abundance, total biomass and January 1 mature biomass. | The SSB comparison is January 1 mature biomass, not official April 1 SSB. Source age-specific M and uncertainty are unavailable. |",
+  "| Comparison | January 1 N, biomass-at-age, F-at-age, recruitment and Fbar are reported. | Compare age-specific estimates and derived total abundance, total biomass and January 1 mature biomass. | The SSB comparison is January 1 mature biomass, not official April 1 SSB. DFO also tabulates April SSB and M for ages 2–6 and 7–11+ with 95% limits. These are separate from the January series. |",
 
   "",
+  "The [DFO rebuilding plan](https://www.dfo-mpo.gc.ca/fisheries-peches/ifmp-gmp/herring-hareng/2025/herring-4t-hareng-eng.html) tabulates April SSB and annual M in Figures 4 and 5. Compare M once per age group and year. The plotted January biomass uses the same definition in each model.",
   "The survey age ranges, recruitment deviations and natural mortality increments follow DFO Research Document 2022/068 (pp. 11–13). Only CPUE catchability varies over time.",
   "",
   "Fish recruiting at age 2 in 2022 and 2023 had not reached survey age by the end of the assessment. With no positive catch observations for these cohorts, both recruitment estimates equal the fitted median.",

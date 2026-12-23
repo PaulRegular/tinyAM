@@ -33,6 +33,7 @@ if (!exists(".saio_read_cache", inherits = FALSE)) .saio_read_cache <- new.env(p
 
 # Keep the legacy snapshot and cache key used by the original 28-stock comparison.
 .saio_comparison_revision <- "c36cc22df29dc0efb9a96b7e2500caf4bec36c86"
+.saio_comparison_release <- "saio-2026-12-23-digitization"
 .saio_tables <- c("stocks", "assessments", "assumptions", "inputs", "outputs")
 
 .saio_release_source <- function(release = NULL, database_dir = NULL) {
@@ -43,8 +44,8 @@ if (!exists(".saio_read_cache", inherits = FALSE)) .saio_read_cache <- new.env(p
   if (is.null(database_dir)) {
     database_dir <- Sys.getenv("SAIO_DATABASE_DIR")
     if (!nzchar(database_dir)) {
-      local_release <- file.path("analysis", "comp_assessments", "results",
-        "saio", "saio-2026-12-19-audit")
+      if (is.null(release)) release <- .saio_comparison_release
+      local_release <- file.path("analysis", "comp_assessments", "results", "saio", release)
       database_dir <- if (file.exists(file.path(local_release, "manifest.csv"))) {
         local_release
       } else {
@@ -82,7 +83,8 @@ if (!exists(".saio_read_cache", inherits = FALSE)) .saio_read_cache <- new.env(p
     "4cc958a3e2f7b51cfaf432298898e0d468590866" = "a34e616df69ad40f34be8b536531d67514b614f4",
     "00dd3b63d9934f01425ad1fa678f751a539c827b" = "14e86b223f04c376486b610a625efd2f35a48130",
     "6cd9bb7d726447f70c9982c33258169156ee1133" = "8503c67e5561dcd939c810b958b1fe6a348964a6",
-    "fe3ce23b392a8d9361c40d1bb8d53c0d3ce3c735" = "e3d9d3be886a7324bbff35f16ec1c3435f336112"
+    "fe3ce23b392a8d9361c40d1bb8d53c0d3ce3c735" = "e3d9d3be886a7324bbff35f16ec1c3435f336112",
+    "10063e04ce46ddb1c2a0f902549fd5f87af60d0b" = "507d6ac36f5e4cdc6d281824f24380c6d4497295"
   )
   list(database_dir = database_dir, release = tag, key = key,
     commit = unname(manifest_commits[key]), manifest = manifest)

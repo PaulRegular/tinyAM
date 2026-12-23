@@ -174,7 +174,7 @@ analysis/comp_assessments/
 └── source_cache/                  # optional ignored native-reference artifacts
 ```
 
-`scripts/run_stock.R` reads the committed local SAIO tables and sources the selected stock
+`scripts/run_stock.R` reads the downloaded [SAIO release](README.md#1-read-local-saio-data) and sources the selected stock
 script in a fresh environment. Prepared objects, fit and background are exposed
 in the workspace, together with an `assessment` context containing the canonical
 source and comparison options. Stock model calls remain visible in their scripts.
@@ -1425,6 +1425,18 @@ Respect the reported uncertainty scale and interval meaning documented in
 `DATABASE_STRUCTURE.md`. Keep source intervals when their confidence level or
 construction cannot be reconstructed. Missing uncertainty is not zero
 uncertainty; do not manufacture SEs or intervals from point estimates alone.
+
+### Values read from figures
+
+Check the numerical table behind a figure before using a graph reading.
+Keep `figure_derived` separate from `comparison_status`. A dagger (†) marks
+comparisons that use at least one official point read from a graph. A reported
+point with digitized limits does not trigger the mark. Document any use of
+digitized inputs separately in the stock background. Never use digitization
+precision as a model standard error. Use grouped mean rates for an overall
+mean only when the official model uses abundance weights within groups and
+the groups cover all selected ages. Set `weight_groups = TRUE` explicitly
+in the mean-rate definition and document how the weights were obtained.
 
 ## Review the dashboard and comparison summary
 

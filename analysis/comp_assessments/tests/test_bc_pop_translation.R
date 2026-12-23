@@ -4,7 +4,7 @@ original <- record
 for (fit in c(FALSE, TRUE)) {
   x <- .assessment_stock(record, do_fit = fit, silent = TRUE)
   stopifnot(inherits(x$error, "error"),
-    grepl("historical official population outputs",
+    grepl("spawning output",
       gsub("[[:space:]]+", " ", conditionMessage(x$error)), fixed = TRUE),
     x$env$fit_stage == "translation", is.null(x$env$fit), is.null(x$env$obs),
     is.null(x$env$fit_model), is.null(x$env$retry_start), identical(record, original))
