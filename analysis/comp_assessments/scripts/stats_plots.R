@@ -31,7 +31,7 @@ plot_agreement_heatmap <- function(comparison) {
   stock_order <- stock_info$assessment_id
 
   stock_labels <- setNames(
-    stock_info$label,
+    stock_info$short_name,
     stock_info$assessment_id
   )
 
@@ -145,15 +145,15 @@ plot_agreement_heatmap <- function(comparison) {
         colour = "white",
         linewidth = 0.4
       ) +
-      geom_text(
-        aes(label = if (is_difference) {
-          ifelse(difference > 0 & difference < 0.1, "<0.1", sprintf("%.1f", difference))
-        } else {
-          sprintf("%.2f", correlation)
-        }),
-        data = plot_data[is.finite(plot_data[[value]]), ],
-        colour = "#183540", family = "Arial", size = 2.6
-      ) +
+      # geom_text(
+      #   aes(label = if (is_difference) {
+      #     ifelse(difference > 0 & difference < 1, "<1", sprintf("%.0f", difference))
+      #   } else {
+      #     sprintf("%.1f", correlation)
+      #   }),
+      #   data = plot_data[is.finite(plot_data[[value]]), ],
+      #   colour = "black", family = "Arial", size = 2.5
+      # ) +
       scale_x_discrete(
         position = "top",
         expand = expansion(add = 0.5)
