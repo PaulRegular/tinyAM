@@ -6,8 +6,8 @@ The original review used the local SAIO snapshot at commit `eee9dd7e2d683041e8f2
 |---|---|---|
 | `nafo_cod_3m_2026` | Ready for a limited fit, 1988–2025, ages 2–8+ | Age 1 is omitted; source zeros are omitted as specified; the incomplete 2018 age-8+ survey value is excluded. Source-estimated M is represented by fixed prior medians. |
 | `nafo_cod_3no_2021` | Inputs support an approximate ADAPT translation, 1960–2019, ages 3–12 | Age 2 is omitted because stock weights begin at age 3. Source catch is exact and survey residuals have equal log-scale weights; tinyAM uses a tight finite catch SD and unit index SD. Age-12 F constraints are not reproduced. |
-| `nafo_american_plaice_3lno_2021` | Inputs support an exploratory translation, 1960–2020, ages 5–15+ | The 2026 record is monitoring only. The historical 2021 run has no tabulated annual N/F/SSB series; its terminal survivor parameters are not substitutes. The source warns that absolute estimates are unreliable. |
-| `nafo_redfish_3m_2024` | Explicitly blocked before fitting | The detailed 2024 assessment report is inaccessible; available sources provide total catch and projections, but no age-specific catch, index, weight or maturity matrices. |
+| `nafo_american_plaice_3lno_2021` | Inputs support an exploratory translation, 1960–2020, ages 5–15+ | The 2026 record is monitoring only. For the historical 2021 run, compare digitized SSB, recruitment and abundance at ages 5+. Terminal survivors cannot substitute for historical numbers at age. The source warns that absolute estimates are unreliable. |
+| `nafo_redfish_3m_2024` | Explicitly blocked before fitting | The detailed 2024 assessment report is inaccessible; the available sources provide catch totals, projections and five digitized historical trajectories for 1989–2023. Age-specific catch, survey indices, weights and maturity remain unavailable. |
 
 All three fit candidate grids passed the no-fit `run_assessment(..., fit = FALSE)` checks after the final settings were applied. The redfish recipe returns a source-readiness blocker without constructing data or fitting. Catch and index observation SDs are supplied as fixed values, so the fit recipes use `sd_form = ~0`.
 
@@ -55,6 +55,23 @@ M is unavailable as an estimated-M comparison because tinyAM fixes the source pr
 
 The final-settings 3NO default fit returned after 599.7 seconds but failed numerical checks: optimizer code 1 (`false convergence (8)`), objective 1621.154, maximum gradient 2162.5, and non-positive-definite Hessian. An SD report object was returned, but the fixed-parameter covariance was not finite, so uncertainty checks failed. The policy-permitted source-start retry was then attempted and interrupted after approximately 30 minutes without returning a fit or retry diagnostics. An earlier attempt with the initial SD formulas also failed with NA/NaN evaluations; those results are retained separately and are not substituted for the final-settings diagnostics.
 
-The historical 3LNO 2021 default fit converged after 527.9 seconds (optimizer code 0, objective 1720.647, maximum gradient 0.00818, 43 fixed effects and 731 random effects; SD report succeeded and the Hessian was positive definite). `check_tam()` flagged residual spread outside 0.5–1.5 for some age/series groups and adjacent-year residual correlation above 0.5. No comparable annual reference rows are available: the accessible numerical outputs are terminal survivor estimates, not annual N/F/SSB. The fit is retained for structural exploration, but there are no annual agreement statistics or Official–tinyAM dashboard. The source has no aligned annual N/F surfaces for a source-start retry; none was needed because the default fit converged. The 2026 interim-monitoring record remains separate and is not treated as a model assessment.
+The earlier 3LNO 2021 default fit converged with a positive-definite Hessian. Residual spread and adjacent-year correlation were flagged. The historical tables alone did not support annual comparisons.
 
-The final fit outcomes are recorded in `results/preliminary/nafo_fit_diagnostics.csv` and their local initialization records. The 153 expectations passed at the time of review, including the [redfish input check](../tests/test_stock_inputs_and_readiness.R). No tinyAM package code or core model mathematics was changed.
+The 2026-12-23 review uses the historical ADAPT curves in Figures 19 and 20 of [SCR 21/035](https://www.nafo.int/Portals/0/PDFs/sc/2021/scr21-035.pdf), checked against a separate backward VPA. Compare trends only. The total-abundance scale is millions of fish, despite the printed thousands label. The graph's mean F for ages 9–14 lacks the population weights needed for the usual common-definition comparison. No annual N or F surfaces are inferred from the terminal parameters. The 2026 monitoring record remains separate.
+
+The initial translation estimated a separate F for the 15+ group beyond the survey age range. Despite passing numerical checks it estimated 5.43 × 10^15 thousand fish in that group in 1960. The revised recipe applies the assessment's ratio of 1.0 for F at age 15+ relative to age 14 (p. 6) and summarizes ages 9–14. All observations and default starts are unchanged.
+
+With shared terminal F, the default run gave a positive-definite Hessian and optimizer code 0 but a maximum gradient of 0.0211, above 0.01. One manual continuation from that same fit reached a maximum gradient of 0.000989 with a positive-definite Hessian. Both objectives were 1780.643 to three decimals. No official estimates were used as starts. The continuation's median absolute SSB difference was 0.50% over 1960–2020. Recruitment was 36.9% lower in 2020. The 61-year totals and spawning biomass are approximate graph readings. Keep the continuation separate from the registered run.
+
+To reproduce the manual check after sourcing `R/run_assessment.R` from this analysis, with tinyAM loaded and the review database selected, run
+
+```r
+first <- run_assessment("nafo_american_plaice_3lno_2021", tier = "preliminary")
+args <- first$fit$refit_args
+args$start_par <- first$fit
+continued <- do.call(tinyAM::fit_tam, args)
+tinyAM::check_tam(continued)
+view_assessment(continued, first)
+```
+
+The historical fit outcomes are recorded in `results/preliminary/nafo_fit_diagnostics.csv` and their local initialization records. The 153 expectations passed at the time of review, including the [redfish input check](../tests/test_stock_inputs_and_readiness.R). No tinyAM package code or core model mathematics was changed.

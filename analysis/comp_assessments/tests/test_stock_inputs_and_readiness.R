@@ -96,14 +96,42 @@ testthat::test_that("redfish reconstructs only sampled ages and keeps biological
   }
 })
 
-testthat::test_that("Irish herring records a source-date blocker before any fitting", {
+testthat::test_that("new source evidence supports preparation without fitting", {
   testthat::local_mocked_bindings(fit_tam = function(...) stop("Unexpected fit"),
     .package = "tinyAM")
-  result <- run_assessment("ices_her_27_nirs_2026", database,
-    fit = FALSE, tier = "preliminary")
-  testthat::expect_identical(result$diagnostics$status, "source_readiness_failed")
-  testthat::expect_match(result$diagnostics$reason, "reference dates")
-  testthat::expect_null(result$fit)
+  for (id in c("ices_her_27_nirs_2026", "ices_cod_west_greenland_inshore_2026",
+               "ices_cod_west_greenland_offshore_2026", "dfo_yellowmouth_2021")) {
+    result <- run_assessment(id, database, fit = FALSE, tier = "preliminary")
+    testthat::expect_identical(result$diagnostics$status, "not_fitted")
+    testthat::expect_null(result$fit)
+    testthat::expect_true(nrow(result$obs$index) > 0)
+    if (grepl("greenland", id)) {
+      stock <- .test_stock(result$source)
+      testthat::expect_equal(stock$years, 2000:2025)
+      testthat::expect_equal(stock$ages, 2:10)
+      testthat::expect_equal(length(unique(stock$obs$index$q_key)),
+        if (grepl("offshore", id)) 9L else 5L)
+      testthat::expect_equal(sum(is.finite(stock$dat$W)), 26 * 9)
+      testthat::expect_true(all(stock$obs$maturity$spawn_time == 0))
+      testthat::expect_false(any(is.finite(stock$obs$catch$obs[stock$obs$catch$year == 2001])))
+    }
+    if (grepl("nirs", id)) {
+      testthat::expect_length(unique(result$obs$index$survey), 1L)
+      testthat::expect_true(all(result$obs$maturity$spawn_time == 0.75))
+      testthat::expect_false(any(is.finite(result$obs$catch$obs[result$obs$catch$year == 2009])))
+    }
+  }
+})
+
+testthat::test_that("3LNO American plaice shares terminal F as in ADAPT", {
+  stock <- .test_stock(read_assessment("nafo_american_plaice_3lno_2021", database))
+  testthat::expect_equal(max(stock$obs$index$age), 14)
+  testthat::expect_equal(as.character(stock$dat$F_settings$age_blocks),
+    c(as.character(5:13), "14-15", "14-15"))
+  testthat::expect_equal(stock$settings$F_settings$mean_ages, 9:14)
+  testthat::expect_true(stock$comparison_definitions$abundance$use_reported)
+  testthat::expect_true(all(stock$comparison_outputs$source_type == "digitized"))
+  testthat::expect_equal(nrow(stock$comparison_outputs), 244L)
 })
 
 testthat::test_that("remaining NOAA cases record input blockers without fitting", {
@@ -130,10 +158,7 @@ testthat::test_that("other source-blocked cases have explicit preliminary recipe
     dfo_greenland_halibut_2_3klmno_2026_mp = "management procedure",
     dfo_yellowtail_flounder_4t_2025 = "numeric age inputs",
     dfo_western_component_pollock_2025_hcr_update = "HCR update",
-    dfo_yellowmouth_2021 = "age-composition arrays",
     nafo_redfish_3m_2024 = "annual age-specific inputs are unavailable",
-    ices_cod_west_greenland_inshore_2026 = "named 2026 SAM object",
-    ices_cod_west_greenland_offshore_2026 = "named 2026 SAM object",
     ices_seabass_8ab_2026 = "run-matched observations"
   )
   testthat::local_mocked_bindings(fit_tam = function(...) stop("Unexpected fit"),

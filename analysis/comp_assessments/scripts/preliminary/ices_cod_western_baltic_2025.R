@@ -10,7 +10,6 @@ obs <- database_to_tam_obs(
   years = years,
   ages = ages,
   surveys = surveys,
-  sampling_times = c("BITS Q4" = 0.8477816, "BITS Q1" = 0.1653494, "FEJUCS" = 0.85),
   assumptions = source$assumptions
 )
 
@@ -42,6 +41,10 @@ obs$index$sd_block <- factor(obs$index$sd_block, levels = c(
 
 ## Comparisons ----
 age_plus_group <- 7L
+# Age 0 is a structural zero in SAM, not a fitted F state.
+comparison_outputs <- source$outputs[!with(source$outputs,
+  measure == "fishing_mortality_at_age" & !is.na(age) & age == 0), , drop = FALSE]
+comparison_age_groups <- list(F = list(`5-7` = 5:7))
 comparison_aggregates <- c("abundance", "ssb")
 comparison_definitions <- list(
   abundance = list(
@@ -61,8 +64,8 @@ comparison_definitions <- list(
   ),
   F = list(
     status = "approximate",
-    definition = "Annual F-at-age over the shared age range.",
-    reason = "SAM has no F state at age 0 and shares one state across ages 5-7; tinyAM estimates age 0 and does not share realized states across ages 5-7."
+    definition = "Annual F at ages 1-4 and a shared state at ages 5-7+.",
+    reason = "Exclude the structural zero at age 0. Compare the shared SAM state with tinyAM rates weighted by official N at ages 5-7+. ICES considers F unreliable for advice."
   ),
   M = list(
     status = "matched",
@@ -84,7 +87,7 @@ background <- c(
   "| N and recruitment | SAM reports age-1 recruitment, with separate age-0 and shared age-1+ N-process variances. | Use age-0 recruitment with its own IID process SD, an exponential initial state and IID older-cohort deviations. | tinyAM's recruitment age and cohort process do not reproduce the SAM state parameterization. |",
   "| F | SAM has no F state at age 0; ages 5-7 share one state and the F process is uncorrelated. The report cautions that F is unreliable for advice. | Use IID F states with shared mean levels for ages 0, 1, 2, 3-4 and 5-7; define Fbar over ages 3-5. | tinyAM estimates F at age 0 and shares means, not realized F states, across age groups. |",
   "| M and biology | M is fixed at age-specific values; the source uses annual stock, catch, landings and discard weights, fixed maturity, and zero F/M before spawning. | Retain the source M, stock weights and maturity, and set spawning time to the start of the year. | These biological inputs and SSB timing are matched. |",
-  "| Outputs and advice | The report provides N-at-age, age-1 recruitment, SSB, TSB, Fbar, grouped total mortality and harvest rate; it uses harvest rate rather than F for advice. | Compare N/F at age, SSB, same-year age-0 recruitment, total abundance and fixed M. | F is retained as a fitted output but is not treated as a reliable advice metric. |",
+  "| Outputs and advice | The native fit identifies the mortality tables as F and Fbar despite captions referring to total mortality. ICES uses the harvest ratio C/SSB for advice. | Compare N and F at age, SSB, same-year age-0 recruitment, total abundance and fixed M. | ICES considers F unreliable for advice. The arithmetic Fbar over ages 3–5 differs from the population-weighted mean in tinyAM. |",
   "",
   "The report and native SAM fit object are cached locally. This translation keeps the source observations unchanged. It does not reproduce SAM's catch observation weights, BITS Q1 correlated residuals, or full N/F process and initial-state structure."
 )

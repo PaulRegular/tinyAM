@@ -17,9 +17,11 @@ stopifnot(
   setequal(unique(result$obs$index$samp_time), c(0.25, 0.75)),
   all(abs(result$obs$catch$relative_sd - sqrt(log1p(0.05^2))) < 1e-12),
   all(result$obs$pop_covariates$M_assumption == 0.2),
-  identical(stock$comparison_outputs$measure, c(
-    rep("SSB", 8L), rep("recruitment", 8L)
-  )),
+  setequal(stock$comparison_outputs$measure,
+           c("SSB", "recruitment", "numbers_at_age", "total_numbers", "total_biomass")),
+  all(table(stock$comparison_outputs$year) == 8L),
+  identical(stock$comparison_age_groups$N[["4+"]], 4:9),
+  all(c("ssb", "abundance", "biomass") %in% stock$comparison_aggregates),
   identical(source_before$outputs, result$source$outputs),
   is.null(result$fit),
   result$diagnostics$status == "not_fitted"

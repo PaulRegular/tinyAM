@@ -21,12 +21,12 @@ catch_settings <- list(sd_form = ~1)
 index_settings <- list(q_form = ~0 + q_key, sd_form = ~1)
 
 age_plus_group <- 8L
-comparison_aggregates <- c("abundance", "ssb")
+comparison_aggregates <- c("abundance", "ssb", "F_bar")
 comparison_definitions <- list(
   F_bar = list(
-    status = "non_equivalent",
-    definition = "SAM reports the arithmetic mean of F at ages 3-6; tinyAM reports abundance-weighted F.",
-    reason = "The source Fbar and tinyAM F_bar use different averaging weights."
+    status = "matched",
+    definition = "Population-weighted mean F over ages 3-6, using each model's own numbers at age.",
+    reason = "Recomputed from official N and F at age. The published Fbar is retained separately."
   ),
   abundance = list(
     status = "matched",
@@ -53,7 +53,7 @@ background <- c(
   "| Surveys | Age-specific UK BTS Q3 index at ages 1–7; aggregate NIGFS-WIBTS Q1/Q4 SSB indices. | Fit UK BTS Q3 with q by age. | The two NIGFS indices have no age composition, so they are omitted from tinyAM. The UK BTS scale multiplier is unresolved. |",
   "| N, F, and M | SAM uses random-walk recruitment and a shared survival variance at older ages, age-correlated random-walk F, age-7/8 shared F state, and fixed age-specific M. | Use random-walk recruitment, IID cohort deviations and integrated initial states. Share the correlated F random walk at ages 7-8. | Fixed M is an input check. |",
   "| Biology and SSB | Fixed maturity, discard-adjusted stock weights, and zero pre-spawning F and M. | Use the same biological surfaces and SSB timing. | No biological values are substituted. |",
-  "| Comparisons | The fitted object supplies N/F at age and aggregate SSB, recruitment, total biomass, and Fbar. | Compare N/F at age, abundance, SSB, and recruitment. | Native arithmetic Fbar is shown as non-equivalent to tinyAM's abundance-weighted F_bar. |",
+  "| Comparisons | The fitted object supplies N/F at age and aggregate SSB, recruitment, total biomass, and Fbar. | Compare N/F at age, abundance, SSB, and recruitment. | Recalculate a common abundance-weighted F from each model. The original SAM mean is arithmetic. |",
   "",
   "The Q1 and Q4 aggregate biomass indices remain in the canonical database, but tinyAM's current index likelihood requires age-specific values and no age allocation is inferred."
 )

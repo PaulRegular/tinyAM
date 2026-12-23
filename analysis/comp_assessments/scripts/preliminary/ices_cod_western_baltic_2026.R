@@ -10,7 +10,6 @@ obs <- database_to_tam_obs(
   years = years,
   ages = ages,
   surveys = surveys,
-  sampling_times = c("BITS Q1" = 0.1653494, "BITS Q4" = 0.8477816),
   exclude_index_years = list("BITS Q1" = 1996:2000, "BITS Q4" = 1999:2000),
   assumptions = source$assumptions
 )
@@ -31,6 +30,7 @@ obs$catch$sd_block <- factor(ifelse(obs$catch$age == 1, "age1", "age2plus"))
 
 ## Comparisons ----
 age_plus_group <- 7L
+comparison_age_groups <- list(F = list(`5-7+` = 5:7))
 comparison_aggregates <- c("abundance", "ssb")
 comparison_definitions <- list(
   abundance = list(
@@ -44,14 +44,19 @@ comparison_definitions <- list(
     reason = "Age 1 is the youngest modeled age and the source report's recruitment age."
   ),
   ssb = list(
-    status = "approximate",
-    definition = "SSB over ages 1-7+ using source N-at-age, stock weights and maturity on the translated grid.",
-    reason = "Age-0 maturity is not reported, so this common-age calculation is not assumed to equal native SAM SSB."
+    status = "matched",
+    definition = "Start-of-year SSB over ages 1-7+ using stock weights and maturity from SAM.",
+    reason = "Age 0 contributes no spawning biomass because its maturity is zero. Both models apply zero mortality before spawning."
+  ),
+  F = list(
+    status = "matched",
+    definition = "Annual F at ages 1-4 and one shared F state at ages 5-7+.",
+    reason = "Both models use the same F groups. ICES considers F unreliable for advice."
   ),
   M = list(
     status = "matched",
     definition = "The fixed source M-at-age vector at ages 1-7.",
-    reason = "M is supplied from the 2026 report and is not estimated by tinyAM."
+    reason = "The fixed age-specific M values come from the 2026 SAM fit."
   )
 )
 
@@ -62,16 +67,16 @@ background <- c(
   "",
   "| Component | Official assessment | tinyAM representation | Reason for difference |",
   "|---|------|------|------|",
-  "| Years | SAM report covers catch through 2025 and estimates through 2026. | Fit 1985-2023. | The report does not provide age-7+ stock weights for 2024-2025; the restricted period retains a complete biological grid. |",
-  "| Ages | Reported population is ages 0-7+, with age-1 recruitment. | Fit ages 1-7+, using age 1 as recruitment. | The report does not provide maturity at age 0; age-0 observations and the FEJUCS index are omitted. |",
-  "| N | SAM process and initial-state settings were not recovered. | IID N process, exponential initialization and IID recruitment. | Simple approximation; exact 2026 process settings are unknown. |",
-  "| F and M | F is considered unreliable for advice; the report supplies an age-specific M vector. | Fit independent log-F random walks at ages 1, 2, 3, 4 and 5-7 with fixed source M. | The F grouping follows the 2025 configuration as an approximation. The 2026 settings and F outputs are unavailable. |",
-  "| Catch | Total catch-at-age, ages 1-7+, in thousand fish. | Use the reported catch series through 2023. | Native observation weights and likelihood encoding are unavailable. |",
-  "| Surveys | BITS Q1 ages 1-4+ and Q4 ages 0-4+; the assessment uses years 2001 onward. | Fit Q1 and Q4 ages 1-3 from 2001. Carry forward 2025 timing and use AR(1) errors over age in Q1. | The 2026 error structure is uncertain. The pooled 4+ group cannot be split among ages 4-7, and age 0 lies outside this grid. |",
-  "| Biology | Fixed M and maturity; SSB at the start of year with zero pre-spawning mortality. | Use source M, maturity and stock weights over the fit grid; set spawning time to zero. | The restricted SSB comparison excludes age 0 and is a common-definition approximation. |",
-  "| Outputs | Reported N-at-age, recruitment, SSB, total biomass and harvest rate; no F-at-age. | Compare common-age N, recruitment and SSB through 2023. | Native 2026 likelihood settings, fitted F, and terminal weight cells are unavailable. |",
+  "| Years | SAM covers catch through 2025 and estimates through 2026. | Fit 1985-2023. | Stock weights for age 7+ in 2024 and 2025 are blank in the report and zero in the fit. |",
+  "| Ages | The population covers ages 0-7+, with age-1 recruitment. | Start at age 1 to match reported recruitment. | This excludes age-0 observations and the FEJUCS index. |",
+  "| N | The native fit includes age 0. | IID N process, exponential initialization and IID recruitment. | The translation starts one age later. |",
+  "| F and M | F is considered unreliable for advice; the report supplies an age-specific M vector. | Fit independent log-F random walks at ages 1, 2, 3, 4 and 5-7 with fixed source M. | The groups match the fitted SAM states. ICES relies on harvest rate for advice. |",
+  "| Catch | SAM uses catch at ages 1-7+ in thousands of fish. | Keep the fitted inputs, including 197 thousand fish at age 2 in 2022 and missing catch at age 6 in 2023. | The printed table gives 198 thousand and zero. The translation omits the SAM likelihood weight of 0.1 from 2020 onward. |",
+  "| Surveys | BITS Q1 ages 1-4+ and Q4 ages 0-4+; the report specifies a 2001 start. | Fit Q1 and Q4 ages 1-3 from 2001. Use native timing and AR(1) errors over age in Q1. | The SAM object also contains earlier observations. The pooled 4+ group cannot be split among ages 4-7, and age 0 lies outside this grid. |",
+  "| Biology | SAM calculates SSB at the start of the year. | Use SAM stock weights, maturity and fixed M with zero mortality before spawning. | Age 0 has zero maturity, so omitting it leaves the SSB definition unchanged. |",
+  "| Outputs | The native fit confirms that the tables labelled total mortality give F and Fbar. | Compare common-age N and F, recruitment and SSB through 2023. Count the shared older F state once per year. | The arithmetic Fbar over ages 3–5 differs from the population-weighted mean in tinyAM. |",
   "",
-  "This is a restricted approximation to the 2026 report, not a reconstruction of its SAM fit. The latest assessment's report tables remain the source of the observations; no source observations were altered."
+  "This restricted comparison uses the catch, survey observations, survey timing and biology from the 2026 SAM fit. Published tables supply the population estimates."
 )
 
 ## Model ----
