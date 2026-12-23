@@ -3,8 +3,7 @@ root <- file.path("analysis", "comp_assessments")
 pkgload::load_all(".", quiet = TRUE)
 source(file.path(root, "R", "run_assessment.R"))
 
-database <- read_database()
-source_data <- read_assessment("afsc_cod_goa_2026", database)
+source_data <- read_assessment("afsc_cod_goa_2026")
 inputs_before <- source_data$inputs
 translated <- .test_stock(source_data)
 obs <- translated$obs
@@ -64,7 +63,8 @@ stopifnot(
   all(obs$pop_covariates$M_assumption[!obs$pop_covariates$year %in% 2014:2016] == 0.50),
   setequal(
     unique(translated$comparison_outputs$measure),
-    c("SSB", "total_biomass", "recruitment")
+    c("SSB", "total_biomass", "recruitment", "numbers_at_age",
+      "fishing_mortality_at_age", "natural_mortality_at_age")
   ),
   all(translated$comparison_outputs$unit[
     translated$comparison_outputs$measure %in% c("SSB", "total_biomass")
@@ -74,8 +74,26 @@ stopifnot(
   ] == "billion fish"),
   is.null(translated$comparison_scales),
   identical(sort(unique(translated$comparison_outputs$year)), 2007:2025),
-  identical(translated$comparison_definitions$ssb$status, "approximate")
+  identical(translated$comparison_definitions$ssb$status, "matched")
 )
+
+# Check that the three fisheries reproduce total catch biomass after pooling.
+catch_weight <- subset(obs$weight, type == "catch")
+stock_weight <- subset(obs$weight, type == "stock")
+yield <- aggregate(obs ~ year, transform(obs$catch, obs = obs * catch_weight$obs), sum)
+reported <- aggregate(value ~ year, stock$catch_totals, sum)
+stopifnot(
+  identical(obs$catch$year, catch_weight$year), identical(obs$catch$age, catch_weight$age),
+  all(obs$catch$unit == "thousand fish"), all(catch_weight$unit == "kg"),
+  isTRUE(all.equal(yield$obs, reported$value[match(yield$year, reported$year)])),
+  all(stock_weight$obs[stock_weight$age == 1] == 0.016401),
+  all(stock_weight$obs[stock_weight$age == 10] == 8.34043)
+)
+incomplete <- source_data
+incomplete$outputs <- subset(incomplete$outputs, !(measure == "catch_weight_at_age" &
+  year == 2025 & age == 10 & fleet == "Pot fishery"))
+error <- .assessment_stock(incomplete, do_fit = FALSE, silent = TRUE)$error
+stopifnot(inherits(error, "error"), grepl("Pot fishery in 2025", conditionMessage(error)))
 
 index_totals <- source_data$inputs[
   source_data$inputs$type == "index" &
@@ -102,7 +120,7 @@ stopifnot(
 )
 
 reference <- database_to_tam_ref(
-  "afsc_cod_goa_2026", database$outputs,
+  "afsc_cod_goa_2026", translated$comparison_outputs,
   obs = obs,
   years = translated$years, ages = translated$ages,
   age_plus_group = translated$age_plus_group,
@@ -121,29 +139,50 @@ stopifnot(
     obs$pop_covariates$M_assumption[
       match(
         paste(m_reference$year, m_reference$age),
-        paste(obs$weight$year, obs$weight$age)
+        paste(obs$pop_covariates$year, obs$pop_covariates$age)
       )
     ])
 )
 
-m_fit <- list(
+template <- list(
   dat = dat,
-  pop = list(M = data.frame(
-    year = obs$weight$year,
-    age = obs$weight$age,
-    est = obs$pop_covariates$M_assumption
-  ))
+  pop = list(
+    M = data.frame(year = obs$pop_covariates$year, age = obs$pop_covariates$age,
+                   est = obs$pop_covariates$M_assumption),
+    N = transform(m_expected, est = 1, unit = "thousand fish"),
+    F = transform(m_expected, est = 0.1),
+    recruitment = data.frame(year = dat$years, age = 1L, est = 1, unit = "thousand fish"),
+    abundance = data.frame(year = dat$years, est = 10, unit = "thousand fish"),
+    F_bar = data.frame(year = dat$years, est = 0.1),
+    ssb = data.frame(year = dat$years, est = 1, unit = "tonnes")
+  ),
+  rep = list(), obs_pred = list(), random_par = list(), fixed_par = data.frame()
 )
-m_fit$rep <- m_fit$obs_pred <- m_fit$random_par <- list()
-m_fit$fixed_par <- data.frame()
-m_reference <- database_to_tam_ref(
-  "afsc_cod_goa_2026", database$outputs,
+ref <- database_to_tam_ref(
+  "afsc_cod_goa_2026", translated$comparison_outputs,
   obs = obs,
   years = translated$years, ages = translated$ages,
   age_plus_group = translated$age_plus_group,
-  comparison_scales = translated$comparison_scales, template = m_fit
+  comparison_definitions = translated$comparison_definitions,
+  comparison_scales = translated$comparison_scales, template = template
 )
-m_comparison <- .assessment_percent_differences(m_reference)
+native <- attr(ref, "native_pop")
+ages <- subset(source_data$outputs, year %in% dat$years & age %in% dat$ages)
+n <- xtabs(value ~ year + age, subset(ages, measure == "numbers_at_age"))
+fleet_f <- xtabs(value ~ year + age, subset(ages, measure == "fishing_mortality_at_age" &
+  fleet %in% c("FshTrawl", "FshLL", "FshPot")))
+stopifnot(
+  nrow(native$F) == 19L * 11L, is.null(native$F_fleet),
+  all(native$recruitment$age == 0L), all(native$recruitment$unit == "billion fish"),
+  all(ref$pop$recruitment$age == 1L), all(is.na(ref$pop$recruitment$se)),
+  all(ref$pop$recruitment$est == n[, 1]),
+  isTRUE(all.equal(ref$pop$abundance$est, unname(rowSums(n)))),
+  isTRUE(all.equal(ref$pop$F_bar$est, unname(rowSums(fleet_f * n) / rowSums(n)))),
+  isTRUE(all.equal(ref$pop$ssb$est, unname(rowSums(n * dat$W * dat$P)))),
+  all(abs(ref$pop$ssb$est - native$ssb$est[match(dat$years, native$ssb$year)]) < 1),
+  all(is.na(ref$pop$ssb$se)), all(is.finite(native$ssb$se))
+)
+m_comparison <- .assessment_percent_differences(ref)
 m_comparison <- m_comparison[m_comparison$metric == "M", ]
 stopifnot(
   nrow(m_comparison) == 19L * 10L,

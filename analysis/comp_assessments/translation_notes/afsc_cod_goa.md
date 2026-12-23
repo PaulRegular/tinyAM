@@ -22,14 +22,31 @@ log SD is repeated across reconstructed age rows. Month-7 observations use an
 approximate year fraction of 0.5. The longline survey is not fitted because
 age-composition coverage required by this translation is unavailable.
 
-Population weights/maturity are reconstructed from official fitted mean-growth
-parameters and the source weight–length and maturity functions. The approximation
-does not integrate length variability within age. The female maturity multiplier
-is 0.5. Source M estimates (including the 2014–2016 elevated M block) are supplied
-and held fixed. SSB in the original assessment includes age 0, whereas the tinyAM
-translation starts at age 1, so agreement is approximate by definition.
+The January Model 24.0 control sets the first growth parameter at age 1.5
+and the second at asymptotic length. Earlier translations interpreted Table
+2.6 as January lengths at ages 1 and 10. This overstated body weights.
+SAIO now provides SS3 weights generated from the saved production parameters.
 
-#### Candidate specification (requires a new fit)
+Each fleet's biomass is divided by its own mean weight at age, weighted by
+its reconstructed annual number proportions. Fleet numbers are then combined.
+The pooled catch weight at each age is the fleet biomass sum divided by the
+fleet count sum. The survey is already in thousands of fish. Its age
+allocation and timing are unchanged.
+
+The comparison uses January N at ages 1–10+ and age-1 numbers in the same
+calendar year as recruitment. Published age-0 recruitment remains separate.
+Mean F is weighted by each model's January N after summing SS3 fishing rates
+across fleets at each age. It differs from the published sum of apical F.
+M is fixed at the reported rounded estimates, including the 2014–2016 block.
+
+For female SSB, use SS3 January weight and an effective maturity equal to
+maturity times fecundity divided by weight. This preserves the source's
+integration over length. Apply a female fraction of 0.5. Age 0 contributes
+zero spawning weight. Official N and these coefficients recover published
+female SSB within one tonne. Retain native biomass, SSB and recruitment with
+their published uncertainty separately from the common-age estimates.
+
+#### Current specification
 
 ```r
 N_settings     = list(process = "off", init = "exp")
@@ -57,7 +74,12 @@ the conditional age-at-length likelihood.
 
 Earlier candidate exploration suggested that additional **F flexibility** was
 important for agreement, but did not establish that `cor_rw` outperforms IID F.
-This new candidate has not been fitted or diagnosed as part of this revision.
+A default-start check with the corrected weights converged (objective 225.147,
+maximum absolute gradient 0.000306, positive-definite Hessian). In 2007–2025,
+median absolute percent differences were 41.6% for SSB, 34.6% for age-1
+recruitment, 32.0% for abundance and 84.4% for mean F. Correlations were
+0.922, 0.857, 0.961 and 0.917, respectively. The fit estimates substantially
+less abundance and higher fishing mortality in recent years.
 The GOA translation retains exponential older-age initialization because the
 previous free-initial-state configuration was numerically unreliable.
 
@@ -70,25 +92,6 @@ random effects. Its approximate 2007–2025 aggregate SSB comparison reported
 mean absolute difference 24,893 t (32.10%), terminal difference +7.73%, and
 trend correlation 0.945. Those results belong to that earlier fit and should
 **not** be used to describe the new `cor_rw` F / logistic-plus-year-RW q model.
-
-Official N-at-age and F-at-age surfaces are now available from the reconstructed
-native report. The M comparison is equal by construction because numerical
-official M was supplied; recruitment and total biomass remain
-definition-non-equivalent because of source age 0.
-
-## Paper-working-set review before migration
-
-Only distinct notes from the earlier main review are retained below. Their settings and diagnostics may differ from the expanded-library recipe.
-
-### Current tinyAM candidate translation and fit
-
-#### Candidate specification (requires a new fit)
-
-#### Historical comparison from the preceding F-IID candidate
-
-Official N-at-age and F-at-age surfaces remain unavailable. The M comparison
-is equal by construction because numerical official M was supplied; recruitment
-and total biomass remain definition-non-equivalent because of source age 0.
 
 ### Historical annual-key sensitivity
 
