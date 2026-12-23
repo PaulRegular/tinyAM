@@ -57,6 +57,17 @@ inputs$survey[is.na(inputs$survey)] <- ""
   p_key <- keys[c("length_bin_lower", "age", "age_given_length")]
   names(p_key)[names(p_key) == "length_bin_lower"] <- "length_bin"
 
+  # Model 24.0 CompReport.sso places conditional label 64.5 at the
+  # 64 cm population midpoint, but marginal bin 64.5 is centred at 67 cm.
+  # Interpolate the pooled key once per stream, holding the endpoints.
+  labels <- sort(unique(bins$length_bin))
+  aligned <- vapply(ages, function(a) {
+    z <- p_key[p_key$age == a, ]
+    approx(floor(z$length_bin), z$age_given_length,
+      xout = labels + 2.5, rule = 2)$y
+  }, numeric(length(labels)))
+  aligned <- matrix(aligned, nrow = length(labels))
+
   shares_by_year <- lapply(sort(unique(bins$year)), function(year) {
     p_length <- bins[bins$year == year, c("length_bin", "value"), drop = FALSE]
     p_length$value <- p_length$value / sum(p_length$value)
@@ -64,15 +75,14 @@ inputs$survey[is.na(inputs$survey)] <- ""
     if (!is.finite(coverage) || coverage < 0.95) {
       stop("Pooled GOA age-at-length data cover less than 95% of a length composition.", call. = FALSE)
     }
-    joint <- merge(p_length, p_key, by = "length_bin")
-    joint$joint <- joint$value * joint$age_given_length
-    shares <- aggregate(joint ~ age, joint, sum)
-    shares$joint <- shares$joint / sum(shares$joint)
-    if (!setequal(shares$age, ages) || any(!is.finite(shares$joint))) {
+    probs <- aligned[match(p_length$length_bin, labels), , drop = FALSE]
+    shares <- as.numeric(crossprod(p_length$value, probs))
+    shares <- shares / sum(shares)
+    if (any(!is.finite(shares))) {
       stop("GOA age-length-key reconstruction does not cover every model age.", call. = FALSE)
     }
     data.frame(year = year, fleet = fleet, survey = survey,
-      age = shares$age, proportion = shares$joint)
+      age = ages, proportion = shares)
   })
   do.call(rbind, shares_by_year)
 }
@@ -245,7 +255,7 @@ reconstructed <- list(
       "P(length) multiplied by sample-size-weighted P(age|length),",
       "then normalized by year and fleet before fleet aggregation."
     ),
-    notes = "Native bin labels are matched as categories. Original catch and composition rows remain unchanged."
+    notes = "Interpolate the pooled key at the centres of the marginal length bins. Original catch and composition rows remain unchanged."
   ),
   row(
     "index", "total_numbers", survey = survey, year = index_totals$year,
@@ -266,7 +276,7 @@ reconstructed <- list(
     source_reference = references(index_source),
     transformation = paste(
       "P(length) multiplied by the sample-size-weighted pooled",
-      "P(age|length) and normalized."
+      "P(age|length) interpolated at the marginal length-bin centres and normalized."
     ),
     notes = "Original SS3 composition likelihoods, ageing-error likelihood and covariance are not reproduced."
   ),
@@ -325,6 +335,8 @@ catch_grid <- transform(obs$weight, type = "catch")
 catch_grid$obs <- (catch_rows$kg / catch_rows$numbers)[match(key(catch_grid), key(catch_rows))]
 stopifnot(all(is.finite(catch_grid$obs) & catch_grid$obs > 0))
 obs$weight <- rbind(obs$weight, catch_grid)
+# Preserve the fitted common multiplier on the supplied annual survey SDs.
+obs$index$index_scale <- 1
 
 ## Background and comparisons ----
 # The blank fleet identifies the sum of the three fleets' annual F at each age.
@@ -380,11 +392,11 @@ background <- c(
   "| F | Three fisheries have separate size-based selectivity and annual fishing mortality. | One fishery with correlated age-specific log-F random walks (`process = 'cor_rw'`). | Compare total F at each age across fisheries. Weight mean F by each model's January abundance at ages 1–10+. |",
   "| M | Age-constant M estimated in the source, with a higher block over 2014–2016. | Supply published M estimates as fixed values for each modeled year and age (`process = 'off'`). | tinyAM conditions on source estimates instead of estimating M or propagating its uncertainty. |",
   "| Catch | Three fishery biomass series, with length compositions and conditional age-at-length likelihoods. | Use fleet-specific weights and pooled age–length keys to reconstruct numbers at age. Combine the fisheries and fit catch at age with a common lognormal SD (`sd_form = ~1`). | Does not reproduce fleet-specific likelihoods, ageing error, length compositions or correlation; fitted catch-at-age is reconstructed rather than directly observed. |",
-  "| Index | Bottom-trawl and longline survey indices with distinct catchability/selectivity and composition data. | Reconstruct bottom-trawl index-at-age using pooled age–length data; fit a rising logistic age-selectivity curve plus an annual random walk on log catchability (`~ logistic(age) + rw(year)`). | The longline survey is omitted because age composition is unavailable, and the reconstructed age-index likelihood does not reproduce native aggregate/conditional composition likelihoods. |",
-  "| Index error | The survey total and the compositions have separate observation errors. | Apply the supplied log-scale survey SD to all ages in each survey year. The supplied SD replaces the intercept. | The age rows share an estimated total, but tinyAM treats them as independent. |",
+  "| Index | Bottom-trawl and longline survey indices with distinct catchability/selectivity and composition data. | Reconstruct bottom-trawl index-at-age from pooled age–length data. Estimate one trawl catchability and a logistic age curve across years (`~ logistic(age)`). | The longline survey is omitted because age composition is unavailable. The reconstructed index cannot reproduce the separate SS3 likelihoods for survey totals and compositions. |",
+  "| Index error | The survey total and the compositions have separate observation errors. | Estimate a common multiplier on the supplied annual survey log SDs across ages and years. | The age rows share an estimated total, but tinyAM treats them as independent. |",
   "| Weights and maturity | Growth-based weight-at-length and length-logistic maturity; reported female SSB uses one-half of the native spawning output. | Use the model’s January weights and its maturity times fecundity divided by stock weight. Multiply by 0.5 for females. | These model estimates are held fixed. |",
   "| Biomass and SSB | Published biomass and female SSB include age 0. | Use ages 1–10+ for both models. | Both calculations use the same January weights. Age 0 contributes zero SSB. |",
-  "", "The pooled age–length keys use native length-bin labels and samples from 2007 onward; they cover at least 95% of each selected annual length composition. Uncovered length mass is omitted and remaining shares normalized. The 2025 catch uses the key based on age-at-length samples through 2024.",
+  "", "The pooled age–length keys use samples from 2007 onward. Matching raw labels must cover at least 95% of each length composition. We interpolate age probabilities to the centres of the 5 cm marginal bins and use the nearest probabilities beyond the sampled range. The 2025 catch uses samples through 2024.",
   "", "SAIO recovered numbers and fishing mortality at age from the official Model 24.0 inputs and saved parameters. The age-specific estimates have no reported uncertainty. The published sum of apical F and the age-0 recruitment series are separate quantities."
 )
 
@@ -402,8 +414,8 @@ if (do_fit) {
     M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~ M_assumption),
     catch_settings = list(sd_form = ~ 1),
     index_settings = list(
-      q_form = ~ logistic(age) + rw(year),
-      sd_form = ~ 1,
+      q_form = ~ logistic(age),
+      sd_form = ~ 0 + index_scale,
       sd_supplied = ~ relative_sd
     ),
     silent = silent

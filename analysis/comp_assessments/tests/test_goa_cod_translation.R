@@ -25,6 +25,18 @@ trawl_shares <- stock$catch_shares[
 ]
 pooled_catch_match <- match(share_key(trawl_shares), share_key(pooled_catch))
 
+# Model 24.0 maps the marginal bin starting at 64.5 cm to 67 cm.
+# This is three fifths of the way between conditional centres 64 and 69.
+example_lengths <- data.frame(type = "catch", measure = "proportion_at_length",
+  fleet = "Trawl fishery", survey = "", year = 2007, length_bin = 64.5, value = 1)
+example_key <- data.frame(type = "catch", fleet = "Trawl fishery", survey = "",
+  length_bin_lower = rep(c(64.5, 69.5), each = 2), age = 1:2,
+  age_given_length = c(1, 0, 0, 1))
+example_shares <- stock$.goa_age_shares(
+  example_lengths, example_key, "catch", "Trawl fishery", "", 2007, 1:2
+)
+stopifnot(isTRUE(all.equal(example_shares$proportion, c(0.4, 0.6))))
+
 tinyAM::check_tam_data(obs)
 stopifnot(
   identical(source_data$inputs, inputs_before),
@@ -53,11 +65,7 @@ stopifnot(
     "M_assumption",
     paste(deparse(settings$M_settings$mu_supplied), collapse = "")
   ),
-  grepl(
-    "logistic(age)",
-    paste(deparse(settings$index_settings$q_form), collapse = ""), fixed = TRUE
-  ),
-  grepl("rw(year)", paste(deparse(settings$index_settings$q_form), collapse = ""), fixed = TRUE),
+  identical(settings$index_settings$q_form[[2]], quote(logistic(age))),
   all(is.finite(obs$pop_covariates$M_assumption)),
   all(obs$pop_covariates$M_assumption[obs$pop_covariates$year %in% 2014:2016] == 0.84),
   all(obs$pop_covariates$M_assumption[!obs$pop_covariates$year %in% 2014:2016] == 0.50),

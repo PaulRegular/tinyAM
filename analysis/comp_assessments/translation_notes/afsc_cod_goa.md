@@ -8,17 +8,25 @@ Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegu
 
 ### Current tinyAM candidate translation and fit
 
-The translation fits 2007–2025, when fishery length compositions and conditional
-age-at-length samples overlap. Separate fishery-specific pooled age–length keys
-are estimated from supplied samples (through 2024), used to convert annual length
-compositions and biomass catches into catch-at-age, and then the three fisheries
-are aggregated. Uncovered length-bin mass is omitted and reconstructed age shares
-are normalized. The official likelihood is based on fleet catches, length
-compositions and conditional ages, not these pseudo-observed catch numbers at age.
+The translation fits 2007–2025. It pools conditional age samples through 2024
+separately for each fishery and the bottom-trawl survey. Each fishery's annual
+length composition and age–length key determine its catch proportions at age.
+The three fisheries are combined after converting biomass catches to numbers.
+
+Model 24.0 uses different length grids for conditional ages and marginal
+length compositions. In the [January SS3 files](https://github.com/afsc-assessments/goapcod/blob/e632807e4947686c16caf99b864bfe8466f8dbca/docs/2025_Assessment/January_Model/model_files/M24.0_SS3_files.zip),
+the conditional label 64.5 selects population bin 64, centred at 64 cm.
+The marginal bin starting at 64.5 cm has a nominal midpoint of 67 cm
+(`CompReport.sso`, lines 4–11, 679 and 1338–1347). We approximate this
+convention by interpolating the pooled age probabilities to the centres of
+the 5 cm marginal bins. Beyond the sampled range we carry the nearest key
+forward or backward. Matching raw labels must cover at least 95% of each
+length composition. SAIO retains the original labels.
 
 Only the age-sampled NMFS bottom-trawl survey is translated. Its aggregate index
-is allocated across ages with the pooled age–length key; the original aggregate
-log SD is repeated across reconstructed age rows. Month-7 observations use an
+is allocated across ages with the pooled age–length key. A constant column
+(`index_scale = 1`) retains the common estimated multiplier on the supplied
+annual survey log SDs. Month-7 observations use an
 approximate year fraction of 0.5. The longline survey is not fitted because
 age-composition coverage required by this translation is unavailable.
 
@@ -56,30 +64,26 @@ M_settings     = list(process = "off", mu_form = NULL,
                       mu_supplied = ~ M_assumption)
 catch_settings = list(sd_form = ~ 1)
 index_settings = list(
-  q_form = ~ logistic(age) + rw(year),
-  sd_form = ~ 1,
+  q_form = ~ logistic(age),
+  sd_form = ~ 0 + index_scale,
   sd_supplied = ~ relative_sd
 )
 ```
 
-This paired-specification experiment replaces the earlier **IID F deviations
-around age means** (`process = "iid", mu_form = ~ factor(age)`) with correlated
-annual F random walks. In contrast to a fixed logistic F-age curve, each age can
-evolve through time while annual changes are correlated across ages. The survey q
-model now combines a smooth ascending logistic age curve with a shared year random
-walk on log catchability. That RW affects the *survey level* and is **not**
-equivalent to the original length-based time-varying survey selectivity. Unlike the
-source, the small translation has one aggregated fishery and does not reproduce
-the conditional age-at-length likelihood.
+Annual changes in log F are correlated across ages. As in Model 24.0,
+bottom-trawl catchability is constant over the comparison years. tinyAM
+estimates its own level and logistic age curve. The pooled fishery and
+reconstructed age observations approximate the separate fleet and conditional
+age-at-length likelihoods in SS3.
 
-Earlier candidate exploration suggested that additional **F flexibility** was
-important for agreement, but did not establish that `cor_rw` outperforms IID F.
-A default-start check with the corrected weights converged (objective 225.147,
-maximum absolute gradient 0.000306, positive-definite Hessian). In 2007–2025,
-median absolute percent differences were 41.6% for SSB, 34.6% for age-1
-recruitment, 32.0% for abundance and 84.4% for mean F. Correlations were
-0.922, 0.857, 0.961 and 0.917, respectively. The fit estimates substantially
-less abundance and higher fishing mortality in recent years.
+The default-start fit with the December 23 SAIO data converged (objective
+224.225, maximum absolute gradient 0.00091, positive-definite Hessian).
+Aligning the length bins and removing annual drift in trawl catchability
+reduced the median absolute percentage difference in mean F from 84.4% to
+22.5%. The corresponding differences were 16.5% for SSB, 23.7% for age-1
+recruitment and 13.5% for abundance. Recruitment remained smoother than the
+SS3 estimates, particularly around the 2013 peak.
+
 The GOA translation retains exponential older-age initialization because the
 previous free-initial-state configuration was numerically unreliable.
 
