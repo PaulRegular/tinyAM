@@ -3,8 +3,8 @@ assessment_tables <- "../comp_assessments/results/tables"
 cases <- read.csv(file.path(assessment_tables, "table_s1.csv"), fileEncoding = "UTF-8")
 cells <- read.csv(file.path(assessment_tables, "comparison_summary.csv"), fileEncoding = "UTF-8")
 stopifnot(
-  "Review the SAIO release links and audit description in both documents." =
-    identical(unique(cases$database_ref), "saio-2026-12-19-audit")
+  "Review the SAIO release links and citation in both documents." =
+    identical(unique(cases$database_ref), "saio-2026-12-23-digitization")
 )
 
 ## Assessment coverage ----

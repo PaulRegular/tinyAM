@@ -12,7 +12,9 @@ For each specification, we repeated the comparison of abundance at age with thre
 
 We obtained assessment inputs and outputs from the Stock Assessment Inputs and Outputs Database (SAIO), which we compiled from publicly available assessment reports and model files [@regular2026saio]. The initial list of stocks was drawn from the Age-structured Marine Fish Database [@charbonneau2022]. We retained all selected assessments in Table S1 regardless of the outcome of translation or agreement with the source.
 
-We compared each series over common years. When the modelled ages or biological inputs differed, we recalculated reference quantities from published estimates at age wherever possible. We classified a series as matched when both estimates represented the same quantity, and approximate when a difference in definition remained but a comparison was informative. We omitted unavailable or non-equivalent series. An asterisk in Table S1 identifies each approximate comparison.
+We compared each series over common years. When the modelled ages or biological inputs differed, we recalculated reference quantities from published estimates at age wherever possible. For example, we calculated mean fishing mortality for 4T American plaice by weighting the published medians for ages 4–9 and 10+ by the abundance in each group. This weighted mean can differ from the posterior median for all ages combined.
+
+We classified a series as matched when both estimates represented the same quantity, and approximate when a difference in definition or calculation remained but a comparison was informative. We omitted unavailable or non-equivalent series. An asterisk in Table S1 identifies each approximate comparison.
 
 For each stock and quantity, we divided each absolute annual difference by its reference estimate, expressed the result as a percentage and took the median across years. Years with a zero reference were omitted from this calculation. We calculated Pearson correlations using paired annual levels. In regional and overall summaries, each stock with a usable series contributed one value per quantity, irrespective of time-series length.
 

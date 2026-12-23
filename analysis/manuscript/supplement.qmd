@@ -20,9 +20,8 @@ nw <- cases$ocean == "Northwest Atlantic"
 ne <- cases$ocean == "Northeast Atlantic"
 pacific <- cases$ocean == "Northeast Pacific"
 hake <- cases$number[cases$assessment_id == "joint_hake_coastal_2025"]
-plaice <- cases$number[cases$assessment_id == "dfo_american_plaice_4t_2016"]
 sole <- cases$number[cases$assessment_id == "afsc_yellowfin_sole_ebs_2024"]
-stopifnot(length(hake) == 1, length(plaice) == 1, length(sole) == 1)
+stopifnot(length(hake) == 1, length(sole) == 1)
 minutes <- as.numeric(sub("^Time limit of ([0-9]+) seconds.*", "\\1", timeout$reason)) / 60
 stopifnot(is.finite(minutes))
 
@@ -64,7 +63,7 @@ names(s1) <- c("Stock and assessment", "Outcome", "Series", "Translation choice 
 
 # Table S1. Translating `r nrow(cases)` stock assessments
 
-We selected `r nrow(cases)` assessments of `r length(unique(cases$scientific_name))` species from the [Stock Assessment Inputs and Outputs Database](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit) (SAIO). Each model name and year links to the source assessment.
+We selected `r nrow(cases)` assessments of `r length(unique(cases$scientific_name))` species from the [23 December 2026 release of the Stock Assessment Inputs and Outputs Database](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-23-digitization) (SAIO). Each model name and year links to the source assessment.
 
 The **Series** column lists comparisons of spawning stock biomass (S), recruitment (R), total abundance (N) and mean fishing mortality (F). An asterisk marks an approximate comparison. Omitted letters indicate missing or non-equivalent reference estimates. A dash indicates that no series entered the comparison.
 
@@ -76,7 +75,7 @@ knitr::kable(s1[nw, ], format = "pipe", row.names = FALSE, escape = FALSE)
 ```
 
 ::: {custom-style="Table Note"}
-**Reading the table.** We retained all fits that passed the numerical checks in `check_tam()` (“Converged”), regardless of agreement with the reference. M denotes natural mortality, SD denotes standard deviation and + includes older ages. For American plaice (`r plaice`), the [original VPA inputs](https://github.com/ricardd/NAFO-4T-plaice-VPA-2016/blob/38c9dc4be92ce14108af2e4b338a62b305166ecd/pla16m14p.dat) restored positive catches rounded to zero in the report.
+**Reading the table.** We retained all fits that passed the numerical checks in `check_tam()` (“Converged”), regardless of agreement with the reference. M denotes natural mortality, SD denotes standard deviation and + includes older ages.
 :::
 
 {{< pagebreak >}}
@@ -113,7 +112,7 @@ Series codes are defined at the start of Table S1. An asterisk marks an approxim
 
 **Failed checks** applies to Alaska plaice (`r failed$number`). The optimizer reported false convergence, the maximum absolute gradient was `r sprintf('%.2f', failed$max_abs_gradient)` (tolerance 0.01) and the Hessian was not positive definite.
 
-**Timed out** means that the Pacific ocean perch fit (`r timeout$number`) exceeded the `r minutes`-minute limit.
+**Timed out** means that the Pacific ocean perch fit for the Bering Sea and Aleutian Islands (`r timeout$number`) exceeded the `r minutes`-minute limit.
 
 {{< pagebreak >}}
 

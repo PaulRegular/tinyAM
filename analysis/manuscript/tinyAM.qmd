@@ -32,7 +32,7 @@ source("scripts/assessment-results.R", local = TRUE)
 
 4. `tinyAM` provides an accessible framework for exploring alternative modelling assumptions in individual stock assessments, and extending this approach across stocks creates opportunities to systematically evaluate assessment methods and test ecological hypotheses about population dynamics.
 
-**Data and code for peer review.** The [analysis scripts and results](https://github.com/PaulRegular/tinyAM/tree/main/analysis) use the Northern cod data in `tinyAM` and [archived assessment data](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-19-audit). Table S1 links to the source assessments. Both documents can be regenerated from the saved results without refitting the models.
+**Data and code for peer review.** The [analysis scripts and results](https://github.com/PaulRegular/tinyAM/tree/main/analysis) use the Northern cod data in `tinyAM` and the [23 December 2026 release of SAIO](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-23-digitization). Table S1 links to the source assessments. Both documents can be regenerated from the saved results without refitting the models.
 
 **Keywords**  demography, fisheries, population ecology, R, state-space models, stock assessment
 
@@ -151,7 +151,8 @@ All `r xfun::n2w(sam_n_models)` models converged from the default starting value
 
 # Comparing assessments across the North Atlantic and Northeast Pacific {#sec-assessment-comparison}
 
-To assess the general applicability of `tinyAM`, we selected `r nrow(cases)` stock assessments from the Stock Assessment Inputs and Outputs Database [SAIO\; @regular2026saio] [TODO: publish to Zenodo and use that as a reference]. We chose `r length(unique(cases$scientific_name))` species to span contrasting life histories and a range of assessment methods in three regions. We sought to approximate each assessment using its inputs and documented assumptions about recruitment, cohort survival, fishing and natural mortality, and observation error (Table S1). Methods S3 describes the source checks.
+<!-- Cite the Zenodo deposit once available. -->
+To assess the general applicability of `tinyAM`, we selected `r nrow(cases)` stock assessments from the Stock Assessment Inputs and Outputs Database [SAIO\; @regular2026saio]. We chose `r length(unique(cases$scientific_name))` species to span contrasting life histories and a range of assessment methods in three regions. We sought to approximate each assessment using its inputs and documented assumptions about recruitment, cohort survival, fishing and natural mortality, and observation error (Table S1). Methods S3 describes the source checks.
 
 For `r xfun::n2w(length(unverified))` assessments we could not verify essential inputs or reference estimates. For `r xfun::n2w(length(observation))` others we could not adequately represent the observation model. Of the `r n_attempted` models we fit, `r nrow(passed)` passed numerical checks, `r xfun::n2w(nrow(failed))` failed and `r xfun::n2w(nrow(timeout))` exceeded the time limit. All `r xfun::n2w(nrow(cases) - nrow(passed))` cases without a usable fit were in the Northeast Pacific.
 
