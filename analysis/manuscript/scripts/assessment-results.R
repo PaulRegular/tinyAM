@@ -57,6 +57,6 @@ ne_models <- subset(cases, ocean == "Northeast Atlantic")
 stopifnot(all(grepl("SAM", ne_models$model_family)),
           all(by_ocean["Northeast Atlantic", ] == apply(by_ocean, 2, min)),
           all(cor_by_ocean["Northeast Atlantic", ] == apply(cor_by_ocean, 2, max)))
-diff_range <- sprintf("%.1f", range(differences))
+diff_range <- round(range(differences))
 cor_range <- sprintf("%.2f", range(correlations))
-ssb_pct <- setNames(sprintf("%.1f", ssb_region), names(ssb_region))
+ssb_pct <- round(ssb_region)
