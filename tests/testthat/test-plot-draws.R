@@ -31,6 +31,10 @@ test_that("simulation trajectories retain their year and replicate after reorder
   expect_match(layers[[3]]$text[[1]], "95% simulation interval [", fixed = TRUE)
   expect_equal(as.numeric(layers[[2]]$y[seq_along(unique(tab$year))]), tab$est[tab$sim == 1])
   expect_equal(as.numeric(layers[[3]]$y), as.numeric(tapply(tab$est, tab$year, median)))
+  production <- plotly::plotly_build(plot_draws(sims, variable = "production"))$x
+  expect_null(production$layout$updatemenus)
+  expect_equal(as.numeric(production$data[[3]]$y),
+    as.numeric(with(sims$production, tapply(est, year, median))))
   sims$S_total <- tab[-1, ]
   expect_error(plot_draws(sims), "every year")
   expect_error(plot_draws(sims, n = 1.5), "positive integer")

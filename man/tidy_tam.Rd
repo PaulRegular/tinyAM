@@ -68,8 +68,9 @@ remain missing.
 if no model has these metadata.
 \item \strong{pop} — a named list of stacked data frames (e.g., \code{ssb}, \code{N}, \code{M}, \code{mu_M}, \code{F}, \code{mu_F}, \code{Z}, …).
 Conditional samples contribute annual abundance, biomass, SSB,
-recruitment, average F and average M, plus predicted yield and summed
-survey indices. Totals are calculated within draws. For these draws, \code{est} is the
+recruitment, average F and M, surplus production and its rate, plus
+predicted yield and summed survey indices. Totals are calculated within
+draws. For these draws, \code{est} is the
 posterior median, \code{se} is the sample standard deviation and \code{lwr} and
 \code{upr} are central quantiles. The credible intervals hold fixed parameters
 at their fitted values. When samples are included, \code{interval_type} identifies

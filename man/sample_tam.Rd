@@ -54,8 +54,10 @@ and parameter. For Stan samples, \code{stanfit} contains the Stan fit.
 parameter. Matrix parameters use R's column order. The final column
 \code{lp__} contains the log density. \code{fixed} contains
 the held estimates. \code{population} contains arrays by retained iteration,
-chain and year for abundance, biomass, SSB, recruitment, mean F and
-mean M. \code{predictions} contains arrays with the same first two dimensions
+chain and year for abundance, biomass, SSB, recruitment, mean F, mean M,
+surplus production and its rate. The last two use consecutive biomass
+estimates and omit the final year. \code{predictions} contains arrays with
+the same first two dimensions
 for catches and survey indices by age, annual yield, fleet yield where
 applicable and summed survey indices. The last dimension follows the rows
 of \code{prediction_metadata}. Each draw uses the observation predictions from

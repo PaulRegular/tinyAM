@@ -637,6 +637,15 @@ They describe values without converting them. This adds no parameters and
 does not change the catch-number likelihood. \code{fit$rep$W} remains stock
 weight; \code{fit$rep$W_catch} reports effective catch weights.
 
+Annual surplus production (\code{production}) is the change in total stock
+biomass from the start of one year to the start of the next, plus the
+predicted catch biomass across all fleets during that year. It equals
+\eqn{B_{y+1} - B_y + C^{mass}_y}. The annual rate (\code{production_rate})
+divides this quantity by \eqn{B_y} and is a fraction per year. Both can
+be negative. The rate is undefined (\code{NA}) when starting biomass is zero.
+The final modeled year has no following biomass estimate,
+so both series end one year earlier.
+
 Tidied estimates and confidence limits are on reported scales. \code{se} stays on
 the estimation scale, identified by \code{se_scale}. For log quantities, limits are
 \eqn{\exp(\widehat\ell\pm z\,SE_\ell)}. A small log-scale SE approximates

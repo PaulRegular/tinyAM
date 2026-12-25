@@ -136,6 +136,11 @@ test_that("typed fleet weights calculate distinct yields and projection targets"
   expect_equal(r$W_catch_fleet[, , "Trawl"], 2 * r$W, ignore_attr = TRUE)
   expect_equal(r$W_catch_fleet[, , "Gillnet"], 3 * r$W, ignore_attr = TRUE)
   expect_equal(r$total_yield_pred, rowSums(r$yield_pred_by_fleet), ignore_attr = TRUE)
+  production <- tidy_rep(list(dat = d, rep = r))$production
+  yield <- rowSums(r$catch_pred_by_fleet * r$W_catch_fleet)
+  expect_equal(production$est, unname(diff(r$B_total) + head(yield, -1)))
+  expect_identical(production$year, head(d$years, -1))
+  expect_identical(production$is_proj, head(d$is_proj, -1))
   bad <- obs; bad$weight$fleet[bad$weight$type == "catch"][1L] <- NA
   expect_error(check_tam_data(bad), "mix shared")
 })

@@ -18,7 +18,8 @@ returning the likelihood? Defaults to \code{FALSE}.}
 With \code{simulate = FALSE}, a scalar joint negative log-likelihood.
 When used inside \code{\link[RTMB:TMB-interface]{RTMB::MakeADFun()}}, reported population and observation
 quantities are available through the resulting object's \code{report()} method;
-selected log population summaries also receive uncertainty via \code{sdreport()}.
+\code{sdreport()} provides uncertainty for selected log population summaries
+and for \code{production} and \code{production_rate} on their original scales.
 With \code{TRUE}, a list containing \code{log_r}, \code{log_obs}, \code{log_f} when its process
 is active, and applicable
 \code{log_n0}, \code{log_n}, \code{eta_n_proj}, and \code{log_m} values. Missing observations

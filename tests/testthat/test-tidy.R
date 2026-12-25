@@ -220,7 +220,8 @@ test_that("tidy_rep validates list structure and metadata", {
 test_that("tidy_sdrep extracts, transforms, and renames series", {
   trends <- tidy_sdrep(fit, interval = 0.95)
   expect_true(all(c("S_total", "R", "N_total", "B_total") %in% names(trends)))
-  population <- vals[setdiff(names(vals), c("q_link_prediction", "eta_q_increments"))]
+  population <- vals[setdiff(names(vals), c("q_link_prediction", "eta_q_increments",
+    "production", "production_rate"))]
   population <- population[!startsWith(names(population), "rec_")]
   expect_false(any(startsWith(names(trends), "rec_")))
   expect_true(all(grepl("^log_", names(population))))
@@ -241,6 +242,54 @@ test_that("tidy_sdrep extracts, transforms, and renames series", {
   expect_equal(trends$S_total$upr, d$upr)
 })
 
+
+test_that("annual surplus production and its rate retain signed estimates and uncertainty", {
+  B <- unname(rowSums(fit$rep$N * fit$rep$W))
+  yield <- unname(with(fit$rep, rowSums(N * F / Z * (1 - exp(-Z)) * W_catch)))
+  i <- seq_len(length(B) - 1L)
+  production <- diff(B) + yield[i]
+  expected <- list(production = production, production_rate = production / B[i])
+  expect_true(any(production < 0))
+  expect_identical(unique(fit$pop$production$unit), "tonnes")
+  expect_identical(unique(fit$pop$production_rate$unit), "per year")
+  point <- fit
+  point$sdrep <- NULL
+  estimates <- tidy_pop(point)
+  for (nm in names(expected)) {
+    d <- fit$pop[[nm]]
+    expect_identical(names(fit$rep[[nm]]), as.character(fit$dat$years[i]))
+    expect_equal(as.numeric(vals[[nm]]), expected[[nm]])
+    expect_identical(d$year, fit$dat$years[i])
+    expect_equal(d$est, expected[[nm]])
+    expect_equal(d$se, as.numeric(sds[[nm]]))
+    expect_true(all(is.finite(d$se) & d$se > 0))
+    expect_true(all(d$se_scale == "reported"))
+    expect_equal(d$lwr, d$est - qnorm(.975) * d$se)
+    expect_equal(d$upr, d$est + qnorm(.975) * d$se)
+    expect_equal(estimates[[nm]]$est, expected[[nm]])
+    expect_true(all(is.na(estimates[[nm]]$se)))
+  }
+})
+
+test_that("zero starting biomass leaves only the production rate undefined", {
+  dat <- make_test_dat(years = 2001:2002, ages = 2:6, N_settings = list(process = "off"))
+  dat$W[1, ] <- 0
+  dat$W_plus_input[1, ] <- 0
+  par <- make_par(dat)
+  objective <- function(p) {
+    parameters <- par
+    parameters$log_f <- par$log_f * 0 + p$theta
+    nll_fun(parameters, dat)
+  }
+  obj <- RTMB::MakeADFun(objective, list(theta = log(.2)), silent = TRUE)
+  sdr <- RTMB::sdreport(obj, par.fixed = obj$par, hessian.fixed = matrix(1, 1, 1))
+  r <- obj$report()
+  pop <- tidy_sdrep(structure(list(rep = r, sdrep = sdr, dat = dat), class = "tam_fit"))
+  expect_equal(pop$production$est, unname(r$B_total[2] + r$total_yield_pred[1]))
+  expect_true(is.finite(pop$production$se))
+  expect_true(is.na(pop$production_rate$est))
+  expect_true(is.na(pop$production_rate$se))
+})
 
 ## tidy_pop ----
 

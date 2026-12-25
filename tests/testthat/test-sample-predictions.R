@@ -47,4 +47,11 @@ test_that("conditional predictions preserve fleet and survey keys and sum within
     sum(p$index[2, 1, rows])
   }, numeric(1))
   expect_equal(p$total_index_pred[2, 1, ], expected)
+
+  fit$dat$W[1, ] <- 0
+  fit$dat$W_plus_input[1, ] <- 0
+  rates <- .sample_reports(fit, states)$population$production_rate
+  expect_true(all(is.na(rates[, , 1])))
+  expect_true(all(is.finite(rates[, , -1])))
+  expect_true(is.na(.draw_summary(rates, .95)$est[1]))
 })

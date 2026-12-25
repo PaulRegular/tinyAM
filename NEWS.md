@@ -1,5 +1,9 @@
 # tinyAM 0.1.1.9003
 
+* `fit_tam()` reports annual surplus production (`production`) and its
+  rate relative to starting biomass (`production_rate`). Both include
+  uncertainty on the original scale and omit the final modeled year.
+
 * `make_par()` uses matched survey and catch observations to initialize
   log catchability for simple survey designs with a single fishery and
   lognormal observations. If the optimizer raises an error or returns a
