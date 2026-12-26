@@ -22,6 +22,43 @@ The [stock notes](translation_notes/) explain data limitations and any
 conversions needed before fitting. A preliminary script that stops because
 the source data are insufficient reports `source_readiness_failed`.
 
+## Northern cod package prototype
+
+The package exposes the curated 2J3KL recipe for 1968–2024 and ages 2–14.
+The comparison scripts below still run the original recipe independently.
+After downloading the manuscript release as described in section 1, run
+these lines from the tinyAM root.
+
+```r
+pkgload::load_all(".", export_all = FALSE)
+id <- "dfo_cod_2j3kl_2025"
+folder <- "analysis/comp_assessments/results/saio/saio-2026-12-23-digitization"
+cod <- translate_assessment(id, database_dir = folder)
+cod
+cod$index_settings
+fit <- fit_translation(cod)
+check_tam(fit)
+
+# Prepare a different model without fitting it.
+trial <- update(cod, N_settings = list(process = "iid"))
+```
+
+For a direct fit use `fit_translation(id, database_dir = folder)`. A preloaded
+SAIO record can also be supplied with `database =`. The comparison uses
+the median official Mbar across the full series and stock weights for yield.
+Review these choices before using this translation for forecasting or
+production analyses.
+
+Run `source("analysis/comp_assessments/tests/test_northern_cod_prototype.R")`
+to refit both versions and compare the inputs, parameters, predictions
+and uncertainty. This check leaves the batch results untouched.
+
+The independent reference fit at `34a23514` used the December 23 digitization
+release. It had 32 fixed parameters, 1,002 random effects and an objective of
+1106.66573126. The prototype reproduced all 1,034 parameter estimates exactly
+under R 4.6.1 on Windows. Both models flagged residual means, spread, outliers
+and adjacent-year correlations in some series.
+
 ## 1. Read local SAIO data
 
 Run these commands from the tinyAM repository root in RStudio. Install SAIO

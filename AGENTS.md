@@ -9,7 +9,9 @@ transparent, and consistent with existing package structure.
 - Treat this as a standard R package, not a collection of scripts.
 - Put exported/user-facing functions in `R/`.
 - Put internal helpers in `R/` with a leading `.` where appropriate.
-- Do not source R files manually from package code.
+- Only the assessment translation loader may source R files from package
+  code. Load registered recipes from the installed `inst/translations/`
+  collection in a private environment. Keep shared helpers in `R/`.
 - Do not use `library()` or `require()` inside package functions.
 - Use namespace-qualified calls for non-imported functions where practical,
   e.g. `stats::model.matrix()`, `RTMB::dnorm()`.

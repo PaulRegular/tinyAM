@@ -642,6 +642,9 @@ update.tam_fit <- function(object, ..., evaluate = TRUE) {
 
   # Preserve the concise user-facing call.
   out$call <- new_call
+  if (!is.null(object$assessment_provenance)) {
+    out$assessment_provenance <- object$assessment_provenance
+  }
 
   out
 }

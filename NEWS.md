@@ -1,5 +1,9 @@
 # tinyAM 0.1.1.9003
 
+* Use `list_translations()`, `translate_assessment()` and `fit_translation()`
+  to inspect, edit and fit the curated Northern cod assessment from a local
+  SAIO database. Updating a translation changes its settings without fitting.
+
 * `fit_tam()` reports annual surplus production (`production`) and its
   rate relative to starting biomass (`production_rate`). Both include
   uncertainty on the original scale and omit the final modeled year.

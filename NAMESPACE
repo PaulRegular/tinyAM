@@ -11,10 +11,12 @@ S3method(print,tam_laplace_check)
 S3method(print,tam_laplace_checks)
 S3method(print,tam_retro)
 S3method(print,tam_samples)
+S3method(print,tam_translation)
 S3method(residuals,tam_fit)
 S3method(summary,tam_fit)
 S3method(update,tam_fit)
 S3method(update,tam_ref)
+S3method(update,tam_translation)
 S3method(vis_tam,default)
 S3method(vis_tam,tam_retro)
 export(add_osa_residuals)
@@ -44,6 +46,7 @@ export(dprocess)
 export(fit_hindcast)
 export(fit_retro)
 export(fit_tam)
+export(fit_translation)
 export(for_fleet)
 export(for_survey)
 export(gengamma)
@@ -56,6 +59,7 @@ export(get_mbar)
 export(get_recruitment)
 export(get_ssb)
 export(iid)
+export(list_translations)
 export(logistic)
 export(lognormal)
 export(make_par)
@@ -99,33 +103,48 @@ export(tidy_rep)
 export(tidy_sdrep)
 export(tidy_tam)
 export(trans_est)
+export(translate_assessment)
 export(tweedie)
 export(vis_tam)
 import(RTMB)
 import(plotly)
 importFrom(MASS,mvrnorm)
 importFrom(Matrix,solve)
-importFrom(cli,cli_abort)
-importFrom(cli,cli_warn)
+importFrom(cli,
+  cli_abort,
+  cli_warn
+)
 importFrom(flexdashboard,flex_dashboard)
-importFrom(furrr,furrr_options)
-importFrom(furrr,future_map)
-importFrom(future,multisession)
-importFrom(future,plan)
+importFrom(furrr,
+  furrr_options,
+  future_map
+)
+importFrom(future,
+  multisession,
+  plan
+)
 importFrom(knitr,kable)
-importFrom(progressr,progressor)
-importFrom(progressr,with_progress)
-importFrom(rmarkdown,pandoc_available)
-importFrom(rmarkdown,render)
-importFrom(stats,aggregate)
-importFrom(stats,model.frame)
-importFrom(stats,model.matrix)
-importFrom(stats,nlminb)
-importFrom(stats,residuals)
-importFrom(stats,rnorm)
-importFrom(stats,setNames)
-importFrom(stats,update)
-importFrom(utils,browseURL)
-importFrom(utils,tail)
-importFrom(utils,type.convert)
+importFrom(progressr,
+  progressor,
+  with_progress
+)
+importFrom(rmarkdown,
+  pandoc_available,
+  render
+)
+importFrom(stats,
+  aggregate,
+  model.frame,
+  model.matrix,
+  nlminb,
+  residuals,
+  rnorm,
+  setNames,
+  update
+)
+importFrom(utils,
+  browseURL,
+  tail,
+  type.convert
+)
 importFrom(xfun,embed_file)

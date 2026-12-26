@@ -25,6 +25,8 @@ local({
   on.exit({setwd(original_wd); unlink(fixture, recursive = TRUE)}, add = TRUE)
   relative_root <- file.path("analysis", "comp_assessments")
   dir.create(file.path(fixture, relative_root, "R"), recursive = TRUE)
+  dir.create(file.path(fixture, "R"))
+  file.copy("R/translation-helpers.R", file.path(fixture, "R"))
   file.copy(list.files(file.path(relative_root, "R"), full.names = TRUE),
     file.path(fixture, relative_root, "R"))
   setwd(fixture)

@@ -48,6 +48,7 @@ reference:
 - title: Prepare inputs
 - contents:
   - make_tam_data
+  - translate_assessment
   - cut_int
   - prepare_tam
   - make_par

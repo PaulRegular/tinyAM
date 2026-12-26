@@ -1,0 +1,180 @@
+#' Translate and fit a stock assessment from SAIO
+#'
+#' Inspect the available assessment recipes with `list_translations()`. Use
+#' `translate_assessment()` to prepare editable [fit_tam()] arguments without
+#' fitting a model. Use `fit_translation()` to fit a recipe or an edited
+#' translation. The prototype covers Northern cod in NAFO divisions 2J3KL.
+#'
+#' @param assessment_id One assessment identifier from `list_translations()`.
+#'   For `fit_translation()`, this can also be a `tam_translation` object.
+#' @param database Optional list returned by `saio::read_database()` for
+#'   one assessment or the full database. Omit it to read local SAIO data.
+#' @param database_dir Optional path to a local SAIO release. Defaults to
+#'   the `SAIO_DATABASE_DIR` environment variable if set, then the saio
+#'   default. Supply either a directory or a database.
+#' @param tier Optional review tier, `"curated"` or `"preliminary"`.
+#' @param object,x A translation returned by `translate_assessment()`.
+#' @param ... Named changes to [fit_tam()] arguments for `update()` and
+#'   `fit_translation()`. Unused when printing.
+#'
+#' @details
+#' Install saio and run `saio::download_database()` once to obtain a local
+#' release. No download occurs during translation or fitting. An existing
+#' translation contains the observations, so fitting it needs no database.
+#'
+#' The curated 2025 Northern cod recipe uses 1968-2024, ages 2-14, the fall
+#' research vessel survey and Smith Sound acoustics. The median reported
+#' natural mortality (Mbar) sets the baseline for annual deviations. This
+#' uses official estimates from the full series. Reconsider that calibration
+#' before withholding years for forecast evaluation.
+#'
+#' Updating a translation merges supplied settings by name without fitting.
+#' Direct assignment such as `x$F_settings <- list(process = "rw")` replaces
+#' the whole group. Omitted entries then use [fit_tam()] defaults. Updating
+#' a fitted model [refits it][update.tam_fit].
+#'
+#' @return `list_translations()` returns a data frame of registered recipes.
+#'   `translate_assessment()` and `update()` on a translation return a named
+#'   list of model arguments of class `tam_translation`. The
+#'   `assessment_provenance` attribute describes the original recipe and
+#'   data release. `fit_translation()` returns a `tam_fit` with this information
+#'   in `assessment_provenance`. Printing returns the translation invisibly.
+#'
+#' @examples
+#' list_translations()
+#' \dontrun{
+#' id <- "dfo_cod_2j3kl_2025"
+#' fit <- fit_translation(id)
+#' check_tam(fit)
+#'
+#' cod <- translate_assessment(id)
+#' cod$data
+#' cod$index_settings
+#' trial <- update(cod, N_settings = list(process = "iid"))
+#' fit_trial <- fit_translation(trial)
+#' }
+#' @export
+translate_assessment <- function(assessment_id, database = NULL, database_dir = NULL) {
+  registry <- list_translations()
+  if (!is.character(assessment_id) || length(assessment_id) != 1L ||
+      !assessment_id %in% registry$assessment_id) {
+    cli::cli_abort("Choose one registered {.arg assessment_id} from {.fn list_translations}.")
+  }
+  entry <- registry[registry$assessment_id == assessment_id, ]
+  if (!is.null(database) && !is.null(database_dir)) {
+    cli::cli_abort("Supply either {.arg database} or {.arg database_dir}.")
+  }
+  if (is.null(database)) {
+    if (!requireNamespace("saio", quietly = TRUE)) {
+      cli::cli_abort("Install {.pkg saio} to read local data or supply {.arg database}.")
+    }
+    if (is.null(database_dir)) database_dir <- Sys.getenv("SAIO_DATABASE_DIR", unset = "")
+    if (identical(database_dir, "")) database_dir <- NULL
+    database <- saio::read_database(database_dir = database_dir,
+      assessment_id = assessment_id,
+      tables = c("assessments", "inputs", "assumptions", "outputs"))
+  }
+  source <- .translation_record(database, assessment_id)
+  translate <- .load_translation(entry)
+  args <- .complete_settings(translate(source))
+  attr(args, "assessment_provenance") <- list(
+    assessment_id = assessment_id, stock = entry$stock, translation_tier = entry$tier,
+    database_release = database$database_release, database_source = database$database_source,
+    tinyAM_version = as.character(getNamespaceVersion("tinyAM"))
+  )
+  class(args) <- c("tam_translation", "list")
+  args
+}
+
+#' @rdname translate_assessment
+#' @export
+list_translations <- function(tier = NULL) {
+  path <- system.file("translations", "registry.csv", package = "tinyAM", mustWork = TRUE)
+  registry <- utils::read.csv(path, stringsAsFactors = FALSE)
+  if (!is.null(tier)) {
+    tier <- match.arg(tier, c("curated", "preliminary"))
+    registry <- registry[registry$tier == tier, ]
+  }
+  registry
+}
+
+# The path comes only from the installed registry. Use a fresh environment
+# with the package namespace as parent, even when called from another project.
+.load_translation <- function(entry) {
+  path <- system.file("translations", entry$authority, paste0(entry$assessment_id, ".R"),
+    package = "tinyAM", mustWork = TRUE)
+  env <- new.env(parent = environment(.load_translation))
+  sys.source(path, envir = env)
+  env$translate
+}
+
+.translation_record <- function(database, id) {
+  tables <- c("assessments", "inputs", "assumptions", "outputs")
+  if (!is.list(database) || !all(tables %in% names(database))) {
+    cli::cli_abort("Supply SAIO assessments, inputs, assumptions and outputs in {.arg database}.")
+  }
+  source <- lapply(database[tables], function(x) {
+    if (!is.data.frame(x) || !"assessment_id" %in% names(x)) {
+      cli::cli_abort("Each SAIO table must include {.field assessment_id}.")
+    }
+    x[x$assessment_id %in% id, , drop = FALSE]
+  })
+  if (nrow(source$assessments) != 1L) {
+    cli::cli_abort("Expected exactly one assessment record for {.val {id}}.")
+  }
+  names(source)[1] <- "assessment"
+  source
+}
+
+#' @rdname translate_assessment
+#' @export
+print.tam_translation <- function(x, ...) {
+  info <- attr(x, "assessment_provenance")
+  cat("tinyAM translation for", info$stock, "\n")
+  cat("Assessment", info$assessment_id, paste0("(", info$translation_tier, ")"), "\n")
+  if (length(info$database_release)) cat("SAIO release", info$database_release, "\n")
+  cat("Years", paste(range(x$years), collapse = "-"),
+    "  Ages", paste(range(x$ages), collapse = "-"),
+    "  Surveys", length(unique(x$data$index$survey)), "\n")
+  cat("Processes   R", x$R_settings$process, "  N", x$N_settings$process,
+    "  F", x$F_settings$process, "  M", x$M_settings$process, "\n")
+  invisible(x)
+}
+
+#' @rdname translate_assessment
+#' @export
+update.tam_translation <- function(object, ...) {
+  changes <- list(...)
+  if (!length(changes)) return(object)
+  if (is.null(names(changes)) || anyDuplicated(names(changes)) ||
+      !all(names(changes) %in% names(formals(fit_tam)))) {
+    cli::cli_abort("Supply unique named arguments of {.fn fit_tam}.")
+  }
+  args <- .complete_settings(object)
+  for (name in names(changes)) {
+    value <- changes[[name]]
+    if (name %in% .settings_names) {
+      value <- .merge_settings(args[[name]], value, name)
+    }
+    args[name] <- list(value)
+  }
+  args
+}
+
+#' @rdname translate_assessment
+#' @export
+fit_translation <- function(assessment_id, ..., database = NULL, database_dir = NULL) {
+  if (inherits(assessment_id, "tam_translation")) {
+    if (!is.null(database) || !is.null(database_dir)) {
+      cli::cli_abort("A translation already contains its data. Omit the database arguments.")
+    }
+    spec <- assessment_id
+  } else {
+    spec <- translate_assessment(assessment_id, database, database_dir)
+  }
+  args <- stats::update(spec, ...)
+  fit <- do.call(fit_tam, unclass(args))
+  fit$call <- match.call()
+  fit$assessment_provenance <- attr(args, "assessment_provenance")
+  fit
+}
