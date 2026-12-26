@@ -19,7 +19,9 @@
 #'   (`year`, `age`, `obs`), with `survey`, survey timing `samp_time = 0.8`,
 #'   and catchability age group `q_block`. Survey observations have been expanded using
 #'   12,048,556 trawl units and expressed in thousands of fish.
-#' - **`weight`**: Annual stock weight at age (`obs`, kg).
+#' - **`weight`**: Two weights per year and age (`obs`, kg per fish).
+#'   January weights (`type = "stock"`) determine stock biomass. Midyear
+#'   weights (`type = "catch"`) convert catch numbers to yield.
 #' - **`maturity`**: Annual proportion mature at age (`obs`, from 0 to 1).
 #' - **`pop_covariates`**: A complete year-age table with `M_a_block`
 #'   (candidate natural-mortality age groups), `allometric_M_assumption`
@@ -45,7 +47,7 @@
 #' **Natural mortality assumptions.** `allometric_M_assumption` uses
 #' `M = M0 * weight^(-0.305)`, following the weight-scaling approach of
 #' Lorenzen (1996). The multiplier `M0` is calibrated so that the arithmetic
-#' mean of these M values over source weight records for ages 5-14 is 0.30 per
+#' mean of these M values over January stock weights for ages 5-14 is 0.30 per
 #' year, before restricting the example to the catch years. The mean over the
 #' packaged subset can therefore differ from 0.30.
 #' This is a constructed example baseline, not an independently estimated
@@ -70,7 +72,9 @@
 #'
 #' @source
 #' Adapted from `NCAM::inputs` for the 2026 Northern cod assessment using
-#' observations through 2025. The Fisheries Science Advisory Report (DFO 2026)
+#' observations through 2025. The `pwts` table supplies January stock weights
+#' (`weight`) and midyear catch weights (`midyw`).
+#' The Fisheries Science Advisory Report (DFO 2026)
 #' summarizes the assessment. Regular et al. (in press) describe the data
 #' and methods in detail. See `data-raw/cod_obs.R` in the tinyAM repository
 #' for the preparation steps.
