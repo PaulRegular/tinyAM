@@ -17,10 +17,13 @@ DFO's rounded age tables (19–24) provide no standard errors.
 | Natural mortality | Age, year and capelin effects | Fixed baseline with correlated deviations by age block from 1984 | Estimating the baseline and deviations together was unstable. The capelin effect is omitted. |
 | Catch | Age composition and bounds on landings | Lognormal errors on numbers at age | The fit omits the bounds and treats zeros as missing. |
 | Surveys | Includes sentinel and juvenile surveys | Fall research vessel (RV) and Smith Sound surveys only | RV catchability is shared from age 6. An adjustment for 1995–2007 approximates offshore availability. |
-| Biomass | Separate stock and catch weights | Stock weights and annual female maturity | Using stock weights for yield affects surplus production. |
+| Biomass and yield | Separate stock and catch weights | January stock weights for biomass and midyear weights for catch, with annual female maturity | The published weight tables are rounded. |
 
 **Forecasts.** The natural mortality baseline uses the median of DFO's annual
 mean estimates over the full series. For hindcasts, use a baseline available at each forecast date.
+
+**Survey timing.** The 2025 NCAM inputs place the fall survey at 0.8 of
+the year. The optional Fleming and Newman Sound surveys use 0.8 and 0.7.
 
 **Smith Sound.** We reconstructed numbers at age from acoustic biomass, age
 samples and beginning-of-year stock weights for seven years (1995 and 1998–2003).

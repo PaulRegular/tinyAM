@@ -81,14 +81,18 @@ haddock <- translate_assessment("ices_haddock_iceland_2026", tier = "preliminary
 
 For a direct fit use `fit_translation(id, database_dir = folder)`. A preloaded
 SAIO record can also be supplied with `database =`. Northern cod uses
-the median official Mbar across the full series and stock weights for yield.
-Review these choices before using this translation for forecasting or
-production analyses.
+the median official Mbar across the full series. Recheck that calibration
+before using this translation for forecasting. Biomass uses January stock
+weights and yield uses midyear catch weights.
 
 To try the Northern cod survey sensitivities, pass `smith_sound = FALSE`
 or `juveniles = TRUE` to `translate_assessment()` and fit the returned object.
-The juvenile option extends the ages to 0–14. DFO fixes fishing mortality
-at ages 0–1 to zero. This sensitivity estimates it at both ages.
+The juvenile option extends the ages to 0–14. Fishing mortality is zero
+at ages 0–1 in both the DFO model and this sensitivity. The sensitivity
+also switches from a random walk at age 2 to Beverton–Holt recruitment
+at age 0 with same-year spawning biomass. See the
+[comparison with DFO](translation_notes/dfo_cod_2j3kl.md#recruitment-and-juvenile-limitations)
+before interpreting the juvenile estimates.
 
 For southern Gulf cod (2019), `fit_translation()` first fits independent
 natural mortality deviations to initialize the random walk. This happens
@@ -157,6 +161,12 @@ and compares its objective and parameters without interpreting uncertainty.
 If Pacific ocean perch times out at 20 minutes, the check compares the
 prepared inputs only. A completed reference fit takes precedence over
 the prepared inputs. The check leaves manuscript results untouched.
+
+The Northern cod test reconstructs the historical fall survey timing (0.75)
+and stock-only weights to check the archived fit. It also checks current
+catch weights against the source and recalculates yield and production
+from fitted catch numbers. The historical manuscript comparison predates
+these two changes.
 
 Inspect diagnostics as well as agreement. Northern cod has residual
 advisories. Blue whiting, Northern Shelf cod and Norway pout have high

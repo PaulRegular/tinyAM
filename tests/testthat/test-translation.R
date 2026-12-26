@@ -1,5 +1,5 @@
 # Exercise both survey conversions without distributing a SAIO release.
-cod_translation_data <- function() {
+cod_translation_data <- function(juveniles = FALSE) {
   id <- "dfo_cod_2j3kl_2025"
   grid <- expand.grid(year = 1968:2024, age = 2:14)
   rows <- function(x, type, measure, unit, value, survey = NA_character_, time = NA_real_) {
@@ -13,6 +13,7 @@ cod_translation_data <- function() {
   inputs <- rbind(
     rows(grid, "catch", "numbers_at_age", "thousand fish", 20),
     rows(grid, "weight", "weight_at_age", "kg/fish", 2),
+    rows(grid, "catch_weight", "weight_at_age", "kg/fish", 3),
     rows(grid, "maturity", "maturity_at_age", "proportion", 0.5),
     rows(subset(grid, year %in% 1995:2008), "index", "numbers_at_age",
       "mean numbers per tow", 3, "DFO fall RV survey", 0.75),
@@ -20,6 +21,19 @@ cod_translation_data <- function() {
     rows(data.frame(year = 1998, age = c(2, 3, 14)), "index", "numbers_at_age",
       "fish_sampled", c(1, 3, 0), smith, 0.25)
   )
+  if (juveniles) {
+    young <- expand.grid(year = 1968:2024, age = 0:1)
+    inputs <- rbind(inputs,
+      rows(young, "catch", "numbers_at_age", "thousand fish", 0),
+      rows(young, "weight", "weight_at_age", "kg/fish", 0.1),
+      rows(young, "catch_weight", "weight_at_age", "kg/fish", 0.2),
+      rows(young, "maturity", "maturity_at_age", "proportion", 0),
+      rows(young, "index", "numbers_at_age", "mean numbers per tow", 5,
+        "Fleming juvenile survey"),
+      rows(young, "index", "numbers_at_age", "mean numbers per tow", 6,
+        "Newman Sound juvenile survey")
+    )
+  }
   list(assessments = data.frame(assessment_id = id), inputs = inputs,
     assumptions = data.frame(assessment_id = id, component = "M", setting = "estimated", value = ""),
     outputs = data.frame(assessment_id = c(id, id, "unrelated"), measure = "Mbar",
@@ -48,9 +62,15 @@ test_that("the registered recipe translates only the selected assessment", {
   expect_true(check_tam_data(cod$data, quiet = TRUE))
   expect_identical(cod$years, 1968:2024)
   expect_identical(cod$ages, 2:14)
+  expect_true(all(subset(cod$data$weight, type == "stock")$obs == 2))
+  expect_true(all(subset(cod$data$weight, type == "catch")$obs == 3))
+  incomplete <- db
+  incomplete$inputs <- subset(db$inputs, type != "catch_weight" | year != 1999)
+  expect_error(translate_assessment(id, database = incomplete), "catch weight.*grid")
   expect_equal(nrow(cod$data$catch), 57 * 13)
   expect_equal(unique(cod$data$pop_covariates$M_assumption), 0.3)
   index <- cod$data$index
+  expect_true(all(index$samp_time[index$survey == "DFO fall RV survey"] == 0.8))
   expect_equal(index$obs[index$survey == "Smith Sound acoustic survey"], c(12.5, 37.5))
   expect_equal(nlevels(index$q_key), 7)
   expect_output(print(cod), "Northern cod")
@@ -98,6 +118,21 @@ test_that("recipe options select surveys before the model is prepared", {
   expect_error(translate_assessment(id, db, juveniles = NA), "TRUE or FALSE")
   expect_error(translate_assessment(id, db, smith = TRUE), "named options")
   expect_error(translate_assessment("nefsc_scup_2015", db, juveniles = TRUE), "named options")
+})
+
+test_that("Northern cod juveniles enter the survey likelihood but are not fished", {
+  db <- cod_translation_data(juveniles = TRUE)
+  cod <- translate_assessment(db$assessments$assessment_id, db, juveniles = TRUE)
+  index <- cod$data$index
+  young <- subset(index, age < 2)
+  expect_setequal(unique(young$survey), c("Fleming juvenile survey", "Newman Sound juvenile survey"))
+  expect_equal(unique(young$samp_time[young$survey == "Fleming juvenile survey"]), 0.8)
+  expect_equal(unique(young$samp_time[young$survey == "Newman Sound juvenile survey"]), 0.7)
+  expect_equal(length(unique(young$q_key)), 2L)
+  expect_identical(cod$R_settings$process, "iid")
+  expect_equal(cod$R_settings$mu_form, ~ bh(ssb, lag = 0), ignore_formula_env = TRUE)
+  dat <- do.call(prepare_tam, cod[intersect(names(cod), names(formals(prepare_tam)))])
+  expect_equal(unname(dat$F_settings$state_index), c(0L, 0L, 1:13))
 })
 
 test_that("translations can be updated without refitting or changing the original", {

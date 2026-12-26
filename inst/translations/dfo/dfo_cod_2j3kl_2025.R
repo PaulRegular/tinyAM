@@ -23,11 +23,20 @@ translate <- function(source, smith_sound = TRUE, juveniles = FALSE) {
   obs <- .database_to_tam_obs(
     source$assessment$assessment_id, inputs[!unused, ],
     years = years, ages = ages, surveys = surveys,
-    # Season midpoints for the optional juvenile surveys.
-    sampling_times = c("Fleming juvenile survey" = 9.5 / 12,
-                       "Newman Sound juvenile survey" = 9 / 12),
+    # Timing in the 2025 NCAM model inputs, expressed as fractions of a year.
+    sampling_times = c("Fleming juvenile survey" = 0.8,
+                       "Newman Sound juvenile survey" = 0.7),
     assumptions = source$assumptions
   )
+
+  # DFO Tables 9 and 10. Use January weights for the population and
+  # Smith Sound, and midyear weights to convert catch numbers to yield.
+  cw <- .translation_measure(inputs, "catch_weight", "weight_at_age")
+  if (!all(cw$unit %in% "kg/fish")) cli::cli_abort("Expected catch weights in kg/fish.")
+  cw <- .translation_surface(cw, years, ages, "Northern cod catch weight")
+  if (any(!is.finite(cw$obs) | cw$obs <= 0)) cli::cli_abort("Check Northern cod catch weights.")
+  obs$weight$type <- "stock"
+  obs$weight <- rbind(obs$weight, transform(cw, type = "catch", unit = "kg"))
 
   ## Natural mortality ----
   # The replication uses the median reported Mbar over the official series.
@@ -43,8 +52,12 @@ translate <- function(source, smith_sound = TRUE, juveniles = FALSE) {
   ## Survey catchability ----
   # Share RV catchability from age 6. Estimate separate Smith Sound values
   # at each age. The availability adjustment applies only to the fall RV.
-  index <- obs$index
+  # Keep the age-1 contribution to Smith Sound biomass in the conversion
+  # above. Only ages 2 and older enter the Smith Sound index likelihood.
+  index <- subset(obs$index, survey != "Smith Sound acoustic survey" | age >= 2)
   rv <- index$survey == surveys[1]
+  # The fitted NCAM survey timing supersedes SAIO's seasonal approximation.
+  index$samp_time[rv] <- 0.8
   juvenile <- grepl("juvenile", index$survey)
   q <- ifelse(index$age <= 5, paste("RV age", index$age), "RV age 6+")
   q[!rv] <- paste("Smith age", index$age[!rv])
@@ -59,9 +72,16 @@ translate <- function(source, smith_sound = TRUE, juveniles = FALSE) {
   ## Arguments for fit_tam() ----
   list(
     data = obs, years = years, ages = ages,
-    R_settings = list(process = "rw", init = "free"),
+    # NCAM relates recruits at age 0 to SSB in the same year. At age 2,
+    # entrants have already experienced two years of juvenile mortality.
+    R_settings = if (juveniles) {
+      list(process = "iid", init = "free", mu_form = ~ bh(ssb, lag = 0))
+    } else {
+      list(process = "rw", init = "free")
+    },
     N_settings = list(process = "off", init = "exp"),
-    F_settings = list(process = "rw", mu_form = NULL, mean_ages = 5:14),
+    F_settings = list(process = "rw", mu_form = NULL, mean_ages = 5:14,
+                      age_breaks = if (juveniles) 2:15),
     M_settings = list(
       process = "cor_ar1", mu_form = NULL, mu_supplied = ~ M_assumption,
       first_dev_year = 1984, age_breaks = c(3, 5, 7, 9, 11, 14), mean_ages = 5:14
@@ -89,9 +109,9 @@ comparison <- function(source, spec) {
       if (exclude_smith) "- It excludes the Smith Sound acoustic index.",
       if (juveniles) paste(
         "- It extends the model to ages 0–14. The Fleming and Newman surveys share",
-        "catchability by age. Survey times are approximate season midpoints",
-        "(9.5/12 and 9/12). The model estimates fishing mortality at ages 0–1,",
-        "where DFO fixes it at zero."
+        "catchability by age. Fishing mortality is zero at ages 0–1.",
+        "Age-0 recruitment follows a Beverton-Holt relationship with",
+        "same-year SSB and independent deviations."
       ),
       ""
     )

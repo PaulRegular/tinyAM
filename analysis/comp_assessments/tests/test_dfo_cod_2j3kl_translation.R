@@ -65,7 +65,7 @@ stopifnot(
   !any(source_data$inputs$type == "maturity_cohort" |
     source_data$inputs$measure == "maturity_cohort"),
   nrow(obs$catch) == 57L * 13L,
-  nrow(obs$weight) == 57L * 13L,
+  nrow(obs$weight) == 2L * 57L * 13L,
   nrow(obs$maturity) == 57L * 13L,
   !any(source_data$inputs$type == "maturity" &
     !is.na(source_data$inputs$year_basis) &
@@ -88,13 +88,21 @@ stopifnot(
   dat$F_settings$process == "rw",
   dat$M_settings$process == "cor_ar1",
   min(dat$M_settings$years) == 1984,
-  all(obs$index$samp_time[obs$index$survey == "DFO fall RV survey"] == 0.75),
+  all(obs$index$samp_time[obs$index$survey == "DFO fall RV survey"] == 0.8),
   all(obs$index$smith_sound_year == as.integer(obs$index$year %in% 1995:2007)),
   any(rv_availability),
   all(dat$q_modmat[!rv_period, rv_availability, drop = FALSE] == 0),
   all(rowSums(dat$q_modmat[rv_period, rv_availability, drop = FALSE]) == 1),
   !anyNA(dat$q_modmat)
 )
+
+grid <- expand.grid(year = translated$years, age = translated$ages)
+for (type in c("weight", "catch_weight")) {
+  w <- source_data$inputs[source_data$inputs$type == type, ]
+  expected <- w$value[match(paste(grid$year, grid$age), paste(w$year, w$age))]
+  actual <- if (type == "weight") dat$W else dat$W_catch
+  stopifnot(!anyNA(expected), identical(as.numeric(actual), expected))
+}
 
 smith <- obs$index[obs$index$survey == "Smith Sound acoustic survey", ]
 samples <- source_data$inputs[source_data$inputs$survey %in% "Smith Sound acoustic survey" &
@@ -121,8 +129,13 @@ stopifnot(
   any(grepl("excludes the Smith Sound", rv_only$background, fixed = TRUE)),
   identical(unique(as.character(rv_only$obs$index$survey)), "DFO fall RV survey"),
   identical(juvenile_trial$ages, 0:14),
-  all(juvenile_obs$samp_time[juvenile_obs$survey == "Fleming juvenile survey"] == 9.5 / 12),
-  all(juvenile_obs$samp_time[juvenile_obs$survey == "Newman Sound juvenile survey"] == 9 / 12),
+  all(juvenile_obs$samp_time[juvenile_obs$survey == "Fleming juvenile survey"] == 0.8),
+  all(juvenile_obs$samp_time[juvenile_obs$survey == "Newman Sound juvenile survey"] == 0.7),
+  sum(juvenile_obs$survey == "Fleming juvenile survey") == 20L,
+  sum(juvenile_obs$survey == "Newman Sound juvenile survey") == 56L,
+  all(juvenile_obs$age[juvenile_obs$survey == "Smith Sound acoustic survey"] >= 2),
+  all(juvenile_trial$dat$F_settings$state_index == c(0L, 0L, 1:13)),
+  ncol(tinyAM::make_par(juvenile_trial$dat)$log_f) == 13L,
   setequal(
     unique(as.character(juvenile_obs$q_key[grepl("juvenile", juvenile_obs$survey)])),
     c("juvenile age 0", "juvenile age 1")

@@ -55,6 +55,47 @@ check_translation <- function(reference, fit) {
   }
 }
 
+# Reproduce the historical RV timing and stock-only weight series at 34a23514.
+# Then check the current recipe against the two published weight tables.
+check_cod_translation <- function(reference, spec, inputs) {
+  original <- spec
+  rv <- spec$data$index$survey == "DFO fall RV survey"
+  stopifnot(all(spec$data$index$samp_time[rv] == 0.8))
+  original$data$index$samp_time[rv] <- 0.75
+  # The old translation stored these timings even with juveniles excluded.
+  attr(original$data, "translation")$sampling_times_override <- c(
+    "Fleming juvenile survey" = 9.5 / 12, "Newman Sound juvenile survey" = 9 / 12
+  )
+  original$data$weight <- subset(spec$data$weight, type == "stock", select = -type)
+  stopifnot(isTRUE(all.equal(original$data, reference$refit_args$data,
+    check.environment = FALSE, tolerance = 0)))
+  check_translation(reference, tinyAM::fit_translation(original, silent = TRUE))
+
+  fit <- tinyAM::fit_translation(spec, silent = TRUE)
+  stopifnot(isTRUE(fit$is_converged), isTRUE(fit$sdrep$pdHess),
+    identical(fit$assessment_provenance$assessment_id, "dfo_cod_2j3kl_2025"),
+    identical(fit$assessment_provenance$translation_tier, "curated"))
+  compare("Stock weights", reference$dat$W, fit$dat$W, 0)
+
+  # Match the source rows directly to the fitted ages and years. Thousands
+  # of fish times kg per fish give tonnes.
+  weights <- subset(inputs, type == "catch_weight" & measure == "weight_at_age" &
+    year %in% spec$years & age %in% spec$ages)
+  key <- function(x) paste(x$year, x$age)
+  grid <- expand.grid(year = spec$years, age = spec$ages)
+  stopifnot(all(weights$unit == "kg/fish"), all(weights$value > 0),
+    !anyDuplicated(key(weights)), setequal(key(weights), key(grid)))
+  compare("Catch weights", weights$value[match(key(grid), key(weights))],
+    as.vector(fit$dat$W_catch), 0)
+  catch <- fit$obs_pred$catch
+  yield <- tapply(catch$pred * weights$value[match(key(catch), key(weights))], catch$year, sum)
+  biomass <- fit$pop$biomass$est
+  production <- diff(biomass) + head(as.numeric(yield), -1L)
+  compare("Predicted yield", as.numeric(yield), fit$pop$total_yield_pred$est)
+  compare("Production", production, fit$pop$production$est)
+  compare("Production rate", production / head(biomass, -1L), fit$pop$production_rate$est)
+}
+
 ## Refit the 37 recipes with independent references from 34a23514 ----
 folder <- "analysis/comp_assessments/results/translation-reference"
 entries <- subset(tinyAM::list_translations(),
@@ -83,6 +124,11 @@ for (i in seq_len(nrow(entries))) {
   }
   stopifnot(startsWith(reference$assessment_provenance$tinyAM_revision, "34a23514"),
     identical(reference$assessment_provenance$translation_tier, tier))
+  if (id == "dfo_cod_2j3kl_2025") {
+    spec <- tinyAM::translate_assessment(id, database = db, juveniles = FALSE)
+    check_cod_translation(reference, spec, read_assessment(id, db)$inputs)
+    next
+  }
   spec <- tinyAM::translate_assessment(id, database = db, tier = tier)
   stopifnot(isTRUE(all.equal(spec$data, reference$refit_args$data,
     check.environment = FALSE, tolerance = 0)))
