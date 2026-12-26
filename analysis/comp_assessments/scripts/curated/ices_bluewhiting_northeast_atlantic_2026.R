@@ -6,6 +6,7 @@ ages <- spec$ages
 
 ## Background and comparisons ----
 age_plus_group <- 10
+comparison_outputs <- .ibwss_comparison_outputs(source)
 background <- translation_background(source)
 
 ## Model ----

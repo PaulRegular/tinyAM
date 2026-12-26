@@ -13,6 +13,23 @@ translated <- .test_stock(source_data)
 dat <- translated$dat
 par <- tinyAM::make_par(dat)
 
+# Only the comparison copy changes. The official survey uses millions of
+# fish and the model uses thousands for both the survey and abundance.
+raw <- source_data$outputs
+ibwss <- raw$measure %in% "q" & raw$survey %in% "IBWSS"
+converted <- translated$comparison_outputs
+preliminary <- run_assessment(assessment_id, database = database, fit = FALSE, tier = "preliminary")
+stopifnot(
+  sum(ibwss) == 8L, all(raw$unit[ibwss] == "index per abundance unit"),
+  all(converted$unit[ibwss] == "unitless"),
+  identical(converted$value[ibwss], raw$value[ibwss] * 1000),
+  identical(converted[!ibwss, ], raw[!ibwss, ]),
+  identical(preliminary$comparison$comparison_outputs, converted)
+)
+units_changed <- source_data
+units_changed$inputs$unit[units_changed$inputs$survey %in% "IBWSS"] <- "thousand fish"
+testthat::expect_error(.ibwss_comparison_outputs(units_changed), "IBWSS")
+
 stopifnot(
   tinyAM::check_tam_data(translated$obs),
   identical(translated$years, 1981:2026),

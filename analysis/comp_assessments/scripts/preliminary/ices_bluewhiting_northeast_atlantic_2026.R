@@ -18,17 +18,7 @@ obs$index$q_key <- interaction(obs$index$survey, q_group,
   drop = TRUE, sep = "."
 )
 
-comparison_outputs <- source$outputs
-q_rows <- comparison_outputs$type == "catchability" &
-  comparison_outputs$measure == "q"
-for (field in intersect(c("value", "se", "lwr", "upr"), names(comparison_outputs))) {
-  comparison_outputs[[field]][q_rows] <- comparison_outputs[[field]][q_rows] * 1000
-}
-comparison_outputs$unit[q_rows] <- "unitless"
-comparison_outputs$notes[q_rows] <- paste(
-  comparison_outputs$notes[q_rows],
-  "Converted q by 1000 for comparison with tinyAM's thousand-fish abundance scale."
-)
+comparison_outputs <- .ibwss_comparison_outputs(source)
 
 ## Background and comparisons ----
 
