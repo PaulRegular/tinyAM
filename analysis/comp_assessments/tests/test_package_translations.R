@@ -21,7 +21,7 @@ check_translation <- function(reference, fit) {
       check.environment = FALSE, tolerance = 0))
   )
   for (name in c("R_settings", "N_settings", "F_settings", "M_settings",
-                 "catch_settings", "index_settings")) {
+                 "catch_settings", "index_settings", "covariate_settings")) {
     stopifnot(isTRUE(all.equal(reference$refit_args[[name]], fit$refit_args[[name]],
       check.environment = FALSE, tolerance = 0)))
   }
@@ -49,23 +49,27 @@ check_translation <- function(reference, fit) {
 
 ## Refit the packaged assessments against pre-migration reference fits ----
 folder <- "analysis/comp_assessments/results/translation-reference"
-ids <- tinyAM::list_translations("curated")$assessment_id
+entries <- subset(tinyAM::list_translations(), status == "available")
+ids <- entries$assessment_id
 release <- "saio-2026-12-23-digitization"
 paths <- setNames(file.path(folder, paste0(ids, ".rds")), ids)
 if (!all(file.exists(paths))) {
   cli::cli_abort("Missing reference fits in {.path {folder}}. See the comparison README for setup.")
 }
 db <- read_database(release = release)
-results <- run_assessments(ids, database = db, tier = "curated")
-for (id in ids) {
+for (i in seq_len(nrow(entries))) {
+  id <- ids[i]
+  tier <- entries$tier[i]
   cat("\n", id, "using", release, "\n")
   reference <- readRDS(paths[[id]])
-  stopifnot(startsWith(reference$assessment_provenance$tinyAM_revision, "34a23514"))
-  spec <- tinyAM::translate_assessment(id, database = db)
+  stopifnot(startsWith(reference$assessment_provenance$tinyAM_revision, "34a23514"),
+    identical(reference$assessment_provenance$translation_tier, tier))
+  spec <- tinyAM::translate_assessment(id, database = db, tier = tier)
   stopifnot(isTRUE(all.equal(spec$data, reference$refit_args$data,
     check.environment = FALSE, tolerance = 0)))
-  result <- results[[id]]
+  result <- run_assessment(id, database = db, tier = tier)
   stopifnot(result$diagnostics$status == "converged", nrow(result$summary) > 0L,
+    identical(result$fit$assessment_provenance$translation_tier, tier),
     identical(result$fit$assessment_provenance$assessment_id, id))
   check_translation(reference, result$fit)
 }

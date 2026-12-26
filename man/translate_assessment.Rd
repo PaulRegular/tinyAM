@@ -8,7 +8,13 @@
 \alias{fit_translation}
 \title{Translate and fit a stock assessment from SAIO}
 \usage{
-translate_assessment(assessment_id, database = NULL, database_dir = NULL, ...)
+translate_assessment(
+  assessment_id,
+  database = NULL,
+  database_dir = NULL,
+  ...,
+  tier = "curated"
+)
 
 list_translations(tier = NULL)
 
@@ -16,7 +22,13 @@ list_translations(tier = NULL)
 
 \method{update}{tam_translation}(object, ...)
 
-fit_translation(assessment_id, ..., database = NULL, database_dir = NULL)
+fit_translation(
+  assessment_id,
+  ...,
+  database = NULL,
+  database_dir = NULL,
+  tier = "curated"
+)
 }
 \arguments{
 \item{assessment_id}{One assessment identifier from \code{list_translations()}.
@@ -33,7 +45,9 @@ default. Supply either a directory or a database.}
 For \code{update()} and \code{fit_translation()}, named changes to \code{\link[=fit_tam]{fit_tam()}}
 arguments. Unused when printing.}
 
-\item{tier}{Optional review tier, \code{"curated"} or \code{"preliminary"}.}
+\item{tier}{Review tier, \code{"curated"} or \code{"preliminary"}. Listing includes both
+tiers by default. When supplying an ID, request preliminary assessments
+explicitly. A prepared translation already records its tier.}
 
 \item{object, x}{A translation returned by \code{translate_assessment()}.}
 }
@@ -56,6 +70,12 @@ Install saio and run \code{saio::download_database()} once to obtain a local
 release. No download occurs during translation or fitting. An existing
 translation contains the observations, so fitting it needs no database.
 
+Each assessment ID occurs once. Filter on \code{status == "available"} for
+packaged recipes. The status \code{"script"} identifies an assessment still
+run from the comparison analysis. The status \code{"blocked"} identifies a
+source limitation that prevents fitting. These labels describe access to
+a translation. Check convergence separately with \code{\link[=check_tam]{check_tam()}}.
+
 The curated 2025 Northern cod recipe uses 1968-2024, ages 2-14, the fall
 research vessel survey and Smith Sound acoustics. The median reported
 natural mortality (Mbar) sets the baseline for annual deviations. This
@@ -76,7 +96,7 @@ the whole group. Omitted entries then use \code{\link[=fit_tam]{fit_tam()}} defa
 a fitted model \link[=update.tam_fit]{refits it}.
 }
 \examples{
-list_translations()
+subset(list_translations(), status == "available")
 \dontrun{
 id <- "dfo_cod_2j3kl_2025"
 fit <- fit_translation(id)
@@ -90,5 +110,6 @@ fit_trial <- fit_translation(trial)
 
 scup <- translate_assessment("nefsc_scup_2015")
 unique(scup$data$catch$fleet)
+haddock <- translate_assessment("ices_haddock_iceland_2026", tier = "preliminary")
 }
 }

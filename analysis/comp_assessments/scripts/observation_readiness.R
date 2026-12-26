@@ -3,16 +3,9 @@ root <- file.path("analysis", "comp_assessments")
 source(file.path(root, "R", "run_assessment.R"))
 if (!exists("translation_tier", inherits = FALSE)) translation_tier <- "curated"
 if (!exists("database", inherits = FALSE)) database <- read_database()
-read_table <- function(name) {
-  database[[sub("[.]csv$", "", name)]]
-}
-
-assessments <- read_table("assessments.csv")
+assessments <- database$assessments
 assessments <- assessments[assessments$assessment_id %in%
   assessment_translations(translation_tier)$assessment_id, , drop = FALSE]
-assumptions <- read_table("assumptions.csv")
-inputs <- read_table("inputs.csv")
-outputs <- read_table("outputs.csv")
 
 setting <- function(x, component, name, default = NA_character_) {
   values <- unique(x$value[x$component == component & x$setting == name])
@@ -47,33 +40,12 @@ grid_complete <- function(x, years, ages) {
   !anyDuplicated(key(x)) && setequal(key(x), key(expected))
 }
 
-source_converter <- function() {
-  env <- new.env(parent = globalenv())
-  sys.source(file.path(root, "R", "database_to_tam_obs.R"), envir = env)
-  env$database_to_tam_obs
-}
-source_stock_translation <- function(id, assessment, inputs, outputs, assumptions) {
-  script <- .assessment_script(id, translation_tier)
-  if (!file.exists(script)) {
-    return(NULL)
-  }
-
-  env <- new.env(parent = globalenv())
-  sys.source(file.path(root, "R", "run_assessment.R"), envir = env)
-  env$source <- list(
-    assessment = assessment, assessments = assessment, inputs = inputs,
-    outputs = outputs, assumptions = assumptions
-  )
-  env$do_fit <- FALSE
-  env$silent <- TRUE
-  sys.source(script, envir = env)
-  list(obs = env$obs)
-}
 readiness <- lapply(seq_len(nrow(assessments)), function(i) {
   id <- assessments$assessment_id[i]
-  a <- assumptions[assumptions$assessment_id == id, , drop = FALSE]
-  x <- inputs[inputs$assessment_id == id, , drop = FALSE]
-  y <- outputs[outputs$assessment_id == id, , drop = FALSE]
+  record <- read_assessment(id, database)
+  a <- record$assumptions
+  x <- record$inputs
+  y <- record$outputs
   year_start <- suppressWarnings(as.integer(setting(a, "model", "time_series_start_year")))
   year_end <- suppressWarnings(as.integer(setting(a, "model", "data_terminal_year")))
   year_text <- setting(a, "population", "modeled_years")
@@ -183,40 +155,12 @@ readiness <- lapply(seq_len(nrow(assessments)), function(i) {
   m_static <- nrow(m_input) > 0L && anyNA(m_input$year) &&
     any(is.finite(m_input$value))
   m_represented <- m_grid || m_static || m_estimated
-  has_expected_obs <- all(c(
-    nrow(catch_age) > 0L, nrow(index_age_rows) > 0L,
-    nrow(model_weight) > 0L, nrow(maturity) + nrow(maturity_static) > 0L
+  stock <- .assessment_stock(record, do_fit = FALSE, silent = TRUE, tier = translation_tier)
+  conversion_ok <- is.null(stock$error)
+  conversion_error <- if (conversion_ok) "" else conditionMessage(stock$error)
+  check_tam_data_ok <- conversion_ok && isTRUE(tryCatch(
+    tinyAM::check_tam_data(stock$env$obs, quiet = TRUE), error = function(e) FALSE
   ))
-  conversion_ok <- FALSE
-  check_tam_data_ok <- FALSE
-  conversion_error <- "Required catch, index, weight, and maturity rows are not all present."
-  stock_script <- .assessment_script(id, translation_tier)
-  if (has_expected_obs || file.exists(stock_script)) {
-    conversion <- tryCatch(
-      {
-        translated <- source_stock_translation(
-          id, assessments[i, , drop = FALSE], x, y, a
-        )
-        if (is.null(translated)) {
-          source_converter()(id, inputs, years = years, ages = ages,
-            assumptions = assumptions)
-        } else {
-          translated$obs
-        }
-      },
-      error = identity
-    )
-    conversion_ok <- !inherits(conversion, "error")
-    if (conversion_ok) {
-      conversion_error <- ""
-      if (requireNamespace("tinyAM", quietly = TRUE)) {
-        check_result <- tryCatch(tinyAM::check_tam_data(conversion), error = identity)
-        check_tam_data_ok <- !inherits(check_result, "error")
-      }
-    } else {
-      conversion_error <- conditionMessage(conversion)
-    }
-  }
   missing <- c(
     if (!nrow(catch_age)) "numerical catch-at-age inputs",
     if (nrow(unsupported_index)) {
@@ -234,9 +178,8 @@ readiness <- lapply(seq_len(nrow(assessments)), function(i) {
     if (!weight_grid) "complete stock weight-at-age matrix for all modeled years and ages",
     if (!maturity_grid) "complete calendar-year maturity-at-age matrix for all modeled years and ages",
     if (!m_represented) "a documented M treatment: supplied numerical values or a source-estimated M structure",
-    if (!conversion_ok) paste("database_to_tam_obs failed:", conversion_error),
-    if (conversion_ok && !requireNamespace("tinyAM", quietly = TRUE)) "tinyAM is not installed; check_tam_data was not run",
-    if (conversion_ok && requireNamespace("tinyAM", quietly = TRUE) && !check_tam_data_ok) "tinyAM::check_tam_data failed"
+    if (!conversion_ok) paste("Translation failed", conversion_error),
+    if (conversion_ok && !check_tam_data_ok) "tinyAM::check_tam_data failed"
   )
   type_counts <- table(x$type)
   count <- function(type) if (type %in% names(type_counts)) as.integer(type_counts[[type]]) else 0L

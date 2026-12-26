@@ -12,7 +12,9 @@
 #' @param database_dir Optional path to a local SAIO release. Defaults to
 #'   the `SAIO_DATABASE_DIR` environment variable if set, then the saio
 #'   default. Supply either a directory or a database.
-#' @param tier Optional review tier, `"curated"` or `"preliminary"`.
+#' @param tier Review tier, `"curated"` or `"preliminary"`. Listing includes both
+#'   tiers by default. When supplying an ID, request preliminary assessments
+#'   explicitly. A prepared translation already records its tier.
 #' @param object,x A translation returned by `translate_assessment()`.
 #' @param ... For `translate_assessment()`, named options specific to a recipe.
 #'   For `update()` and `fit_translation()`, named changes to [fit_tam()]
@@ -22,6 +24,12 @@
 #' Install saio and run `saio::download_database()` once to obtain a local
 #' release. No download occurs during translation or fitting. An existing
 #' translation contains the observations, so fitting it needs no database.
+#'
+#' Each assessment ID occurs once. Filter on `status == "available"` for
+#' packaged recipes. The status `"script"` identifies an assessment still
+#' run from the comparison analysis. The status `"blocked"` identifies a
+#' source limitation that prevents fitting. These labels describe access to
+#' a translation. Check convergence separately with [check_tam()].
 #'
 #' The curated 2025 Northern cod recipe uses 1968-2024, ages 2-14, the fall
 #' research vessel survey and Smith Sound acoustics. The median reported
@@ -50,7 +58,7 @@
 #'   in `assessment_provenance`. Printing returns the translation invisibly.
 #'
 #' @examples
-#' list_translations()
+#' subset(list_translations(), status == "available")
 #' \dontrun{
 #' id <- "dfo_cod_2j3kl_2025"
 #' fit <- fit_translation(id)
@@ -64,19 +72,30 @@
 #'
 #' scup <- translate_assessment("nefsc_scup_2015")
 #' unique(scup$data$catch$fleet)
+#' haddock <- translate_assessment("ices_haddock_iceland_2026", tier = "preliminary")
 #' }
 #' @export
-translate_assessment <- function(assessment_id, database = NULL, database_dir = NULL, ...) {
+translate_assessment <- function(assessment_id, database = NULL, database_dir = NULL, ...,
+                                 tier = "curated") {
+  tier <- match.arg(tier, c("curated", "preliminary"))
   registry <- list_translations()
   if (!is.character(assessment_id) || length(assessment_id) != 1L ||
       !assessment_id %in% registry$assessment_id) {
     cli::cli_abort("Choose one registered {.arg assessment_id} from {.fn list_translations}.")
   }
   entry <- registry[registry$assessment_id == assessment_id, ]
+  if (entry$tier != tier) {
+    cli::cli_abort("Assessment {.val {assessment_id}} is registered only in tier {.val {entry$tier}}. Specify that tier explicitly.")
+  }
+  .prepare_translation(entry, .load_translation(entry), database, database_dir, ...)
+}
+
+.prepare_translation <- function(entry, recipe, database, database_dir = NULL, ...) {
+  assessment_id <- entry$assessment_id
   if (!is.null(database) && !is.null(database_dir)) {
     cli::cli_abort("Supply either {.arg database} or {.arg database_dir}.")
   }
-  translate <- .load_translation(entry)
+  translate <- recipe$translate
   recipe_options <- list(...)
   if (length(recipe_options) && (is.null(names(recipe_options)) || anyDuplicated(names(recipe_options)) ||
       !all(names(recipe_options) %in% setdiff(names(formals(translate)), "source")))) {
@@ -109,22 +128,32 @@ translate_assessment <- function(assessment_id, database = NULL, database_dir = 
 #' @export
 list_translations <- function(tier = NULL) {
   path <- system.file("translations", "registry.csv", package = "tinyAM", mustWork = TRUE)
-  registry <- utils::read.csv(path, stringsAsFactors = FALSE)
-  if (!is.null(tier)) {
-    tier <- match.arg(tier, c("curated", "preliminary"))
-    registry <- registry[registry$tier == tier, ]
-  }
-  registry
+  .read_translation_registry(path, tier)
+}
+
+.translation_note <- function(entry) {
+  path <- system.file("translations", entry$authority, paste0(entry$assessment_id, ".md"),
+    package = "tinyAM")
+  if (nzchar(path)) readLines(path, encoding = "UTF-8")
 }
 
 # The path comes only from the installed registry. Use a fresh environment
 # with the package namespace as parent, even when called from another project.
 .load_translation <- function(entry) {
+  if (entry$status == "blocked") {
+    note <- .translation_note(entry)
+    reason <- if (length(note)) strsplit(paste(note, collapse = "\n"), "\n\n")[[1]][2L]
+    cli::cli_abort(c("Assessment {.val {entry$assessment_id}} is blocked with the current inputs and assumptions.",
+      if (length(reason)) c("i" = "{reason}")), class = "tinyAM_source_blocked")
+  }
+  if (entry$status == "script") {
+    cli::cli_abort("Assessment {.val {entry$assessment_id}} still uses an analysis script. Select a translation with status 'available'.")
+  }
   path <- system.file("translations", entry$authority, paste0(entry$assessment_id, ".R"),
     package = "tinyAM", mustWork = TRUE)
   env <- new.env(parent = environment(.load_translation))
   sys.source(path, envir = env)
-  env$translate
+  env
 }
 
 .translation_record <- function(database, id) {
@@ -182,14 +211,18 @@ update.tam_translation <- function(object, ...) {
 
 #' @rdname translate_assessment
 #' @export
-fit_translation <- function(assessment_id, ..., database = NULL, database_dir = NULL) {
+fit_translation <- function(assessment_id, ..., database = NULL, database_dir = NULL,
+                            tier = "curated") {
   if (inherits(assessment_id, "tam_translation")) {
+    if (!missing(tier)) {
+      cli::cli_abort("A translation already records its tier. Omit {.arg tier}.")
+    }
     if (!is.null(database) || !is.null(database_dir)) {
       cli::cli_abort("A translation already contains its data. Omit the database arguments.")
     }
     spec <- assessment_id
   } else {
-    spec <- translate_assessment(assessment_id, database, database_dir)
+    spec <- translate_assessment(assessment_id, database, database_dir, tier = tier)
   }
   args <- stats::update(spec, ...)
   fit <- do.call(fit_tam, unclass(args))

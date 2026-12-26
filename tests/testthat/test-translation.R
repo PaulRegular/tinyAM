@@ -32,8 +32,11 @@ test_that("the registered recipe translates only the selected assessment", {
   registry <- list_translations()
   expect_false(anyDuplicated(registry$assessment_id) > 0)
   expect_true(id %in% list_translations("curated")$assessment_id)
+  registry <- registry[registry$status == "available", ]
   for (i in seq_len(nrow(registry))) {
-    expect_true(is.function(tinyAM:::.load_translation(registry[i, ])))
+    recipe <- tinyAM:::.load_translation(registry[i, ])
+    expect_true(is.function(recipe$translate))
+    expect_true(is.null(recipe$comparison) || is.function(recipe$comparison))
     note <- system.file("translations", registry$authority[i],
       paste0(registry$assessment_id[i], ".md"), package = "tinyAM", mustWork = TRUE)
     expect_true(startsWith(readLines(note, n = 1L, encoding = "UTF-8"), "### "))
@@ -52,6 +55,33 @@ test_that("the registered recipe translates only the selected assessment", {
   expect_output(print(cod), "Northern cod")
   expect_output(print(cod), "fixture")
   expect_true(all(names(cod) %in% names(formals(fit_tam))))
+})
+
+test_that("tiers are mutually exclusive and preliminary fitting requires explicit selection", {
+  curated <- list_translations("curated")
+  preliminary <- list_translations("preliminary")
+  expect_length(intersect(curated$assessment_id, preliminary$assessment_id), 0L)
+  overlaps <- c("dfo_cod_2j3kl_2025", "afsc_pollock_goa_2024",
+    "ices_bluewhiting_northeast_atlantic_2026", "ices_cod_north_sea_2025",
+    "ices_norway_pout_north_sea_2026_benchmark")
+  expect_true(all(overlaps %in% curated$assessment_id[curated$status == "available"]))
+  expect_error(translate_assessment(overlaps[1], tier = "preliminary"), "curated")
+  id <- "ices_haddock_iceland_2026"
+  expect_error(fit_translation(id), "preliminary")
+  expect_error(fit_translation(id, tier = "preliminary", database = list()), "SAIO")
+  expect_error(translate_assessment("nefsc_cod_georges_bank_2024", tier = "preliminary"),
+    "original catch/survey age inputs", class = "tinyAM_source_blocked")
+  expect_error(translate_assessment(curated$assessment_id[curated$status == "script"][1]),
+    "analysis script")
+  expect_error(list_translations("invalid"), "arg")
+})
+
+test_that("a duplicate in another tier is rejected before filtering", {
+  record <- list_translations("curated")[1, ]
+  path <- tempfile(fileext = ".csv")
+  on.exit(unlink(path))
+  utils::write.csv(rbind(record, transform(record, tier = "preliminary")), path, row.names = FALSE)
+  expect_error(tinyAM:::.read_translation_registry(path, "curated"), "exactly once")
 })
 
 test_that("recipe options select surveys before the model is prepared", {
@@ -84,6 +114,7 @@ test_that("translations can be updated without refitting or changing the origina
   expect_error(update(cod, unknown = 1), "unique named")
   expect_error(update(cod, F_settings = list(unknown = 1)), "Unknown")
   expect_error(fit_translation(cod, database = db), "already contains")
+  expect_error(fit_translation(cod, tier = "preliminary"), "already records")
 })
 
 test_that("unregistered translations and incompatible inputs fail before fitting", {

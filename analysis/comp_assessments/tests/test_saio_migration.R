@@ -1,12 +1,15 @@
 source("analysis/comp_assessments/R/run_assessment.R")
 registry <- assessment_translations()
-stopifnot(all(file.exists(registry$script)),
-  !anyDuplicated(paste(registry$assessment_id, registry$tier)),
+stopifnot(!anyDuplicated(registry$assessment_id),
   nrow(assessment_translations("curated")) == 41L)
+recipes <- file.path(registry$authority, registry$assessment_id)
+installed <- list.files(file.path("inst", "translations"), recursive = TRUE, pattern = "[.]R$")
+stopifnot(setequal(installed, paste0(recipes[registry$status == "available"], ".R")),
+  all(file.exists(file.path("inst", "translations", paste0(recipes, ".md"))) == is.na(registry$script)))
 for (tier in c("curated", "preliminary")) {
   scripts <- list.files(file.path("analysis", "comp_assessments", "scripts", tier),
     pattern = "[.]R$", full.names = TRUE)
-  stopifnot(setequal(scripts, assessment_translations(tier)$script))
+  stopifnot(setequal(scripts, na.omit(assessment_translations(tier)$script)))
 }
 
 local({
@@ -26,7 +29,7 @@ local({
   relative_root <- file.path("analysis", "comp_assessments")
   dir.create(file.path(fixture, relative_root, "R"), recursive = TRUE)
   dir.create(file.path(fixture, "R"))
-  file.copy("R/translation-helpers.R", file.path(fixture, "R"))
+  file.copy(c("R/translation-helpers.R", "R/translation-registry.R"), file.path(fixture, "R"))
   file.copy(list.files(file.path(relative_root, "R"), full.names = TRUE),
     file.path(fixture, relative_root, "R"))
   setwd(fixture)
@@ -107,9 +110,11 @@ local({
   invalid <- tryCatch(read_database(saio_repo = "data_repo", revision = "missing-ref"),
     error = identity)
   stopifnot(inherits(invalid, "error"))
-  entries <- data.frame(assessment_id = c("shared", "shared", "extra"),
-    tier = c("curated", "preliminary", "preliminary"), source_commit = revision)
-  write.csv(entries, file.path(relative_root, "translations.csv"), row.names = FALSE)
+  entries <- data.frame(assessment_id = c("shared", "extra"),
+    tier = c("curated", "preliminary"), status = "script", plus_group = FALSE,
+    source_commit = revision)
+  dir.create(file.path("inst", "translations"), recursive = TRUE)
+  write.csv(entries, file.path("inst", "translations", "registry.csv"), row.names = FALSE)
   for (tier in c("curated", "preliminary")) {
     folder <- file.path(relative_root, "scripts", tier)
     dir.create(folder, recursive = TRUE)
@@ -120,8 +125,11 @@ local({
   }
   source(file.path(relative_root, "R", "run_assessment.R"))
   preferred <- run_assessment("shared", pinned, fit = FALSE)
-  alternative <- run_assessment("shared", pinned, fit = FALSE, tier = "preliminary")
+  wrong_tier <- run_assessment("shared", pinned, fit = FALSE, tier = "preliminary")
+  alternative <- run_assessment("extra", pinned, fit = FALSE, tier = "preliminary")
   stopifnot(preferred$obs$marker == "curated",
+    wrong_tier$diagnostics$status == "blocked_no_stock_spec", is.null(wrong_tier$obs),
+    wrong_tier$diagnostics$translation_tier == "preliminary",
     alternative$obs$marker == "preliminary",
     preferred$diagnostics$translation_tier == "curated",
     alternative$diagnostics$translation_tier == "preliminary",
@@ -151,11 +159,11 @@ local({
   preliminary <- run_assessments(database = pinned, tier = "preliminary",
     fit = FALSE, progress = FALSE, save_results = TRUE)
   stopifnot(identical(names(curated), "shared"),
-    setequal(names(preliminary), c("shared", "extra")),
+    identical(names(preliminary), "extra"),
     !"extra" %in% read.csv(file.path(.assessment_results("curated"),
       "fit_diagnostics.csv"))$assessment_id,
     setequal(read.csv(file.path(.assessment_results("preliminary"),
-      "fit_diagnostics.csv"))$assessment_id, c("shared", "extra")))
+      "fit_diagnostics.csv"))$assessment_id, "extra"))
   checked <- .assessment_check_results_revision(.assessment_results("curated"), pinned)
   stopifnot(identical(checked$assessment_id, "shared"), checked$database_key == revision)
   stale <- tryCatch(.assessment_check_results_revision(.assessment_results("curated"), current), error = identity)

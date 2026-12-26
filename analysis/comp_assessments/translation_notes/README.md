@@ -1,6 +1,10 @@
 # Stock translation notes
 
-These notes separate downstream model choices and fit diagnostics from SAIO source curation. The earlier notes were transferred without refitting. The expanded-library and pre-migration paper reviews may describe different recipes. Use [translations.csv](../translations.csv) and the registered stock scripts for current settings and review tiers. Superseded fit statistics are historical; they must not be presented as results for a different model.
+These notes record model choices and fit diagnostics. The earlier notes were
+transferred without refitting. Use the [translation registry](../../../inst/translations/registry.csv)
+and the registered recipes for current settings and review tiers. Earlier
+reviews may describe different models. Interpret their fit statistics only
+for the model and data used in the original review.
 
 Source values, official definitions, units, run identity and unresolved extraction gaps remain in [SAIO source reviews](https://github.com/PaulRegular/saio/tree/main/data-raw/source_reviews).
 

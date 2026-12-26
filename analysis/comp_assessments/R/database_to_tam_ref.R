@@ -50,30 +50,6 @@
   data
 }
 
-# The blue whiting assessment estimates IBWSS catchability with survey counts
-# in millions and population numbers in thousands. Both comparison tiers plot
-# the survey in thousands. Change only the copy used for official comparisons.
-.ibwss_comparison_outputs <- function(source) {
-  outputs <- source$outputs
-  rows <- outputs$type %in% "catchability" & outputs$measure %in% "q" &
-    outputs$survey %in% "IBWSS" & outputs$unit %in% "index per abundance unit"
-  if (!any(rows)) return(outputs)
-
-  survey <- source$inputs$survey %in% "IBWSS" & source$inputs$type %in% "index"
-  abundance <- outputs$measure %in% "numbers_at_age"
-  if (!identical(unique(source$inputs$unit[survey]), "million fish") ||
-      !identical(unique(outputs$unit[abundance]), "thousand fish")) {
-    cli::cli_abort("Check the IBWSS survey and population units before converting catchability.")
-  }
-  for (field in intersect(c("value", "se", "lwr", "upr"), names(outputs))) {
-    outputs[[field]][rows] <- 1000 * outputs[[field]][rows]
-  }
-  outputs$unit[rows] <- "unitless"
-  outputs$notes[rows] <- paste(outputs$notes[rows],
-    "Converted q by 1000 for comparison with tinyAM's thousand-fish abundance scale.")
-  outputs
-}
-
 .fill_tam_table <- function(template, source) {
   if (!nrow(template) || !nrow(source)) {
     return(template)

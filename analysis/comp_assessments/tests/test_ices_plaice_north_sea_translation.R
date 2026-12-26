@@ -38,7 +38,7 @@ stopifnot(
   identical(dat$F_settings$process, "cor_rw"),
   identical(dat$F_settings$state_index, c(1:9, 9L)),
   identical(dat$F_settings$mean_ages, 2:6),
-  is.null(translated$fit_call$start_par),
+  is.null(translated$spec$start_par),
   identical(dim(par$log_f), c(69L, 9L)),
   identical(dim(par$log_n), c(68L, 9L)),
   length(par$log_q) == 38L,

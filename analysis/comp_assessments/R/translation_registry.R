@@ -1,26 +1,19 @@
+sys.source(file.path("R", "translation-registry.R"), envir = environment())
+
 assessment_translations <- function(tier = NULL) {
-  registry <- read.csv(file.path("analysis", "comp_assessments", "translations.csv"),
-    stringsAsFactors = FALSE)
-  if (anyNA(registry[c("assessment_id", "tier")]) ||
-      any(!registry$tier %in% c("curated", "preliminary")) ||
-      anyDuplicated(paste(registry$assessment_id, registry$tier))) {
-    cli::cli_abort("The translation registry needs unique assessment IDs within each tier.")
-  }
-  if (!is.null(tier)) {
-    tier <- match.arg(tier, c("curated", "preliminary"))
-    registry <- registry[registry$tier == tier, , drop = FALSE]
-  }
+  registry <- .read_translation_registry(file.path("inst", "translations", "registry.csv"), tier)
+  # Only unmigrated assessments still have a script in the analysis.
   registry$script <- file.path("analysis", "comp_assessments", "scripts",
     registry$tier, paste0(registry$assessment_id, ".R"))
+  packaged <- registry$status == "available" |
+    (registry$status == "blocked" & !file.exists(registry$script))
+  registry$script[packaged] <- NA_character_
   registry
 }
 
 .assessment_translation <- function(assessment_id, tier = NULL, required = TRUE) {
   entries <- assessment_translations(tier)
   entries <- entries[entries$assessment_id == assessment_id, , drop = FALSE]
-  if (is.null(tier) && any(entries$tier == "curated")) {
-    entries <- entries[entries$tier == "curated", , drop = FALSE]
-  }
   if (nrow(entries) != 1L) {
     if (!required && !nrow(entries)) return(NULL)
     cli::cli_abort("No unique {if (is.null(tier)) '' else tier} translation is registered for {.val {assessment_id}}.")
@@ -130,9 +123,8 @@ assessment_translations <- function(tier = NULL) {
         !identical(checks$tinyAM_revision, archived))) {
       cli::cli_abort("Use one tinyAM revision for the curated comparison.")
     }
-    # These five translations deliberately stop before fitting.
-    blocked <- c("dfo_herring_sog_2025", "afsc_cod_ai_2024", "afsc_arrowtooth_flounder_bsai_2022",
-                 "dfo_petrale_bc_2024", "dfo_pop_bc_2023")
+    registry <- assessment_translations(tier)
+    blocked <- registry$assessment_id[registry$status == "blocked"]
     if (!setequal(ids, checks$assessment_id) || anyDuplicated(checks$assessment_id) ||
         !setequal(checks$assessment_id[checks$status == "translation_failed"], blocked) ||
         !all(checks$status %in% c("translation_failed", "not_converged", "timed_out", "converged"))) {

@@ -4,16 +4,31 @@
 
 Canonical records, importers, source reviews, discovery registers, DATABASE_STRUCTURE.md and PROTOCOL.md are maintained in SAIO. Read the source instructions there before proposing corrections. Both translation tiers read a local compressed SAIO release and record the data key and release in their outputs. [Source selection and reproduction](README.md#1-read-local-saio-data)
 
-Register each translation in [translations.csv](translations.csv) under the tier that matches its folder. Default batches use [curated scripts](scripts/curated/) for all 41 assessments selected for the manuscript. Retain the record of each attempt, including any reason for stopping before fitting. Report numerical outcomes separately from agreement with the reference. Keep additional assessments and alternative specifications in [preliminary scripts](scripts/preliminary/).
+Register each assessment ID once in the [translation registry](../../inst/translations/registry.csv).
+Start new assessments in the preliminary tier. Review the source data,
+assumptions and comparisons before changing the tier to curated. Keep a
+record of every attempt, including reasons for stopping before fitting.
+Report numerical outcomes separately from agreement with the reference.
 
-Organize runnable stock scripts into **Observations**, **Background and comparisons**,
-and **Model**. Use the shared observation converter where it supports the source data.
-Keep decisions about units, age ranges, fleet or sex pooling, and fit settings visible.
-Guard the model call with `if (do_fit)`. Use `fit_translation(spec)` for
-packaged recipes and a direct `fit_tam()` call for other stocks.
-Use **Source readiness** for a stock blocked by missing data.
-[Northern cod recipe](../../inst/translations/dfo/dfo_cod_2j3kl_2025.R)
-and [comparison script](scripts/curated/dfo_cod_2j3kl_2025.R).
+For a new packaged assessment, follow the [Northern cod recipe](../../inst/translations/dfo/dfo_cod_2j3kl_2025.R)
+and its [dashboard notes](../../inst/translations/dfo/dfo_cod_2j3kl_2025.md).
+
+1. Put `<assessment_id>.R` under `inst/translations/<authority>/`. Define
+   `translate(source)` to return named `fit_tam()` arguments. Use the shared
+   observation converter when possible. Keep unit conversions, age ranges,
+   pooling and fit settings visible.
+2. Record whether the oldest fitted age is a plus group in the registry.
+   Add `comparison(source, spec)` only for stock-specific overrides.
+   Return a named list of comparison fields used by the shared runner.
+   Make any changes to official outputs on a copy.
+3. Write a concise `.md` file beside the recipe. Start with a level-three
+   heading. The runner adds links from SAIO. If inputs are missing, set
+   status to `blocked` and provide just the note. Explain the blocker in
+   the first paragraph.
+4. Before retiring a script, compare the prepared data, fit, uncertainty
+   and official comparisons on a common SAIO release. Set status to
+   `available` for the packaged recipe and remove the superseded script.
+   Keep `script` for models awaiting migration.
 
 Stock-specific model choices and inherited fitting notes are kept in [translation_notes/](translation_notes/README.md). Official source evidence belongs in SAIO, even when a downstream comparison revealed the issue. The registered recipe and its tier define current settings; transferred notes do not constitute a new fit or review.
 

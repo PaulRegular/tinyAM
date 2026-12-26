@@ -1,10 +1,11 @@
 # tinyAM 0.1.1.9003
 
-* Use `list_translations()`, `translate_assessment()` and `fit_translation()`
-  to inspect, edit and fit Northern cod, scup, Icelandic haddock, North Sea
-  plaice and Northeast Atlantic blue whiting from a local SAIO database.
-  The comparison scripts use the same five curated recipes. Updating a
-  translation changes its settings without fitting.
+* `list_translations()` lists each SAIO assessment once across the curated
+  and preliminary tiers. Filter on `status == "available"` to find packaged
+  recipes. Use `translate_assessment()` to inspect or edit a model and
+  `fit_translation()` to fit it. Request preliminary IDs explicitly with
+  `tier = "preliminary"`. The comparison workflow now uses the same eight
+  curated recipes and the preliminary 2026 Icelandic haddock recipe.
 
 * `fit_tam()` reports annual surplus production (`production`) and its
   rate relative to starting biomass (`production_rate`). Both include

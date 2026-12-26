@@ -8,6 +8,7 @@ assessment_id <- "ices_haddock_iceland_2026"
 database <- read_database()
 source_data <- read_assessment(assessment_id, database)
 original <- source_data
+raw_inputs <- database$inputs[database$inputs$assessment_id == assessment_id, ]
 translated <- .test_stock(source_data)
 obs <- translated$obs
 dat <- translated$dat
@@ -35,9 +36,17 @@ stopifnot(
   identical(dat$M_settings$process, "off"),
   identical(paste(deparse(dat$index_settings$q_form), collapse = ""), "~0 + q_key"),
   is.null(translated$fit),
-  !"start_par" %in% names(translated$fit_call),
-  identical(source_data$inputs,
-    database$inputs[database$inputs$assessment_id == assessment_id, ])
+  !"start_par" %in% names(translated$spec),
+  identical(attr(translated$spec, "assessment_provenance")$translation_tier, "preliminary"),
+  isTRUE(all.equal(translated$obs, tinyAM::translate_assessment(assessment_id,
+    database = database, tier = "preliminary")$data, check.environment = FALSE, tolerance = 0)),
+  identical(source_data, original),
+  # read_assessment() resets row names, uses integer ages and converts
+  # empty bin columns to logical NA. Check all source values in order.
+  identical(names(source_data$inputs), names(raw_inputs)),
+  all(vapply(names(raw_inputs), function(field) {
+    identical(as.character(source_data$inputs[[field]]), as.character(raw_inputs[[field]]))
+  }, logical(1)))
 )
 
 cat("Icelandic haddock 2026 translation preparation passed.\n")

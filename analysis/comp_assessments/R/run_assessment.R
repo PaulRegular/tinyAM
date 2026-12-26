@@ -175,16 +175,17 @@ print_sources <- function(assessment) {
   c("#### Assessment documentation", links)
 }
 
-translation_background <- function(source) {
-  id <- source$assessment$assessment_id
-  registry <- tinyAM::list_translations()
-  authority <- registry$authority[match(id, registry$assessment_id)]
-  note <- system.file("translations", authority, paste0(id, ".md"),
-    package = "tinyAM", mustWork = TRUE)
-  c(readLines(note, encoding = "UTF-8"), "", print_sources(source$assessment))
+translation_background <- function(source, entry = .assessment_translation(source$assessment$assessment_id)) {
+  c(tinyAM:::.translation_note(entry), "", print_sources(source$assessment))
 }
 
-.assessment_stock <- function(source, do_fit, silent, tier = NULL) {
+.comparison_fields <- c(
+  "age_plus_group", "comparison_scales", "comparison_outputs",
+  "comparison_aggregates", "comparison_age_groups", "comparison_definitions",
+  "catch_reporting"
+)
+
+.assessment_stock <- function(source, do_fit, silent, tier = NULL, ...) {
   entry <- .assessment_translation(source$assessment$assessment_id[[1]], tier)
   stock_env <- new.env(parent = environment(.assessment_stock))
   stock_env$source <- source
@@ -193,10 +194,39 @@ translation_background <- function(source) {
   stock_env$silent <- silent
   stock_env$fit_stage <- "translation"
   stock_env$fit_started <- Sys.time()
-  script <- entry$script[[1]]
   error <- tryCatch(
     {
-      sys.source(script, envir = stock_env)
+      if (!is.na(entry$script)) {
+        # Keep the original scripts runnable until each is migrated.
+        list2env(list(...), stock_env)
+        sys.source(entry$script, envir = stock_env)
+      } else {
+        stock_env$background <- translation_background(source, entry)
+        if (entry$status == "blocked") stock_env$fit_stage <- "source_readiness"
+        recipe <- tinyAM:::.load_translation(entry)
+        spec <- tinyAM:::.prepare_translation(entry, recipe, source, ...)
+        stock_env$spec <- spec
+        stock_env$obs <- spec$data
+        stock_env$years <- spec$years
+        stock_env$ages <- spec$ages
+        if (entry$plus_group) stock_env$age_plus_group <- max(spec$ages)
+        if (is.function(recipe$comparison)) {
+          overrides <- recipe$comparison(source, spec)
+          if (!is.list(overrides) || is.null(names(overrides)) || anyDuplicated(names(overrides)) ||
+              !all(names(overrides) %in% c(.comparison_fields, "background"))) {
+            cli::cli_abort("Check the named comparison settings for {.val {entry$assessment_id}}.")
+          }
+          stock_env$background <- c(overrides$background, stock_env$background)
+          overrides$background <- NULL
+          list2env(overrides, stock_env)
+        }
+        stock_env$fit <- NULL
+        if (do_fit) {
+          stock_env$fit_stage <- "fit"
+          stock_env$fit_started <- Sys.time()
+          stock_env$fit <- tinyAM::fit_translation(spec, silent = silent)
+        }
+      }
       NULL
     },
     error = identity
@@ -206,11 +236,7 @@ translation_background <- function(source) {
 
 .assessment_context <- function(source, translated) {
   source$translation_tier <- translated$translation_tier
-  keys <- c(
-    "age_plus_group", "comparison_scales", "comparison_outputs",
-    "comparison_aggregates", "comparison_age_groups", "comparison_definitions",
-    "catch_reporting"
-  )
+  keys <- .comparison_fields
   list(
     assessment_id = source$assessment$assessment_id[[1]], source = source,
     translation_tier = translated$translation_tier,
@@ -418,7 +444,8 @@ run_assessment <- function(assessment_id, database = NULL, fit = TRUE,
                            cache = FALSE, silent = TRUE,
                            log_file = NULL, tier = NULL) {
   entry <- .assessment_translation(assessment_id, tier, required = FALSE)
-  tier <- if (is.null(entry)) "curated" else entry$tier[[1]]
+  if (!is.null(entry)) tier <- entry$tier[[1]]
+  if (is.null(tier)) tier <- "curated"
   if (is.null(database)) database <- read_database(assessment_id = assessment_id)
   database$translation_tier <- tier
   if (length(fit) != 1L || is.na(fit) || !is.logical(fit) ||
@@ -443,8 +470,7 @@ run_assessment <- function(assessment_id, database = NULL, fit = TRUE,
     dashboard_file = NULL
   )
 
-  script <- if (is.null(entry)) "" else entry$script[[1]]
-  if (!file.exists(script)) {
+  if (is.null(entry) || (!is.na(entry$script) && !file.exists(entry$script))) {
     result$diagnostics <- .assessment_diagnostics(
       assessment_id, database, "blocked_no_stock_spec",
       reason = "No stock translation recipe is available."

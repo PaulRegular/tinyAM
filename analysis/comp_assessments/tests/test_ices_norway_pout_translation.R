@@ -136,7 +136,7 @@ stopifnot(
   identical(dat$F_settings$process, "cor_rw"),
   identical(dat$F_settings$mean_ages, 1:2),
   identical(dat$M_settings$process, "off"),
-  is.null(translated$fit_call$start_par),
+  is.null(translated$spec$start_par),
   identical(dim(par$log_f), c(41L, 4L)),
   all(is.finite(unlist(par))),
   !any(comparison$measure == "numbers_at_age" & comparison$age == 0L),

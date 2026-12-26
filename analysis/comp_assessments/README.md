@@ -4,30 +4,42 @@ Source data are maintained in the independent **SAIO — Stock Assessment Inputs
 
 ## Curated and preliminary translations
 
-- [Curated scripts](scripts/curated/) cover all 41 assessments selected for the manuscript. They include cases blocked before fitting, unsuccessful fits and converged fits, regardless of agreement with the reference.
-- [Preliminary scripts](scripts/preliminary/) cover additional translations and alternative specifications outside that comparison.
-- [The registry](translations.csv) records the tier and origin of each script. An assessment can have a version in each tier.
+[The registry](../../inst/translations/registry.csv) assigns each assessment ID
+to one review tier. The 41 curated entries cover the manuscript comparison,
+including blocked assessments and unsuccessful fits. The 78 preliminary
+entries cover additional assessments. Different years for one stock can
+have different IDs and review tiers.
 
-Default batches use curated assessments available in the selected SAIO release.
-Set `tier = "preliminary"` in `run_assessments()` to run the preliminary batch.
-For a single assessment, `run_assessment()` uses the curated version when both
-tiers contain the same ID. Move a script and update the registry together after
-reviewing the source data, assumptions and comparisons.
+Default batches use curated assessments present in the selected SAIO release.
+Set `tier = "preliminary"` in `run_assessments()` for the preliminary batch.
+The single-stock runner looks up the tier by ID unless you specify it.
+An explicit tier must match the registry.
+
+| Status | Where to find the translation |
+|---|---|
+| `available` | Packaged recipe and dashboard notes in `inst/translations/<authority>/` |
+| `script` | Original comparison script in [curated](scripts/curated/) or [preliminary](scripts/preliminary/) during migration |
+| `blocked` | Source limitations in a packaged note or the original readiness script |
+
+These labels are independent of convergence and agreement with the reference.
+To promote a packaged assessment after scientific review, change its tier
+in the registry. During migration, also move any remaining analysis script.
 
 The registry's `source_commit` records the origin of migrated scripts. New
 recipes leave it blank. Use Git history and run diagnostics to identify the
 model revision. The SAIO data revision is recorded separately.
 
-The [stock notes](translation_notes/) explain data limitations and any
-conversions needed before fitting. A preliminary script that stops because
-the source data are insufficient reports `source_readiness_failed`.
+The [stock notes](translation_notes/) preserve earlier decisions and trials.
+The [Georges Bank cod note](../../inst/translations/nefsc/nefsc_cod_georges_bank_2024.md)
+describes missing observations. The runner reports `source_readiness_failed`
+without preparing a model or inventing inputs for this assessment.
 
 ## Packaged assessments
 
-The five [packaged recipes](../../inst/translations/registry.csv) supply the
-observations and model settings to both tinyAM users and this comparison.
-The stock scripts here prepare the official comparisons, add source links
-and call `fit_translation()` when fitting is enabled.
+The package and comparison runner share nine recipes. The runner adds the
+dashboard notes and source links. It applies the recipe's optional
+`comparison(source, spec)` settings only for official comparisons. Ordinary
+`translate_assessment()` and `fit_translation()` calls skip that step.
 
 | Stock | Recipe | Main feature |
 |---|---|---|
@@ -36,13 +48,17 @@ and call `fit_translation()` when fitting is enabled.
 | Icelandic haddock | [ICES 2025](../../inst/translations/ices/ices_haddock_iceland_2025.R) | Freely estimated initial abundance |
 | North Sea plaice | [ICES 2026](../../inst/translations/ices/ices_plaice_north_sea_2026.R) | Five surveys and shared fishing mortality at ages 9 and 10+ |
 | Northeast Atlantic blue whiting | [ICES 2026](../../inst/translations/ices/ices_bluewhiting_northeast_atlantic_2026.R) | Latent initial states and age-correlated observation errors |
+| Gulf of Alaska pollock | [AFSC 2024](../../inst/translations/afsc/afsc_pollock_goa_2024.R) | Latent environmental effect on Shelikof catchability |
+| Northern Shelf cod | [ICES 2025](../../inst/translations/ices/ices_cod_north_sea_2025.R) | Pooled substocks and abundance-weighted mortality comparisons |
+| North Sea Norway pout | [ICES 2026](../../inst/translations/ices/ices_norway_pout_north_sea_2026_benchmark.R) | Annual model with quarterly reference data |
+| Icelandic haddock (preliminary) | [ICES 2026](../../inst/translations/ices/ices_haddock_iceland_2026.R) | Spring survey in the final year without catch observations |
 
 After downloading the manuscript release as described in section 1, run
 these lines from the tinyAM root.
 
 ```r
 pkgload::load_all(".", export_all = FALSE)
-list_translations()
+subset(list_translations(), status == "available")
 id <- "dfo_cod_2j3kl_2025"
 folder <- "analysis/comp_assessments/results/saio/saio-2026-12-23-digitization"
 cod <- translate_assessment(id, database_dir = folder)
@@ -53,6 +69,10 @@ check_tam(fit)
 
 # Prepare a different model without fitting it.
 trial <- update(cod, N_settings = list(process = "iid"))
+
+# Request a preliminary translation explicitly.
+haddock <- translate_assessment("ices_haddock_iceland_2026", tier = "preliminary",
+                                database_dir = folder)
 ```
 
 For a direct fit use `fit_translation(id, database_dir = folder)`. A preloaded
@@ -92,12 +112,14 @@ path of the checkout you are testing. Then run the following code.
 ```r
 pkgload::load_all(".", export_all = FALSE)
 source("analysis/comp_assessments/R/run_assessment.R")
-ids <- read.csv(file.path(current, "inst/translations/registry.csv"))$assessment_id
+entries <- read.csv(file.path(current, "inst/translations/registry.csv"))
+entries <- subset(entries, status == "available")
 folder <- file.path(current, "analysis/comp_assessments/results/translation-reference")
 dir.create(folder, recursive = TRUE, showWarnings = FALSE)
 db <- read_database(release = "saio-2026-12-23-digitization")
-for (id in ids) {
-  ref <- run_assessment(id, database = db, tier = "curated")
+for (i in seq_len(nrow(entries))) {
+  id <- entries$assessment_id[i]
+  ref <- run_assessment(id, database = db, tier = entries$tier[i])
   stopifnot(ref$diagnostics$status == "converged")
   saveRDS(ref$fit, file.path(folder, paste0(id, ".rds")))
 }
@@ -105,14 +127,14 @@ for (id in ids) {
 
 Return to the current checkout and start a fresh R session.
 Run `source("analysis/comp_assessments/tests/test_package_translations.R")`
-to refit all five through the comparison workflow and check the input
+to refit the packaged assessments through the comparison workflow and check the input
 tables, model settings, predictions, parameters and uncertainty against
 the independent fits. This check leaves the manuscript results untouched.
 
-All five models reproduced their reference estimates under R 4.6.1 on
-Windows. Northern cod retained advisories about residual means, spread,
-outliers and adjacent-year correlations. Blue whiting retained a warning
-about the high correlation of fishing mortality increments across ages.
+Inspect diagnostics as well as agreement. Northern cod has residual
+advisories. Blue whiting, Northern Shelf cod and Norway pout have high
+correlations of fishing mortality increments across ages. Northern Shelf
+cod used the standard retry with zero starting log catchability coefficients.
 
 ## 1. Read local SAIO data
 

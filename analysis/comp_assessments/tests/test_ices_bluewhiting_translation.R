@@ -24,11 +24,12 @@ stopifnot(
   all(converted$unit[ibwss] == "unitless"),
   identical(converted$value[ibwss], raw$value[ibwss] * 1000),
   identical(converted[!ibwss, ], raw[!ibwss, ]),
-  identical(preliminary$comparison$comparison_outputs, converted)
+  preliminary$diagnostics$status == "blocked_no_stock_spec",
+  is.null(preliminary$obs)
 )
 units_changed <- source_data
 units_changed$inputs$unit[units_changed$inputs$survey %in% "IBWSS"] <- "thousand fish"
-testthat::expect_error(.ibwss_comparison_outputs(units_changed), "IBWSS")
+testthat::expect_error(.test_stock(units_changed), "IBWSS")
 
 stopifnot(
   tinyAM::check_tam_data(translated$obs),
@@ -44,7 +45,7 @@ stopifnot(
   identical(dat$F_settings$process, "cor_rw"),
   identical(dat$F_settings$state_index, c(1:9, 9L)),
   setequal(dat$obs_correlation$groups, c("catch:Fishery", "index:IBWSS")),
-  is.null(translated$fit_call$start_par),
+  is.null(translated$spec$start_par),
   identical(dim(par$log_f), c(46L, 9L)),
   identical(dim(par$log_n), c(45L, 9L)),
   length(par$log_n0) == 9L,

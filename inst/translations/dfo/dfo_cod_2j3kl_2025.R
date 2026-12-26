@@ -75,3 +75,26 @@ translate <- function(source, smith_sound = TRUE, juveniles = FALSE) {
     )
   )
 }
+
+comparison <- function(source, spec) {
+  options <- attr(spec, "assessment_provenance")$recipe_options
+  exclude_smith <- isFALSE(options$smith_sound)
+  juveniles <- isTRUE(options$juveniles)
+  settings <- list(comparison_scales = c(Z_bar = 1))
+
+  if (exclude_smith || juveniles) {
+    settings$background <- c(
+      "### Sensitivity run", "",
+      "This run changes the curated Northern cod model as follows.", "",
+      if (exclude_smith) "- It excludes the Smith Sound acoustic index.",
+      if (juveniles) paste(
+        "- It extends the model to ages 0–14. The Fleming and Newman surveys share",
+        "catchability by age. Survey times are approximate season midpoints",
+        "(9.5/12 and 9/12). The model estimates fishing mortality at ages 0–1,",
+        "where DFO fixes it at zero."
+      ),
+      ""
+    )
+  }
+  settings
+}
