@@ -3,7 +3,7 @@
 #' Inspect the available assessment recipes with `list_translations()`. Use
 #' `translate_assessment()` to prepare editable [fit_tam()] arguments without
 #' fitting a model. Use `fit_translation()` to fit a recipe or an edited
-#' translation. The prototype covers Northern cod in NAFO divisions 2J3KL.
+#' translation. Each recipe describes one version of a stock assessment.
 #'
 #' @param assessment_id One assessment identifier from `list_translations()`.
 #'   For `fit_translation()`, this can also be a `tam_translation` object.
@@ -14,8 +14,9 @@
 #'   default. Supply either a directory or a database.
 #' @param tier Optional review tier, `"curated"` or `"preliminary"`.
 #' @param object,x A translation returned by `translate_assessment()`.
-#' @param ... Named changes to [fit_tam()] arguments for `update()` and
-#'   `fit_translation()`. Unused when printing.
+#' @param ... For `translate_assessment()`, named options specific to a recipe.
+#'   For `update()` and `fit_translation()`, named changes to [fit_tam()]
+#'   arguments. Unused when printing.
 #'
 #' @details
 #' Install saio and run `saio::download_database()` once to obtain a local
@@ -27,6 +28,14 @@
 #' natural mortality (Mbar) sets the baseline for annual deviations. This
 #' uses official estimates from the full series. Reconsider that calibration
 #' before withholding years for forecast evaluation.
+#' To omit the Smith Sound index, set `smith_sound = FALSE` in
+#' `translate_assessment()`. To include the Fleming and Newman Sound surveys,
+#' set `juveniles = TRUE`. This extends the model to ages 0-14 and estimates
+#' fishing mortality at ages 0 and 1, which DFO fixes at zero.
+#'
+#' The 2015 scup recipe retains the four landings and discard series.
+#' It applies 15% mortality to recreational discards. The age-7+ weight
+#' uses the numbers caught before that adjustment.
 #'
 #' Updating a translation merges supplied settings by name without fitting.
 #' Direct assignment such as `x$F_settings <- list(process = "rw")` replaces
@@ -52,9 +61,12 @@
 #' cod$index_settings
 #' trial <- update(cod, N_settings = list(process = "iid"))
 #' fit_trial <- fit_translation(trial)
+#'
+#' scup <- translate_assessment("nefsc_scup_2015")
+#' unique(scup$data$catch$fleet)
 #' }
 #' @export
-translate_assessment <- function(assessment_id, database = NULL, database_dir = NULL) {
+translate_assessment <- function(assessment_id, database = NULL, database_dir = NULL, ...) {
   registry <- list_translations()
   if (!is.character(assessment_id) || length(assessment_id) != 1L ||
       !assessment_id %in% registry$assessment_id) {
@@ -63,6 +75,12 @@ translate_assessment <- function(assessment_id, database = NULL, database_dir = 
   entry <- registry[registry$assessment_id == assessment_id, ]
   if (!is.null(database) && !is.null(database_dir)) {
     cli::cli_abort("Supply either {.arg database} or {.arg database_dir}.")
+  }
+  translate <- .load_translation(entry)
+  recipe_options <- list(...)
+  if (length(recipe_options) && (is.null(names(recipe_options)) || anyDuplicated(names(recipe_options)) ||
+      !all(names(recipe_options) %in% setdiff(names(formals(translate)), "source")))) {
+    cli::cli_abort("Supply unique named options supported by {.val {assessment_id}}.")
   }
   if (is.null(database)) {
     if (!requireNamespace("saio", quietly = TRUE)) {
@@ -75,12 +93,13 @@ translate_assessment <- function(assessment_id, database = NULL, database_dir = 
       tables = c("assessments", "inputs", "assumptions", "outputs"))
   }
   source <- .translation_record(database, assessment_id)
-  translate <- .load_translation(entry)
-  args <- .complete_settings(translate(source))
+  args <- .complete_settings(translate(source, ...))
   attr(args, "assessment_provenance") <- list(
     assessment_id = assessment_id, stock = entry$stock, translation_tier = entry$tier,
     database_release = database$database_release, database_source = database$database_source,
-    tinyAM_version = as.character(getNamespaceVersion("tinyAM"))
+    database_key = database$database_key,
+    tinyAM_version = as.character(getNamespaceVersion("tinyAM")),
+    recipe_options = recipe_options
   )
   class(args) <- c("tam_translation", "list")
   args

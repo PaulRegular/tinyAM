@@ -8,7 +8,7 @@
 \alias{fit_translation}
 \title{Translate and fit a stock assessment from SAIO}
 \usage{
-translate_assessment(assessment_id, database = NULL, database_dir = NULL)
+translate_assessment(assessment_id, database = NULL, database_dir = NULL, ...)
 
 list_translations(tier = NULL)
 
@@ -29,10 +29,11 @@ one assessment or the full database. Omit it to read local SAIO data.}
 the \code{SAIO_DATABASE_DIR} environment variable if set, then the saio
 default. Supply either a directory or a database.}
 
-\item{tier}{Optional review tier, \code{"curated"} or \code{"preliminary"}.}
+\item{...}{For \code{translate_assessment()}, named options specific to a recipe.
+For \code{update()} and \code{fit_translation()}, named changes to \code{\link[=fit_tam]{fit_tam()}}
+arguments. Unused when printing.}
 
-\item{...}{Named changes to \code{\link[=fit_tam]{fit_tam()}} arguments for \code{update()} and
-\code{fit_translation()}. Unused when printing.}
+\item{tier}{Optional review tier, \code{"curated"} or \code{"preliminary"}.}
 
 \item{object, x}{A translation returned by \code{translate_assessment()}.}
 }
@@ -48,7 +49,7 @@ in \code{assessment_provenance}. Printing returns the translation invisibly.
 Inspect the available assessment recipes with \code{list_translations()}. Use
 \code{translate_assessment()} to prepare editable \code{\link[=fit_tam]{fit_tam()}} arguments without
 fitting a model. Use \code{fit_translation()} to fit a recipe or an edited
-translation. The prototype covers Northern cod in NAFO divisions 2J3KL.
+translation. Each recipe describes one version of a stock assessment.
 }
 \details{
 Install saio and run \code{saio::download_database()} once to obtain a local
@@ -60,6 +61,14 @@ research vessel survey and Smith Sound acoustics. The median reported
 natural mortality (Mbar) sets the baseline for annual deviations. This
 uses official estimates from the full series. Reconsider that calibration
 before withholding years for forecast evaluation.
+To omit the Smith Sound index, set \code{smith_sound = FALSE} in
+\code{translate_assessment()}. To include the Fleming and Newman Sound surveys,
+set \code{juveniles = TRUE}. This extends the model to ages 0-14 and estimates
+fishing mortality at ages 0 and 1, which DFO fixes at zero.
+
+The 2015 scup recipe retains the four landings and discard series.
+It applies 15\% mortality to recreational discards. The age-7+ weight
+uses the numbers caught before that adjustment.
 
 Updating a translation merges supplied settings by name without fitting.
 Direct assignment such as \code{x$F_settings <- list(process = "rw")} replaces
@@ -78,5 +87,8 @@ cod$data
 cod$index_settings
 trial <- update(cod, N_settings = list(process = "iid"))
 fit_trial <- fit_translation(trial)
+
+scup <- translate_assessment("nefsc_scup_2015")
+unique(scup$data$catch$fleet)
 }
 }

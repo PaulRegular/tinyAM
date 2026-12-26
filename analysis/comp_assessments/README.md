@@ -22,15 +22,27 @@ The [stock notes](translation_notes/) explain data limitations and any
 conversions needed before fitting. A preliminary script that stops because
 the source data are insufficient reports `source_readiness_failed`.
 
-## Northern cod package prototype
+## Packaged assessments
 
-The package exposes the curated 2J3KL recipe for 1968–2024 and ages 2–14.
-The comparison scripts below still run the original recipe independently.
+The five [packaged recipes](../../inst/translations/registry.csv) supply the
+observations and model settings to both tinyAM users and this comparison.
+The stock scripts here prepare the official comparisons, add source links
+and call `fit_translation()` when fitting is enabled.
+
+| Stock | Recipe | Main feature |
+|---|---|---|
+| Northern cod | [DFO 2025](../../inst/translations/dfo/dfo_cod_2j3kl_2025.R) | Reconstructed Smith Sound index and varying natural mortality |
+| Scup | [NEFSC 2015](../../inst/translations/nefsc/nefsc_scup_2015.R) | Four catch series and a reconstructed 7+ weight |
+| Icelandic haddock | [ICES 2025](../../inst/translations/ices/ices_haddock_iceland_2025.R) | Freely estimated initial abundance |
+| North Sea plaice | [ICES 2026](../../inst/translations/ices/ices_plaice_north_sea_2026.R) | Five surveys and shared fishing mortality at ages 9 and 10+ |
+| Northeast Atlantic blue whiting | [ICES 2026](../../inst/translations/ices/ices_bluewhiting_northeast_atlantic_2026.R) | Latent initial states and age-correlated observation errors |
+
 After downloading the manuscript release as described in section 1, run
 these lines from the tinyAM root.
 
 ```r
 pkgload::load_all(".", export_all = FALSE)
+list_translations()
 id <- "dfo_cod_2j3kl_2025"
 folder <- "analysis/comp_assessments/results/saio/saio-2026-12-23-digitization"
 cod <- translate_assessment(id, database_dir = folder)
@@ -49,7 +61,12 @@ the median official Mbar across the full series and stock weights for yield.
 Review these choices before using this translation for forecasting or
 production analyses.
 
-The [dashboard background](../../inst/translations/dfo/dfo_cod_2j3kl_2025.md)
+To try the Northern cod survey sensitivities, pass `smith_sound = FALSE`
+or `juveniles = TRUE` to `translate_assessment()` and fit the returned object.
+The juvenile option extends the ages to 0–14. DFO fixes fishing mortality
+at ages 0–1 to zero. This sensitivity estimates it at both ages.
+
+The [Northern cod dashboard background](../../inst/translations/dfo/dfo_cod_2j3kl_2025.md)
 sits beside the [recipe](../../inst/translations/dfo/dfo_cod_2j3kl_2025.R).
 The comparison script adds links from SAIO and identifies sensitivity runs.
 For a stand-alone dashboard of the curated fit, supply the same text explicitly.
@@ -65,15 +82,37 @@ The [review notes](translation_notes/dfo_cod_2j3kl.md) document source
 decisions and earlier trials. [manuscript.csv](translation_notes/manuscript.csv)
 supplies the short summaries in Table S1.
 
-Run `source("analysis/comp_assessments/tests/test_northern_cod_prototype.R")`
-to refit both versions and compare the inputs, parameters, predictions
-and uncertainty. This check leaves the batch results untouched.
+### Check the migration
 
-The independent reference fit at `34a23514` used the December 23 digitization
-release. It had 32 fixed parameters, 1,002 random effects and an objective of
-1106.66573126. The prototype reproduced all 1,034 parameter estimates exactly
-under R 4.6.1 on Windows. Both models flagged residual means, spread, outliers
-and adjacent-year correlations in some series.
+The independent reference fits come from tinyAM commit `34a23514` and the
+December 23 digitization release. To rebuild them, open that commit in a
+separate checkout. In a fresh R session there, set `current` to the absolute
+path of the checkout you are testing. Then run the following code.
+
+```r
+pkgload::load_all(".", export_all = FALSE)
+source("analysis/comp_assessments/R/run_assessment.R")
+ids <- read.csv(file.path(current, "inst/translations/registry.csv"))$assessment_id
+folder <- file.path(current, "analysis/comp_assessments/results/translation-reference")
+dir.create(folder, recursive = TRUE, showWarnings = FALSE)
+db <- read_database(release = "saio-2026-12-23-digitization")
+for (id in ids) {
+  ref <- run_assessment(id, database = db, tier = "curated")
+  stopifnot(ref$diagnostics$status == "converged")
+  saveRDS(ref$fit, file.path(folder, paste0(id, ".rds")))
+}
+```
+
+Return to the current checkout and start a fresh R session.
+Run `source("analysis/comp_assessments/tests/test_package_translations.R")`
+to refit all five through the comparison workflow and check the input
+tables, model settings, predictions, parameters and uncertainty against
+the independent fits. This check leaves the manuscript results untouched.
+
+All five models reproduced their reference estimates under R 4.6.1 on
+Windows. Northern cod retained advisories about residual means, spread,
+outliers and adjacent-year correlations. Blue whiting retained a warning
+about the high correlation of fishing mortality increments across ages.
 
 ## 1. Read local SAIO data
 
@@ -127,7 +166,11 @@ Pass the same `database` to the fitting and overview scripts.
 
 ## 2. Fit assessments
 
-For one stock, open `scripts/run_stock.R`, select `translation_tier` and `assessment_id`, and source its Fit section. The literal model call remains in the registered recipe. The workspace exposes its inputs, fit and comparison context. Rerun the Preview line after editing the model; previewing never refits it.
+For one stock, open `scripts/run_stock.R`, select `translation_tier` and
+`assessment_id`, and source its Fit section. The workspace exposes its inputs,
+fit and comparison context. Packaged stocks also expose the editable
+translation as `spec`. Rerun the Preview line after editing and fitting a
+model. Previewing never refits it.
 
 For a batch, open [run_all.R](scripts/run_all.R) and set `translation_tier`, `workers` and `timeout` at the top. The defaults are the curated set, ten workers and 20 minutes per assessment. Use `workers <- 1L` for troubleshooting. The script restores your previous future plan after fitting.
 

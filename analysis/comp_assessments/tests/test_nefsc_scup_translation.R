@@ -2,6 +2,19 @@ pkgload::load_all(".", quiet = TRUE)
 source("analysis/comp_assessments/R/run_assessment.R")
 
 x <- run_assessment("nefsc_scup_2015", fit = FALSE, silent = TRUE)
+spec <- tinyAM::translate_assessment(x$assessment_id, database = x$source)
+stopifnot(
+  isTRUE(all.equal(spec$data, x$obs, tolerance = 0, check.environment = FALSE)),
+  identical(spec$F_settings$process, "cor_ar1"),
+  identical(spec$F_settings$mean_ages, 3:7),
+  identical(spec$R_settings$process, "iid"),
+  identical(spec$M_settings$process, "off"),
+  all(print_sources(x$source$assessment) %in% x$background)
+)
+incomplete <- x$source
+incomplete$inputs <- incomplete$inputs[!incomplete$inputs$fleet %in% "Recreational discards", ]
+testthat::expect_error(tinyAM::translate_assessment(x$assessment_id, database = incomplete),
+  "four catch series")
 ctdeep_name <- "CTDEEP fall trawl survey"
 ctdeep <- x$obs$index[x$obs$index$survey == ctdeep_name, ]
 raw_ctdeep <- x$source$inputs[x$source$inputs$survey %in% ctdeep_name, ]

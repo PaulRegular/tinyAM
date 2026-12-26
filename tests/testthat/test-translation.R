@@ -34,6 +34,9 @@ test_that("the registered recipe translates only the selected assessment", {
   expect_true(id %in% list_translations("curated")$assessment_id)
   for (i in seq_len(nrow(registry))) {
     expect_true(is.function(tinyAM:::.load_translation(registry[i, ])))
+    note <- system.file("translations", registry$authority[i],
+      paste0(registry$assessment_id[i], ".md"), package = "tinyAM", mustWork = TRUE)
+    expect_true(startsWith(readLines(note, n = 1L, encoding = "UTF-8"), "### "))
   }
   cod <- translate_assessment(id, database = db)
   expect_s3_class(cod, "tam_translation")
@@ -49,6 +52,21 @@ test_that("the registered recipe translates only the selected assessment", {
   expect_output(print(cod), "Northern cod")
   expect_output(print(cod), "fixture")
   expect_true(all(names(cod) %in% names(formals(fit_tam))))
+})
+
+test_that("recipe options select surveys before the model is prepared", {
+  db <- cod_translation_data()
+  db$database_key <- "example-release"
+  id <- db$assessments$assessment_id
+  rv <- translate_assessment(id, database = db, smith_sound = FALSE)
+  expect_identical(unique(rv$data$index$survey), "DFO fall RV survey")
+  expect_equal(rv$index_settings$sd_form, ~ 1, ignore_formula_env = TRUE)
+  info <- attr(rv, "assessment_provenance")
+  expect_identical(info$database_key, db$database_key)
+  expect_identical(info$recipe_options, list(smith_sound = FALSE))
+  expect_error(translate_assessment(id, db, juveniles = NA), "TRUE or FALSE")
+  expect_error(translate_assessment(id, db, smith = TRUE), "named options")
+  expect_error(translate_assessment("nefsc_scup_2015", db, juveniles = TRUE), "named options")
 })
 
 test_that("translations can be updated without refitting or changing the original", {

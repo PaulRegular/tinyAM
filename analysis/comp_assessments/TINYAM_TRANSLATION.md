@@ -9,9 +9,11 @@ Register each translation in [translations.csv](translations.csv) under the tier
 Organize runnable stock scripts into **Observations**, **Background and comparisons**,
 and **Model**. Use the shared observation converter where it supports the source data.
 Keep decisions about units, age ranges, fleet or sex pooling, and fit settings visible.
-Put the direct `fit_tam()` call under **Model** and guard it with `if (do_fit)`.
+Guard the model call with `if (do_fit)`. Use `fit_translation(spec)` for
+packaged recipes and a direct `fit_tam()` call for other stocks.
 Use **Source readiness** for a stock blocked by missing data.
-[Northern cod recipe](scripts/curated/dfo_cod_2j3kl_2025.R)
+[Northern cod recipe](../../inst/translations/dfo/dfo_cod_2j3kl_2025.R)
+and [comparison script](scripts/curated/dfo_cod_2j3kl_2025.R).
 
 Stock-specific model choices and inherited fitting notes are kept in [translation_notes/](translation_notes/README.md). Official source evidence belongs in SAIO, even when a downstream comparison revealed the issue. The registered recipe and its tier define current settings; transferred notes do not constitute a new fit or review.
 
@@ -138,19 +140,28 @@ Keep the routine workflow small:
 - `database_to_tam_obs.R` creates the observation list, adds numerical M to
   `obs$pop_covariates$M_assumption`, and records the source M treatment;
 - `database_to_tam_ref.R` creates an assessment reference from recorded outputs;
-- one small R script per stock prepares observations, shows a literal
-  `fit_tam()` call, and defines background and comparison metadata at top level.
+- one small R script per stock prepares the comparison and fits the selected model.
 
-Shared code handles validation, diagnostics, references and exports. Stock
-scripts should not duplicate converters or parse native source files. Keep
-source-import scripts separate; they are used when repairing the database,
-not on every model run. Keep these database-specific helpers analysis-local.
+Shared code handles validation, diagnostics, references and exports.
+The observation converter lives in `R/translation-helpers.R`. The analysis
+uses the same code through `database_to_tam_obs.R`. Keep official reference
+construction and reporting in this analysis. Keep native file imports in SAIO.
 
-Keep years, ages, survey selections, formulas, processes, and deliberate
-initialization choices visible in the script. Use a direct `fit_tam()` call
-inside `if (do_fit)`. The runner supplies `source`, `do_fit`, and `silent` in
-an isolated environment. Fitting is disabled with `fit = FALSE`. The fitted
-settings are available in `fit$dat`.
+For a packaged translation, define years, ages, surveys, formulas, processes
+and initialization once in `inst/translations/<authority>/<assessment_id>.R`.
+The recipe returns the arguments for `fit_tam()`. Keep the dashboard text in
+a Markdown file with the same stem. Register the recipe in
+[`inst/translations/registry.csv`](../../inst/translations/registry.csv).
+The comparison script passes the supplied record to `translate_assessment()`
+as `database = source`. It reads observations from `spec$data` and calls
+`translation_background(source)` to include the official source links.
+Compare against the [independent reference fits](README.md#check-the-migration)
+before accepting a migration. A preliminary script with the same ID stays
+independent.
+
+For other stocks the analysis script still contains the full `fit_tam()` call.
+The runner supplies `source`, `do_fit` and `silent` in an isolated environment.
+Fitting is disabled with `fit = FALSE`. The fitted settings are in `fit$dat`.
 
 A useful directory structure is:
 
@@ -177,7 +188,7 @@ analysis/comp_assessments/
 `scripts/run_stock.R` reads the downloaded [SAIO release](README.md#1-read-local-saio-data) and sources the selected stock
 script in a fresh environment. Prepared objects, fit and background are exposed
 in the workspace, together with an `assessment` context containing the canonical
-source and comparison options. Stock model calls remain visible in their scripts.
+source and comparison options. Packaged stocks also expose `spec` for editing.
 Rerun an edited Model section or use `update()`, then rerun only the Preview line:
 
 ```r

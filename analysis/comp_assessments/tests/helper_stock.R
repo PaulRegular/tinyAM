@@ -18,11 +18,20 @@ if (!exists(".assessment_script", mode = "function")) {
     if (missing(x) || !is.call(x)) {
       return(invisible(NULL))
     }
-    if (identical(x[[1]], quote(tinyAM::fit_tam))) calls[[length(calls) + 1L]] <<- x
+    if (identical(x[[1]], quote(tinyAM::fit_tam)) ||
+        identical(x[[1]], quote(tinyAM::fit_translation))) calls[[length(calls) + 1L]] <<- x
     for (z in as.list(x)[-1]) walk(z)
   }
   for (x in parse(path)) walk(x)
   call <- calls[[length(calls)]]
+  if (identical(call[[1]], quote(tinyAM::fit_translation))) {
+    stopifnot(inherits(e$spec, "tam_translation"), identical(call[[2]], quote(spec)))
+    out <- as.list(e)
+    out$fit_call <- call
+    out$dat <- do.call(tinyAM::prepare_tam, unclass(e$spec))
+    out$settings <- e$spec[endsWith(names(e$spec), "_settings")]
+    return(out)
+  }
   call[[1]] <- quote(tinyAM::prepare_tam)
   call <- as.call(Filter(function(x) !identical(x, quote(...)), as.list(call)))
   call$silent <- call$start_par <- NULL

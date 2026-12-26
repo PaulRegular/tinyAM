@@ -1,2 +1,6 @@
 assessment_id,authority,stock,tier
 dfo_cod_2j3kl_2025,dfo,Northern cod (2J3KL),curated
+nefsc_scup_2015,nefsc,Mid-Atlantic / New England scup,curated
+ices_haddock_iceland_2025,ices,Icelandic haddock,curated
+ices_plaice_north_sea_2026,ices,North Sea plaice,curated
+ices_bluewhiting_northeast_atlantic_2026,ices,Northeast Atlantic blue whiting,curated

@@ -1,8 +1,10 @@
 # tinyAM 0.1.1.9003
 
 * Use `list_translations()`, `translate_assessment()` and `fit_translation()`
-  to inspect, edit and fit the curated Northern cod assessment from a local
-  SAIO database. Updating a translation changes its settings without fitting.
+  to inspect, edit and fit Northern cod, scup, Icelandic haddock, North Sea
+  plaice and Northeast Atlantic blue whiting from a local SAIO database.
+  The comparison scripts use the same five curated recipes. Updating a
+  translation changes its settings without fitting.
 
 * `fit_tam()` reports annual surplus production (`production`) and its
   rate relative to starting biomass (`production_rate`). Both include

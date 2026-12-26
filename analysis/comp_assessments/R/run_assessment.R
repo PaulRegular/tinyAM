@@ -175,6 +175,15 @@ print_sources <- function(assessment) {
   c("#### Assessment documentation", links)
 }
 
+translation_background <- function(source) {
+  id <- source$assessment$assessment_id
+  registry <- tinyAM::list_translations()
+  authority <- registry$authority[match(id, registry$assessment_id)]
+  note <- system.file("translations", authority, paste0(id, ".md"),
+    package = "tinyAM", mustWork = TRUE)
+  c(readLines(note, encoding = "UTF-8"), "", print_sources(source$assessment))
+}
+
 .assessment_stock <- function(source, do_fit, silent, tier = NULL) {
   entry <- .assessment_translation(source$assessment$assessment_id[[1]], tier)
   stock_env <- new.env(parent = environment(.assessment_stock))
@@ -477,11 +486,12 @@ run_assessment <- function(assessment_id, database = NULL, fit = TRUE,
   fitted <- stock_env$fit
   .assessment_log(log_file, "Model returned; checking diagnostics.")
   fitted <- .assessment_catch_reporting(fitted, translated$catch_reporting)
-  fitted$assessment_provenance <- list(
+  provenance <- list(
     database_revision = database$commit, database_source = database$database_source,
     database_ref = database$database_ref, database_selection = database$database_selection,
     database_key = .assessment_cache_key(database), translation_tier = tier,
     tinyAM_revision = .database_head("."))
+  fitted$assessment_provenance[names(provenance)] <- provenance
   result$fit <- fitted
   result$diagnostics <- .assessment_diagnostics(
     assessment_id, database,

@@ -61,7 +61,7 @@ source_stock_translation <- function(id, assessment, inputs, outputs, assumption
   env <- new.env(parent = globalenv())
   sys.source(file.path(root, "R", "run_assessment.R"), envir = env)
   env$source <- list(
-    assessment = assessment, inputs = inputs,
+    assessment = assessment, assessments = assessment, inputs = inputs,
     outputs = outputs, assumptions = assumptions
   )
   env$do_fit <- FALSE

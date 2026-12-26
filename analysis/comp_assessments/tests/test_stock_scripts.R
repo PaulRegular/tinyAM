@@ -8,6 +8,8 @@ reviewed <- c(blocked, "afsc_alaska_plaice_bsai_2024", "afsc_northern_rock_sole_
   "afsc_pollock_ai_2024", "afsc_pop_bsai_2024", "afsc_yellowfin_sole_ebs_2024",
   "ices_saithe_north_sea_2026", "nefsc_summer_flounder_2018")
 curated <- assessment_translations("curated")$assessment_id
+packaged <- tinyAM::list_translations("curated")$assessment_id
+stopifnot(all(packaged %in% curated))
 stopifnot(all(reviewed %in% curated),
   !any(reviewed %in% assessment_translations("preliminary")$assessment_id))
 for (id in curated) {
@@ -25,12 +27,18 @@ for (id in curated) {
     next
   }
   stock <- .test_stock(record)
+  expected_call <- if (id %in% packaged) quote(tinyAM::fit_translation) else quote(tinyAM::fit_tam)
   stopifnot(
     identical(record, original), is.null(stock$fit), inherits(stock$obs, "tam_data"),
     isTRUE(tinyAM::check_tam_data(stock$obs)),
     is.null(stock$settings$settings), is.call(stock$fit_call),
-    identical(stock$fit_call[[1]], quote(tinyAM::fit_tam))
+    identical(stock$fit_call[[1]], expected_call)
   )
+  if (id %in% packaged) {
+    direct <- tinyAM::translate_assessment(id, database = database)
+    stopifnot(identical(stock$years, direct$years), identical(stock$ages, direct$ages),
+      isTRUE(all.equal(stock$obs, direct$data, check.environment = FALSE, tolerance = 0)))
+  }
   # Script variables must stay local when the runner loads another stock.
   result <- run_assessment(id, database, fit = FALSE)
   stopifnot(
@@ -60,6 +68,7 @@ cat("Top-level stock scripts and fitting-disabled isolation passed.\n")
 
 # Loading another stock must clear absent comparison options, including in the workspace.
 interactive_env$comparison_age_groups <- list(N = list(stale = 999))
+interactive_env$spec <- "previous translation"
 for (statement in parse("analysis/comp_assessments/scripts/run_stock.R")) {
   if (is.call(statement) && identical(statement[[1]], quote(`<-`))) {
     if (identical(statement[[2]], quote(do_fit))) statement[[3]] <- FALSE
@@ -71,6 +80,7 @@ stopifnot(
   interactive_env$assessment$assessment_id == "afsc_cod_goa_2026",
   is.null(interactive_env$assessment$comparison$comparison_age_groups),
   is.null(interactive_env$comparison_age_groups),
+  is.null(interactive_env$spec),
   interactive_env$assessment$comparison$age_plus_group == 10,
   is.null(interactive_env$fit)
 )
