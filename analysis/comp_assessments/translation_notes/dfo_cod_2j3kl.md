@@ -115,3 +115,10 @@ declined for the other three quantities. Median differences at ages 0
 and 1 were about 47%. In particular, the mortality model inherited from
 the two-survey fit fixes natural mortality at age 1 at 0.311 per year.
 DFO's estimate varies over time and reached 1.22 per year in 2024.
+
+We also tried estimating natural mortality deviations from 1968 for ages
+1–7 separately and ages 8–14 together in the Beverton–Holt model. This
+fit produced implausibly high abundance. The Hessian failed the positive
+definiteness check and the fixed-parameter covariance contained non-finite
+values. We excluded that fit from the table and retained the age-2 model
+for comparisons.
