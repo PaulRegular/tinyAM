@@ -24,7 +24,7 @@ navbar:
       menu:
       - text: Cheatsheet
         href: cheatsheet/tinyAM_cheatsheet.pdf
-      - text: Fit and modify a stock assessment from SAIO
+      - text: Compare stock assessments with SAIO and tinyAM
         href: articles/translate-assessments.html
       - text: Compare assessment structures
         href: articles/compare-assessments.html

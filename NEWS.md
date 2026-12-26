@@ -12,14 +12,9 @@
   Refit saved models to update yield, surplus production and forecasts
   that use catch biomass.
 
-* The 2025 Northern cod recipe now uses the survey timings from the
-  assessment model. When juvenile surveys are included, fishing mortality
-  is zero at ages 0 and 1 and recruitment at age 0 follows a Beverton-Holt
-  relationship with same-year spawning biomass. The Smith Sound index
-  starts at age 2.
-
 * `vignette("translate-assessments", package = "tinyAM")` shows how to
-  inspect a recipe, change one assumption and check the resulting estimates.
+  find and fit assessments, compare estimates with official results and
+  test a change in model settings across stocks.
 
 * `list_translations()` lists each SAIO assessment once across the curated
   and preliminary tiers. Filter on `status == "available"` to find packaged
