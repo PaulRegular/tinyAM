@@ -241,6 +241,17 @@
   f <- function(log_k) residual(exp(log_k)) / target
   root <- RTMB::uniroot(f, lower = -700, upper = log(upper), tol = 1e-10, maxiter = 200)$root
   k <- exp(root)
+  if (ad) {
+    # The taped root can miss the requested tolerance for small catch targets.
+    # Refine log(k) once using the Baranov derivative d(catch)/d(log k).
+    F <- k * F_ref
+    Z <- F + M
+    g <- .baranov_fraction(Z)
+    slope <- sum(N * W * F * (M * g + F * exp(-Z)) / Z)
+    # Bound the step at infeasible trial values during optimization.
+    step <- (sum(N * W * F * g) - target) / (slope + target * .Machine$double.eps^2)
+    k <- k * exp(-tanh(step))
+  }
   if (!ad && (!is.finite(k) || abs(residual(k)) > 1e-8 * max(1, target))) {
     cli::cli_abort("Catch projection solver did not converge for {year}; requested catch was not changed.")
   }
