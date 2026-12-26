@@ -13,6 +13,14 @@ source_year <- source_data$inputs$year
 source_basis <- source_data$inputs$year_basis
 translated <- .test_stock(source_data)
 obs <- translated$obs
+note <- readLines(system.file("translations", "dfo", "dfo_cod_2j3kl_2025.md",
+  package = "tinyAM", mustWork = TRUE), encoding = "UTF-8")
+links <- print_sources(source_data$assessment)
+stopifnot(
+  startsWith(note[[1]], "### Northern cod"),
+  length(links) > 1L,
+  identical(translated$background, c(note, "", links))
+)
 all_maturity <- source_data$inputs[
   source_data$inputs$type == "maturity" &
     source_data$inputs$measure == "maturity_at_age", ,
@@ -105,7 +113,13 @@ for (year in unique(smith$year)) {
 }
 juvenile_trial <- .test_stock(source_data, juveniles = TRUE)
 juvenile_obs <- juvenile_trial$obs$index
+rv_only <- .test_stock(source_data, smith_sound = FALSE)
 stopifnot(
+  identical(juvenile_trial$background[[1]], "### Sensitivity run"),
+  any(grepl("Fleming and Newman", juvenile_trial$background, fixed = TRUE)),
+  identical(rv_only$background[[1]], "### Sensitivity run"),
+  any(grepl("excludes the Smith Sound", rv_only$background, fixed = TRUE)),
+  identical(unique(as.character(rv_only$obs$index$survey)), "DFO fall RV survey"),
   identical(juvenile_trial$ages, 0:14),
   all(juvenile_obs$samp_time[juvenile_obs$survey == "Fleming juvenile survey"] == 9.5 / 12),
   all(juvenile_obs$samp_time[juvenile_obs$survey == "Newman Sound juvenile survey"] == 9 / 12),

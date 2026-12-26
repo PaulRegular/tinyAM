@@ -49,6 +49,22 @@ the median official Mbar across the full series and stock weights for yield.
 Review these choices before using this translation for forecasting or
 production analyses.
 
+The [dashboard background](../../inst/translations/dfo/dfo_cod_2j3kl_2025.md)
+sits beside the [recipe](../../inst/translations/dfo/dfo_cod_2j3kl_2025.R).
+The comparison script adds links from SAIO and identifies sensitivity runs.
+For a stand-alone dashboard of the curated fit, supply the same text explicitly.
+If you change the model, edit the text to describe your changes.
+
+```r
+note <- system.file("translations", "dfo", paste0(id, ".md"),
+                    package = "tinyAM", mustWork = TRUE)
+vis_tam(fit, background = readLines(note, encoding = "UTF-8"))
+```
+
+The [review notes](translation_notes/dfo_cod_2j3kl.md) document source
+decisions and earlier trials. [manuscript.csv](translation_notes/manuscript.csv)
+supplies the short summaries in Table S1.
+
 Run `source("analysis/comp_assessments/tests/test_northern_cod_prototype.R")`
 to refit both versions and compare the inputs, parameters, predictions
 and uncertainty. This check leaves the batch results untouched.
