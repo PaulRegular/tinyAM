@@ -1,5 +1,26 @@
 # tinyAM 0.1.1.9003
 
+* Catch projections now refine the fishing mortality multiplier during
+  automatic differentiation. This keeps the projected mean fishing
+  mortality used for uncertainty estimates consistent with the reported
+  value for small catch targets.
+
+* Northern cod now uses January stock weights for biomass and midyear
+  catch weights for yield in both `cod_obs` (2026) and the 2025 SAIO
+  recipe. When working with the weight table directly, select rows by
+  `type` (`"stock"` or `"catch"`) before matching years and ages.
+  Refit saved models to update yield, surplus production and forecasts
+  that use catch biomass.
+
+* The 2025 Northern cod recipe now uses the survey timings from the
+  assessment model. When juvenile surveys are included, fishing mortality
+  is zero at ages 0 and 1 and recruitment at age 0 follows a Beverton-Holt
+  relationship with same-year spawning biomass. The Smith Sound index
+  starts at age 2.
+
+* `vignette("translate-assessments", package = "tinyAM")` shows how to
+  inspect a recipe, change one assumption and check the resulting estimates.
+
 * `list_translations()` lists each SAIO assessment once across the curated
   and preliminary tiers. Filter on `status == "available"` to find packaged
   recipes. Use `translate_assessment()` to inspect or edit a model and

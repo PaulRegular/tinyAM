@@ -1,0 +1,186 @@
+---
+title: "Fit and modify a stock assessment from SAIO"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Fit and modify a stock assessment from SAIO}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+```
+
+If fishing mortality increases at one age, it may also increase at neighbouring
+ages. How much does this assumption affect estimates of spawning stock biomass
+(SSB) for Northern cod?
+
+We will fit the curated Northern cod assessment, change one assumption about
+fishing mortality and compare the two estimates of SSB. A *recipe* specifies
+how to convert the source data into observations and model settings for
+`fit_tam()`. The *translation* is the editable set of arguments that the recipe
+returns. You can inspect it before fitting a model.
+
+## Find the assessment
+
+```{r find-assessment}
+library(tinyAM)
+
+registry <- list_translations("curated")
+id <- "dfo_cod_2j3kl_2025"
+subset(registry, assessment_id == id, select = c(stock, assessment_id, status))
+```
+
+An ID identifies one assessment of a stock. Here, 2025 is the assessment
+year. The last year of observations is 2024.
+
+Use `subset(registry, status == "available")` to see the curated recipes.
+An available recipe still needs data in your chosen release and a successful
+fit. A blocked entry records a source limitation. To explore less extensively
+reviewed recipes, use `list_translations("preliminary")` and specify
+`tier = "preliminary"` when translating or fitting an ID.
+
+## Choose the SAIO release
+
+The Stock Assessment Inputs and Outputs Database (SAIO) stores catch, survey
+and biological data. Install the [saio package](https://github.com/PaulRegular/saio)
+and download the release used here
+([Regular 2026](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-23-digitization)).
+If you already have this release, skip the download and set `folder` to the
+directory containing its `manifest.csv`.
+
+```{r download-release, eval=FALSE}
+release <- "saio-2026-12-23-digitization"
+folder <- saio::download_database(
+  release = release, database_dir = file.path("saio", release)
+)
+```
+
+## Inspect the translation
+
+```{r translate-cod, eval=FALSE}
+cod <- translate_assessment(id, database_dir = folder, juveniles = FALSE)
+cod
+table(cod$data$index$survey)
+cod$index_settings$q_form
+```
+
+This recipe covers ages 2–14 in 1968–2024. Recruitment is the number of
+fish entering the model at age 2. The two surveys are the fall research
+vessel survey and the Smith Sound acoustic survey.
+
+Catchability describes how the survey index relates to abundance. The
+formula uses `q_key` to group ages that share catchability. The fall survey
+shares a baseline from age 6 onwards. The Smith Sound survey has a separate
+coefficient for each age. To check the groups, run
+
+```{r catchability, eval=FALSE}
+index <- cod$data$index
+unique(index[c("survey", "age", "q_key")])
+```
+
+The recipe uses different weights for the population and the fishery.
+January stock weights determine biomass. Midyear catch weights convert
+catch numbers to yield. Multiplying thousands of fish by kilograms per
+fish gives tonnes.
+
+```{r inspect-weights, eval=FALSE}
+subset(cod$data$weight, year == 2024 & age == 5)
+```
+
+The recipe approximates the source assessment. For example, the baseline
+natural mortality comes from the median of the reported annual means over
+the full series. In a forecast evaluation, using this baseline at an earlier
+forecast date would bring in information from later years.
+
+## Fit the curated model
+
+```{r fit-cod, eval=FALSE}
+fit <- fit_translation(cod, silent = TRUE)
+check_tam(fit)
+```
+
+Check the optimizer, gradient and Hessian before interpreting the estimates.
+A large gradient suggests the optimizer stopped away from a solution.
+A Hessian that is not positive definite calls the uncertainty estimates into
+question. Inspect residuals even if the numerical checks pass.
+
+If you just want the default fit, `fit_translation(id, database_dir = folder)`
+combines the translation and fitting steps.
+
+## Change one assumption
+
+The curated model fits independent random walks in log fishing mortality
+(`"rw"`). The alternative allows annual changes in log fishing mortality to
+be correlated across ages (`"cor_rw"`). The model estimates this correlation.
+Both fits use the same observations and survey assumptions.
+
+```{r change-f, eval=FALSE}
+alternative <- update(cod, F_settings = list(process = "cor_rw"))
+cod$F_settings$process
+alternative$F_settings$process
+```
+
+Updating a translation changes the named settings and leaves the original
+translation available. Updating a fitted model runs a new fit. Here we pass
+the first fit as a source of starting values for the second.
+
+```{r fit-alternative, eval=FALSE}
+fit_cor <- fit_translation(alternative, start_par = fit, silent = TRUE)
+check_tam(fit_cor)
+```
+
+## Check the scale of the estimates
+
+```{r compare-ssb, eval=FALSE}
+stopifnot(isTRUE(fit$is_converged), isTRUE(fit_cor$is_converged))
+
+models <- list(Independent = fit, Correlated = fit_cor)
+pop <- tidy_tam(model_list = models, process_residuals = FALSE)$pop
+subset(pop$ssb, year == 2024, select = c(model, year, est, lwr, upr, unit))
+plot_trend(pop$ssb, color = ~model, ylab = "Spawning stock biomass (tonnes)")
+```
+
+Use the log scale on the plot to see both series. Next, compare mean fishing
+mortality over ages 5–14 and predicted catch biomass (yield) in the same year.
+
+```{r check-scale, eval=FALSE}
+subset(pop$F_bar, year == 2024, select = c(model, est, unit))
+subset(pop$total_yield_pred, year == 2024, select = c(model, est, unit))
+```
+
+Both models passed the numerical checks. The estimates below are for 2024.
+
+| Annual changes in log fishing mortality | SSB (tonnes) | Mean fishing mortality (per year) | Predicted yield (tonnes) |
+|:---|---:|---:|---:|
+| Independent across ages | 445,000 | 0.0151 | 15,665 |
+| Correlated across ages | 110,513,000 | 0.000055 | 15,917 |
+
+The correlated model estimated about 248 times as much spawning biomass
+while predicted yield increased by only 1.6%. A very small fishing mortality
+rate applied to a large population can produce a similar catch. Survey
+catchability can also change the abundance implied by an index.
+
+The estimated scale of the correlated fit is implausible. Try other starting
+values and compare catchability and mortality with independent evidence.
+This example shows why an optimizer can report success even when a model
+gives little guidance about population size.
+
+## Keep a record of the comparison
+
+```{r record, eval=FALSE}
+fit$assessment_provenance
+packageVersion("tinyAM")
+```
+
+Keep the assessment ID, SAIO release, tinyAM version and the code that
+changed the model. Both fits refer to the same original recipe. The
+`update()` call records what you changed. For a development version of
+tinyAM, also record the Git commit.
+
+## References
+
+Regular, P. M. 2026. [SAIO — Source Recovery, Digitization and Data Corrections](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-23-digitization).
+Stock Assessment Inputs and Outputs Database, 23 December 2026 release.
