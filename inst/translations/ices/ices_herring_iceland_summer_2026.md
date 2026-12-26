@@ -1,0 +1,13 @@
+### Icelandic summer-spawning herring: Official 2026 ICES assessment
+
+| Component | Official assessment | tinyAM translation | Main difference |
+|---|---|---|---|
+| Years and ages | The machine-readable MFRI assessment tables provide model-year inputs for 1980-2023 and ages 2-15. | Fit that same year-age grid. | Newer raw report catch and acoustic series are not spliced into these tables because their production-model mapping is unresolved. |
+| Recruitment and abundance | SAM recruitment is at age 2; its log-N process has a separate age-2 variance and shared ages 3-15 variance. | Use IID age-2 recruitment, IID cohort deviations and latent initial abundance. | The exact initial-state constraints are unknown. |
+| Fishing mortality | SAM uses an AR(1) age correlation; F means are separate at ages 2-6 and shared at ages 7-15. | Use an AR1 F process with the same mean age groups and Fbar ages 5-10. | tinyAM does not reproduce the complete SAM covariance or variance-sharing structure. |
+| Natural mortality | M is 0.1 per year plus infection-related mortality. | Supply the fixed 0.1 baseline only. | The current infection-related age-year M surface was not recovered, so this is not total official M. |
+| Catch and acoustic index | Catch-at-age and an acoustic age index are available in the machine-readable tables; the benchmark places the acoustic series at the start of the assessment year. | Keep positive rows and use the reported year labels directly, with survey timing 0. | Zero rows are omitted from tinyAM's lognormal likelihood; cross-age AR(1) observation errors are not represented. |
+| q, biology, and derived quantities | The benchmark left age-2 q unestimated. Catchability is age-specific at ages 3-6, and is shared at ages 7-15; weights and maturity are treated as known. | Share q for ages 2-3, estimate q separately at ages 4-6 and share age 7+, and use the reported biology. | The production age-2 q setting is unavailable, so ages 2-3 share q. Age 15 is a plus group. SSB uses start-of-year timing because the current production setting is unavailable. |
+| Outputs | Age-specific N and F are available through 2024; aggregate SSB and recruitment are available through 2026. | Compare common years through 2023; derive abundance and biomass from official N-at-age, weights, and maturity. | Age-specific uncertainty and the current infection-M surface are not published in the recovered tables. |
+
+The model-year labels are mapped directly to tinyAM calendar-year labels without shifting them. The first fit uses package-default starting values. The source tables retain zeros; the analysis omits zero catch and acoustic rows because tinyAM uses lognormal observation likelihoods.

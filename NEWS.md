@@ -4,9 +4,10 @@
   and preliminary tiers. Filter on `status == "available"` to find packaged
   recipes. Use `translate_assessment()` to inspect or edit a model and
   `fit_translation()` to fit it. Request preliminary IDs explicitly with
-  `tier = "preliminary"`. The comparison workflow shares all 36 curated
-  model recipes and the preliminary 2026 Icelandic haddock recipe with
-  the package. Five curated assessments remain blocked by source limitations.
+  `tier = "preliminary"`. The package and comparison workflow share
+  36 curated and 64 preliminary recipes. Source limitations block five
+  curated and 14 preliminary assessments. Check data coverage in the
+  selected SAIO release and inspect fit diagnostics separately.
 
 * `fit_tam()` reports annual surplus production (`production`) and its
   rate relative to starting biomass (`production_rate`). Both include

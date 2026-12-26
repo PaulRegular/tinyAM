@@ -1,11 +1,8 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-root <- "analysis/comp_assessments"
-source(file.path(root, "R", "run_assessment.R"))
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "database_to_tam_obs.R"))
 
-database <- read_database()
-source_data <- read_assessment("ices_sole_20_24_2025", database)
+assessment_id <- "ices_sole_20_24_2025"
+database <- read_database(assessment_id = assessment_id)
+source_data <- read_assessment(assessment_id, database)
 translated <- .test_stock(source_data)
 obs <- translated$obs
 dat <- translated$dat
@@ -46,10 +43,9 @@ stopifnot(
   setequal(dat$obs_correlation$groups, "index:Gillnet"),
   identical(dat$F_settings$mean_ages, 4:8),
   identical(dat$M_settings$process, "off"),
-  is.null(translated$start_par),
-  is.null(translated$warm_call),
-  !"start_par" %in% names(translated$fit_call),
-  identical(source_data$inputs, read_assessment("ices_sole_20_24_2025", database)$inputs)
+  is.null(attr(translated$spec, "warm_start")),
+  !"start_par" %in% names(translated$spec),
+  identical(source_data$inputs, read_assessment(assessment_id, database)$inputs)
 )
 
 cat("ICES sole 20–24 translation structure passed.\n")

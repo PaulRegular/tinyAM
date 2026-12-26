@@ -1,11 +1,7 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-source("analysis/comp_assessments/R/run_assessment.R")
-source("analysis/comp_assessments/R/read_database.R")
-source("analysis/comp_assessments/R/database_to_tam_obs.R")
 
 assessment_id <- "ices_sole_celtic_7fg_2026"
-database <- read_database()
-assessment <- read_assessment(assessment_id, database)
+assessment <- read_assessment(assessment_id)
 inputs <- assessment$inputs
 outputs <- assessment$outputs
 belgian_recent <- inputs[
@@ -60,16 +56,16 @@ stopifnot(
   setequal(unique(translated$obs$index$age), 1:5),
   all(translated$obs$index$samp_time == 0.625),
   all(translated$obs$pop_covariates$M_assumption == 0.1),
-  identical(translated$settings$N_settings$process, "iid"),
-  identical(translated$settings$N_settings$init, "latent"),
-  identical(translated$settings$R_settings$init, "latent"),
-  identical(translated$settings$R_settings$process, "rw"),
-  identical(translated$settings$F_settings$process, "cor_rw"),
-  identical(translated$settings$F_settings$age_breaks, c(1:8, 11)),
+  identical(translated$spec$N_settings$process, "iid"),
+  identical(translated$spec$N_settings$init, "latent"),
+  identical(translated$spec$R_settings$init, "latent"),
+  identical(translated$spec$R_settings$process, "rw"),
+  identical(translated$spec$F_settings$process, "cor_rw"),
+  identical(translated$spec$F_settings$age_breaks, c(1:8, 11)),
   ncol(translated$dat$sd_catch_modmat) == 2L,
-  identical(translated$settings$M_settings$process, "off"),
-  is.null(translated$warm_call),
-  !is.null(translated$fit_call)
+  identical(translated$spec$M_settings$process, "off"),
+  is.null(attr(translated$spec, "warm_start")),
+  inherits(translated$spec, "tam_translation")
 )
 
 cat("Celtic Sea sole source coverage, units, outputs, and translation preparation passed.\n")

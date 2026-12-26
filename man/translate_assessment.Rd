@@ -71,8 +71,7 @@ release. No download occurs during translation or fitting. An existing
 translation contains the observations, so fitting it needs no database.
 
 Each assessment ID occurs once. Filter on \code{status == "available"} for
-packaged recipes. The status \code{"script"} identifies an assessment still
-run from the comparison analysis. The status \code{"blocked"} identifies a
+packaged recipes. The status \code{"blocked"} identifies a
 source limitation that prevents fitting. These labels describe access to
 a translation. Check convergence separately with \code{\link[=check_tam]{check_tam()}}.
 

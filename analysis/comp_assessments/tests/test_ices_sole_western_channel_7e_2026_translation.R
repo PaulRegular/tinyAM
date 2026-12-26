@@ -1,8 +1,7 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-source("analysis/comp_assessments/R/run_assessment.R")
-database <- read_database()
+
 assessment_id <- "ices_sole_western_channel_7e_2026"
-assessment <- read_assessment(assessment_id, database)
+assessment <- read_assessment(assessment_id)
 trans <- .test_stock(assessment)
 translated_index <- trans$obs$index
 stopifnot(
@@ -24,14 +23,14 @@ stopifnot(
   all(translated_index$samp_time[translated_index$survey == "FSP-UK"] == 0.725),
   all(translated_index$q_key == interaction(translated_index$survey, pmin(translated_index$age, 7L), drop = TRUE, sep = ".")),
   all(trans$obs$pop_covariates$M_assumption == 0.1),
-  identical(trans$settings$N_settings$process, "off"),
-  identical(trans$settings$N_settings$init, "free"),
-  identical(trans$settings$R_settings$process, "rw"),
-  identical(trans$settings$F_settings$process, "cor_ar1"),
-  identical(trans$settings$F_settings$mean_ages, 3:9),
-  identical(trans$settings$M_settings$process, "off"),
-  is.null(trans$warm_call),
-  !is.null(trans$fit_call)
+  identical(trans$spec$N_settings$process, "off"),
+  identical(trans$spec$N_settings$init, "free"),
+  identical(trans$spec$R_settings$process, "rw"),
+  identical(trans$spec$F_settings$process, "cor_ar1"),
+  identical(trans$spec$F_settings$mean_ages, 3:9),
+  identical(trans$spec$M_settings$process, "off"),
+  is.null(attr(trans$spec, "warm_start")),
+  inherits(trans$spec, "tam_translation")
 )
 stopifnot(
   identical(trans$comparison_definitions$M$status, "approximate"),

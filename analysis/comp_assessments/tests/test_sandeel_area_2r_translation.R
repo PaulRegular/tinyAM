@@ -1,5 +1,4 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-source("analysis/comp_assessments/R/run_assessment.R")
 source_record <- read_assessment("ices_sandeel_area_2r_2026")
 before <- source_record
 x <- .test_stock(source_record)

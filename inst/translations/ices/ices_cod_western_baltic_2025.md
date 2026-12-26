@@ -1,0 +1,13 @@
+### Western Baltic cod: official 2025 ICES SAM assessment
+
+| Component | Official assessment | tinyAM representation | Main difference |
+|---|---|---|---|
+| Years and ages | SAM covers 1985-2025 at ages 0-7; catch ends in 2024, while Q1 survey data extend to 2025. | Fit the full 1985-2025 and age 0-7 grid. | The source's unreported 2025 age-0 N cell is excluded from the comparison reference. |
+| Catch | Combined landings, discards and recreational catch-at-age in thousand fish, ages 1-7+, with native observation weights of 1 through 2019 and 0.1 in 2020-2024. | Retain observed catch-at-age and estimate two catch SD groups, age 1 and ages 2-7. | tinyAM does not apply SAM's observation weights; their likelihood-scale meaning is not specified in the report. |
+| Surveys | BITS Q4 ages 0-4+, BITS Q1 ages 1-4+, and FEJUCS age 0; fitted sample times are 0.8477816, 0.1653494 and 0.85. | Retain all age-specific indices, native scales and timings, with survey-by-age q and SAM-like SD groups. | The BITS Q1 cross-age residual correlation is not represented. |
+| N and recruitment | SAM reports age-1 recruitment, with separate age-0 and shared age-1+ N-process variances. | Use age-0 recruitment with its own IID process SD, an exponential initial state and IID older-cohort deviations. | tinyAM's recruitment age and cohort process do not reproduce the SAM state parameterization. |
+| F | SAM has no F state at age 0; ages 5-7 share one state and the F process is uncorrelated. The report cautions that F is unreliable for advice. | Use IID F states with shared mean levels for ages 0, 1, 2, 3-4 and 5-7; define Fbar over ages 3-5. | tinyAM estimates F at age 0 and shares means, not realized F states, across age groups. |
+| M and biology | M is fixed at age-specific values; the source uses annual stock, catch, landings and discard weights, fixed maturity, and zero F/M before spawning. | Retain the source M, stock weights and maturity, and set spawning time to the start of the year. | These biological inputs and SSB timing are matched. |
+| Outputs and advice | The native fit identifies the mortality tables as F and Fbar despite captions referring to total mortality. ICES uses the harvest ratio C/SSB for advice. | Compare N and F at age, SSB, same-year age-0 recruitment, total abundance and fixed M. | ICES considers F unreliable for advice. The arithmetic Fbar over ages 3–5 differs from the population-weighted mean in tinyAM. |
+
+The report and native SAM fit object are cached locally. This translation keeps the source observations unchanged. It does not reproduce SAM's catch observation weights, BITS Q1 correlated residuals, or full N/F process and initial-state structure.

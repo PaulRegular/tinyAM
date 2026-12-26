@@ -1,0 +1,14 @@
+### Rockall haddock: official 2026 ICES SAM assessment
+
+| Component | Official assessment | tinyAM representation | Reason for difference |
+|---|---|---|---|
+| Years and ages | 1991-2025, ages 1-8+; age 8 is the plus group. | Fit 1991-2025 and ages 1-8+. | The reported historical assessment grid is retained. |
+| Recruitment and N | Age-1 recruitment follows a random walk. Ages 2-8 share a process SD. | Use random-walk recruitment and IID cohort deviations at older ages with one shared SD. | First-year abundance and recruitment are integrated without initial densities. |
+| F | The 2026 TAF model uses a single F state from age 6 onward, correlated age increments and a shared process variance. | Use correlated random walks with F shared at ages 6-8 and summarize F over ages 2-5. | The SAIO summary gives a 7-8 grouping. This translation follows the TAF configuration. Published F is identical at ages 6-8 in every fitted year. |
+| M | Fixed, time-invariant scaled-Lorenzen M-at-age. | Use the published fixed M-at-age values. | The numerical M profile is retained. |
+| Catch | Total catch numbers-at-age with additional observation uncertainty from 2011. | Estimate one catch SD through 2010 and one from 2011 onward, shared across ages. | Two unconstrained SDs approximate the extra variance component. |
+| Indices and q | Rockall pt1 and Modelled Q3 have separate q at ages 1-3 and a shared q for ages 4-8 within each survey. Modelled Q3 uses two density powers and age-specific precision. | Estimate the TAF q groups and one observation SD per survey. Apply separate abundance powers at age 1 and ages 2-8 for Modelled Q3. | Published rounded CVs approximate the precision inputs used by SAM. |
+| Weights and maturity | Fixed maturity. SAM fits a correlated stock-weight process to observations copied from catch weights. | Use published maturity and stock-weight observations as fixed inputs. | The fitted SAM stock-weight surface is unavailable. |
+| Comparisons | N-at-age and F-at-age are reported for 1991-2025; SSB, recruitment, Fbar ages 2-5 and estimated catch are reported in summary tables. | Compare age-specific N/F, fixed M, common-definition SSB, recruitment, total abundance and Fbar over 1991-2025. | Summary Low/High bounds are retained without calling them 95% intervals; age-specific N/F uncertainty is not available. |
+
+The exact 2026 survey fractions are not stated in the report. The Q3 timing values 0.725 and 0.75 were checked in the overlapping 2025 SAM object and carried forward as documented assumptions. The 2022 and 2023 cohort CVs in 2023-2025 are replaced with age-specific maxima as in the 2026 TAF script, using published rounded values. Modelled Q3 CVs are then transformed to relative log-SD factors using sqrt(log(1 + CV^2)); Rockall pt1 has no published CV and uses a neutral relative factor of 1. The fit uses package-default starting values.

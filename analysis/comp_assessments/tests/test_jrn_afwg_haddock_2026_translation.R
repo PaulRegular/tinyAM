@@ -1,7 +1,4 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-root <- file.path("analysis", "comp_assessments")
-source(file.path(root, "R", "run_assessment.R"))
-source(file.path(root, "R", "database_to_tam_obs.R"))
 
 assessment_id <- "jrn_afwg_haddock_northeast_arctic_2026"
 source_data <- read_assessment(assessment_id, read_database())

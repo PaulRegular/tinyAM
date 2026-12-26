@@ -1,6 +1,6 @@
 # Comparing stock assessments with tinyAM
 
-Source data are maintained in the independent **SAIO — Stock Assessment Inputs and Outputs Database**. This folder contains tinyAM translations and comparisons.
+Source data are maintained in the independent **SAIO — Stock Assessment Inputs and Outputs Database**. The comparisons in this folder use the [tinyAM recipes](../../inst/translations/).
 
 ## Curated and preliminary translations
 
@@ -18,14 +18,13 @@ An explicit tier must match the registry.
 | Status | Where to find the translation |
 |---|---|
 | `available` | Packaged recipe and dashboard notes in `inst/translations/<authority>/` |
-| `script` | One of the 63 remaining [preliminary model scripts](scripts/preliminary/) |
 | `blocked` | Source limitations in a packaged note or the original readiness script |
 
 These labels are independent of convergence and agreement with the reference.
 To promote a packaged assessment after scientific review, change its tier
-in the registry. For a script, migrate it to a package recipe first. The
-[curated script folder](scripts/curated/) retains only the five source
-readiness checks for blocked assessments.
+in the registry. The [curated](scripts/curated/) and [preliminary](scripts/preliminary/)
+folders retain five and thirteen source checks respectively. The remaining
+blocked assessment has a packaged note.
 
 The registry's `source_commit` records the origin of migrated scripts. New
 recipes leave it blank. Use Git history and run diagnostics to identify the
@@ -38,8 +37,8 @@ without preparing a model or inventing inputs for this assessment.
 
 ## Packaged assessments
 
-The package and comparison runner share all 36 curated model recipes and
-the preliminary 2026 Icelandic haddock recipe. The runner adds the
+The package and comparison runner share 36 curated and 64 preliminary
+recipes. Check which IDs are present in your SAIO release. The runner adds the
 dashboard notes and source links. It applies the recipe's optional
 `comparison(source, spec)` settings only for official comparisons. Ordinary
 `translate_assessment()` and `fit_translation()` calls skip that step.
@@ -119,8 +118,9 @@ supplies the short summaries in Table S1.
 
 ### Check the migration
 
-The independent reference fits come from tinyAM commit `34a23514` and the
-December 23 digitization release. To rebuild them, open that commit in a
+The 36 curated models and the initial preliminary Icelandic haddock recipe
+have reference fits from tinyAM commit `34a23514` and the December 23
+digitization release. To rebuild them, open that commit in a
 separate checkout. In a fresh R session there, set `current` to the absolute
 path of the checkout you are testing. Then run the following code.
 
@@ -129,7 +129,8 @@ pkgload::load_all(".", export_all = FALSE)
 source("analysis/comp_assessments/R/run_assessment.R")
 source("analysis/comp_assessments/tests/helper_stock.R")
 entries <- read.csv(file.path(current, "inst/translations/registry.csv"))
-entries <- subset(entries, status == "available")
+entries <- subset(entries, status == "available" &
+  (tier == "curated" | assessment_id == "ices_haddock_iceland_2026"))
 folder <- file.path(current, "analysis/comp_assessments/results/translation-reference")
 dir.create(folder, recursive = TRUE, showWarnings = FALSE)
 db <- read_database(release = "saio-2026-12-23-digitization")
@@ -149,7 +150,7 @@ for (i in seq_len(nrow(entries))) {
 
 Return to the current checkout and start a fresh R session.
 Run `source("analysis/comp_assessments/tests/test_package_translations.R")`
-to refit the packaged assessments through the comparison workflow and check the input
+to refit these assessments through the comparison workflow and check the input
 tables, model settings, predictions, parameters and uncertainty against
 the independent fits. The check preserves Alaska plaice's nonconvergence
 and compares its objective and parameters without interpreting uncertainty.
@@ -161,6 +162,29 @@ Inspect diagnostics as well as agreement. Northern cod has residual
 advisories. Blue whiting, Northern Shelf cod and Norway pout have high
 correlations of fishing mortality increments across ages. Northern Shelf
 cod used the standard retry with zero starting log catchability coefficients.
+
+### Preliminary migration
+
+The other 63 preliminary recipes were checked against the scripts at
+`9b565221` with the same December 23 release. The runner used
+`run_assessment(id, database, tier = "preliminary")` in each checkout.
+Prepared inputs, settings and comparison definitions agreed in all 63
+cases. For the 59 returned fits, the objective, fitted values, reported
+uncertainty and comparisons matched at zero tolerance. The comparison
+excluded run time, code revision and R session environments.
+
+| Outcome in both checkouts | Count | Cases to review |
+|---|---:|---|
+| Converged | 53 | Check diagnostics and agreement with official estimates before use. |
+| Did not converge | 6 | DFO 3Ps cod, southern Gulf fall herring and winter flounder, NAFO 3LNO American plaice, NEFSC pollock and NOAA Acadian redfish. |
+| Fit failed | 3 | DFO northern mackerel returned a row replacement error. ICES Faroe ling and sandeel Area 4 had non-finite gradients. |
+| Synthetic inputs only | 1 | Southern Argentine hake is absent from this release. Repeat with real inputs when available. |
+
+Run `source("analysis/comp_assessments/tests/test_stock_scripts.R")` to
+check the comparison workflow against the public translation for each
+available preliminary recipe present in your release. This check prepares
+the models without fitting. The [Argentine hake test](tests/test_argentina_merluccius_hubbsi_south_41s_2025.R)
+checks the recipe on synthetic observations.
 
 ## 1. Read local SAIO data
 

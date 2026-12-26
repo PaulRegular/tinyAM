@@ -1,26 +1,23 @@
-pkgload::load_all(".", quiet = TRUE)
-source("analysis/comp_assessments/R/run_assessment.R")
+source("analysis/comp_assessments/tests/helper_stock.R")
 
 assessment_id <- "jrn_redfish_beaked_2026"
 database <- read_database()
 record <- read_assessment(assessment_id, database)
 original_inputs <- record$inputs
 original_outputs <- record$outputs
-stock <- .assessment_stock(record, do_fit = FALSE, silent = TRUE)
-prepared <- stock$env
+prepared <- .test_stock(record)
 obs <- prepared$obs
 years <- 1992:2025
 ages <- 6:19
 
 stopifnot(
-  is.null(stock$error),
   is.null(prepared$fit),
   identical(prepared$fit_stage, "translation"),
   identical(prepared$years, years),
   identical(prepared$ages, ages),
-  identical(deparse(prepared$index_settings$q_form),
+  identical(deparse(prepared$settings$index_settings$q_form),
     deparse(~ 0 + survey + survey:age_centered + survey:I(age_centered^2))),
-  identical(deparse(prepared$index_settings$sd_form),
+  identical(deparse(prepared$settings$index_settings$sd_form),
     deparse(~ 0 + survey)),
   isTRUE(tinyAM::check_tam_data(obs)),
   nrow(obs$catch) == length(years) * length(ages),
@@ -29,6 +26,7 @@ stopifnot(
   all(obs$catch$unit == "thousand fish"),
   setequal(unique(obs$index$survey), c("Ecosystem survey", "Winter bottom trawl")),
   identical(as.integer(sort(unique(obs$index$age))), 6:15),
+  all(obs$index$age_centered == obs$index$age - 10),
   all(obs$index$unit == "thousand fish"),
   all(obs$index$samp_time[obs$index$survey == "Ecosystem survey"] == 0.75),
   all(obs$index$samp_time[obs$index$survey == "Winter bottom trawl"] == 0.12),

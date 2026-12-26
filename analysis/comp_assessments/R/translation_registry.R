@@ -2,12 +2,10 @@ sys.source(file.path("R", "translation-registry.R"), envir = environment())
 
 assessment_translations <- function(tier = NULL) {
   registry <- .read_translation_registry(file.path("inst", "translations", "registry.csv"), tier)
-  # Only unmigrated assessments still have a script in the analysis.
+  # Only blocked assessments can have a standalone source check.
   registry$script <- file.path("analysis", "comp_assessments", "scripts",
     registry$tier, paste0(registry$assessment_id, ".R"))
-  packaged <- registry$status == "available" |
-    (registry$status == "blocked" & !file.exists(registry$script))
-  registry$script[packaged] <- NA_character_
+  registry$script[registry$status != "blocked" | !file.exists(registry$script)] <- NA_character_
   registry
 }
 

@@ -1,11 +1,7 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-root <- "analysis/comp_assessments"
-source(file.path(root, "R", "run_assessment.R"))
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "database_to_tam_obs.R"))
 
 assessment_id <- "ices_plaice_baltic_21_32_2026"
-database <- read_database()
+database <- read_database(assessment_id = assessment_id)
 source_record <- read_assessment(assessment_id, database)
 translated <- .test_stock(source_record)
 obs <- translated$obs
@@ -33,17 +29,17 @@ stopifnot(
   setequal(unique(obs$index$q_block[obs$index$survey == q4]), c("1", "2", "3", "4+")),
   length(unique(obs$index$sd_block[obs$index$survey == q1])) == 1L,
   length(unique(obs$index$sd_block[obs$index$survey == q4])) == 3L,
-  identical(translated$settings$N_settings$process, "iid"),
-  identical(translated$settings$N_settings$init, "latent"),
-  identical(translated$settings$R_settings$init, "latent"),
-  identical(translated$settings$R_settings$process, "rw"),
-  identical(translated$settings$F_settings$process, "cor_rw"),
+  identical(translated$spec$N_settings$process, "iid"),
+  identical(translated$spec$N_settings$init, "latent"),
+  identical(translated$spec$R_settings$init, "latent"),
+  identical(translated$spec$R_settings$process, "rw"),
+  identical(translated$spec$F_settings$process, "cor_rw"),
   identical(dat$F_settings$state_index, c(1:6, 6L)),
   isTRUE(all.equal(obs$index$relative_sd, 1 / sqrt(obs$index$relative_precision_weight))),
-  identical(translated$settings$F_settings$mean_ages, 3:5),
-  identical(translated$settings$M_settings$process, "off"),
-  is.null(translated$warm_call),
-  !"start_par" %in% names(translated$fit_call),
+  identical(translated$spec$F_settings$mean_ages, 3:5),
+  identical(translated$spec$M_settings$process, "off"),
+  is.null(attr(translated$spec, "warm_start")),
+  !"start_par" %in% names(translated$spec),
   all(is.finite(obs$pop_covariates$M_assumption)),
   nrow(obs$pop_covariates) == length(translated$years) * length(translated$ages),
   !anyNA(m_index),

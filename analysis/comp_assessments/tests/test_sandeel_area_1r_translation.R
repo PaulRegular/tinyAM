@@ -1,5 +1,4 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-source("analysis/comp_assessments/R/run_assessment.R")
 source_record <- read_assessment("ices_sandeel_area_1r_2026")
 before <- source_record
 x <- .test_stock(source_record)
@@ -58,7 +57,7 @@ stopifnot(all(ref$pop$recruitment$est == n$value[match(ref$pop$recruitment$year,
   all(attr(ref, "native_pop")$recruitment$age == 0))
 cat("Sandeel annual catch/M aggregation, January biology, original indices, settings and same-year recruitment passed.\n")
 source("analysis/comp_assessments/R/plot_stock_order.R")
-metadata <- assessment_plot_stocks(read_database()$assessments, read_database()$stocks,
+metadata <- assessment_plot_stocks(source_record$assessment, source_record$stocks,
   source_record$assessment$assessment_id)
 stopifnot(nrow(metadata) == 1L, metadata$scientific_name == "Ammodytes spp.",
   as.character(metadata$basin) == "Northeast Atlantic")

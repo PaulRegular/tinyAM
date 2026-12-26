@@ -1,8 +1,7 @@
-source("analysis/comp_assessments/R/run_assessment.R")
 source("analysis/comp_assessments/tests/helper_stock.R")
 
 assessment_id <- "ices_saithe_northeast_arctic_2026"
-source_data <- read_assessment(assessment_id, read_database())
+source_data <- read_assessment(assessment_id)
 original <- source_data
 translated <- .test_stock(source_data)
 dat <- translated$dat
@@ -71,8 +70,8 @@ stopifnot(
   identical(names(par$logit_rho_obs), "index:FLT14 Norwegian acoustic survey"),
   identical(dat$F_settings$mean_ages, 4:7),
   identical(dat$M_settings$process, "off"),
-  is.null(translated$start_par),
-  !"start_par" %in% names(translated$fit_call),
+  is.null(attr(translated$spec, "warm_start")),
+  !"start_par" %in% names(translated$spec),
   identical(dim(par$log_f), c(66L, 6L)),
   all(is.finite(par$log_f)),
   nrow(translated$obs$index[translated$obs$index$q_age == "age6_7", ]) == 64L,

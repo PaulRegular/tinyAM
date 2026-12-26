@@ -73,9 +73,7 @@ test_that("tiers are mutually exclusive and preliminary fitting requires explici
   expect_error(fit_translation(id, tier = "preliminary", database = list()), "SAIO")
   expect_error(translate_assessment("nefsc_cod_georges_bank_2024", tier = "preliminary"),
     "original catch/survey age inputs", class = "tinyAM_source_blocked")
-  expect_error(translate_assessment(preliminary$assessment_id[preliminary$status == "script"][1],
-    tier = "preliminary"),
-    "analysis script")
+  expect_false(any(preliminary$status == "script"))
   expect_error(list_translations("invalid"), "arg")
 })
 

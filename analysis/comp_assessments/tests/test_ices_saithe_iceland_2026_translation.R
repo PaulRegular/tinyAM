@@ -1,12 +1,7 @@
-source("analysis/comp_assessments/R/run_assessment.R")
 source("analysis/comp_assessments/tests/helper_stock.R")
-root <- "analysis/comp_assessments"
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "database_to_tam_obs.R"))
 
 assessment_id <- "ices_saithe_iceland_2026"
-database <- read_database()
-source_data <- read_assessment(assessment_id, database)
+source_data <- read_assessment(assessment_id)
 original_inputs <- source_data$inputs
 translated <- .test_stock(source_data)
 obs <- translated$obs
@@ -31,14 +26,16 @@ stopifnot(
   all(obs$pop_covariates$M_assumption == 0.2),
   identical(dat$N_settings$process, "iid"),
   identical(dat$N_settings$init, "free"),
+  identical(dat$R_settings$process, "rw"),
+  identical(dat$R_settings$init, "free"),
   identical(dat$F_settings$process, "cor_rw"),
   identical(dat$F_settings$mean_ages, 4:9),
   identical(dat$M_settings$process, "off"),
   identical(paste(deparse(dat$index_settings$q_form), collapse = ""), "~0 + q_block"),
   is.null(translated$fit),
-  is.null(translated$warm_call),
-  !"start_par" %in% names(translated$fit_call),
+  is.null(attr(translated$spec, "warm_start")),
+  !"start_par" %in% names(translated$spec),
   identical(original_inputs, source_data$inputs)
 )
 
-cat("Icelandic saithe 2026 translation preparation and default fit call passed.\n")
+cat("Icelandic saithe 2026 translation preparation and default initialization passed.\n")

@@ -44,8 +44,9 @@ stopifnot(
   dat$M_settings$process == "off",
   setequal(unique(obs$index$q_key), c("age1", "age2", "age3")),
   is.null(translated$fit),
-  is.null(translated$warm_call),
-  !"start_par" %in% names(translated$fit_call),
+  inherits(translated$spec, "tam_translation"),
+  is.null(attr(translated$spec, "warm_start")),
+  !"start_par" %in% names(translated$spec),
   grepl("aggregate commercial LPUE likelihood", paste(translated$background, collapse = " ")),
   grepl("stock-annex PDF was attempted but returned HTTP 401", paste(translated$background, collapse = " "))
 )

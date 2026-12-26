@@ -26,8 +26,7 @@
 #' translation contains the observations, so fitting it needs no database.
 #'
 #' Each assessment ID occurs once. Filter on `status == "available"` for
-#' packaged recipes. The status `"script"` identifies an assessment still
-#' run from the comparison analysis. The status `"blocked"` identifies a
+#' packaged recipes. The status `"blocked"` identifies a
 #' source limitation that prevents fitting. These labels describe access to
 #' a translation. Check convergence separately with [check_tam()].
 #'
@@ -154,9 +153,6 @@ list_translations <- function(tier = NULL) {
     reason <- if (length(note)) strsplit(paste(note, collapse = "\n"), "\n\n")[[1]][2L]
     cli::cli_abort(c("Assessment {.val {entry$assessment_id}} is blocked with the current inputs and assumptions.",
       if (length(reason)) c("i" = "{reason}")), class = "tinyAM_source_blocked")
-  }
-  if (entry$status == "script") {
-    cli::cli_abort("Assessment {.val {entry$assessment_id}} still uses an analysis script. Select a translation with status 'available'.")
   }
   path <- system.file("translations", entry$authority, paste0(entry$assessment_id, ".R"),
     package = "tinyAM", mustWork = TRUE)

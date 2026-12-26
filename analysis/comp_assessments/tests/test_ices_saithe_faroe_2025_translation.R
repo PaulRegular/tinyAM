@@ -1,10 +1,13 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-source("analysis/comp_assessments/R/run_assessment.R")
 
-database <- read_database()
-source_data <- read_assessment("ices_saithe_faroe_2025", database)
+source_data <- read_assessment("ices_saithe_faroe_2025")
 env <- .test_stock(source_data)
 prepared <- env$dat
+terminal <- subset(env$obs$weight, year == 2025)
+biology <- subset(source_data$outputs, type == "biology" & year == 2025)
+stock_weight <- subset(biology, measure == "weight_at_age")
+catch_weight <- subset(biology, measure == "catch_weight_at_age")
+catch_input <- subset(source_data$inputs, type == "catch_weight" & measure == "weight_at_age")
 
 stopifnot(
   identical(env$years, 1961:2025),
@@ -42,12 +45,11 @@ stopifnot(
   all(env$obs$index$samp_time[env$obs$index$survey == "SpringSurvey"] == 0.225),
   all(env$obs$pop_covariates$M_assumption == 0.2),
   all(is.finite(env$obs$weight$obs)),
-  all(is.finite(env$translation_inputs$value[env$translation_inputs$type == "catch_weight" &
-    env$translation_inputs$measure == "weight_at_age"])),
-  env$obs$weight$obs[env$obs$weight$year == 2025 & env$obs$weight$age == 3] ==
-    source_data$outputs$value[source_data$outputs$type == "biology" &
-      source_data$outputs$measure == "weight_at_age" &
-      source_data$outputs$year == 2025 & source_data$outputs$age == 3],
+  setequal(terminal$age, env$ages),
+  isTRUE(all.equal(terminal$obs, stock_weight$value[match(terminal$age, stock_weight$age)])),
+  setequal(catch_input$year, 1961:2024),
+  all(is.finite(catch_input$value)),
+  all(is.finite(catch_weight$value[match(env$ages, catch_weight$age)])),
   env$age_plus_group == 15L,
   identical(env$comparison_aggregates,
     c("abundance", "biomass", "ssb", "recruitment", "F_bar")),

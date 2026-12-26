@@ -208,7 +208,7 @@ translation_background <- function(source, entry = .assessment_translation(sourc
   error <- tryCatch(
     {
       if (!is.na(entry$script)) {
-        # Keep the original scripts runnable until each is migrated.
+        # Some blocked assessments still have standalone source checks.
         list2env(list(...), stock_env)
         sys.source(entry$script, envir = stock_env)
       } else {
@@ -236,6 +236,10 @@ translation_background <- function(source, entry = .assessment_translation(sourc
           stock_env$fit_stage <- "fit"
           stock_env$fit_started <- Sys.time()
           stock_env$fit <- tinyAM::fit_translation(spec, silent = silent)
+          if (!is.null(recipe$ssb_warning) && any(!is.finite(stock_env$fit$pop$ssb$upr))) {
+            cli::cli_warn(recipe$ssb_warning)
+            stock_env$background <- c(paste0("**", recipe$ssb_warning, "**"), "", stock_env$background)
+          }
         }
       }
       NULL

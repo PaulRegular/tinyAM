@@ -111,7 +111,7 @@ local({
     error = identity)
   stopifnot(inherits(invalid, "error"))
   entries <- data.frame(assessment_id = c("shared", "extra"),
-    tier = c("curated", "preliminary"), status = "script", plus_group = FALSE,
+    tier = c("curated", "preliminary"), status = "blocked", plus_group = FALSE,
     source_commit = revision)
   dir.create(file.path("inst", "translations"), recursive = TRUE)
   write.csv(entries, file.path("inst", "translations", "registry.csv"), row.names = FALSE)

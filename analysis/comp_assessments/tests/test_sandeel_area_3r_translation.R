@@ -1,5 +1,4 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-source("analysis/comp_assessments/R/run_assessment.R")
 source_record <- read_assessment("ices_sandeel_area_3r_2026")
 before <- source_record
 x <- .test_stock(source_record)
@@ -17,7 +16,7 @@ stopifnot(identical(source_record, before), is.null(x$fit),
   all(obs$maturity$spawn_time == 0),
   dat$N_settings$process == "off", dat$N_settings$init == "free",
   dat$R_settings$process == "iid", dat$F_settings$process == "off",
-  identical(x$settings$F_settings$age_breaks, c(1:3, 5)),
+  identical(x$spec$F_settings$age_breaks, c(1:3, 5)),
   "relative_effort" %in% all.vars(dat$F_settings$mu_form),
   all(obs$catch$relative_effort[obs$catch$year == 2025] == 0),
   dat$M_settings$process == "off",

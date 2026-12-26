@@ -1,6 +1,4 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-root <- file.path("analysis", "comp_assessments")
-source(file.path(root, "R", "run_assessment.R"))
 
 database <- read_database()
 source_data <- read_assessment("nefsc_winter_flounder_gb_2022_vpa", database)
@@ -8,6 +6,10 @@ original_inputs <- source_data$inputs
 translated <- .test_stock(source_data)
 obs <- translated$obs
 index <- obs$index
+source_index <- subset(original_inputs,
+  type == "index" & measure == "numbers_at_age" & survey %in% index$survey &
+    year %in% translated$years & age %in% translated$ages)
+index_key <- function(x) paste(x$survey, x$year, x$age)
 
 tinyAM::check_tam_data(obs)
 
@@ -15,7 +17,8 @@ stopifnot(
   identical(translated$years, 1982:2021),
   identical(translated$ages, 1:7),
   translated$age_plus_group == 7L,
-  translated$zero_index_cells == 99L,
+  sum(source_index$value == 0, na.rm = TRUE) == 99L,
+  setequal(index_key(index), index_key(subset(source_index, value > 0))),
   nrow(index) == 741L,
   all(index$obs > 0),
   identical(as.integer(sort(unique(index$year))), 1982:2021),

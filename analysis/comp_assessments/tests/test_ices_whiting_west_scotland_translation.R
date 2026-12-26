@@ -1,11 +1,7 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-source("analysis/comp_assessments/R/run_assessment.R")
-source("analysis/comp_assessments/R/database_to_tam_obs.R")
-source("analysis/comp_assessments/R/read_database.R")
 
-database <- read_database()
 assessment_id <- "ices_whiting_west_scotland_2025"
-source_data <- read_assessment(assessment_id, database)
+source_data <- read_assessment(assessment_id)
 translated <- .test_stock(source_data)
 obs <- translated$obs
 dat <- translated$dat
@@ -57,8 +53,8 @@ stopifnot(
   identical(dat$F_settings$process, "cor_rw"),
   identical(dat$F_settings$mean_ages, 1:3),
   identical(dat$M_settings$process, "off"),
-  is.null(translated$start_par),
-  !"start_par" %in% names(translated$fit_call),
+  is.null(attr(translated$spec, "warm_start")),
+  !"start_par" %in% names(translated$spec),
   is.null(translated$fit)
 )
 

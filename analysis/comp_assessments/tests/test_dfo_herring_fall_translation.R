@@ -1,6 +1,4 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-pkgload::load_all(".", quiet = TRUE)
-source("analysis/comp_assessments/R/run_assessment.R")
 
 database <- read_database()
 source_record <- read_assessment("dfo_herring_4tvn_fall_2024", database)
@@ -66,7 +64,7 @@ stopifnot(
   identical(translated$settings$N_settings$init, "exp"),
   identical(translated$settings$F_settings$process, "cor_rw"),
   identical(translated$settings$M_settings$process, "cor_ar1"),
-  !"start_par" %in% names(translated$fit_call),
+  !"start_par" %in% names(translated$spec),
   all(c("numbers_at_age", "fishing_mortality_at_age", "SSB") %in%
     unique(translated$comparison_outputs$measure)),
   "ssb" %in% translated$comparison_aggregates,

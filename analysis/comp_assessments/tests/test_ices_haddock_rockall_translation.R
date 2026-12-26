@@ -16,7 +16,8 @@ weights <- subset(record$inputs, type == "weight" & measure == "weight_at_age")
 catch_weights <- subset(record$inputs, type == "catch_weight" & measure == "weight_at_age")
 key <- function(x) paste(x$year, x$age)
 stopifnot(
-  identical(record, original), is.null(stock$fit), is.null(stock$fit_call$start_par),
+  identical(record, original), is.null(stock$fit),
+  inherits(stock$spec, "tam_translation"), is.null(stock$spec$start_par),
   identical(stock$years, 1991:2025), identical(stock$ages, 1:8),
   stock$age_plus_group == 8L, identical(stock$comparison_aggregates, "ssb"),
   nrow(obs$catch) == 280L, nrow(obs$weight) == 280L, nrow(obs$maturity) == 280L,

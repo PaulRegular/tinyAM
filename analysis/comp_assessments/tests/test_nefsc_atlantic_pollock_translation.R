@@ -1,6 +1,5 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-source("analysis/comp_assessments/R/run_assessment.R")
-source("analysis/comp_assessments/R/read_database.R")
+
 database <- read_database()
 source_data <- read_assessment("nefsc_pollock_5yz_2024", database)
 translated <- .test_stock(source_data)
@@ -55,7 +54,7 @@ stopifnot(
   identical(dat$F_settings$mean_ages, 5:7),
   identical(dat$M_settings$process, "off"),
   all(is.finite(tinyAM::make_par(dat)$log_f)),
-  is.null(translated$fit_call$start_par),
+  is.null(translated$spec$start_par),
   grepl("composition sampling uncertainty is not propagated", paste(translated$background, collapse = " "))
 )
 

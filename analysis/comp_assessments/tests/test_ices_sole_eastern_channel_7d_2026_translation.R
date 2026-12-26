@@ -1,16 +1,15 @@
-pkgload::load_all(".", quiet = TRUE)
-source("analysis/comp_assessments/R/run_assessment.R")
+source("analysis/comp_assessments/tests/helper_stock.R")
 
 assessment_id <- "ices_sole_eastern_channel_7d_2026"
-database <- read_database()
+database <- read_database(assessment_id = assessment_id)
 source_record <- read_assessment(assessment_id, database)
 original_inputs <- source_record$inputs
 original_outputs <- source_record$outputs
-stock <- .assessment_stock(source_record, do_fit = FALSE, silent = TRUE)
-prepared <- stock$env
+prepared <- .test_stock(source_record)
+spec <- prepared$spec
 
 stopifnot(
-  is.null(stock$error),
+  inherits(spec, "tam_translation"),
   is.null(prepared$fit),
   isTRUE(tinyAM::check_tam_data(prepared$obs)),
   identical(prepared$years, 1982:2025),
@@ -42,18 +41,18 @@ stopifnot(
       prepared$obs$index$age %in% 3:6
   ])) == 1L,
   all(prepared$obs$pop_covariates$M_assumption == 0.1),
-  identical(prepared$N_settings$process, "iid"),
-  identical(prepared$N_settings$init, "latent"),
-  identical(prepared$R_settings$init, "latent"),
-  identical(prepared$R_settings$process, "rw"),
-  identical(prepared$F_settings$process, "rw"),
-  identical(prepared$F_settings$age_breaks, c(1:6, 8, 10, 12)),
-  identical(prepared$F_settings$mean_ages, 3:7),
-  identical(prepared$M_settings$process, "off"),
-  identical(deparse(prepared$catch_settings$sd_form), deparse(~0 + sd_block)),
-  identical(prepared$index_settings$cor_str, c("UK(E&W)-BTS-Q3" = "ar1")),
-  identical(deparse(prepared$index_settings$q_form), deparse(~0 + q_key)),
-  identical(deparse(prepared$index_settings$sd_form), deparse(~0 + sd_block)),
+  identical(spec$N_settings$process, "iid"),
+  identical(spec$N_settings$init, "latent"),
+  identical(spec$R_settings$init, "latent"),
+  identical(spec$R_settings$process, "rw"),
+  identical(spec$F_settings$process, "rw"),
+  identical(spec$F_settings$age_breaks, c(1:6, 8, 10, 12)),
+  identical(spec$F_settings$mean_ages, 3:7),
+  identical(spec$M_settings$process, "off"),
+  identical(deparse(spec$catch_settings$sd_form), deparse(~0 + sd_block)),
+  identical(spec$index_settings$cor_str, c("UK(E&W)-BTS-Q3" = "ar1")),
+  identical(deparse(spec$index_settings$q_form), deparse(~0 + q_key)),
+  identical(deparse(spec$index_settings$sd_form), deparse(~0 + sd_block)),
   identical(source_record$inputs, original_inputs),
   identical(source_record$outputs, original_outputs),
   identical(source_record$inputs, read_assessment(assessment_id, database)$inputs),

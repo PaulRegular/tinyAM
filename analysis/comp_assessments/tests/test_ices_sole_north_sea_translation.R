@@ -1,12 +1,7 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-root <- "analysis/comp_assessments"
-source(file.path(root, "R", "run_assessment.R"))
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "database_to_tam_obs.R"))
 
 assessment_id <- "ices_sole_north_sea_2025"
-database <- read_database()
-source_data <- read_assessment(assessment_id, database)
+source_data <- read_assessment(assessment_id)
 source_inputs <- source_data$inputs
 translated <- .test_stock(source_data)
 obs <- translated$obs
@@ -72,7 +67,7 @@ stopifnot(
   identical(dat$F_settings$process, "rw"),
   identical(dat$F_settings$mean_ages, 2:6),
   identical(dat$M_settings$process, "off"),
-  is.null(translated$start_par),
+  is.null(translated$spec$start_par),
   !"relative_biomass_index" %in% obs$index$measure,
   identical(source_data$inputs, source_inputs),
   setequal(key(obs$weight), key(grid)),

@@ -45,7 +45,8 @@ stopifnot(
   identical(translated$comparison_aggregates, "ssb"),
   identical(translated$comparison_definitions$ssb$status, "approximate"),
   identical(translated$comparison_definitions$recruitment$status, "approximate"),
-  !"start_par" %in% names(translated$fit_call)
+  inherits(translated$spec, "tam_translation"),
+  !"start_par" %in% names(translated$spec)
 )
 
 cat("Irish Sea cod 1968-2018 translation structure passed.\n")

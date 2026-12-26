@@ -1,4 +1,3 @@
-source("analysis/comp_assessments/R/run_assessment.R")
 source("analysis/comp_assessments/tests/helper_stock.R")
 
 record <- read_assessment("nefsc_american_plaice_5yz_2022_run29f4")
@@ -9,7 +8,7 @@ stopifnot(
   identical(stock$years, 1980:2019),
   identical(stock$ages, 1:11),
   stock$age_plus_group == 11L,
-  !"start_par" %in% names(stock$fit_call),
+  !"start_par" %in% names(stock$spec),
   all(stock$obs$maturity$spawn_time == 0.25),
   all(stock$obs$pop_covariates$M_assumption == 0.3),
   length(unique(stock$obs$index$q_key)) == 4L * 11L,

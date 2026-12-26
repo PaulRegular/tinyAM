@@ -1,5 +1,4 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-source("analysis/comp_assessments/R/run_assessment.R")
 
 # This preliminary stock is absent from the SAIO release. Synthetic values
 # on its documented age and year grids exercise the recipe independently.
@@ -20,6 +19,7 @@ fixture_rows <- function(type, measure, basis, grid, value, unit,
 }
 record <- list(
   assessment = data.frame(assessment_id),
+  assessments = data.frame(assessment_id),
   inputs = rbind(
     fixture_rows("catch", "numbers_at_age", "numbers", age_grid, 100, "fish"),
     fixture_rows("index", "numbers_at_age", "numbers", survey_grid, 200, "fish",
@@ -31,14 +31,15 @@ record <- list(
     fixture_rows("maturity", "maturity_at_age", "proportion", age_vector, 0.5, "proportion"),
     fixture_rows("M", "natural_mortality_at_age", "rate", age_vector, 0.3, "per year")
   ),
-  assumptions = NULL,
-  outputs = data.frame(type = "biomass", measure = "spawning_biomass")
+  assumptions = data.frame(assessment_id = character()),
+  outputs = data.frame(assessment_id, type = "biomass", measure = "spawning_biomass")
 )
 original <- record
 stock <- .test_stock(record)
 
 stopifnot(
   identical(record, original),
+  identical(attr(stock$spec, "assessment_provenance")$translation_tier, "preliminary"),
   identical(stock$years, 1986:2024),
   identical(stock$ages, 1:7),
   tinyAM::check_tam_data(stock$obs),

@@ -1,7 +1,6 @@
-source("analysis/comp_assessments/R/read_database.R")
-root <- file.path("analysis", "comp_assessments")
-inputs <- read_database()$inputs
-inputs <- inputs[inputs$assessment_id == "dfo_cod_3pn4rs_2025", ]
+source("analysis/comp_assessments/tests/helper_stock.R")
+source_data <- read_assessment("dfo_cod_3pn4rs_2025", read_database())
+inputs <- source_data$inputs
 index <- inputs[inputs$type == "index", ]
 weights <- inputs[inputs$type == "catch_weight", ]
 stock_weights <- inputs[inputs$type == "weight", ]
@@ -55,17 +54,16 @@ stopifnot(
   sum(inputs$type == "maturity") == 672L
 )
 
-source(file.path(root, "R", "run_assessment.R"))
-source_data <- read_assessment("dfo_cod_3pn4rs_2025", read_database())
 before <- source_data
-obs <- database_to_tam_obs(
-  "dfo_cod_3pn4rs_2025", source_data$inputs,
-  years = 1995:2024, ages = 2:11,
-  surveys = "Sentinel mobile",
-  sampling_times = c("Sentinel mobile" = 0.54),
-  assumptions = source_data$assumptions
-)
+stock <- .test_stock(source_data)
+obs <- stock$obs
 stopifnot(
+  identical(stock$years, 1995:2024),
+  identical(stock$ages, 2:11),
+  identical(stock$settings$M_settings$process, "cor_ar1"),
+  identical(stock$settings$F_settings$process, "cor_ar1"),
+  all(obs$index$survey == "Sentinel mobile"),
+  all(obs$index$samp_time == 0.54),
   nrow(obs$catch) == 30L * 10L,
   nrow(obs$index) == 30L * 10L,
   nrow(obs$weight) == 30L * 10L,

@@ -1,5 +1,4 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-source("analysis/comp_assessments/R/run_assessment.R")
 
 id <- "nefsc_gom_cod_2021_m02"
 result <- run_assessment(id, fit = FALSE, silent = TRUE)
@@ -36,7 +35,7 @@ stopifnot(
   identical(as.integer(stock$obs$catch$F_period), findInterval(stock$obs$catch$year, c(1982, 1989, 2005))),
   identical(deparse(settings$F_settings$mu_form), deparse(~ rw(year) + logistic(age, by = F_period))),
   ncol(dat$sd_catch_modmat) == 1L,
-  is.null(stock$warm_call),
-  !"start_par" %in% names(stock$fit_call)
+  is.null(attr(stock$spec, "warm_start")),
+  !"start_par" %in% names(stock$spec)
 )
 cat("NEFSC 2021 Gulf of Maine cod tinyAM observations, model preparation, and fit-disabled guard passed.\n")

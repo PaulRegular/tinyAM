@@ -1,9 +1,4 @@
-source("analysis/comp_assessments/R/run_assessment.R")
 source("analysis/comp_assessments/tests/helper_stock.R")
-
-root <- "analysis/comp_assessments"
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "database_to_tam_obs.R"))
 
 assessment_id <- "dfo_northern_mackerel_2025"
 source_data <- read_assessment(assessment_id, read_database())
@@ -42,7 +37,7 @@ stopifnot(
   identical(translated$comparison_definitions$ssb$status, "approximate"),
   any(grepl("catch-only", translated$background, fixed = TRUE)),
   is.null(translated$fit),
-  is.null(translated$start_par),
+  is.null(translated$spec$start_par),
   identical(source_data, original)
 )
 

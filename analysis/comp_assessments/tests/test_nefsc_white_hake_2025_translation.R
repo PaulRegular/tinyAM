@@ -1,5 +1,4 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-source("analysis/comp_assessments/R/run_assessment.R")
 
 database <- read_database()
 source_before <- read_assessment("nefsc_white_hake_2025", database)
@@ -12,10 +11,10 @@ stopifnot(
   identical(all.vars(settings$R_settings$mu_form), character()),
   identical(settings$R_settings$process, "iid"),
   !any(grepl("sr_alpha|sr_beta", names(tinyAM::make_par(dat)))),
-  !"sd_supplied" %in% names(settings$index_settings),
+  is.null(settings$index_settings$sd_supplied),
   is.null(prepared$fit),
-  is.null(prepared$warm_call),
-  !"start_par" %in% names(prepared$fit_call)
+  is.null(attr(prepared$spec, "warm_start")),
+  !"start_par" %in% names(prepared$spec)
 )
 
 reported_ssb <- subset(source_before$outputs, measure == "SSB")

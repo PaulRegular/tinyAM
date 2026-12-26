@@ -47,6 +47,24 @@ for (id in curated) {
 }
 stopifnot(!exists("warm_fit", inherits = FALSE))
 
+# Check both entry points for every preliminary recipe in the local release.
+# Southern Argentine hake also has a standalone test with synthetic inputs.
+preliminary <- subset(assessment_translations("preliminary"), status == "available")
+stopifnot(all(is.na(preliminary$script)))
+ids <- intersect(preliminary$assessment_id, database$assessments$assessment_id)
+stopifnot(length(ids) > 0L)
+for (id in ids) {
+  record <- read_assessment(id, database)
+  original <- record
+  stock <- .test_stock(record)
+  spec <- tinyAM::translate_assessment(id, database, tier = "preliminary")
+  stopifnot(identical(record, original), is.null(stock$fit),
+    inherits(spec, "tam_translation"), identical(stock$years, spec$years),
+    identical(stock$ages, spec$ages),
+    isTRUE(all.equal(stock$obs, spec$data, check.environment = FALSE, tolerance = 0)))
+}
+cat("Matched", length(ids), "preliminary recipes to the comparison workflow.\n")
+
 # Run the interactive setup with fitting disabled, in a separate workspace.
 interactive_env <- new.env(parent = globalenv())
 for (statement in parse("analysis/comp_assessments/scripts/run_stock.R")) {

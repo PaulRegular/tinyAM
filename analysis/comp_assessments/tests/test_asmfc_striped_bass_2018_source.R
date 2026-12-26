@@ -1,6 +1,4 @@
-.libPaths(c("C:/Users/paulr/AppData/Local/R/win-library/4.4", .libPaths()))
-pkgload::load_all(".", quiet = TRUE)
-source("analysis/comp_assessments/R/run_assessment.R")
+source("analysis/comp_assessments/tests/helper_stock.R")
 db <- read_database()
 record <- read_assessment("asmfc_striped_bass_atlantic_2018", db)
 years <- 1982:2017

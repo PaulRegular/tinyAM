@@ -1,11 +1,7 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-root <- "analysis/comp_assessments"
-source(file.path(root, "R", "run_assessment.R"))
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "database_to_tam_obs.R"))
 
 assessment_id <- "ices_turbot_north_sea_2025_benchmark"
-source_data <- read_assessment(assessment_id, read_database())
+source_data <- read_assessment(assessment_id)
 translated <- .test_stock(source_data)
 obs <- translated$obs
 dat <- translated$dat
@@ -34,8 +30,8 @@ weight_output <- source_data$outputs[
   source_data$outputs$type == "biology" & source_data$outputs$measure == "weight_at_age", ]
 key <- function(x) paste(x$year, x$age, sep = "\034")
 weight_input_index <- match(key(weight_input), key(obs$weight))
-weight_supplement_index <- match(key(translated$weight_supplement), key(obs$weight))
-weight_output_index <- match(key(translated$weight_supplement), key(weight_output))
+weight_supplement_index <- which(!key(obs$weight) %in% key(weight_input))
+weight_output_index <- match(key(obs$weight)[weight_supplement_index], key(weight_output))
 observed_catch <- is.finite(obs$catch$obs)
 
 stopifnot(
@@ -46,9 +42,9 @@ stopifnot(
   nrow(obs$index) == nrow(index),
   nrow(obs$weight) == 43L * 8L,
   nrow(obs$maturity) == 43L * 8L,
-  nrow(translated$weight_supplement) == 102L,
+  length(weight_supplement_index) == 102L,
   all(is.finite(obs$weight$obs) & obs$weight$obs > 0),
-  all(!is.na(weight_input_index)), all(!is.na(weight_supplement_index)),
+  !anyNA(weight_input_index), !anyDuplicated(key(obs$weight)),
   all(!is.na(weight_output_index)),
   isTRUE(all.equal(obs$weight$obs[weight_input_index], weight_input$value)),
   isTRUE(all.equal(obs$weight$obs[weight_supplement_index], weight_output$value[weight_output_index])),
@@ -79,7 +75,7 @@ stopifnot(
   identical(dat$F_settings$process, "cor_rw"),
   identical(dat$F_settings$mean_ages, 2:6),
   identical(dat$M_settings$process, "off"),
-  is.null(translated$start_par),
+  is.null(translated$spec$start_par),
   identical(source_data$inputs, inputs),
   identical(translated$comparison_aggregates, c("abundance", "biomass", "ssb")),
   identical(translated$comparison_definitions$F_bar$status, "matched"),
@@ -87,7 +83,7 @@ stopifnot(
   grepl("official N", translated$comparison_definitions$biomass$reason, fixed = TRUE),
   identical(translated$comparison_definitions$ssb$status, "matched"),
   grepl("not native SAM SSB", translated$comparison_definitions$ssb$reason, fixed = TRUE),
-  any(grepl("tinyAM::fit_tam", deparse(translated$fit_call), fixed = TRUE))
+  inherits(translated$spec, "tam_translation")
 )
 
 cat("North Sea turbot translation structure passed.\n")

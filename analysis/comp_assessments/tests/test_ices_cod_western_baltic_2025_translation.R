@@ -1,16 +1,8 @@
-pkgload::load_all(".", quiet = TRUE)
-source("analysis/comp_assessments/R/run_assessment.R")
+source("analysis/comp_assessments/tests/helper_stock.R")
 
 database <- read_database()
 source_data <- read_assessment("ices_cod_western_baltic_2025", database)
-translation <- new.env(parent = environment())
-translation$source <- source_data
-translation$do_fit <- FALSE
-translation$silent <- TRUE
-sys.source(
-  .assessment_script("ices_cod_western_baltic_2025"),
-  envir = translation
-)
+translation <- .test_stock(source_data)
 
 obs <- translation$obs
 years <- translation$years
@@ -29,7 +21,7 @@ stopifnot(
   identical(ages, 0:7),
   sum(is.finite(catch$obs)) == 277L,
   nrow(matched) == 277L,
-  all(matched$unit == "thousand fish"),
+  all(catch$unit == "thousand fish"), all(counts$unit == "thousand fish"),
   isTRUE(all.equal(matched$obs, matched$value)),
   sum(translation$comparison_outputs$measure == "Fbar") == 41L,
   !any(grepl("total_mortality", translation$comparison_outputs$measure)),
@@ -49,22 +41,16 @@ stopifnot(
   all(obs$maturity$spawn_time == 0)
 )
 
-prepared <- tinyAM::prepare_tam(
-  data = obs,
-  years = years,
-  ages = ages,
-  N_settings = list(process = "iid", init = "exp"),
-  R_settings = list(process = "iid", mu_form = ~1),
-  F_settings = list(process = "iid", mu_form = ~0 + f_age_group, mean_ages = 3:5),
-  M_settings = list(process = "off", mu_form = NULL, mu_supplied = ~M_assumption),
-  catch_settings = list(sd_form = ~0 + sd_block),
-  index_settings = list(q_form = ~0 + q_key, sd_form = ~0 + sd_block)
-)
-
+prepared <- translation$dat
 stopifnot(
+  inherits(translation$spec, "tam_translation"), is.null(translation$fit),
   identical(prepared$years, years),
   identical(prepared$ages, ages),
+  prepared$N_settings$process == "iid", prepared$N_settings$init == "exp",
+  prepared$R_settings$process == "iid",
   prepared$F_settings$process == "iid",
+  identical(prepared$F_settings$mean_ages, 3:5),
+  ncol(prepared$F_modmat) == 5L, ncol(prepared$q_modmat) == 10L,
   prepared$M_settings$process == "off"
 )
 
