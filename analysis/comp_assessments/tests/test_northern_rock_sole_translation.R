@@ -3,10 +3,11 @@ source("analysis/comp_assessments/tests/helper_stock.R")
 x <- read_assessment("afsc_northern_rock_sole_ebs_2024")
 original <- x
 s <- .test_stock(x)
+.test_female_shares(x$inputs, s$obs)
 stopifnot(identical(x,original),is.null(s$fit),identical(s$years,1982:2023),
-  identical(s$ages,5:20),!"start_par" %in% names(s$fit_call),
+  identical(s$ages,5:20),!"start_par" %in% names(s$spec),
   all(s$obs$maturity$spawn_time==1/12),all(s$obs$index$samp_time==.5),
-  all(s$observations$sex=="female"),all(s$comparison_outputs$sex=="female"),
+  all(s$comparison_outputs$sex=="female"),
   all(is.finite(s$obs$index$log_sd)),all(s$obs$index$log_sd>0),
   identical(s$settings$N_settings$init, "free"),
   identical(s$settings$R_settings$sd, 0.6),

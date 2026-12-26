@@ -37,6 +37,7 @@ test_that("the registered recipe translates only the selected assessment", {
     recipe <- tinyAM:::.load_translation(registry[i, ])
     expect_true(is.function(recipe$translate))
     expect_true(is.null(recipe$comparison) || is.function(recipe$comparison))
+    expect_true(is.null(recipe$warm_start) || is.function(recipe$warm_start))
     note <- system.file("translations", registry$authority[i],
       paste0(registry$assessment_id[i], ".md"), package = "tinyAM", mustWork = TRUE)
     expect_true(startsWith(readLines(note, n = 1L, encoding = "UTF-8"), "### "))
@@ -60,6 +61,7 @@ test_that("the registered recipe translates only the selected assessment", {
 test_that("tiers are mutually exclusive and preliminary fitting requires explicit selection", {
   curated <- list_translations("curated")
   preliminary <- list_translations("preliminary")
+  expect_false(any(curated$status == "script"))
   expect_length(intersect(curated$assessment_id, preliminary$assessment_id), 0L)
   overlaps <- c("dfo_cod_2j3kl_2025", "afsc_pollock_goa_2024",
     "ices_bluewhiting_northeast_atlantic_2026", "ices_cod_north_sea_2025",
@@ -71,7 +73,8 @@ test_that("tiers are mutually exclusive and preliminary fitting requires explici
   expect_error(fit_translation(id, tier = "preliminary", database = list()), "SAIO")
   expect_error(translate_assessment("nefsc_cod_georges_bank_2024", tier = "preliminary"),
     "original catch/survey age inputs", class = "tinyAM_source_blocked")
-  expect_error(translate_assessment(curated$assessment_id[curated$status == "script"][1]),
+  expect_error(translate_assessment(preliminary$assessment_id[preliminary$status == "script"][1],
+    tier = "preliminary"),
     "analysis script")
   expect_error(list_translations("invalid"), "arg")
 })
@@ -115,6 +118,39 @@ test_that("translations can be updated without refitting or changing the origina
   expect_error(update(cod, F_settings = list(unknown = 1)), "Unknown")
   expect_error(fit_translation(cod, database = db), "already contains")
   expect_error(fit_translation(cod, tier = "preliminary"), "already records")
+})
+
+test_that("SAIO bin types are restored only after selecting the stock", {
+  db <- cod_translation_data()
+  db$assessments$assessment_id <- "a"
+  db$inputs <- data.frame(assessment_id = c("a", "a", "b"), age = c(1, 2, 1.5),
+    length_bin = c("10", "20", "30+"), weight_bin = c("0.5", "2", "large"))
+  a <- tinyAM:::.translation_record(db, "a")$inputs
+  expect_identical(a$age, 1:2)
+  expect_identical(a$length_bin, c(10L, 20L))
+  expect_identical(a$weight_bin, c(0.5, 2))
+  expect_identical(tinyAM:::.translation_inputs(db$inputs), db$inputs)
+})
+
+test_that("the southern Gulf cod warm start respects edits and explicit starting values", {
+  db <- cod_translation_data()
+  spec <- translate_assessment(db$assessments$assessment_id, db)
+  entry <- subset(list_translations(), assessment_id == "dfo_cod_4t4vn_2019")
+  attr(spec, "warm_start") <- tinyAM:::.load_translation(entry)$warm_start
+  spec <- update(spec, M_settings = list(process = "rw"))
+  processes <- character()
+  converged <- TRUE
+  local_mocked_bindings(fit_tam = function(M_settings, start_par = NULL, ...) {
+    processes <<- c(processes, M_settings$process)
+    list(is_converged = converged, sdrep = list(marker = 3), start = start_par)
+  })
+  expect_identical(fit_translation(spec)$start, list(marker = 3))
+  expect_identical(processes, c("iid", "rw"))
+  expect_identical(fit_translation(spec, start_par = list(marker = 5))$start, list(marker = 5))
+  expect_null(fit_translation(spec, M_settings = list(process = "iid"))$start)
+  expect_identical(processes, c("iid", "rw", "rw", "iid"))
+  converged <- FALSE
+  expect_error(fit_translation(spec), class = "tinyAM_warm_start_failed")
 })
 
 test_that("unregistered translations and incompatible inputs fail before fitting", {

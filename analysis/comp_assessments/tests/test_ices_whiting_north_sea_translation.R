@@ -1,14 +1,10 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-root <- file.path("analysis", "comp_assessments")
-source(file.path(root, "R", "run_assessment.R"))
-pkgload::load_all(".", quiet = TRUE)
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "database_to_tam_obs.R"))
 
 assessment_id <- "ices_whiting_north_sea_2026"
 database <- read_database()
 source_data <- read_assessment(assessment_id, database)
-reference <- .test_stock(source_data)$comparison_outputs
+with_estimates <- .test_stock(source_data)
+reference <- with_estimates$comparison_outputs
 predictions <- subset(source_data$outputs, measure == "predicted_catch" & age >= 6)
 predicted_plus <- subset(reference, measure == "predicted_catch" & age >= 6)
 predicted_totals <- tapply(predictions$value, predictions$year, sum)
@@ -19,12 +15,10 @@ stopifnot(
 )
 
 # The model must also be specified without the official estimates.
-source_data$outputs <- NULL
+source_data$outputs <- source_data$outputs[0, ]
 translated <- .test_stock(source_data)
-dat <- do.call(tinyAM::prepare_tam, c(
-  list(data = translated$obs, years = translated$years, ages = translated$ages),
-  translated$settings
-))
+stopifnot(isTRUE(all.equal(translated$spec, with_estimates$spec, check.environment = FALSE, tolerance = 0)))
+dat <- translated$dat
 par <- tinyAM::make_par(dat)
 
 catch_1978 <- source_data$inputs[
@@ -85,7 +79,7 @@ stopifnot(
   nrow(unique(survey_sd)) == 5L,
   length(unique(survey_sd$parameter)) == 5L,
   isTRUE(all.equal(exp(dat$log_sd_index_supplied), dat$obs$index$relative_sd)),
-  is.null(translated$fit_call$start_par),
+  is.null(translated$spec$start_par),
   identical(dim(par$log_f), c(49L, 7L)),
   all(is.finite(unlist(par))),
   grepl("extended through 2026", paste(translated$background, collapse = " "))

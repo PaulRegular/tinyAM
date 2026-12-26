@@ -2,7 +2,9 @@ source("analysis/comp_assessments/R/run_assessment.R")
 source("analysis/comp_assessments/tests/helper_stock.R")
 record <- read_assessment("afsc_atka_mackerel_bsai_2024")
 stock <- .test_stock(record)
-annual_cv <- stock$cv$value[match(stock$dat$obs$index$year, stock$cv$year)]
+cv <- subset(record$inputs, type == "index" & measure == "relative_standard_error" &
+  survey == "AI_bottom_trawl")
+annual_cv <- cv$value[match(stock$dat$obs$index$year, cv$year)]
 stopifnot(is.null(stock$fit), identical(stock$years, 1990:2023),
   identical(stock$ages, 2:11),
   identical(stock$settings$F_settings$process, "cor_ar1"),
@@ -19,7 +21,7 @@ stopifnot(is.null(stock$fit), identical(stock$years, 1990:2023),
   all(stock$obs$index$q_block[stock$obs$index$age >= 7] == "7"),
   identical(all.vars(stock$settings$index_settings$q_form), "q_block"),
   identical(stock$settings$index_settings$q_link, "log"),
-  !"start_par" %in% names(stock$fit_call))
+  !"start_par" %in% names(stock$spec))
 ref <- database_to_tam_ref("afsc_atka_mackerel_bsai_2024", stock$comparison_outputs,
   obs = stock$obs, years = stock$years, ages = stock$ages, age_plus_group = 11,
   assumptions = record$assumptions)

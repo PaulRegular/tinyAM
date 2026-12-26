@@ -139,10 +139,7 @@ stopifnot(
   isTRUE(all.equal(catch_comparison$obs, catch_comparison$value))
 )
 
-dat <- do.call(tinyAM::prepare_tam, c(
-  list(data = obs, years = translated$years, ages = translated$ages),
-  translated$settings
-))
+dat <- translated$dat
 par <- tinyAM::make_par(dat)
 stopifnot(length(dat$M_terms) == 1L)
 M_rw <- dat$M_terms[[1L]]
@@ -159,7 +156,7 @@ stopifnot(
   identical(M_rw$groups[[2L]]$rows, which(dat$obs$pop_covariates$age >= 7)),
   identical(dim(par$log_f), c(46L, 10L)),
   !"missing" %in% names(par),
-  is.null(translated$start_par),
+  is.null(translated$spec$start_par),
   all(is.finite(par$log_r)),
   all(is.finite(par$log_f)),
   all(is.finite(par$log_n)),

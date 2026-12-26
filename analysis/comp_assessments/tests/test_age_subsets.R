@@ -1,5 +1,3 @@
-pkgload::load_all(".", quiet = TRUE)
-source("analysis/comp_assessments/R/run_assessment.R")
 source("analysis/comp_assessments/tests/helper_stock.R")
 
 id <- "ices_herring_western_baltic_2026"
@@ -83,28 +81,18 @@ testthat::test_that("observations select biology and retain older catch in the n
   testthat::expect_identical(source_data, before)
 })
 
-# Exercise an age subset of the retained 0:5 recipe; keep F averaging ages inside the selected grid.
-subset_settings <- full$settings
-subset_settings$F_settings$mean_ages <- intersect(full$settings$F_settings$mean_ages, 0:4)
-e <- new.env(parent = globalenv())
-e$source <- source_data
-e$do_fit <- FALSE
-e$silent <- TRUE
-script <- .assessment_script(id)
-for (expr in parse(script)) {
-  if (is.call(expr) && identical(expr[[1]], quote(`<-`)) && identical(expr[[2]], quote(ages))) {
-    expr[[3]] <- quote(0:4)
-  }
-  eval(expr, e)
-}
-fit <- do.call(tinyAM::fit_tam, c(list(
-  data = e$obs, years = e$years, ages = e$ages,
-  start_par = e$start_par, silent = TRUE
-), subset_settings))
+reduced <- .test_stock(source_data, plus_age = 4L)
+# In the 4+ sensitivity the estimated survival SD approaches zero. Use the
+# deterministic limit for the dashboard and check the IID fit below.
+fit <- tinyAM::fit_translation(reduced$spec, N_settings = list(process = "off"), silent = TRUE)
 
 testthat::test_that("a reduced-age recipe fits and previews against the original assessment", {
-  testthat::expect_identical(e$ages, 0:4)
-  testthat::expect_equal(e$age_plus_group, 4)
+  testthat::expect_identical(reduced$ages, 0:4)
+  testthat::expect_equal(reduced$age_plus_group, 4)
+  testthat::expect_identical(reduced$spec$F_settings$mean_ages, 2:4)
+  testthat::expect_identical(reduced$spec$N_settings$process, "iid")
+  testthat::expect_identical(fit$dat$N_settings$process, "off")
+  testthat::expect_error(.test_stock(source_data, plus_age = 6), "plus_age")
   testthat::expect_true(isTRUE(fit$is_converged))
   testthat::expect_true(isTRUE(fit$sdrep$pdHess))
   fit_before <- fit
@@ -161,11 +149,11 @@ testthat::test_that("a reported group outside the fit is unavailable rather than
 })
 
 testthat::test_that("a direct reduced-age fit can reuse the original full-age observations", {
-  direct <- do.call(tinyAM::fit_tam, c(list(
-    data = full$obs, years = full$years,
-    ages = 0:4, start_par = e$start_par, silent = TRUE
-  ), subset_settings))
+  direct <- tinyAM::fit_translation(full$spec, ages = 0:4, F_settings = list(mean_ages = 2:4), silent = TRUE)
   testthat::expect_true(isTRUE(direct$is_converged))
+  testthat::expect_true(isTRUE(direct$sdrep$pdHess))
+  testthat::expect_identical(direct$dat$N_settings$process, "iid")
+  testthat::expect_equal(direct$opt$objective, fit$opt$objective, tolerance = 1e-6)
   comparison <- .assessment_comparison(direct, assessment)
   testthat::expect_identical(comparison$ref$dat$ages, 0:4)
   testthat::expect_true(all(comparison$ref$pop$N$age %in% 0:4))

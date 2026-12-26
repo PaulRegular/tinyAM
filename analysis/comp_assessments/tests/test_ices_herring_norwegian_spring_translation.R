@@ -1,9 +1,4 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-root <- file.path("analysis", "comp_assessments")
-source(file.path(root, "R", "run_assessment.R"))
-pkgload::load_all(".", quiet = TRUE)
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "database_to_tam_obs.R"))
 
 assessment_id <- "ices_herring_norwegian_spring_2025"
 database <- read_database()
@@ -46,7 +41,7 @@ stopifnot(
   !"RFID" %in% unique(translated$obs$index$survey),
   !any(translated$obs$index$survey == "IESNS_Barents" &
     translated$obs$index$year == 2008),
-  is.null(translated$fit_call$start_par),
+  is.null(translated$spec$start_par),
   all(is.finite(unlist(par))),
   identical(dim(par$log_f), c(37L, 11L)),
   identical(dat$N_settings$process, "iid"),

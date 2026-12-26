@@ -1,9 +1,4 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-root <- "analysis/comp_assessments"
-source(file.path(root, "R", "run_assessment.R"))
-pkgload::load_all(".", quiet = TRUE)
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "database_to_tam_obs.R"))
 
 database <- read_database()
 source_data <- read_assessment("ices_herring_north_sea_2026", database)
@@ -38,7 +33,7 @@ stopifnot(
   dat$N_settings$init == "free",
   dat$F_settings$process == "cor_rw",
   identical(as.character(dat$F_settings$age_blocks), c(as.character(0:6), "7-8", "7-8")),
-  is.null(translated$fit_call$start_par),
+  is.null(translated$spec$start_par),
   identical(colnames(par$log_f), levels(dat$F_settings$age_blocks)),
   identical(as.integer(obs$catch$F_sd_group[match(0:8, obs$catch$age)]),
     c(1L, 1L, 2L, 2L, 2L, 2L, 3L, 3L, 3L)),
@@ -46,7 +41,7 @@ stopifnot(
   identical(dat$index_settings$cor_str, c(`IBTS-Q3` = "ar1")),
   dat$M_settings$process == "off",
   max(dat$years) == 2025,
-  translated$comparison_scales[["F_bar"]] == 1,
+  is.null(translated$comparison_scales),
   all(is.finite(unlist(par)))
 )
 

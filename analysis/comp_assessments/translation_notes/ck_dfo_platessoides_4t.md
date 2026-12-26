@@ -1,6 +1,6 @@
 # Southern Gulf of St. Lawrence 4T American plaice: tinyAM translation notes
 
-The [curated script](../scripts/curated/dfo_american_plaice_4t_2016.R) defines the current model. The earlier trials below retain the history of the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ck_dfo_platessoides_4t.md) and subsequent sensitivity checks.
+The [curated recipe](../../../inst/translations/dfo/dfo_american_plaice_4t_2016.R) defines the current model. The earlier trials below retain the history of the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ck_dfo_platessoides_4t.md) and subsequent sensitivity checks.
 
 Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/ck_dfo_platessoides_4t.md).
 

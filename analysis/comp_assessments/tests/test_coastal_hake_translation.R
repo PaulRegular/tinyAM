@@ -3,8 +3,10 @@ source("analysis/comp_assessments/tests/helper_stock.R")
 x <- read_assessment("joint_hake_coastal_2025")
 original <- x
 s <- .test_stock(x)
+recipe <- tinyAM:::.load_translation(.assessment_translation(x$assessment$assessment_id))
+inputs <- recipe$hake_inputs(x$inputs, s$years)
 stopifnot(identical(x,original),is.null(s$fit),identical(s$years,1975:2024),
-  identical(s$ages,2:15),!"start_par" %in% names(s$fit_call),
+  identical(s$ages,2:15),!"start_par" %in% names(s$spec),
   all(s$obs$maturity$spawn_time==0),all(s$obs$index$samp_time==.5),
   s$settings$R_settings$sd==1.4,
   identical(s$settings$R_settings$process,"iid"),
@@ -13,8 +15,8 @@ stopifnot(identical(x,original),is.null(s$fit),identical(s$years,1975:2024),
   abs(unique(s$dat$log_mu_supplied_m)+1.60944)<1e-12,
   identical(levels(s$obs$index$q_block),as.character(2:6)),
   all(s$obs$index$q_block[s$obs$index$age>=6]=="6"),
-  all(abs(tapply(s$inputs$value[s$inputs$measure=="proportion_at_age"],
-    s$inputs$observation_id[s$inputs$measure=="proportion_at_age"],sum)-1)<1e-10))
+  all(abs(tapply(inputs$value[inputs$measure=="proportion_at_age"],
+    inputs$observation_id[inputs$measure=="proportion_at_age"],sum)-1)<1e-10))
 i <- x$inputs
 for(measure in c("weight_at_age","maturity_fecundity_at_age")) {
   z <- i[i$measure==measure & i$age>=15 & i$year %in% s$years,]
@@ -33,6 +35,6 @@ stopifnot(nrow(ref$pop$recruitment)==50,all(ref$pop$recruitment$unit=="million f
   is.null(ref$pop$F) || all(is.na(ref$pop$F$est)))
 # The settled recipe uses one direct call, constant-mean age-2 recruitment,
 # and bounded effective q; it no longer has a source-state retry.
-stopifnot(is.null(s$retry_start), is.null(s$fit_model),
+stopifnot(is.null(attr(s$spec, "warm_start")),
   identical(s$settings$index_settings$q_link, "logit"))
 cat("Coastal hake native-percent conversion, fecundity/sex scaling, q sharing, plus biology and fit-disabled preparation passed.\n")

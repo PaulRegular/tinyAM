@@ -3,8 +3,9 @@ source("analysis/comp_assessments/tests/helper_stock.R")
 x <- read_assessment("afsc_yellowfin_sole_ebs_2024")
 original <- x
 s <- .test_stock(x)
+.test_female_shares(x$inputs, s$obs)
 stopifnot(identical(x,original),is.null(s$fit),identical(s$years,1975:2023),
-  identical(s$ages,1:20),!"start_par" %in% names(s$fit_call),
+  identical(s$ages,1:20),!"start_par" %in% names(s$spec),
   all(s$obs$maturity$spawn_time==4/12),all(s$obs$index$samp_time==.5),
   all(s$obs$pop_covariates$M_assumption==.12),
   identical(s$settings$F_settings$age_breaks, c(1:17, 21)),
@@ -21,7 +22,7 @@ stopifnot(identical(x,original),is.null(s$fit),identical(s$years,1975:2023),
   identical(s$comparison_definitions$ssb$ages, 2:20),
   setequal(s$comparison_outputs$year, 1982:2023),
   all(is.finite(as.matrix(s$obs$index[c("temperature","start_date","interaction","log_sd")]))),
-  all(s$observations$sex=="female"),all(s$comparison_outputs$sex=="female"),
+  all(s$comparison_outputs$sex=="female"),
   !any(s$comparison_outputs$measure=="natural_mortality_at_age"))
 print_error <- function(x) .5*10^(floor(log10(pmax(abs(x),1e-300)))-5)
 for(year in 1982:2023) {

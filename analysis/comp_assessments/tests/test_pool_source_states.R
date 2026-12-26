@@ -1,4 +1,5 @@
-source("analysis/comp_assessments/R/pool_source_states.R")
+pkgload::load_all(".", quiet = TRUE, export_all = FALSE)
+pool_source_states <- tinyAM:::.pool_source_states
 testthat::test_that("source pooling sums counts and fleet F before weighting mortality", {
   n <- expand.grid(year = 2000L, age = 1:2, sex = c("female", "male"), stringsAsFactors = FALSE)
   n$type <- "population"; n$measure <- "numbers_at_age"

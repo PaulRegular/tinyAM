@@ -14,7 +14,7 @@ stopifnot(identical(record, before), is.null(stock$fit),
   stock$settings$R_settings$sd == 0.6, stock$settings$R_settings$process == "iid",
   ncol(stock$dat$q_modmat) == 4L,
   all(stock$dat$q_modmat[stock$dat$obs$index$age >= 5, ] == 0),
-  !"start_par" %in% names(stock$fit_call),
+  !"start_par" %in% names(stock$spec),
   stock$obs$maturity$obs[stock$obs$maturity$year == 1978 & stock$obs$maturity$age == 4] == .269 * .5,
   stock$obs$weight$obs[stock$obs$weight$year == 1978 & stock$obs$weight$age == 1] == .080)
 cat("AI pollock preparation, source preservation, biology and initialization passed.\n")

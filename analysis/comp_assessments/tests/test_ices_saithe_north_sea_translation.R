@@ -1,18 +1,10 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-root <- file.path("analysis", "comp_assessments")
-source(file.path(root, "R", "run_assessment.R"))
-pkgload::load_all(".", quiet = TRUE)
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "database_to_tam_obs.R"))
 
 assessment_id <- "ices_saithe_north_sea_2026"
 database <- read_database()
 source_data <- read_assessment(assessment_id, database)
 translated <- .test_stock(source_data)
-dat <- do.call(tinyAM::prepare_tam, c(
-  list(data = translated$obs, years = translated$years, ages = translated$ages),
-  translated$settings
-))
+dat <- translated$dat
 par <- tinyAM::make_par(dat)
 
 inputs <- source_data$inputs
@@ -43,7 +35,7 @@ stopifnot(
   tinyAM::check_tam_data(translated$obs),
   identical(translated$years, 1967:2025),
   identical(translated$ages, 3:8),
-  identical(translated$age_plus_group, 8),
+  identical(translated$age_plus_group, 8L),
   nrow(translated$obs$catch) == 59L * 8L,
   nrow(translated$obs$weight) == 59L * 8L,
   nrow(translated$obs$maturity) == 59L * 8L,
@@ -59,7 +51,7 @@ stopifnot(
   identical(dat$F_settings$process, "cor_rw"),
   identical(dat$F_settings$mean_ages, 4:7),
   identical(dat$M_settings$process, "off"),
-  is.null(translated$start_par),
+  is.null(translated$spec$start_par),
   identical(dim(par$log_f), c(59L, 6L)),
   length(par$log_n0) == 5L,
   all(is.finite(par$log_f)),

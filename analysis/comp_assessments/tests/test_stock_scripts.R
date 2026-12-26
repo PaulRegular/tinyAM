@@ -9,7 +9,7 @@ reviewed <- c(blocked, "afsc_alaska_plaice_bsai_2024", "afsc_northern_rock_sole_
   "ices_saithe_north_sea_2026", "nefsc_summer_flounder_2018")
 curated <- assessment_translations("curated")$assessment_id
 packaged <- subset(tinyAM::list_translations("curated"), status == "available")$assessment_id
-stopifnot(all(packaged %in% curated))
+stopifnot(setequal(packaged, setdiff(curated, blocked)))
 stopifnot(all(reviewed %in% curated),
   !any(reviewed %in% assessment_translations("preliminary")$assessment_id))
 for (id in curated) {
@@ -32,14 +32,10 @@ for (id in curated) {
     isTRUE(tinyAM::check_tam_data(stock$obs)),
     is.null(stock$settings$settings)
   )
-  if (id %in% packaged) {
-    direct <- tinyAM::translate_assessment(id, database = database)
-    stopifnot(inherits(stock$spec, "tam_translation"),
-      identical(stock$years, direct$years), identical(stock$ages, direct$ages),
-      isTRUE(all.equal(stock$obs, direct$data, check.environment = FALSE, tolerance = 0)))
-  } else {
-    stopifnot(is.call(stock$fit_call), identical(stock$fit_call[[1]], quote(tinyAM::fit_tam)))
-  }
+  direct <- tinyAM::translate_assessment(id, database = database)
+  stopifnot(inherits(stock$spec, "tam_translation"),
+    identical(stock$years, direct$years), identical(stock$ages, direct$ages),
+    isTRUE(all.equal(stock$obs, direct$data, check.environment = FALSE, tolerance = 0)))
   # Script variables must stay local when the runner loads another stock.
   result <- run_assessment(id, database, fit = FALSE)
   stopifnot(
@@ -81,7 +77,8 @@ stopifnot(
   interactive_env$assessment$assessment_id == "afsc_cod_goa_2026",
   is.null(interactive_env$assessment$comparison$comparison_age_groups),
   is.null(interactive_env$comparison_age_groups),
-  is.null(interactive_env$spec),
+  inherits(interactive_env$spec, "tam_translation"),
+  identical(attr(interactive_env$spec, "assessment_provenance")$assessment_id, "afsc_cod_goa_2026"),
   interactive_env$assessment$comparison$age_plus_group == 10,
   is.null(interactive_env$fit)
 )

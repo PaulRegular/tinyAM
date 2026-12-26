@@ -14,6 +14,17 @@ rm(.assessment_helper)
   if (is.null(reporting)) {
     return(fit)
   }
+  # Some assessments report annual tonnage even when ages were not sampled.
+  # Retain the model's own predictions and fleet-specific catch weights.
+  annual <- reporting$annual_tonnes
+  if (!is.null(annual)) {
+    if (anyDuplicated(annual$year) || any(!is.finite(annual$value) | annual$value < 0)) {
+      cli::cli_abort("Annual catch totals must be non-negative tonnes with one value per year.")
+    }
+    fit$pop$total_yield$est <- annual$value[match(fit$pop$total_yield$year, annual$year)]
+    fit$rep$total_yield <- fit$pop$total_yield$est
+    return(fit)
+  }
   catch <- fit$obs_pred$catch
   weights <- reporting$weights
   key <- function(x) paste(x$year, x$age)
@@ -231,6 +242,7 @@ translation_background <- function(source, entry = .assessment_translation(sourc
     },
     error = identity
   )
+  if (inherits(error, "tinyAM_warm_start_failed")) stock_env$fit_stage <- "warm_start"
   list(env = stock_env, error = error)
 }
 

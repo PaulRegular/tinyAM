@@ -1,9 +1,4 @@
 source("analysis/comp_assessments/tests/helper_stock.R")
-root <- file.path("analysis", "comp_assessments")
-source(file.path(root, "R", "run_assessment.R"))
-pkgload::load_all(".", quiet = TRUE)
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "database_to_tam_obs.R"))
 
 assessment_id <- "ices_sprat_baltic_2026"
 source_data <- read_assessment(assessment_id, read_database())
@@ -71,7 +66,7 @@ stopifnot(
   length(par$log_q_power) == 4L,
   setequal(names(par$log_q_power), unique(dat$obs$index$survey)),
   all((dat$q_power$index > 0L) == (dat$obs$index$age == 1)),
-  is.null(translated$fit_call$start_par),
+  is.null(translated$spec$start_par),
   all(is.finite(unlist(par)))
 )
 

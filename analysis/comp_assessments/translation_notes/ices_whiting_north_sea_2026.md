@@ -1,6 +1,6 @@
 # North Sea whiting source review: tinyAM translation notes
 
-The [curated script](../scripts/curated/ices_whiting_north_sea_2026.R) defines the current model. The expanded-library review below records earlier work transferred from [SAIO](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ices_whiting_north_sea_2026.md).
+The [curated recipe](../../../inst/translations/ices/ices_whiting_north_sea_2026.R) defines the current model. The expanded-library review below records earlier work transferred from [SAIO](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ices_whiting_north_sea_2026.md).
 
 Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/ices_whiting_north_sea.md).
 

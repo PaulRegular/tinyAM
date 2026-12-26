@@ -90,6 +90,14 @@ The 2015 scup recipe retains the four landings and discard series.
 It applies 15\% mortality to recreational discards. The age-7+ weight
 uses the numbers caught before that adjustment.
 
+Western Baltic herring (2026) uses ages 0-5 with a 5+ group by default.
+Set \code{plus_age = 4L} in \code{translate_assessment()} to use a 4+ group.
+
+For southern Gulf of St. Lawrence cod (2019), \code{fit_translation()} first
+fits independent natural mortality deviations to initialize the random
+walk. Supplying \code{start_par} or changing the mortality process skips this
+step. Translation and editing alone never run the optimizer.
+
 Updating a translation merges supplied settings by name without fitting.
 Direct assignment such as \code{x$F_settings <- list(process = "rw")} replaces
 the whole group. Omitted entries then use \code{\link[=fit_tam]{fit_tam()}} defaults. Updating

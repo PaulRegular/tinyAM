@@ -8,22 +8,17 @@ inputs_before <- source_data$inputs
 translated <- .test_stock(source_data)
 obs <- translated$obs
 settings <- translated$settings
-stock <- .assessment_stock(source_data, do_fit = FALSE, silent = TRUE)$env
-
-pooled_key <- stock$age_key
-pooled_catch <- stock$.goa_age_shares(
-  stock$inputs, pooled_key, "catch", "Trawl fishery", "",
-  stock$years, stock$ages
+recipe <- tinyAM:::.load_translation(.assessment_translation(source_data$assessment$assessment_id))
+inputs <- source_data$inputs
+inputs$fleet[is.na(inputs$fleet)] <- ""
+inputs$survey[is.na(inputs$survey)] <- ""
+pooled_key <- recipe$.goa_age_length_key(inputs, translated$years)
+pooled_index <- recipe$.goa_age_shares(
+  inputs, pooled_key, "index", "", "NMFS bottom-trawl survey",
+  translated$years, translated$ages
 )
-pooled_index <- stock$.goa_age_shares(
-  stock$inputs, pooled_key, "index", "", stock$survey,
-  stock$years, stock$ages
-)
-share_key <- function(x) paste(x$year, x$fleet, x$age)
-trawl_shares <- stock$catch_shares[
-  stock$catch_shares$fleet == "Trawl fishery", , drop = FALSE
-]
-pooled_catch_match <- match(share_key(trawl_shares), share_key(pooled_catch))
+key <- function(x) paste(x$year, x$age)
+index_share <- obs$index$obs / ave(obs$index$obs, obs$index$year, FUN = sum)
 
 # Model 24.0 maps the marginal bin starting at 64.5 cm to 67 cm.
 # This is three fifths of the way between conditional centres 64 and 69.
@@ -32,7 +27,7 @@ example_lengths <- data.frame(type = "catch", measure = "proportion_at_length",
 example_key <- data.frame(type = "catch", fleet = "Trawl fishery", survey = "",
   length_bin_lower = rep(c(64.5, 69.5), each = 2), age = 1:2,
   age_given_length = c(1, 0, 0, 1))
-example_shares <- stock$.goa_age_shares(
+example_shares <- recipe$.goa_age_shares(
   example_lengths, example_key, "catch", "Trawl fishery", "", 2007, 1:2
 )
 stopifnot(isTRUE(all.equal(example_shares$proportion, c(0.4, 0.6))))
@@ -45,12 +40,9 @@ stopifnot(
   translated$age_plus_group == 10,
   !"year" %in% names(pooled_key),
   nrow(pooled_key) > 0L,
-  !anyNA(pooled_catch_match),
-  isTRUE(all.equal(trawl_shares$proportion,
-    pooled_catch$proportion[pooled_catch_match])),
   all(abs(aggregate(age_given_length ~ type + fleet + survey +
     length_bin_lower + length_bin_upper, pooled_key, sum)$age_given_length - 1) < 1e-12),
-  isTRUE(all.equal(stock$index_shares, pooled_index)),
+  isTRUE(all.equal(index_share, pooled_index$proportion[match(key(obs$index), key(pooled_index))])),
   nrow(obs$catch) == 19L * 10L,
   nrow(obs$index) == 10L * 10L,
   all(is.finite(obs$catch$obs)),
@@ -85,11 +77,28 @@ stopifnot(
   identical(translated$comparison_definitions$ssb$status, "matched")
 )
 
+# Allocate each fishery's tonnes to thousands of fish using its own kg weights.
+catch_totals <- subset(inputs, type == "catch" & measure == "total_biomass" &
+  year %in% translated$years)
+weights <- subset(source_data$outputs, measure == "catch_weight_at_age")
+fishery_catch <- lapply(unique(catch_totals$fleet), function(fleet) {
+  p <- recipe$.goa_age_shares(inputs, pooled_key, "catch", fleet, "",
+    translated$years, translated$ages)
+  w <- weights[weights$fleet == fleet, ]
+  kg <- w$value[match(key(p), key(w))]
+  totals <- catch_totals[catch_totals$fleet == fleet, ]
+  tonnes <- totals$value[match(p$year, totals$year)]
+  p$n <- tonnes * p$proportion / ave(kg * p$proportion, p$year, FUN = sum)
+  p
+})
+expected <- aggregate(n ~ year + age, do.call(rbind, fishery_catch), sum)
+stopifnot(isTRUE(all.equal(obs$catch$obs, expected$n[match(key(obs$catch), key(expected))])))
+
 # Check that the three fisheries reproduce total catch biomass after pooling.
 catch_weight <- subset(obs$weight, type == "catch")
 stock_weight <- subset(obs$weight, type == "stock")
 yield <- aggregate(obs ~ year, transform(obs$catch, obs = obs * catch_weight$obs), sum)
-reported <- aggregate(value ~ year, stock$catch_totals, sum)
+reported <- aggregate(value ~ year, catch_totals, sum)
 stopifnot(
   identical(obs$catch$year, catch_weight$year), identical(obs$catch$age, catch_weight$age),
   all(obs$catch$unit == "thousand fish"), all(catch_weight$unit == "kg"),

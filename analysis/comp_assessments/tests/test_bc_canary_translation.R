@@ -1,5 +1,4 @@
 source("analysis/comp_assessments/R/run_assessment.R")
-source("analysis/comp_assessments/R/bc_canary_obs.R")
 source("analysis/comp_assessments/tests/helper_stock.R")
 record <- read_assessment("dfo_canary_bc_2022")
 original <- record
@@ -17,7 +16,7 @@ stopifnot(identical(record, original), is.null(x$fit),
   all(x$obs$maturity$obs[x$obs$maturity$age < 10] == 0),
   all(x$obs$maturity$spawn_time == 0),
   all(is.na(x$obs$catch$obs[x$obs$catch$year >= 2018])),
-  !any(x$inputs$type == "M"), all(x$comparison_outputs$sex == "female"),
+  !any(record$inputs$type == "M"), all(x$comparison_outputs$sex == "female"),
   !any(x$comparison_outputs$measure %in% c("numbers_at_age", "fishing_mortality_at_age", "recruitment")),
   x$comparison_definitions$ssb$status == "approximate",
   identical(x$comparison_aggregates, "ssb"),
@@ -26,6 +25,8 @@ stopifnot(identical(record, original), is.null(x$fit),
 tinyAM::check_tam_data(x$obs)
 
 # The biomass-to-number denominator includes both sexes before selection.
+recipe <- tinyAM:::.load_translation(.assessment_translation("dfo_canary_bc_2022"))
+.canary_female_numbers <- recipe$.canary_female_numbers
 fixture <- record$inputs[rep(1L, 10L), ]
 fixture$assessment_id <- "fixture"
 fixture$type <- c(rep("catch", 6), rep("catch_weight", 4))

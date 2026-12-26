@@ -231,17 +231,15 @@ read_database <- function(saio_repo = NULL, revision = NULL, release = NULL,
   database
 }
 
+if (!exists(".translation_inputs", mode = "function")) {
+  sys.source(file.path("R", "translation-registry.R"), envir = environment())
+}
+
 read_assessment <- function(assessment_id, database = NULL) {
   .saio_assessment_id(assessment_id)
   tables <- if (is.null(database)) read_database(assessment_id = assessment_id) else
     .subset_saio_assessment(assessment_id, database)
-  # A recipe using numeric bins still receives numbers when all labels are numeric.
-  bins <- intersect(c("length_bin", "weight_bin"), names(tables$inputs))
-  tables$inputs[bins] <- lapply(tables$inputs[bins], utils::type.convert, as.is = TRUE)
-  age <- tables$inputs$age
-  if (is.double(age) && all(is.na(age) | age == trunc(age))) {
-    tables$inputs$age <- as.integer(age)
-  }
+  tables$inputs <- .translation_inputs(tables$inputs)
   tables$assessment <- tables$assessments
   tables
 }

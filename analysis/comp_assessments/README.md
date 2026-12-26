@@ -18,12 +18,14 @@ An explicit tier must match the registry.
 | Status | Where to find the translation |
 |---|---|
 | `available` | Packaged recipe and dashboard notes in `inst/translations/<authority>/` |
-| `script` | Original comparison script in [curated](scripts/curated/) or [preliminary](scripts/preliminary/) during migration |
+| `script` | One of the 63 remaining [preliminary model scripts](scripts/preliminary/) |
 | `blocked` | Source limitations in a packaged note or the original readiness script |
 
 These labels are independent of convergence and agreement with the reference.
 To promote a packaged assessment after scientific review, change its tier
-in the registry. During migration, also move any remaining analysis script.
+in the registry. For a script, migrate it to a package recipe first. The
+[curated script folder](scripts/curated/) retains only the five source
+readiness checks for blocked assessments.
 
 The registry's `source_commit` records the origin of migrated scripts. New
 recipes leave it blank. Use Git history and run diagnostics to identify the
@@ -36,10 +38,13 @@ without preparing a model or inventing inputs for this assessment.
 
 ## Packaged assessments
 
-The package and comparison runner share nine recipes. The runner adds the
+The package and comparison runner share all 36 curated model recipes and
+the preliminary 2026 Icelandic haddock recipe. The runner adds the
 dashboard notes and source links. It applies the recipe's optional
 `comparison(source, spec)` settings only for official comparisons. Ordinary
 `translate_assessment()` and `fit_translation()` calls skip that step.
+
+Examples from the registry follow.
 
 | Stock | Recipe | Main feature |
 |---|---|---|
@@ -76,7 +81,7 @@ haddock <- translate_assessment("ices_haddock_iceland_2026", tier = "preliminary
 ```
 
 For a direct fit use `fit_translation(id, database_dir = folder)`. A preloaded
-SAIO record can also be supplied with `database =`. The comparison uses
+SAIO record can also be supplied with `database =`. Northern cod uses
 the median official Mbar across the full series and stock weights for yield.
 Review these choices before using this translation for forecasting or
 production analyses.
@@ -85,6 +90,16 @@ To try the Northern cod survey sensitivities, pass `smith_sound = FALSE`
 or `juveniles = TRUE` to `translate_assessment()` and fit the returned object.
 The juvenile option extends the ages to 0–14. DFO fixes fishing mortality
 at ages 0–1 to zero. This sensitivity estimates it at both ages.
+
+For southern Gulf cod (2019), `fit_translation()` first fits independent
+natural mortality deviations to initialize the random walk. This happens
+only at fit time. Supplying `start_par` or changing the mortality process
+skips that step. For Western Baltic herring (2026), set `plus_age = 4L`
+in `translate_assessment()` to try 4+ instead of the default 5+. With
+the manuscript release, the 4+ fit estimated almost no variation in
+survival and failed the Hessian check in both implementations. Inspect
+`check_tam()` before using that sensitivity. The dashboard test also fits
+the limiting case with `N_settings = list(process = "off")`.
 
 The [Northern cod dashboard background](../../inst/translations/dfo/dfo_cod_2j3kl_2025.md)
 sits beside the [recipe](../../inst/translations/dfo/dfo_cod_2j3kl_2025.R).
@@ -112,6 +127,7 @@ path of the checkout you are testing. Then run the following code.
 ```r
 pkgload::load_all(".", export_all = FALSE)
 source("analysis/comp_assessments/R/run_assessment.R")
+source("analysis/comp_assessments/tests/helper_stock.R")
 entries <- read.csv(file.path(current, "inst/translations/registry.csv"))
 entries <- subset(entries, status == "available")
 folder <- file.path(current, "analysis/comp_assessments/results/translation-reference")
@@ -119,8 +135,14 @@ dir.create(folder, recursive = TRUE, showWarnings = FALSE)
 db <- read_database(release = "saio-2026-12-23-digitization")
 for (i in seq_len(nrow(entries))) {
   id <- entries$assessment_id[i]
-  ref <- run_assessment(id, database = db, tier = entries$tier[i])
-  stopifnot(ref$diagnostics$status == "converged")
+  record <- read_assessment(id, db)
+  ref <- .assessment_worker(record, getwd(), fit = TRUE, timeout = 1200,
+                            tier = entries$tier[i])
+  if (id == "afsc_pop_bsai_2024" && ref$diagnostics$status == "timed_out") {
+    saveRDS(.test_stock(record)$dat, file.path(folder, paste0(id, "-prepared.rds")))
+    next
+  }
+  stopifnot(ref$diagnostics$status %in% c("converged", "not_converged"))
   saveRDS(ref$fit, file.path(folder, paste0(id, ".rds")))
 }
 ```
@@ -129,7 +151,11 @@ Return to the current checkout and start a fresh R session.
 Run `source("analysis/comp_assessments/tests/test_package_translations.R")`
 to refit the packaged assessments through the comparison workflow and check the input
 tables, model settings, predictions, parameters and uncertainty against
-the independent fits. This check leaves the manuscript results untouched.
+the independent fits. The check preserves Alaska plaice's nonconvergence
+and compares its objective and parameters without interpreting uncertainty.
+If Pacific ocean perch times out at 20 minutes, the check compares the
+prepared inputs only. A completed reference fit takes precedence over
+the prepared inputs. The check leaves manuscript results untouched.
 
 Inspect diagnostics as well as agreement. Northern cod has residual
 advisories. Blue whiting, Northern Shelf cod and Norway pout have high

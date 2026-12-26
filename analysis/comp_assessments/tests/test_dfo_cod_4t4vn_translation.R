@@ -47,19 +47,18 @@ stopifnot(all(obs$pop_covariates$M_prior_mean[obs$pop_covariates$age >= 9] == 0.
 stopifnot(identical(translated$settings$M_settings$process, "rw"))
 stopifnot(identical(translated$settings$M_settings$age_breaks, c(3, 5, 9, 12)))
 stopifnot(identical(translated$settings$M_settings$first_dev_year, 1971L))
-dat <- do.call(tinyAM::prepare_tam, c(
-  list(data = obs, years = translated$years, ages = translated$ages),
-  translated$settings
-))
+dat <- translated$dat
 par <- tinyAM::make_par(dat)
 stopifnot(identical(rownames(par$log_m), as.character(1971:2018)))
 stopifnot(identical(colnames(par$log_m), c("3-4", "5-8", "9-12")))
 stopifnot(isTRUE(all.equal(
   unname(par$log_m[1, ]), log(c(0.65, 0.15, 0.15))
 )))
-stopifnot(identical(
-  translated$warm_call$M_settings$process, "iid"
-))
+warm_start <- attr(translated$spec, "warm_start")
+stopifnot(
+  identical(warm_start(translated$spec), list(M_settings = list(process = "iid"))),
+  is.null(warm_start(update(translated$spec, M_settings = list(process = "off"))))
+)
 stopifnot(all(is.finite(obs$weight$obs[obs$weight$year %in% c(1980, 1985)])))
 stopifnot(any(grepl(
   "translation_assumption",

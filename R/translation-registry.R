@@ -17,3 +17,13 @@
   }
   registry
 }
+
+# SAIO stores bins that may contain numbers or labels across stocks. Restore
+# the stock's own column types after selecting its rows.
+.translation_inputs <- function(inputs) {
+  bins <- intersect(c("length_bin", "weight_bin"), names(inputs))
+  inputs[bins] <- lapply(inputs[bins], utils::type.convert, as.is = TRUE)
+  age <- inputs$age
+  if (is.double(age) && all(is.na(age) | age == trunc(age))) inputs$age <- as.integer(age)
+  inputs
+}

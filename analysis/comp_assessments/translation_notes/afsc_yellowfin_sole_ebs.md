@@ -4,7 +4,7 @@ Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegu
 
 ## Current curated translation
 
-The [stock script](../scripts/curated/afsc_yellowfin_sole_ebs_2024.R) fits
+The [curated recipe](../../../inst/translations/afsc/afsc_yellowfin_sole_ebs_2024.R) fits
 female ages 1–20+ over 1975–2023 with package starting values. Sex-specific
 fishery compositions begin in 1975. The fit estimates initial abundance by
 age and follows cohorts deterministically, with M fixed at 0.12 per year.

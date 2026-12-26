@@ -67,3 +67,14 @@ reporting$weights <- reporting$weights[-1, ]
 stopifnot(inherits(tryCatch(.assessment_catch_reporting(mock, reporting),
   error = identity
 ), "error"))
+
+# Sablefish reports annual landed tonnes, including years without age samples.
+annual <- data.frame(year = 2001:2000, value = c(26, 6))
+reported <- .assessment_catch_reporting(mock, list(annual_tonnes = annual))
+stopifnot(
+  identical(reported$pop$total_yield$est, c(6, 26)),
+  identical(reported$rep$total_yield, reported$pop$total_yield$est),
+  identical(reported$pop$total_yield_pred, mock$pop$total_yield_pred),
+  inherits(tryCatch(.assessment_catch_reporting(mock,
+    list(annual_tonnes = rbind(annual, annual))), error = identity), "error")
+)

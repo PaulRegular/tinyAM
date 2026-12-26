@@ -304,14 +304,20 @@ testthat::test_that("sablefish expands six catch streams and four surveys withou
   ages_observed <- aggregate(is.finite(obs) ~ year + fleet, catch, sum)[[3L]]
   testthat::expect_true(all(ages_observed %in% c(0L, length(stock$ages))))
   observed <- aggregate(tonnes ~ year + fleet, catch, sum)
-  reconstruction <- stock$catch_reconstruction
-  covered <- is.finite(reconstruction$reconstructed_tonnes)
+  recipe <- tinyAM:::.load_translation(.assessment_translation(record$assessment$assessment_id))
+  samples <- recipe$sablefish_samples(record$inputs, stock$years, stock$ages)
+  reconstruction <- recipe$sablefish_totals(record$inputs, stock$years, fleets)
+  covered <- vapply(seq_len(nrow(reconstruction)), function(i) {
+    !is.null(samples$age_share("catch", reconstruction$fleet[i], reconstruction$year[i]))
+  }, logical(1))
   fleet_year <- function(x) paste(x$year, x$fleet)
   testthat::expect_setequal(fleet_year(observed), fleet_year(reconstruction[covered, ]))
   testthat::expect_equal(as.integer(table(factor(observed$fleet, levels = fleets))),
     c(40L, 38L, 36L, 18L, 18L, 18L))
   testthat::expect_equal(observed$tonnes,
-    reconstruction$source_tonnes[match(fleet_year(observed), fleet_year(reconstruction))])
+    reconstruction$value[match(fleet_year(observed), fleet_year(reconstruction))])
+  testthat::expect_equal(stock$catch_reporting$annual_tonnes,
+    aggregate(value ~ year, reconstruction, sum))
   testthat::expect_true(all(is.na(subset(catch, fleet == "Pot" & year == 2014)$obs)))
   testthat::expect_true(all(is.finite(subset(catch, fleet == "Pot discard" & year == 2014)$obs)))
 
@@ -326,18 +332,24 @@ testthat::test_that("sablefish expands six catch streams and four surveys withou
   testthat::expect_true(all(index$unit == "native survey index" & index$samp_time == 0.5))
   testthat::expect_setequal(vapply(stock$dat$q_scope_components, `[[`, character(1), "name"), names(survey_years))
   testthat::expect_gt(ncol(stock$dat$q_modmat), 0L)
-  index_mass <- stock$index_reconstruction
-  scored <- is.finite(index_mass$reconstructed_biomass_index)
-  testthat::expect_equal(sum(scored), 31L)
-  testthat::expect_equal(index_mass$reconstructed_biomass_index[scored],
-    index_mass$source_biomass_index[scored])
+  index_mass <- subset(record$inputs, type == "index" & measure == "total_biomass" &
+    survey %in% names(survey_years) & year %in% stock$years)
+  testthat::expect_equal(nrow(unique(index[c("survey", "year")])), 31L)
+  for (i in seq_len(nrow(index_mass))) {
+    total <- index_mass[i, ]
+    share <- samples$age_share("index", total$survey, total$year)
+    if (is.null(share)) next
+    w <- samples$weight_at(total$year, share$age, share$sex, total$survey, "weight_at_age")
+    observed <- index[index$survey == total$survey & index$year == total$year, ]
+    testthat::expect_equal(sum(observed$obs) * sum(share$share * w), total$value)
+  }
   wcgbts <- subset(index, survey == "WCGBTS")
   testthat::expect_identical(levels(wcgbts$wcgbts_order), c("0", "2+", "1"))
   testthat::expect_true(all(wcgbts$wcgbts_order[wcgbts$age >= 2L] == "2+"))
   # Fit on the survey's original number-equivalent scale, with no official q adjustment.
-  source_share <- stock$age_share("index", "WCGBTS", 2024L)
-  w <- stock$weight_at(2024L, source_share$age, source_share$sex, "WCGBTS", "weight_at_age")
-  total <- subset(index_mass, survey == "WCGBTS" & year == 2024L)$source_biomass_index
+  source_share <- samples$age_share("index", "WCGBTS", 2024L)
+  w <- samples$weight_at(2024L, source_share$age, source_share$sex, "WCGBTS", "weight_at_age")
+  total <- subset(index_mass, survey == "WCGBTS" & year == 2024L)$value
   age0 <- subset(wcgbts, year == 2024L & age == 0L)$obs
   testthat::expect_equal(age0, total * sum(source_share$share[source_share$age == 0L]) /
     sum(source_share$share * w))
@@ -357,7 +369,7 @@ testthat::test_that("sablefish expands six catch streams and four surveys withou
   testthat::expect_equal(stock_weights$obs * maturity$obs,
     0.5 * weight_at("mature weight schedule", "mature_weight_at_age", "female", maturity))
 
-  share <- stock$age_share("catch", "Hook-and-line", 2020)
+  share <- samples$age_share("catch", "Hook-and-line", 2020)
   testthat::expect_equal(sum(share$share), 1)
   testthat::expect_setequal(share$sex, c("female", "male"))
   testthat::expect_true(all(share$sex_code == "3"))

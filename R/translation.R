@@ -45,6 +45,14 @@
 #' It applies 15% mortality to recreational discards. The age-7+ weight
 #' uses the numbers caught before that adjustment.
 #'
+#' Western Baltic herring (2026) uses ages 0-5 with a 5+ group by default.
+#' Set `plus_age = 4L` in `translate_assessment()` to use a 4+ group.
+#'
+#' For southern Gulf of St. Lawrence cod (2019), `fit_translation()` first
+#' fits independent natural mortality deviations to initialize the random
+#' walk. Supplying `start_par` or changing the mortality process skips this
+#' step. Translation and editing alone never run the optimizer.
+#'
 #' Updating a translation merges supplied settings by name without fitting.
 #' Direct assignment such as `x$F_settings <- list(process = "rw")` replaces
 #' the whole group. Omitted entries then use [fit_tam()] defaults. Updating
@@ -113,6 +121,7 @@ translate_assessment <- function(assessment_id, database = NULL, database_dir = 
   }
   source <- .translation_record(database, assessment_id)
   args <- .complete_settings(translate(source, ...))
+  attr(args, "warm_start") <- recipe$warm_start
   attr(args, "assessment_provenance") <- list(
     assessment_id = assessment_id, stock = entry$stock, translation_tier = entry$tier,
     database_release = database$database_release, database_source = database$database_source,
@@ -171,6 +180,7 @@ list_translations <- function(tier = NULL) {
     cli::cli_abort("Expected exactly one assessment record for {.val {id}}.")
   }
   names(source)[1] <- "assessment"
+  source$inputs <- .translation_inputs(source$inputs)
   source
 }
 
@@ -225,6 +235,21 @@ fit_translation <- function(assessment_id, ..., database = NULL, database_dir = 
     spec <- translate_assessment(assessment_id, database, database_dir, tier = tier)
   }
   args <- stats::update(spec, ...)
+  warm_start <- attr(args, "warm_start")
+  if (is.function(warm_start) && is.null(args$start_par)) {
+    changes <- warm_start(args)
+    if (length(changes)) {
+      initial <- do.call(stats::update, c(list(object = args), changes))
+      args$start_par <- tryCatch({
+        warm_fit <- do.call(fit_tam, unclass(initial))
+        if (!isTRUE(warm_fit$is_converged)) cli::cli_abort("The preliminary fit did not converge.")
+        as.list(warm_fit$sdrep, "Estimate")
+      }, error = function(e) {
+        cli::cli_abort("Could not initialize the assessment.", parent = e,
+          class = "tinyAM_warm_start_failed")
+      })
+    }
+  }
   fit <- do.call(fit_tam, unclass(args))
   fit$call <- match.call()
   fit$assessment_provenance <- attr(args, "assessment_provenance")
