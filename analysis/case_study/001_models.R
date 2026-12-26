@@ -92,4 +92,7 @@ stopifnot("Check Dashboard S1 for identifying links." =
             !grepl("paulregular", s1_html, ignore.case = TRUE, useBytes = TRUE))
 writeBin(charToRaw(s1_html), s1_file)
 rm(s1_html)
-zip::zipr(file.path(manuscript_dir, "Dashboard-S1.zip"), files = s1_file)
+s1_zip <- file.path(manuscript_dir, "Dashboard-S1.zip")
+zip::zipr(s1_zip, files = s1_file)
+# Keep the download linked in the manuscript README identical to the review copy.
+stopifnot(file.copy(s1_zip, out_dir, overwrite = TRUE))
