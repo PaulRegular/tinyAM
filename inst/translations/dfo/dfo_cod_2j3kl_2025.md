@@ -22,8 +22,8 @@ DFO's rounded age tables (19–24) provide no standard errors.
 **Forecasts.** The natural mortality baseline uses the median of DFO's annual
 mean estimates over the full series. For hindcasts, use a baseline available at each forecast date.
 
-**Survey timing.** The 2025 NCAM inputs place the fall survey at 0.8 of
-the year. The optional Fleming and Newman Sound surveys use 0.8 and 0.7.
+**Survey timing.** The curated comparison uses the fall survey timing
+in SAIO (0.75 of the year). The 2025 NCAM model uses 0.8.
 
 **Smith Sound.** We reconstructed numbers at age from acoustic biomass, age
 samples and beginning-of-year stock weights for seven years (1995 and 1998–2003).

@@ -13,13 +13,21 @@ compare <- function(label, x, y, tolerance = 1e-7) {
 }
 
 check_translation <- function(reference, fit) {
+  cod <- identical(fit$assessment_provenance$assessment_id, "dfo_cod_2j3kl_2025")
+  original <- reference$refit_args$data
+  current <- fit$refit_args$data
+  if (cod) {
+    # The archived comparison stored unused survey timings and stock weights only.
+    attr(original, "translation")["sampling_times_override"] <- list(NULL)
+    current$weight <- subset(current$weight, type == "stock", select = -type)
+  }
   stopifnot(
     identical(reference$is_converged, fit$is_converged),
     identical(reference$opt$convergence, fit$opt$convergence),
     identical(reference$sdrep$pdHess, fit$sdrep$pdHess),
     identical(reference$assessment_provenance$database_key, fit$assessment_provenance$database_key),
     identical(reference$dat$years, fit$dat$years), identical(reference$dat$ages, fit$dat$ages),
-    isTRUE(all.equal(reference$refit_args$data, fit$refit_args$data,
+    isTRUE(all.equal(original, current,
       check.environment = FALSE, tolerance = 0))
   )
   for (name in c("R_settings", "N_settings", "F_settings", "M_settings",
@@ -44,8 +52,9 @@ check_translation <- function(reference, fit) {
   compare("Abundance at age", reference$rep$N, fit$rep$N)
   compare("Fitted catches", reference$obs_pred$catch$pred, fit$obs_pred$catch$pred)
   compare("Fitted surveys", reference$obs_pred$index$pred, fit$obs_pred$index$pred)
-  for (name in c("biomass", "ssb", "recruitment", "F_bar", "M_bar",
-                 "total_yield_pred", "production", "production_rate")) {
+  quantities <- c("biomass", "ssb", "recruitment", "F_bar", "M_bar")
+  if (!cod) quantities <- c(quantities, "total_yield_pred", "production", "production_rate")
+  for (name in quantities) {
     x <- reference$pop[[name]]
     y <- fit$pop[[name]]
     stopifnot(identical(x$year, y$year), identical(x$unit, y$unit))
@@ -55,26 +64,9 @@ check_translation <- function(reference, fit) {
   }
 }
 
-# Reproduce the historical RV timing and stock-only weight series at 34a23514.
-# Then check the current recipe against the two published weight tables.
-check_cod_translation <- function(reference, spec, inputs) {
-  original <- spec
-  rv <- spec$data$index$survey == "DFO fall RV survey"
-  stopifnot(all(spec$data$index$samp_time[rv] == 0.8))
-  original$data$index$samp_time[rv] <- 0.75
-  # The old translation stored these timings even with juveniles excluded.
-  attr(original$data, "translation")$sampling_times_override <- c(
-    "Fleming juvenile survey" = 9.5 / 12, "Newman Sound juvenile survey" = 9 / 12
-  )
-  original$data$weight <- subset(spec$data$weight, type == "stock", select = -type)
-  stopifnot(isTRUE(all.equal(original$data, reference$refit_args$data,
-    check.environment = FALSE, tolerance = 0)))
-  check_translation(reference, tinyAM::fit_translation(original, silent = TRUE))
-
-  fit <- tinyAM::fit_translation(spec, silent = TRUE)
-  stopifnot(isTRUE(fit$is_converged), isTRUE(fit$sdrep$pdHess),
-    identical(fit$assessment_provenance$assessment_id, "dfo_cod_2j3kl_2025"),
-    identical(fit$assessment_provenance$translation_tier, "curated"))
+# Check the three quantities that change when using midyear catch weights.
+check_cod_yield <- function(reference, fit, inputs) {
+  spec <- fit$refit_args
   compare("Stock weights", reference$dat$W, fit$dat$W, 0)
 
   # Match the source rows directly to the fitted ages and years. Thousands
@@ -124,14 +116,6 @@ for (i in seq_len(nrow(entries))) {
   }
   stopifnot(startsWith(reference$assessment_provenance$tinyAM_revision, "34a23514"),
     identical(reference$assessment_provenance$translation_tier, tier))
-  if (id == "dfo_cod_2j3kl_2025") {
-    spec <- tinyAM::translate_assessment(id, database = db, juveniles = FALSE)
-    check_cod_translation(reference, spec, read_assessment(id, db)$inputs)
-    next
-  }
-  spec <- tinyAM::translate_assessment(id, database = db, tier = tier)
-  stopifnot(isTRUE(all.equal(spec$data, reference$refit_args$data,
-    check.environment = FALSE, tolerance = 0)))
   result <- run_assessment(id, database = db, tier = tier)
   expected <- if (id == "afsc_alaska_plaice_bsai_2024") "not_converged" else "converged"
   stopifnot(result$diagnostics$status == expected,
@@ -139,4 +123,7 @@ for (i in seq_len(nrow(entries))) {
     identical(result$fit$assessment_provenance$translation_tier, tier),
     identical(result$fit$assessment_provenance$assessment_id, id))
   check_translation(reference, result$fit)
+  if (id == "dfo_cod_2j3kl_2025") {
+    check_cod_yield(reference, result$fit, read_assessment(id, db)$inputs)
+  }
 }

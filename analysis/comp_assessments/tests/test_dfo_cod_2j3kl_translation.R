@@ -88,7 +88,8 @@ stopifnot(
   dat$F_settings$process == "rw",
   dat$M_settings$process == "cor_ar1",
   min(dat$M_settings$years) == 1984,
-  all(obs$index$samp_time[obs$index$survey == "DFO fall RV survey"] == 0.8),
+  all(obs$index$samp_time[obs$index$survey == "DFO fall RV survey"] == 0.75),
+  setequal(obs$index$survey, c("DFO fall RV survey", "Smith Sound acoustic survey")),
   all(obs$index$smith_sound_year == as.integer(obs$index$year %in% 1995:2007)),
   any(rv_availability),
   all(dat$q_modmat[!rv_period, rv_availability, drop = FALSE] == 0),
@@ -119,27 +120,11 @@ for (year in unique(smith$year)) {
   fitted_rows <- smith[smith$year == year, ]
   stopifnot(isTRUE(all.equal(fitted_rows$obs, expected[match(fitted_rows$age, cp$age)])))
 }
-juvenile_trial <- .test_stock(source_data, juveniles = TRUE)
-juvenile_obs <- juvenile_trial$obs$index
 rv_only <- .test_stock(source_data, smith_sound = FALSE)
 stopifnot(
-  identical(juvenile_trial$background[[1]], "### Sensitivity run"),
-  any(grepl("Fleming and Newman", juvenile_trial$background, fixed = TRUE)),
   identical(rv_only$background[[1]], "### Sensitivity run"),
   any(grepl("excludes the Smith Sound", rv_only$background, fixed = TRUE)),
   identical(unique(as.character(rv_only$obs$index$survey)), "DFO fall RV survey"),
-  identical(juvenile_trial$ages, 0:14),
-  all(juvenile_obs$samp_time[juvenile_obs$survey == "Fleming juvenile survey"] == 0.8),
-  all(juvenile_obs$samp_time[juvenile_obs$survey == "Newman Sound juvenile survey"] == 0.7),
-  sum(juvenile_obs$survey == "Fleming juvenile survey") == 20L,
-  sum(juvenile_obs$survey == "Newman Sound juvenile survey") == 56L,
-  all(juvenile_obs$age[juvenile_obs$survey == "Smith Sound acoustic survey"] >= 2),
-  all(juvenile_trial$dat$F_settings$state_index == c(0L, 0L, 1:13)),
-  ncol(tinyAM::make_par(juvenile_trial$dat)$log_f) == 13L,
-  setequal(
-    unique(as.character(juvenile_obs$q_key[grepl("juvenile", juvenile_obs$survey)])),
-    c("juvenile age 0", "juvenile age 1")
-  ),
   identical(source_data$inputs$year, source_year)
 )
 

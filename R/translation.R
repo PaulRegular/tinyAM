@@ -36,12 +36,8 @@
 #' uses official estimates from the full series. Reconsider that calibration
 #' before withholding years for forecast evaluation.
 #' To omit the Smith Sound index, set `smith_sound = FALSE` in
-#' `translate_assessment()`. To include the Fleming and Newman Sound surveys,
-#' set `juveniles = TRUE`. This extends the model to ages 0-14 with zero
-#' fishing mortality at ages 0 and 1. Age-0 recruitment follows a
-#' Beverton-Holt relationship with same-year spawning biomass and independent
-#' deviations. Both versions use January stock weights for biomass and
-#' midyear catch weights for yield.
+#' `translate_assessment()`. The recipe uses January stock weights for
+#' biomass and midyear catch weights for yield.
 #'
 #' The 2015 scup recipe retains the four landings and discard series.
 #' It applies 15% mortality to recreational discards. The age-7+ weight
