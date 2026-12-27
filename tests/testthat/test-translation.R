@@ -86,6 +86,30 @@ test_that("tiers are mutually exclusive and preliminary fitting requires explici
   expect_error(list_translations("invalid"), "arg")
 })
 
+test_that("blocked assessments explain the source limitation without loading data", {
+  entries <- subset(list_translations(), blocked)
+  local_mocked_bindings(.translation_database = function(...) stop("Unexpected database read"))
+  for (i in seq_len(nrow(entries))) {
+    entry <- entries[i, ]
+    block <- tinyAM:::.translation_block(entry)
+    expect_true(block$stage %in% c("translation", "source_readiness"))
+    expect_true(startsWith(block$background[1L], "### "))
+    expect_false(any(grepl("<!-- stage:", block$background, fixed = TRUE)))
+    expect_true(nzchar(block$reason))
+    expect_error(translate_assessment(entry$assessment_id, tier = entry$tier),
+      class = "tinyAM_source_blocked")
+  }
+})
+
+test_that("blocked notes require a supported diagnostic stage and reason", {
+  entry <- list(assessment_id = "example")
+  note <- c("### Example", "", "<!-- stage: unknown -->", "The age data are missing.")
+  local_mocked_bindings(.translation_note = function(entry) note)
+  expect_error(tinyAM:::.translation_block(entry), "diagnostic stage")
+  note <- c("### Example", "", "<!-- stage: translation -->")
+  expect_error(tinyAM:::.translation_block(entry), "Supply a reason")
+})
+
 test_that("a duplicate in another tier is rejected before filtering", {
   record <- list_translations("curated")[1, ]
   path <- tempfile(fileext = ".csv")
