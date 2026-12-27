@@ -1,6 +1,6 @@
 # Icelandic haddock (had.27.5a): tinyAM translation notes
 
-Transferred from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ices_haddock_iceland.md) during the repository cleanup. These are previously recorded settings, caveats and diagnostics, not new fitting results. The registered stock script defines the current model; check its curated or preliminary tier before using these notes.
+Historical model notes from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ices_haddock_iceland.md). See the [registry](../../../inst/translations/registry.csv) for current translations.
 
 Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/ices_haddock_iceland.md).
 
@@ -120,6 +120,6 @@ The numerical fix and any improved agreement with official outputs should be doc
 
 ## Additional inherited translation context
 
-Preserved from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ices_haddock_iceland.md) during the 2026-11-03 content separation. These passages describe earlier analysis choices or checks; they were not refitted or revalidated as current recipes. Use the registered stock script and `translations.csv` for current settings and status.
+Historical checks from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ices_haddock_iceland.md).
 
 The historical translation fits 1979–2024, ages 1–12+, with random-walk recruitment, IID cohort-survival deviations, free initial abundance, correlated F random walks and fixed natural mortality. Catch and survey observations retain the source age structure and biological inputs, with simplified observation-error models and approximate survey timing. It tests broad population dynamics without reproducing every feature of the official SAM configuration.

@@ -1,6 +1,6 @@
 # Northern Gulf cod (3Pn4RS) source review: tinyAM translation notes
 
-Transferred from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/dfo_cod_3pn4rs.md) during the repository cleanup. These are previously recorded settings, caveats and diagnostics, not new fitting results. The registered stock script defines the current model; check its curated or preliminary tier before using these notes.
+Historical model notes from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/dfo_cod_3pn4rs.md). See the [registry](../../../inst/translations/registry.csv) for current translations.
 
 Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/dfo_cod_3pn4rs.md).
 
@@ -29,17 +29,17 @@ numerically successful but weakly matching first translation.
 
 The [public source manifest](https://github.com/PaulRegular/saio/blob/main/data-raw/provenance/dfo_cod_3pn4rs_2025/sources.csv) also lists the source files and checksums. The local SAIO cache keeps a copy at
 `source_cache/dfo_cod_3pn4rs/dfo_cod_3pn4rs_2025/manifest.csv`.
-`scripts/dfo_cod_3pn4rs/038_import_dfo_cod_3pn4rs_2025.R` reproduces table imports and
+`data-raw/scripts/dfo_cod_3pn4rs/038_import_dfo_cod_3pn4rs_2025.R` reproduces table imports and
 digitizes the fitted biological curves from the cached assessment PDF;
-`scripts/dfo_cod_3pn4rs/039_validate_dfo_cod_3pn4rs_2025.R` checks coverage, units, provenance, values,
-and biological constraints. `scripts/dfo_cod_3pn4rs/057_cache_dfo_cod_3pn4rs_sources.R` retrieves the
+`data-raw/scripts/dfo_cod_3pn4rs/039_validate_dfo_cod_3pn4rs_2025.R` checks coverage, units, provenance, values,
+and biological constraints. `data-raw/scripts/dfo_cod_3pn4rs/057_cache_dfo_cod_3pn4rs_sources.R` retrieves the
 additional public survey archives and maturity report and records their URLs
 and checksums. The source record remains partial because most official indices
 and some exact likelihood settings have not been recovered.
 
 ## Additional inherited translation context
 
-Preserved from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/dfo_cod_3pn4rs.md) during the 2026-11-03 content separation. These passages describe earlier analysis choices or checks; they were not refitted or revalidated as current recipes. Use the registered stock script and `translations.csv` for current settings and status.
+Historical checks from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/dfo_cod_3pn4rs.md).
 
 A Sentinel-only simplified fit is prepared for 1995–2024, ages 2–11+, using
 published catch-at-age, the Sentinel mobile index, digitized Figure 90 stock

@@ -6,7 +6,7 @@ The 2023 reference run now has coastwide medians and 90% credible limits in SAIO
 
 ## Additional inherited translation context
 
-Preserved from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/dfo_pop_bc.md) during the 2026-11-03 content separation. These passages describe earlier analysis choices or checks; they were not refitted or revalidated as current recipes. Use the registered stock script and `translations.csv` for current settings and status.
+Historical checks from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/dfo_pop_bc.md).
 
 **Historical comparison status (2026-10-17).** A complete matching
 historical population comparison has not been recovered. A subsequent search

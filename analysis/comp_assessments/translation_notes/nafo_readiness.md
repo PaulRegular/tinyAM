@@ -9,7 +9,7 @@ The original review used the local SAIO snapshot at commit `eee9dd7e2d683041e8f2
 | `nafo_american_plaice_3lno_2021` | Inputs support an exploratory translation, 1960–2020, ages 5–15+ | The 2026 record is monitoring only. For the historical 2021 run, compare digitized SSB, recruitment and abundance at ages 5+. Terminal survivors cannot substitute for historical numbers at age. The source warns that absolute estimates are unreliable. |
 | `nafo_redfish_3m_2024` | Explicitly blocked before fitting | The detailed 2024 assessment report is inaccessible; the available sources provide catch totals, projections and five digitized historical trajectories for 1989–2023. Age-specific catch, survey indices, weights and maturity remain unavailable. |
 
-All three fit candidate grids passed the no-fit `run_assessment(..., fit = FALSE)` checks after the final settings were applied. The redfish recipe returns a source-readiness blocker without constructing data or fitting. Catch and index observation SDs are supplied as fixed values, so the fit recipes use `sd_form = ~0`.
+All three fit candidate grids passed the input checks without fitting after the final settings were applied. The [redfish note](../../../inst/translations/nafo/nafo_redfish_3m_2024.md) records the missing inputs. Catch and index observation SDs are supplied as fixed values, so the fit recipes use `sd_form = ~0`.
 
 ## Curated Flemish Cap cod
 
@@ -63,15 +63,21 @@ The initial translation estimated a separate F for the 15+ group beyond the surv
 
 With shared terminal F, the default run gave a positive-definite Hessian and optimizer code 0 but a maximum gradient of 0.0211, above 0.01. One manual continuation from that same fit reached a maximum gradient of 0.000989 with a positive-definite Hessian. Both objectives were 1780.643 to three decimals. No official estimates were used as starts. The continuation's median absolute SSB difference was 0.50% over 1960–2020. Recruitment was 36.9% lower in 2020. The 61-year totals and spawning biomass are approximate graph readings. Keep the continuation separate from the registered run.
 
-To reproduce the manual check after sourcing `R/run_assessment.R` from this analysis, with tinyAM loaded and the review database selected, run
+To repeat the manual check, start at the tinyAM repository root with the
+December 2026 review release selected. Keep the continuation in memory.
 
 ```r
-first <- run_assessment("nafo_american_plaice_3lno_2021", tier = "preliminary")
-args <- first$fit$refit_args
-args$start_par <- first$fit
-continued <- do.call(tinyAM::fit_tam, args)
+pkgload::load_all(".", export_all = FALSE)
+source("analysis/comp_assessments/R/run_assessments.R")
+id <- "nafo_american_plaice_3lno_2021"
+db <- read_database(assessment_id = id, release = "saio-2026-12-23-digitization")
+first <- run_assessments(id, database = db, tier = "preliminary")[[id]]
+continued <- update(first$fit, start_par = first$fit)
 tinyAM::check_tam(continued)
-view_assessment(continued, first)
+.view_assessment(continued, first)
 ```
 
-The historical fit outcomes are recorded in `results/preliminary/nafo_fit_diagnostics.csv` and their local initialization records. The 153 expectations passed at the time of review, including the [redfish input check](../tests/test_stock_inputs_and_readiness.R). No tinyAM package code or core model mathematics was changed.
+The review recorded the historical fit outcomes in
+`results/preliminary/nafo_fit_diagnostics.csv` and the corresponding
+local initialization records. The 153 expectations passed at the time
+of review, including the [redfish input check](../../translation_checks/common/stock_inputs_and_readiness.R).

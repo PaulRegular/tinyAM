@@ -2,7 +2,7 @@
 
 ## December 2026 review
 
-The [curated stock script](../scripts/curated/dfo_petrale_bc_2024.R)
+The [curated assessment note](../../../inst/translations/dfo/dfo_petrale_bc_2024.md)
 keeps this case on hold. The base-M supplement supplied catches, survey
 indices, age compositions and biological settings. The pooled model was
 sensitive to the plus group and the years included. The comparison still
@@ -11,7 +11,7 @@ age compositions.
 
 ## Additional inherited translation context
 
-Preserved from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/dfo_petrale_bc.md) during the 2026-11-03 content separation. These passages describe earlier analysis choices or checks; they were not refitted or revalidated as current recipes. Use the registered stock script and `translations.csv` for current settings and status.
+Historical checks from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/dfo_petrale_bc.md).
 
 BC petrale remains a promising Canadian comparison candidate, with numerical
 SSB now preserved in the canonical database. Fitting is **source-blocked**.

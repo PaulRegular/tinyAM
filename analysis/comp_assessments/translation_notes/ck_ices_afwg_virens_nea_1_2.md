@@ -1,6 +1,6 @@
 # Northeast Arctic saithe source review: tinyAM translation notes
 
-Transferred from the pre-cleanup SAIO review without refitting. Check the registered stock script and review tier for current settings. [Official source review](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/ck_ices_afwg_virens_nea_1_2.md).
+Historical model notes. See the [registry](../../../inst/translations/registry.csv) for current translations. [Official source review](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/ck_ices_afwg_virens_nea_1_2.md).
 
 ## Outputs and tinyAM translation
 
@@ -54,6 +54,6 @@ estimates. The dashboard is stored in the local ignored results cache.
 
 ## Additional inherited translation context
 
-Preserved from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ck_ices_afwg_virens_nea_1_2.md) during the 2026-11-03 content separation. These passages describe earlier analysis choices or checks; they were not refitted or revalidated as current recipes. Use the registered stock script and `translations.csv` for current settings and status.
+Historical checks from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ck_ices_afwg_virens_nea_1_2.md).
 
 The translation uses the native observation-aligned precision weights and does not infer a year-age pairing for the separately reported raw StoX CV table.

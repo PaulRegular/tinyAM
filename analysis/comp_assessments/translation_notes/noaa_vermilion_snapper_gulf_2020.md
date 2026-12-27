@@ -2,7 +2,7 @@
 
 ## Additional inherited translation context
 
-Preserved from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/discovery/source_reviews/noaa_vermilion_snapper_gulf_2020.md) during the 2026-11-03 content separation. These passages describe earlier analysis choices or checks; they were not refitted or revalidated as current recipes. Use the registered stock script and `translations.csv` for current settings and status.
+Historical checks from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/discovery/source_reviews/noaa_vermilion_snapper_gulf_2020.md).
 
 The source record is eligible for detailed curation because the accepted run's
 final input files and comparable aggregate outputs are printed in the official

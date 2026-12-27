@@ -1,6 +1,6 @@
 # North Sea sole source review: tinyAM translation notes
 
-Transferred from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ices_sole_north_sea.md) during the repository cleanup. These are previously recorded settings, caveats and diagnostics, not new fitting results. The registered stock script defines the current model; check its curated or preliminary tier before using these notes.
+Historical model notes from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ices_sole_north_sea.md). See the [registry](../../../inst/translations/registry.csv) for current translations.
 
 Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/ck_ices_wgnssk_solea_ns_4.md).
 
@@ -18,6 +18,6 @@ Common-definition agreement over 1957–2024 is mixed. SSB has 11.7% mean absolu
 
 ## Additional inherited translation context
 
-Preserved from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ices_sole_north_sea.md) during the 2026-11-03 content separation. These passages describe earlier analysis choices or checks; they were not refitted or revalidated as current recipes. Use the registered stock script and `translations.csv` for current settings and status.
+Historical checks from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ices_sole_north_sea.md).
 
 The recovered BTS and COAST observations are aggregate biomass indices; the current supports age-specific index observations or aggregate biomass indices paired with age compositions. No matching 2026 age-composition series was recovered. Assigning these totals to ages or deriving compositions from fitted abundance would invent observations, while fitting catch alone would omit the assessment's survey likelihood.

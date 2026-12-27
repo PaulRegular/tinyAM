@@ -1,6 +1,6 @@
 # Western Baltic cod assessment history: tinyAM translation notes
 
-Transferred from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ck_ices_wgbfas_morhua_bs.md) during the repository cleanup. These are previously recorded settings, caveats and diagnostics, not new fitting results. The registered stock script defines the current model; check its curated or preliminary tier before using these notes.
+Historical model notes from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ck_ices_wgbfas_morhua_bs.md). See the [registry](../../../inst/translations/registry.csv) for current translations.
 
 Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/ck_ices_wgbfas_morhua_bs.md).
 
@@ -43,7 +43,7 @@ in the local cached dashboard at
 
 ## Additional inherited translation context
 
-Preserved from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ck_ices_wgbfas_morhua_bs.md) during the 2026-11-03 content separation. These passages describe earlier analysis choices or checks; they were not refitted or revalidated as current recipes. Use the registered stock script and `translations.csv` for current settings and status.
+Historical checks from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ck_ices_wgbfas_morhua_bs.md).
 
 The translation uses an IID recruitment process and cohort deviations,
 IID F states, fixed source M, source survey timings and survey-by-age q groups. It cannot reproduce SAM's joint survey residual correlation, native catch

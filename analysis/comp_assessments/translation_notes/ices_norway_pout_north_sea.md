@@ -1,6 +1,6 @@
 # North Sea Norway pout: 2026 source review: tinyAM translation notes
 
-Transferred from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ices_norway_pout_north_sea.md) during the repository cleanup. These are previously recorded settings, caveats and diagnostics, not new fitting results. The registered stock script defines the current model; check its curated or preliminary tier before using these notes.
+Historical model notes from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ices_norway_pout_north_sea.md). See the [registry](../../../inst/translations/registry.csv) for current translations.
 
 Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/ices_norway_pout_north_sea.md).
 
@@ -173,7 +173,7 @@ This avoids treating biologically different states as equivalent.
 #### Starting parameters
 
 The October revision used official SESAM estimates to initialize the annual
-model. The current curated script uses the default starting values from
+model. The curated recipe uses the default starting values from
 `make_par()`. It still uses the quarterly SESAM estimates to calculate the
 annual reference series for comparison.
 
@@ -193,6 +193,6 @@ Numerical success should be established using the current tinyAM convergence che
 
 ## Additional inherited translation context
 
-Preserved from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ices_norway_pout_north_sea.md) during the 2026-11-03 content separation. These passages describe earlier analysis choices or checks; they were not refitted or revalidated as current recipes. Use the registered stock script and `translations.csv` for current settings and status.
+Historical checks from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ices_norway_pout_north_sea.md).
 
 The annual translation ends in 2024, the last year with complete quarterly catch observations for aggregation. Annualized comparison definitions must disclose differences in reference times and the age-0 recruitment convention. This is a simplified annual approximation of the quarterly SESAM benchmark.

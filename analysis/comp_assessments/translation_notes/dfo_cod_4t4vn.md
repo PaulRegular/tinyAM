@@ -1,6 +1,6 @@
 # Southern Gulf cod: tinyAM translation notes
 
-Transferred from SAIO without refitting. The registered stock script is authoritative for the current model.
+Historical model notes from SAIO. See the [current recipe](../../../inst/translations/dfo/dfo_cod_4t4vn_2019.R).
 
 ## Mortality and recruitment approximation
 

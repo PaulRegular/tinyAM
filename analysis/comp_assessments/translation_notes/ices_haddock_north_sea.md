@@ -1,6 +1,6 @@
 # Northern Shelf (North Sea) haddock: 2026 source review: tinyAM translation notes
 
-The registered stock script defines the current model. Earlier translation notes were transferred from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ices_haddock_north_sea.md) and are retained below.
+See the [current recipe](../../../inst/translations/ices/ices_haddock_north_sea_2026.R). Earlier translation notes were transferred from the [SAIO source review](https://github.com/PaulRegular/saio/blob/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/ices_haddock_north_sea.md) and are retained below.
 
 Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/ices_haddock_north_sea.md).
 
@@ -27,6 +27,6 @@ document equivalence and uncertainty conventions.
 
 ## Additional inherited translation context
 
-Preserved from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ices_haddock_north_sea.md) during the 2026-11-03 content separation. These passages describe earlier analysis choices or checks; they were not refitted or revalidated as current recipes. Use the registered stock script and `translations.csv` for current settings and status.
+Historical checks from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ices_haddock_north_sea.md).
 
 The historical translation fits ages 0–8+ over 1972–2026 with random-walk recruitment, IID cohort-survival deviations and grouped survival-process SDs, correlated F random walks, fixed M and both standardized surveys. It preserves the zero pre-spawning mortality fractions. Remaining differences include precise initial-state and covariance conventions, observation variances and the omission of the three estimated density-dependent q powers. The q powers are a potential source of observation-model disagreement. No likelihood or uncertainty equivalence is claimed.

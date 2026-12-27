@@ -36,7 +36,7 @@ for inputs.
 
 ## Additional inherited translation context
 
-Preserved from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ices_saithe_north_sea.md) during the 2026-11-03 content separation. These passages describe earlier analysis choices or checks; they were not refitted or revalidated as current recipes. Use the registered stock script and `translations.csv` for current settings and status.
+Historical checks from the [SAIO review at `e723863`](https://github.com/PaulRegular/saio/blob/e723863b83e12b2f9ca7142eb147d1ae082bdb98/source_reviews/ices_saithe_north_sea.md).
 
 The printed F variance keys are `0 1 2 3 3 3 3 3`: ages 3, 4 and 5 have
 separate innovation SDs, with ages 6–10+ sharing one. Separate recruitment and shared older-cohort SDs are

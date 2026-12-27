@@ -1,47 +1,109 @@
-# Assessment-source migration history
+# Reproducing the archived comparisons
 
-This history belongs to tinyAM. SAIO is an independent source database: its checkout, instructions, importers, tests and canonical records do not require tinyAM or a translation workflow.
+The [study workflow](../README.md) uses packaged translations and the
+`saio-2026-12-23-digitization` release. The checks here use independent
+fits made with earlier stock scripts. Keep these separate from new fits.
 
-The initial manifest is preserved byte for byte in [saio_initial_migration.json](saio_initial_migration.json). The former SAIO snapshot note records frozen source revisions. [Historical snapshots](SAIO_SNAPSHOTS.md)
+## Rebuild the reference fits
 
-Both translation tiers read a local compressed SAIO release. [Current analysis workflow](../README.md#1-read-local-saio-data)
+Skip this step if `analysis/comp_assessments/results/translation-reference/`
+already holds the independent fits. Otherwise open tinyAM commit `34a23514`
+in a **separate checkout**. Use a fresh R session at the root of that
+checkout. Set `current` to the absolute path of the checkout you are
+testing. The two `source()` paths below belong to `34a23514`.
 
-## Former SAIO migration note
+```r
+pkgload::load_all(".", export_all = FALSE)
+source("analysis/comp_assessments/R/run_assessment.R")
+source("analysis/comp_assessments/tests/helper_stock.R")
 
-## Migration and provenance
+results <- file.path(current, "analysis/comp_assessments/results")
+folder <- file.path(results, "translation-reference")
+dir.create(folder, recursive = TRUE, showWarnings = FALSE)
+tag <- "saio-2026-12-23-digitization"
+db <- read_database(release = tag, database_dir = Sys.getenv(
+  "SAIO_DATABASE_DIR", unset = file.path(results, "saio", tag)
+))
+cases <- read.csv(file.path(results, "tables/table_s1.csv"), fileEncoding = "UTF-8")
+ids <- cases$assessment_id[cases$outcome != "Not fit"]
+pilot <- "ices_haddock_iceland_2026"
+stopifnot(length(ids) == 36L, !anyDuplicated(ids))
+for (id in c(ids, pilot)) {
+  tier <- if (id == pilot) "preliminary" else "curated"
+  record <- read_assessment(id, db)
+  ref <- .assessment_worker(record, getwd(), fit = TRUE, timeout = 1200, tier = tier)
+  if (id == "afsc_pop_bsai_2024" && ref$diagnostics$status == "timed_out") {
+    saveRDS(.test_stock(record)$dat, file.path(folder, paste0(id, "-prepared.rds")))
+    next
+  }
+  stopifnot(ref$diagnostics$status %in% c("converged", "not_converged"))
+  saveRDS(ref$fit, file.path(folder, paste0(id, ".rds")))
+}
+```
 
-The initial snapshot is an exact copy of the canonical CSVs at tinyAM comp-assessments commit 34470212e1102f3f31bf3f08c26a8a72a985c948. migration.json records table sizes and SHA-256 hashes. Historical commits remain available in the [original repository](https://github.com/PaulRegular/tinyAM/tree/34470212e1102f3f31bf3f08c26a8a72a985c948/analysis/comp_assessments); history has not been rewritten. This repository begins with the preserved source snapshot.
+Return to the current checkout. Run each check from its root in a fresh
+R session with the same release.
 
-The reviewed and preliminary tinyAM translations remain in tinyAM. Their [translation protocol](https://github.com/PaulRegular/tinyAM/blob/main/analysis/comp_assessments/TINYAM_TRANSLATION.md) and [stock model notes](https://github.com/PaulRegular/tinyAM/tree/main/analysis/comp_assessments/translation_notes) are maintained there. Source curation does not require tinyAM.
+- `source("analysis/comp_assessments/tests/test_paper_comparisons.R")`
+  verifies the order and outcomes of all 41 cases in Table S1, including
+  the five reasons for exclusion, the failed numerical check and the
+  timeout. It uses the 34 converged archived fits and fresh official
+  references to check every summary column for all 136 cells without
+  refitting. Unavailable and non-equivalent comparisons are included.
+- `source("analysis/comp_assessments/tests/test_package_translations.R")`
+  selects the same 36 attempted cases from Table S1 and the preliminary
+  Icelandic haddock pilot, even if other assessments join the registry.
+  It refits each case with an archived fit and checks data, settings,
+  parameters, predictions and uncertainty.
+  For Pacific ocean perch a completed archived fit takes precedence over
+  the prepared data. If only the latter exist, the test checks inputs
+  alone. The Alaska plaice check preserves its nonconvergence and omits
+  inferential comparisons. Northern cod uses separate checks for yield
+  and production because the current recipe uses midyear catch weights.
 
-## Attribution and reuse
+The original manuscript fits predate the data release. The rows in all
+five tables for the 41 manuscript cases were checked against the published
+release. [Table S1](../results/tables/table_s1.csv) retains the original fit
+identifiers in `fit_database_ref` and `fit_database_key`. This equivalence
+check covers that batch only.
 
-Retain the source attribution and any source-specific reuse terms. This migration does not assign a new blanket licence to third-party assessment material. Code originating in tinyAM retains its original attribution and GPL (>= 3) licence, preserved in CODE_LICENSE.md.
+## Preliminary translations
 
+The other 63 preliminary recipes were checked against tinyAM `9b565221`
+with the same release. Prepared inputs, settings and comparison definitions
+agreed for all 63. For all 59 returned fits, objectives, fitted values,
+uncertainties and comparisons matched at zero tolerance. Run times, code
+revisions and R environments were excluded.
 
-## Source-review reconciliation
+| Original outcome | Count | Cases needing attention |
+|---|---:|---|
+| Converged | 53 | Check diagnostics and agreement before use. |
+| Failed numerical checks | 6 | DFO 3Ps cod, southern Gulf fall herring and winter flounder, NAFO 3LNO American plaice, NEFSC pollock and NOAA Acadian redfish. |
+| Fit failed | 3 | Northern mackerel had a row replacement error. Faroe ling and sandeel Area 4 had non-finite gradients. |
+| Synthetic data only | 1 | Southern Argentine hake was absent from this release. |
 
-# Assessment source reviews
+See the [translation checks](../../translation_checks/README.md) for
+current preparation and stock-specific checks.
 
-Keep official run identity, source definitions, units, transformations, verification and unresolved source gaps here. Downstream tinyAM settings and fit diagnostics live in [tinyAM translation notes](https://github.com/PaulRegular/tinyAM/tree/main/analysis/comp_assessments/translation_notes). Source curation and completeness do not depend on a successful translation.
+## Source history
 
-The 30 pre-migration `legacy_main` review copies were reconciled with their primary reviews during cleanup. The newer recoveries take precedence over superseded row counts and missing-data claims. Distinct 2025 Norwegian herring source details are retained in their own historical review; the 2025 Northern Shelf cod SAG identifiers remain with that run. Earlier review versions remain available in [the initial SAIO snapshot](https://github.com/PaulRegular/saio/tree/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/legacy_main).
+- The [initial manifest](saio_initial_migration.json) records the byte
+  counts and SHA-256 hashes of the canonical tables transferred to SAIO
+  from [tinyAM `34470212`](https://github.com/PaulRegular/tinyAM/tree/34470212e1102f3f31bf3f08c26a8a72a985c948/analysis/comp_assessments).
+  [SAIO `849a4a55`](https://github.com/PaulRegular/saio/tree/849a4a559835dc6117575dbf5a5e32f77a39de02)
+  preserves the five reviewed-example tables from tinyAM `78f3d347`.
+- SAIO reconciled 30 [older source reviews](https://github.com/PaulRegular/saio/tree/4b347a10b95e8d1f9b3d34156bf58ed63c82f775/source_reviews/legacy_main).
+  Later recoveries supersede the older coverage counts. The inventory
+  label `tinyam_surveys` became `recovered_survey_coverage`. On 3 November
+  2026 the [translation notes](../translation_notes/README.md) retained
+  additional model decisions and trials from SAIO `e723863`.
+- For the historical 28-stock comparison, source `R/read_database.R` in
+  this study and use `read_database(revision = "c36cc22df29dc0efb9a96b7e2500caf4bec36c86")`.
+  Set `SAIO_REPO` to the SAIO checkout. If the data are absent locally,
+  use `git lfs fetch origin <sha>` in that checkout. Keep these records
+  separate from the manuscript release.
 
-
-## Independent-source cleanup
-
-The source repository was reviewed from SAIO commit `8eeb542`. Project-specific references remained in documentation, generated annotations, discovery decisions and importer controls. The subsequent cleanup removes those references and makes the dry-run controls source-owned (`SAIO_DATABASE_DRY_RUN` and `SAIO_IMPORT_DRY_RUN`). The former `tinyam_surveys` assumption records recovered survey coverage; it is renamed `recovered_survey_coverage`, preserving its value, missing-survey caveat and source citation. Only explanatory text and that recovery-inventory label change in the canonical tables; source observations, estimates, units, age/year keys, identifiers and citations are preserved.
-
-## Source-test follow-up
-
-The five reported SAIO test failures were resolved by validating current discovery accounting and using no-write source-import previews. The inventory test no longer replays historical screening decisions; stock-specific source tests remain in their own files. Inventory membership uses stable candidate identifiers, allowing either candidate or canonical-stock keys after curation.
-
-All five affected tests, the inventory-lookup regression checks and canonical validation passed. During this follow-up, all 900 protected source files—including the five canonical tables, candidate register, selected batch, source reviews and retrieval provenance—remained byte-for-byte unchanged. Only the two derived inventory summaries were refreshed. This does not advance tinyAM's data pins, change its model specifications or rerun any assessment fits.
-
-## Source-review content separation, 2026-11-03
-
-The follow-up content audit covers all 476 Markdown files in SAIO's source-review and discovery-review folders. It separates secondary analysis choices from official assessment facts, including passages whose subjects were lost during the earlier name-only cleanup. Additional model recipes, pooling choices, initializations, fit diagnostics and agreement results are preserved in [translation notes](../translation_notes/README.md), linked to their original SAIO revision `e723863b83e12b2f9ca7142eb147d1ae082bdb98`. These are inherited records, not new fitting results or confirmation of current recipes.
-
-SAIO retains official model methods, source definitions, units, run checks, biological inputs, canonical derived-output calculations and unresolved recovery gaps. Its README describes source inputs and outputs without fitting instructions. Checksums confirm that all 1,330 pre-existing tracked files outside the source reviews and README are unchanged, including every canonical table, discovery decision, importer, source test and provenance file. No data pin, model specification or fitted result changes.
-
-The new source-documentation scope check, six existing source/inventory checks and canonical database validation pass. Documentation links, source citations, code fences and both repository whitespace checks pass. The package suite and `R CMD check` were not repeated for this documentation-only separation.
+Preserve each source's attribution and reuse terms. The
+[code licence](https://github.com/PaulRegular/saio/blob/main/CODE_LICENSE.md)
+covers code originating in tinyAM. Third-party assessment materials
+retain their own terms.
