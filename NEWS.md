@@ -16,6 +16,11 @@
   find and fit assessments, compare estimates with official results and
   test a change in model settings across stocks.
 
+* Use `make_tam_ref()` to read official estimates from SAIO and
+  `compare_estimates()` to compare a fit with those estimates or another fit.
+  The tables report paired estimates, biological definitions and the reasons
+  why some quantities cannot be compared.
+
 * `list_translations()` lists each SAIO assessment once across the curated
   and preliminary tiers. Use `!blocked` in place of the former status filter to find packaged
   recipes. Use `translate_assessment()` to inspect or edit a model and

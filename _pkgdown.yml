@@ -53,6 +53,7 @@ reference:
   - make_tam_data
   - translate_assessment
   - make_tam_ref
+  - compare_estimates
   - cut_int
   - prepare_tam
   - make_par
