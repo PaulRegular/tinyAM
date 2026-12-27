@@ -43,4 +43,4 @@ After setup, use `sys.source()` in the same way for either of the following.
   its stock. The English Channel plaice check also needs the SAG XML file.
 
 For reproduction of the paper's fitted comparisons, see
-[the reference fit instructions](../comp_assessments/migration/README.md#rebuild-the-reference-fits).
+[the reference fit instructions](../comp_assessments/tests/README.md#rebuild-the-reference-fits).

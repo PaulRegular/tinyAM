@@ -1,7 +1,7 @@
 # Comparing stock assessments with tinyAM
 
 This study compares tinyAM estimates with official assessments. The
-[manuscript list](translation_notes/manuscript.csv) fixes the 41 assessment
+[manuscript assessment list](manuscript_assessments.csv) fixes the 41 assessment
 IDs, short names and notes for Table S1. The
 [package registry](../../inst/translations/registry.csv) can grow as
 translations are added or reviewed. The package author, P. Regular,
@@ -103,13 +103,29 @@ plan and defaults to no time limit.
   They stay excluded from numerical comparisons. Rendering never refits
   a model.
 - For a preview of an edited model, use `.view_assessment(edited_fit, runs[[id]])`.
-  The preview uses the saved source and the supplied fit. See the
-  [NAFO example](translation_notes/nafo_readiness.md) for a manual continuation.
-- With the [archived fits](migration/README.md#rebuild-the-reference-fits),
+  The preview uses the saved source and the supplied fit.
+- With the [archived fits](tests/README.md#rebuild-the-reference-fits),
   run `source("analysis/comp_assessments/tests/test_paper_comparisons.R")`
   to check all 41 outcomes, the five reasons for exclusion and all 136
-  comparisons without refitting. The [stock reviews](translation_notes/README.md)
-  record sensitivity trials and scientific decisions.
+  comparisons without refitting.
 - To revise a recipe, see the [translation protocol](TINYAM_TRANSLATION.md),
   [capability gaps](CAPABILITY_GAPS.md) and
   [translation checks](../translation_checks/README.md).
+
+### Continue a fit from its last estimates
+
+For example, the preliminary 3LNO American plaice fit exceeded the
+gradient tolerance. To explore whether another optimization step resolves
+the problem, use its fitted parameters as starting values. Keep the
+original fit and its diagnostics for comparison.
+
+```r
+pkgload::load_all(".", export_all = FALSE)
+source("analysis/comp_assessments/R/run_assessments.R")
+id <- "nafo_american_plaice_3lno_2021"
+db <- read_database(assessment_id = id, release = "saio-2026-12-23-digitization")
+first <- run_assessments(id, database = db, tier = "preliminary")[[id]]
+continued <- update(first$fit, start_par = first$fit)
+tinyAM::check_tam(continued)
+.view_assessment(continued, first)
+```

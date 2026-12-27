@@ -54,8 +54,8 @@ A review covers both viable translations and documented reasons to stop.
   values and identify every derived series.
 - Start the note with a level-three heading. Describe the retained model,
   major departures from the source and their consequences. The study adds
-  links from SAIO. Keep prior trials in the [review notes](translation_notes/README.md)
-  and Git history.
+  links from SAIO. Keep the rationale for current decisions in this note.
+  Record earlier trials and superseded settings in Git history.
 - If a fit cannot be justified, set `blocked = TRUE` and provide the note
   alone. Explain the reason in the first paragraph and what would resolve
   it. Some migrated notes preserve the diagnostic stage of an earlier

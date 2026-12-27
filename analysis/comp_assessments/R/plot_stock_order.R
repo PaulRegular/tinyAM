@@ -1,6 +1,6 @@
 # Use the paper's fixed sample and numbering even as the package registry grows.
 .manuscript_stocks <- function() {
-  notes <- read.csv("analysis/comp_assessments/translation_notes/manuscript.csv",
+  notes <- read.csv("analysis/comp_assessments/manuscript_assessments.csv",
     fileEncoding = "UTF-8", stringsAsFactors = FALSE)
   stopifnot(nrow(notes) == 41L, !anyDuplicated(notes$assessment_id))
   notes

@@ -1,5 +1,5 @@
 # Check the published comparison table without fitting or replacing any results.
-# See migration/README.md#rebuild-the-reference-fits for the archived fits.
+# See tests/README.md#rebuild-the-reference-fits for the archived fits.
 pkgload::load_all(".", quiet = TRUE, export_all = FALSE)
 source("analysis/comp_assessments/R/run_assessments.R")
 
@@ -8,7 +8,7 @@ paper <- read.csv(file.path(root, "tables", "comparison_summary.csv"), fileEncod
 cases <- read.csv(file.path(root, "tables", "table_s1.csv"), fileEncoding = "UTF-8")
 ids <- cases$assessment_id[cases$status == "converged"]
 metrics <- c("ssb", "recruitment", "abundance", "F_bar")
-stopifnot(identical(cases$assessment_id, .manuscript_stocks()$assessment_id),
+stopifnot(identical(cases[c("assessment_id", "short_name", "translation_note")], .manuscript_stocks()),
   length(ids) == 34L, nrow(paper) == 136L, setequal(ids, paper$assessment_id),
   identical(cases$assessment_id[cases$status == "not_converged"], "afsc_alaska_plaice_bsai_2024"),
   identical(cases$assessment_id[cases$status == "timed_out"], "afsc_pop_bsai_2024"),
