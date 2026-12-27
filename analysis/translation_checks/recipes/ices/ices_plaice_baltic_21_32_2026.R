@@ -1,0 +1,47 @@
+assessment_id <- "ices_plaice_baltic_21_32_2026"
+source_record <- read_assessment(assessment_id, database)
+translated <- .prepare_stock(source_record)
+obs <- translated$obs
+dat <- translated$dat
+q1 <- "Q1IBTS+BITS1-7+"
+q4 <- "Q4IBTS+BITS1-7+"
+
+tinyAM::check_tam_data(obs)
+m_input <- source_record$inputs[source_record$inputs$measure == "natural_mortality_at_age", ]
+m_index <- match(paste(obs$pop_covariates$year, obs$pop_covariates$age), paste(m_input$year, m_input$age))
+stopifnot(
+  identical(translated$spec$years, 2002:2025),
+  identical(translated$spec$ages, 1:7),
+  identical(translated$comparison$age_plus_group, 7L),
+  nrow(obs$catch) == 168L,
+  sum(is.finite(obs$catch$obs)) == 161L,
+  sum(is.na(obs$catch$obs)) == 7L,
+  setequal(unique(obs$index$survey), c(q1, q4)),
+  sum(obs$index$survey == q1) == 168L,
+  sum(obs$index$survey == q4) == 161L,
+  all(obs$index$samp_time[obs$index$survey == q1] == 0.1507111),
+  all(obs$index$samp_time[obs$index$survey == q4] == 0.8173179),
+  length(unique(obs$index$q_key[obs$index$survey == q1])) == 5L,
+  setequal(unique(obs$index$q_block[obs$index$survey == q1]), c("1", "2", "3-5", "6", "7+")),
+  setequal(unique(obs$index$q_block[obs$index$survey == q4]), c("1", "2", "3", "4+")),
+  length(unique(obs$index$sd_block[obs$index$survey == q1])) == 1L,
+  length(unique(obs$index$sd_block[obs$index$survey == q4])) == 3L,
+  identical(translated$spec$N_settings$process, "iid"),
+  identical(translated$spec$N_settings$init, "latent"),
+  identical(translated$spec$R_settings$init, "latent"),
+  identical(translated$spec$R_settings$process, "rw"),
+  identical(translated$spec$F_settings$process, "cor_rw"),
+  identical(dat$F_settings$state_index, c(1:6, 6L)),
+  isTRUE(all.equal(obs$index$relative_sd, 1 / sqrt(obs$index$relative_precision_weight))),
+  identical(translated$spec$F_settings$mean_ages, 3:5),
+  identical(translated$spec$M_settings$process, "off"),
+  is.null(attr(translated$spec, "warm_start")),
+  !"start_par" %in% names(translated$spec),
+  all(is.finite(obs$pop_covariates$M_assumption)),
+  nrow(obs$pop_covariates) == length(translated$spec$years) * length(translated$spec$ages),
+  !anyNA(m_index),
+  max(abs(obs$pop_covariates$M_assumption - as.numeric(m_input$value[m_index]))) < 1e-12,
+  identical(source_record$inputs, read_assessment(assessment_id, database)$inputs)
+)
+
+cat("ICES Baltic plaice translation structure passed.\n")

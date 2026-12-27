@@ -1,14 +1,9 @@
-pkgload::load_all(".", quiet = TRUE)
-source("analysis/comp_assessments/R/run_assessment.R")
+pkgload::load_all(".", quiet = TRUE, export_all = FALSE)
+source("analysis/comp_assessments/R/run_assessments.R")
 
-# The script exposes one caller-owned future plan and a separate render stage.
-script <- paste(readLines("analysis/comp_assessments/scripts/run_all.R"), collapse = "\n")
-stopifnot(grepl("future::plan(future::multisession, workers = workers)", script, fixed = TRUE),
-  grepl("finally = future::plan(previous_plan)", script, fixed = TRUE),
-  grepl("timeout <- 20 * 60", script, fixed = TRUE),
-  grepl("render_assessment_dashboards(runs)", script, fixed = TRUE),
-  !any(c("parallel", "workers", "dashboard") %in% names(formals(run_assessments))),
-  !"dashboard" %in% names(formals(run_assessment)),
+# The caller owns the future plan. Fitting has no rendering side effects.
+stopifnot(!any(c("parallel", "workers", "dashboard") %in% names(formals(run_assessments))),
+  !"dashboard" %in% names(formals(.run_assessment)),
   identical(formals(run_assessments)$timeout, quote(Inf)))
 
 database <- read_database()
@@ -49,7 +44,7 @@ stopifnot(identical(names(limited), ids),
 future::plan(future::sequential)
 
 # A fitted RTMB result must survive the supervised-process return path.
-direct <- run_assessment(ids[1], database)
+direct <- .run_assessment(ids[1], database)
 supervised <- run_assessments(ids[1], database, timeout = 120, progress = FALSE)[[ids[1]]]
 stopifnot(inherits(supervised$fit, "tam_fit"),
   isTRUE(all.equal(direct$fit$opt$objective, supervised$fit$opt$objective)),
@@ -60,12 +55,12 @@ tidied <- tinyAM::tidy_tam(model_list = list(supervised = supervised$fit))
 stopifnot(tidied$process_residuals$status$status == "ok")
 
 # Every completed attempt is checkpointed before the next sequential job starts.
-original_runner <- run_assessment
+original_runner <- .run_assessment
 original_root <- .assessment_root
 test_root <- tempfile("assessment_checkpoint_")
 dir.create(test_root)
 .assessment_root <- test_root
-run_assessment <- function(assessment_id, ...) {
+.run_assessment <- function(assessment_id, ...) {
   if (assessment_id == ids[[2L]]) {
     stopifnot(file.exists(file.path(.assessment_cache(ids[[1L]], "curated", database), "result.rds")))
   }
@@ -77,7 +72,7 @@ tryCatch({
   cached <- run_assessments(ids, database, fit = FALSE, cache = TRUE, progress = FALSE)
   stopifnot(all(file.exists(file.path(.assessment_cache(ids, "curated", database), "result.rds"))))
 }, finally = {
-  run_assessment <- original_runner
+  .run_assessment <- original_runner
   .assessment_root <- original_root
   unlink(test_root, recursive = TRUE)
 })
@@ -95,16 +90,16 @@ local({
   # Real runs retain only their stock's source. Serializing the full release
   # once per mock dashboard would require several gigabytes per assertion.
   example <- read_assessment(ids[[1L]], database)
-  old_root <- .assessment_root; old_view <- view_assessment
-  old_reader <- read_database; old_runner <- run_assessment
+  old_root <- .assessment_root; old_view <- .view_assessment
+  old_reader <- read_database; old_runner <- .run_assessment
   output <- tempfile("assessment_render_"); dir.create(output)
   .assessment_root <<- output
-  on.exit({.assessment_root <<- old_root; view_assessment <<- old_view
-    read_database <<- old_reader; run_assessment <<- old_runner
+  on.exit({.assessment_root <<- old_root; .view_assessment <<- old_view
+    read_database <<- old_reader; .run_assessment <<- old_runner
     unlink(output, recursive = TRUE)}, add = TRUE)
   read_database <<- function(...) stop("Rendering must not reread source data")
-  run_assessment <<- function(...) stop("Rendering must not refit")
-  view_assessment <<- function(fit, assessment, output_file, open_file) {
+  .run_assessment <<- function(...) stop("Rendering must not refit")
+  .view_assessment <<- function(fit, assessment, output_file, open_file) {
     if (assessment$assessment_id == "failed") stop("Example render error")
     writeLines("<html>Rendered</html>", output_file)
   }

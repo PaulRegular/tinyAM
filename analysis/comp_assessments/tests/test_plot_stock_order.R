@@ -1,10 +1,10 @@
-source("analysis/comp_assessments/R/plot_stock_order.R")
-source("analysis/comp_assessments/R/run_assessment.R")
-root <- "analysis/comp_assessments"
+pkgload::load_all(".", quiet = TRUE, export_all = FALSE)
+source("analysis/comp_assessments/R/run_assessments.R")
+
 database <- read_database(tables = c("stocks", "assessments"))
 assessments <- database$assessments
 stocks <- database$stocks
-ids <- intersect(assessment_translations("curated")$assessment_id, assessments$assessment_id)
+ids <- .manuscript_stocks()$assessment_id
 info <- assessment_plot_stocks(assessments, stocks, ids)
 stopifnot(nrow(info) == length(ids), !anyDuplicated(info$assessment_id),
   identical(info$assessment_id, assessment_plot_stocks(
@@ -32,7 +32,7 @@ pacific_labels <- c(
   "Strait of Georgia Pacific herring", "British Columbia Pacific ocean perch",
   "British Columbia Canary Rockfish", "British Columbia petrale sole"
 )
-if ("dfo_yellowtail_bc_2024" %in% assessments$assessment_id) {
+if ("dfo_yellowtail_bc_2024" %in% ids) {
   pacific_labels <- c(pacific_labels, "British Columbia Yellowtail Rockfish")
 }
 stopifnot(setequal(pacific$stock[grepl("^dfo_", pacific$stock_id)], pacific_labels))
@@ -55,7 +55,19 @@ missing <- stocks
 missing$ocean[selected_stock] <- "North Pacific"
 testthat::expect_error(assessment_plot_stocks(assessments, missing, ids), "classified ocean basin")
 testthat::expect_error(assessment_plot_stocks(assessments, stocks, "unknown"), "assessment metadata")
-cat("Shared ocean/species ordering, shuffled inputs and missing metadata checks passed.\n")
+# Check the four basins in the paper. SAIO also contains Southern Hemisphere stocks.
+basins <- c("Northwest Atlantic", "Northeast Atlantic",
+            "Northeast Pacific", "Northwest Pacific")
+stopifnot(all(info$ocean %in% basins),
+  identical(as.character(info$basin), info$ocean))
+stopifnot(all(stocks$ocean[stocks$authority == "NOAA-AFSC"] ==
+                "Northeast Pacific"))
+stopifnot(stocks$ocean[stocks$stock_id == "ices_haddock_iceland"] ==
+            "Northeast Atlantic")
+stopifnot(all(stocks$ocean[grepl("^nefsc_", stocks$stock_id)] ==
+                "Northwest Atlantic"))
+
+cat("Shared basin/species ordering, shuffled inputs and missing metadata checks passed.\n")
 
 # Check the aggregation used by plots without presenting old local exports as
 # current results or requiring a fresh scientific batch during a unit test.
@@ -65,7 +77,7 @@ differences$percent_difference <- with(differences, 100 * (tinyAM - source) / so
 runs <- list(example = list(assessment_id = "example", translation_tier = "curated",
   fit = list(dat = list(years = 2000:2003, is_proj = c(FALSE, FALSE, FALSE, TRUE))),
   diagnostics = data.frame(assessment_id = "example"), differences = differences,
-  summary = .assessment_comparison_summary(differences[1:3, ], "example")))
+  summary = tinyAM:::.assessment_comparison_summary(differences[1:3, ], "example")))
 aggregated <- .assessment_result_tables(runs)
 summary <- attr(aggregated, "comparison_summary")
 series <- attr(aggregated, "population_timeseries")

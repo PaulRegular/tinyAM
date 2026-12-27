@@ -1,0 +1,73 @@
+source_data <- read_assessment("dfo_cod_4t4vn_2019", database)
+landings_at_age <- source_data$inputs[
+  source_data$inputs$type == "catch" &
+    source_data$inputs$measure == "landings_numbers_at_age", ,
+  drop = FALSE
+]
+stopifnot(nrow(landings_at_age) == 480L)
+stopifnot(!any(source_data$inputs$type == "catch" &
+  source_data$inputs$measure == "numbers_at_age"))
+translated <- .prepare_stock(source_data)
+obs <- translated$obs
+
+stopifnot(identical(translated$spec$years, 1971:2018))
+stopifnot(identical(translated$spec$ages, 3:12))
+stopifnot(tinyAM::check_tam_data(obs))
+expected_key <- paste(landings_at_age$year, landings_at_age$age, sep = ":")
+observed_catch <- obs$catch[!is.na(obs$catch$obs), , drop = FALSE]
+catch_key <- paste(observed_catch$year, observed_catch$age, sep = ":")
+expected_rows <- match(catch_key, expected_key)
+stopifnot(!anyNA(expected_rows))
+stopifnot(nrow(observed_catch) == 480L)
+stopifnot(all(observed_catch$obs == landings_at_age$value[expected_rows]))
+stopifnot(setequal(unique(obs$index$survey), c(
+  "DFO September RV survey", "Mobile Sentinel August survey"
+)))
+stopifnot(!any(obs$index$survey == "DFO September RV survey" &
+  obs$index$year %in% c(1980, 1985, 2003)))
+stopifnot(all(obs$index$samp_time[obs$index$survey == "DFO September RV survey"] == 0.75))
+stopifnot(all(obs$index$samp_time[obs$index$survey == "Mobile Sentinel August survey"] == 0.625))
+stopifnot(identical(
+  obs$weight$obs[obs$weight$age == 12],
+  obs$weight$obs[obs$weight$age == 11]
+))
+stopifnot(all(obs$pop_covariates$M_prior_mean[obs$pop_covariates$age <= 4] == 0.65))
+stopifnot(all(obs$pop_covariates$M_prior_mean[obs$pop_covariates$age %in% 5:8] == 0.15))
+stopifnot(all(obs$pop_covariates$M_prior_mean[obs$pop_covariates$age >= 9] == 0.15))
+stopifnot(identical(translated$spec$M_settings$process, "rw"))
+stopifnot(identical(translated$spec$M_settings$age_breaks, c(3, 5, 9, 12)))
+stopifnot(identical(translated$spec$M_settings$first_dev_year, 1971L))
+dat <- translated$dat
+par <- tinyAM::make_par(dat)
+stopifnot(identical(rownames(par$log_m), as.character(1971:2018)))
+stopifnot(identical(colnames(par$log_m), c("3-4", "5-8", "9-12")))
+stopifnot(isTRUE(all.equal(
+  unname(par$log_m[1, ]), log(c(0.65, 0.15, 0.15))
+)))
+warm_start <- attr(translated$spec, "warm_start")
+stopifnot(
+  identical(warm_start(translated$spec), list(M_settings = list(process = "iid"))),
+  is.null(warm_start(update(translated$spec, M_settings = list(process = "off"))))
+)
+stopifnot(all(is.finite(obs$weight$obs[obs$weight$year %in% c(1980, 1985)])))
+stopifnot(any(grepl(
+  "translation_assumption",
+  attr(obs, "translation")$source_provenance$source_type
+)))
+catch_provenance <- attr(obs, "translation")$source_provenance
+stopifnot(any(catch_provenance$component == "catch" &
+  catch_provenance$source_type == "translation_assumption"))
+stopifnot(setequal(unique(translated$comparison$comparison_outputs$measure), c(
+  "numbers_at_age", "fishing_mortality_at_age", "natural_mortality_at_age",
+  "SSB", "recruitment"
+)))
+ref <- tinyAM:::.database_to_tam_ref(
+  "dfo_cod_4t4vn_2019", translated$comparison$comparison_outputs,
+  obs = obs, years = translated$spec$years, ages = translated$spec$ages,
+  terminal_year = 2018, age_plus_group = 12
+)
+stopifnot(setequal(ref$pop$M$age, 3:12), setequal(ref$pop$M$year, 1971:2018))
+known_m <- ref$pop$M[is.finite(ref$pop$M$est), ]
+stopifnot(all(known_m$year == 2018L), setequal(known_m$age, 5:12))
+stopifnot(all(known_m$est[known_m$age %in% 5:8] == 0.81))
+stopifnot(all(known_m$est[known_m$age %in% 9:12] == 0.85))

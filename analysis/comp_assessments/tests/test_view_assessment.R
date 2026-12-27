@@ -1,7 +1,7 @@
-pkgload::load_all(".", quiet = TRUE)
-source("analysis/comp_assessments/R/run_assessment.R")
+pkgload::load_all(".", quiet = TRUE, export_all = FALSE)
+source("analysis/comp_assessments/R/run_assessments.R")
 
-assessment <- run_assessment("ices_cod_north_sea_2025")
+assessment <- .run_assessment("ices_cod_north_sea_2025")
 fit <- assessment$fit
 stopifnot(inherits(fit, "tam_fit"), !is.null(assessment$ref))
 
@@ -18,7 +18,7 @@ testthat::test_that("previews use the supplied fit, refresh comparisons and do n
     fit_tam = function(...) stop("A preview must never fit a model."),
     vis_tam = function(...) captured <<- list(...), .package = "tinyAM"
   )
-  result <- withVisible(view_assessment(fit, assessment, open_file = FALSE))
+  result <- withVisible(.view_assessment(fit, assessment, open_file = FALSE))
   testthat::expect_false(result$visible)
   testthat::expect_false(captured$open_file)
   testthat::expect_identical(names(captured$model_list), c("Official", "tinyAM"))
@@ -35,11 +35,11 @@ testthat::test_that("previews use the supplied fit, refresh comparisons and do n
     x
   }
   testthat::expect_equal(order_summary(result$value$summary), order_summary(assessment$summary))
-  view_assessment(fit, assessment)
+  .view_assessment(fit, assessment)
   testthat::expect_true(captured$open_file)
   changed <- fit
   changed$pop$ssb$est <- fit$pop$ssb$est * 1.5
-  result2 <- view_assessment(changed, assessment, output_file = "experiment.html", open_file = FALSE)
+  result2 <- .view_assessment(changed, assessment, output_file = "experiment.html", open_file = FALSE)
   testthat::expect_identical(result2$dashboard_file, "experiment.html")
   testthat::expect_identical(captured$model_list$tinyAM$pop$ssb$est, changed$pop$ssb$est)
   testthat::expect_false(isTRUE(all.equal(result2$summary, result$value$summary)))
@@ -73,13 +73,13 @@ testthat::test_that("comparison construction reads the current fit grid and biol
   testthat::expect_error(.assessment_comparison(fit, incompatible), "fitted plus age")
   different <- fit
   different$assessment_provenance$assessment_id <- "another_stock"
-  testthat::expect_error(view_assessment(different, assessment, open_file = FALSE), "assessment_id")
+  testthat::expect_error(.view_assessment(different, assessment, open_file = FALSE), "assessment_id")
   different$assessment_provenance <- NULL
   preview <- .assessment_comparison(different, assessment)
   testthat::expect_identical(unique(preview$summary$assessment_id), assessment$assessment_id)
   historical <- fit
   historical$assessment_provenance$database_key <- paste(rep("0", 40), collapse = "")
-  testthat::expect_error(view_assessment(historical, assessment, open_file = FALSE),
+  testthat::expect_error(.view_assessment(historical, assessment, open_file = FALSE),
     "different SAIO source revisions")
 })
 
@@ -89,7 +89,7 @@ testthat::test_that("failed numerical checks do not block usable exploratory pre
   failed <- fit
   failed$opt$convergence <- 1L
   testthat::expect_warning(
-    result <- view_assessment(failed, assessment, open_file = FALSE),
+    result <- .view_assessment(failed, assessment, open_file = FALSE),
     "not passed numerical convergence"
   )
   testthat::expect_false(result$diagnostics$is_converged)
@@ -97,11 +97,11 @@ testthat::test_that("failed numerical checks do not block usable exploratory pre
   empty <- fit
   empty$obs_pred$catch$pred[] <- NA_real_
   empty$obs_pred$index$pred[] <- NA_real_
-  testthat::expect_error(view_assessment(empty, assessment), "no usable reporting predictions")
-  testthat::expect_error(view_assessment(NULL, assessment), "fitted tinyAM")
-  testthat::expect_error(view_assessment(fit, list()), "assessment context")
-  testthat::expect_error(view_assessment(fit, assessment, open_file = NA), "open_file")
-  testthat::expect_error(view_assessment(fit, assessment, output_file = NA_character_), "output_file")
+  testthat::expect_error(.view_assessment(empty, assessment), "no usable reporting predictions")
+  testthat::expect_error(.view_assessment(NULL, assessment), "fitted tinyAM")
+  testthat::expect_error(.view_assessment(fit, list()), "assessment context")
+  testthat::expect_error(.view_assessment(fit, assessment, open_file = NA), "open_file")
+  testthat::expect_error(.view_assessment(fit, assessment, output_file = NA_character_), "output_file")
 })
 
 testthat::test_that("projections rebuild reference grids and summaries use historical years", {
@@ -140,7 +140,7 @@ testthat::test_that("missing uncertainty still permits a real temporary comparis
   no_se$rec <- tinyAM::tidy_recruitment(no_se)
   before <- no_se
   testthat::expect_warning(
-    result <- view_assessment(no_se, assessment, open_file = FALSE),
+    result <- .view_assessment(no_se, assessment, open_file = FALSE),
     "not passed numerical convergence"
   )
   testthat::expect_true(file.exists(result$dashboard_file))

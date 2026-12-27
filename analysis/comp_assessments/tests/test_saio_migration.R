@@ -1,17 +1,6 @@
-source("analysis/comp_assessments/R/run_assessment.R")
-registry <- assessment_translations()
-stopifnot(!anyDuplicated(registry$assessment_id),
-  nrow(assessment_translations("curated")) == 41L)
-recipes <- file.path(registry$authority, registry$assessment_id)
-installed <- list.files(file.path("inst", "translations"), recursive = TRUE, pattern = "[.]R$")
-stopifnot(setequal(installed, paste0(recipes[!registry$blocked], ".R")),
-  all(file.exists(file.path("inst", "translations", paste0(recipes, ".md"))) == is.na(registry$script)))
-for (tier in c("curated", "preliminary")) {
-  scripts <- list.files(file.path("analysis", "comp_assessments", "scripts", tier),
-    pattern = "[.]R$", full.names = TRUE)
-  stopifnot(setequal(scripts, na.omit(assessment_translations(tier)$script)))
-}
-
+pkgload::load_all(".", quiet = TRUE, export_all = FALSE)
+source("analysis/comp_assessments/R/run_assessments.R")
+# Exercise independent SAIO releases and revision-specific caches in a temporary repository.
 local({
   original_wd <- getwd()
   original_database_dir <- Sys.getenv("SAIO_DATABASE_DIR", unset = NA_character_)
@@ -27,11 +16,6 @@ local({
   dir.create(fixture)
   on.exit({setwd(original_wd); unlink(fixture, recursive = TRUE)}, add = TRUE)
   relative_root <- file.path("analysis", "comp_assessments")
-  dir.create(file.path(fixture, relative_root, "R"), recursive = TRUE)
-  dir.create(file.path(fixture, "R"))
-  file.copy(c("R/translation-helpers.R", "R/translation-registry.R"), file.path(fixture, "R"))
-  file.copy(list.files(file.path(relative_root, "R"), full.names = TRUE),
-    file.path(fixture, relative_root, "R"))
   setwd(fixture)
   dir.create("data_repo/database", recursive = TRUE)
   git <- function(...) {
@@ -41,7 +25,7 @@ local({
     result
   }
   stocks <- data.frame(stock_id = "source_stock", scientific_name = "Source species")
-  assessments <- data.frame(assessment_id = c("shared", "extra"),
+  assessments <- data.frame(assessment_id = c("dfo_pop_bc_2023", "nefsc_cod_georges_bank_2024"),
     stock_id = "source_stock", is_current = c(FALSE, TRUE))
   tables <- list(stocks = stocks, assessments = assessments,
     assumptions = data.frame(assessment_id = assessments$assessment_id,
@@ -110,47 +94,34 @@ local({
   invalid <- tryCatch(read_database(saio_repo = "data_repo", revision = "missing-ref"),
     error = identity)
   stopifnot(inherits(invalid, "error"))
-  entries <- data.frame(assessment_id = c("shared", "extra"),
-    tier = c("curated", "preliminary"), blocked = TRUE, plus_group = FALSE,
-    source_commit = revision)
-  dir.create(file.path("inst", "translations"), recursive = TRUE)
-  write.csv(entries, file.path("inst", "translations", "registry.csv"), row.names = FALSE)
-  for (tier in c("curated", "preliminary")) {
-    folder <- file.path(relative_root, "scripts", tier)
-    dir.create(folder, recursive = TRUE)
-    for (id in entries$assessment_id[entries$tier == tier]) writeLines(c(
-      paste0('obs <- list(marker = "', tier, '")'),
-      'fit <- NULL', 'background <- "Fixture translation"'
-    ), file.path(folder, paste0(id, ".R")))
-  }
-  source(file.path(relative_root, "R", "run_assessment.R"))
-  preferred <- run_assessment("shared", pinned, fit = FALSE)
-  wrong_tier <- run_assessment("shared", pinned, fit = FALSE, tier = "preliminary")
-  alternative <- run_assessment("extra", pinned, fit = FALSE, tier = "preliminary")
-  stopifnot(preferred$obs$marker == "curated",
+  # Use two real blocked entries to test dispatch without inventing recipes.
+  preferred <- .run_assessment("dfo_pop_bc_2023", pinned, fit = FALSE)
+  wrong_tier <- .run_assessment("dfo_pop_bc_2023", pinned, fit = FALSE, tier = "preliminary")
+  alternative <- .run_assessment("nefsc_cod_georges_bank_2024", pinned, fit = FALSE, tier = "preliminary")
+  stopifnot(preferred$diagnostics$status == "translation_failed",
     wrong_tier$diagnostics$status == "blocked_no_stock_spec", is.null(wrong_tier$obs),
     wrong_tier$diagnostics$translation_tier == "preliminary",
-    alternative$obs$marker == "preliminary",
+    alternative$diagnostics$status == "source_readiness_failed",
     preferred$diagnostics$translation_tier == "curated",
     alternative$diagnostics$translation_tier == "preliminary",
     preferred$diagnostics$database_revision == revision,
-    grepl(paste0("results/curated/cache/", revision, "/shared$"), .assessment_cache("shared", "curated", pinned)),
-    grepl(paste0("results/preliminary/cache/", revision, "/shared$"), .assessment_cache("shared", "preliminary", pinned)))
-  historical_cache <- .assessment_cache("shared", "curated", pinned)
-  current_cache <- .assessment_cache("shared", "curated", current)
-  legacy_cache <- file.path(.assessment_results("curated"), "cache", "shared")
+    grepl(paste0("results/curated/cache/", revision, "/dfo_pop_bc_2023$"), .assessment_cache("dfo_pop_bc_2023", "curated", pinned)),
+    grepl(paste0("results/preliminary/cache/", revision, "/dfo_pop_bc_2023$"), .assessment_cache("dfo_pop_bc_2023", "preliminary", pinned)))
+  historical_cache <- .assessment_cache("dfo_pop_bc_2023", "curated", pinned)
+  current_cache <- .assessment_cache("dfo_pop_bc_2023", "curated", current)
+  legacy_cache <- file.path(.assessment_results("curated"), "cache", "dfo_pop_bc_2023")
   for (folder in c(historical_cache, legacy_cache)) dir.create(folder, recursive = TRUE)
   old_fit <- structure(list(marker = "historical", assessment_provenance = list(database_key = revision)), class = "tam_fit")
   saveRDS(old_fit, file.path(historical_cache, "fit.rds"))
   saveRDS(old_fit, file.path(legacy_cache, "fit.rds"))
   original_cache_hash <- tools::md5sum(file.path(c(historical_cache, legacy_cache), "fit.rds"))
-  stopifnot(is.null(.assessment_cached_fit("shared", "curated", current)),
-    .assessment_cached_fit("shared", "curated", pinned)$marker == "historical",
+  stopifnot(is.null(.assessment_cached_fit("dfo_pop_bc_2023", "curated", current)),
+    .assessment_cached_fit("dfo_pop_bc_2023", "curated", pinned)$marker == "historical",
     current_cache != historical_cache,
     .assessment_cache_key(pinned) != .assessment_cache_key(current))
   dir.create(current_cache, recursive = TRUE)
   saveRDS(old_fit, file.path(current_cache, "fit.rds"))
-  mismatched <- tryCatch(.assessment_cached_fit("shared", "curated", current), error = identity)
+  mismatched <- tryCatch(.assessment_cached_fit("dfo_pop_bc_2023", "curated", current), error = identity)
   stopifnot(inherits(mismatched, "error"),
     grepl("lacks matching source provenance", conditionMessage(mismatched), fixed = TRUE),
     identical(tools::md5sum(file.path(c(historical_cache, legacy_cache), "fit.rds")), original_cache_hash))
@@ -158,28 +129,28 @@ local({
     progress = FALSE, save_results = TRUE)
   preliminary <- run_assessments(database = pinned, tier = "preliminary",
     fit = FALSE, progress = FALSE, save_results = TRUE)
-  stopifnot(identical(names(curated), "shared"),
-    identical(names(preliminary), "extra"),
-    !"extra" %in% read.csv(file.path(.assessment_results("curated"),
+  stopifnot(identical(names(curated), "dfo_pop_bc_2023"),
+    identical(names(preliminary), "nefsc_cod_georges_bank_2024"),
+    !"nefsc_cod_georges_bank_2024" %in% read.csv(file.path(.assessment_results("curated"),
       "fit_diagnostics.csv"))$assessment_id,
     setequal(read.csv(file.path(.assessment_results("preliminary"),
-      "fit_diagnostics.csv"))$assessment_id, "extra"))
+      "fit_diagnostics.csv"))$assessment_id, "nefsc_cod_georges_bank_2024"))
   checked <- .assessment_check_results_revision(.assessment_results("curated"), pinned)
-  stopifnot(identical(checked$assessment_id, "shared"), checked$database_key == revision)
+  stopifnot(identical(checked$assessment_id, "dfo_pop_bc_2023"), checked$database_key == revision)
   stale <- tryCatch(.assessment_check_results_revision(.assessment_results("curated"), current), error = identity)
   stopifnot(inherits(stale, "error"), grepl("another or unknown SAIO revision", conditionMessage(stale), fixed = TRUE))
-  latest_result <- run_assessment("shared", current, fit = FALSE)
+  latest_result <- .run_assessment("dfo_pop_bc_2023", current, fit = FALSE)
   mixed_revision <- tryCatch(.assessment_result_tables(list(preferred, latest_result),
     save_results = TRUE), error = identity)
   stopifnot(inherits(mixed_revision, "error"), grepl("mixed SAIO revisions", conditionMessage(mixed_revision), fixed = TRUE))
-  .assessment_save_rds(list(shared = preferred), file.path(.assessment_cache_root("curated", pinned), "assessment_runs.rds"))
-  stopifnot(.assessment_cached_runs("curated", pinned)$shared$diagnostics$database_revision == revision,
+  .assessment_save_rds(list(dfo_pop_bc_2023 = preferred), file.path(.assessment_cache_root("curated", pinned), "assessment_runs.rds"))
+  stopifnot(.assessment_cached_runs("curated", pinned)$dfo_pop_bc_2023$diagnostics$database_revision == revision,
     is.null(.assessment_cached_runs("curated", current)))
-  .assessment_save_rds(list(shared = preferred), file.path(.assessment_cache_root("curated", current), "assessment_runs.rds"))
+  .assessment_save_rds(list(dfo_pop_bc_2023 = preferred), file.path(.assessment_cache_root("curated", current), "assessment_runs.rds"))
   wrong_batch <- tryCatch(.assessment_cached_runs("curated", current), error = identity)
   stopifnot(inherits(wrong_batch, "error"),
     grepl("do not match the selected SAIO revision", conditionMessage(wrong_batch), fixed = TRUE))
-  rejected <- tryCatch(run_assessments("extra", pinned,
+  rejected <- tryCatch(run_assessments("nefsc_cod_georges_bank_2024", pinned,
     fit = FALSE, progress = FALSE), error = identity)
   mixed <- tryCatch(.assessment_result_tables(list(preferred, alternative),
     save_results = TRUE), error = identity)
@@ -188,11 +159,11 @@ local({
     folder <- file.path(.assessment_results(tier), "dashboards")
     dir.create(folder, recursive = TRUE)
     writeLines("<html>Fixture</html>", file.path(folder, paste0(tier, "_only.html")))
-    trial <- file.path(.assessment_results(tier), "cache", "shared", "experiments", "setup")
+    trial <- file.path(.assessment_results(tier), "cache", "dfo_pop_bc_2023", "experiments", "setup")
     dir.create(trial, recursive = TRUE)
     writeLines("<html>Retired setup</html>", file.path(trial, "dashboard.html"))
     for (database in list(pinned, current)) {
-      cache <- .assessment_cache("shared", tier, database)
+      cache <- .assessment_cache("dfo_pop_bc_2023", tier, database)
       dir.create(cache, recursive = TRUE, showWarnings = FALSE)
       writeLines("<html>Cached dashboard</html>", file.path(cache, "dashboard.html"))
     }

@@ -1,7 +1,6 @@
 # Run from the tinyAM root with the independent fits described in the README.
 pkgload::load_all(".", quiet = TRUE, export_all = FALSE)
-source("analysis/comp_assessments/R/run_assessment.R")
-source("analysis/comp_assessments/tests/helper_stock.R")
+source("analysis/comp_assessments/R/run_assessments.R")
 
 # Test each value with an absolute tolerance near zero and a relative one above 1.
 compare <- function(label, x, y, tolerance = 1e-7) {
@@ -88,12 +87,14 @@ check_cod_yield <- function(reference, fit, inputs) {
   compare("Production rate", production / head(biomass, -1L), fit$pop$production_rate$est)
 }
 
-## Refit the 37 recipes with independent references from 34a23514 ----
+## Check the 36 attempted assessments and the preliminary pilot from 34a23514 ----
 folder <- "analysis/comp_assessments/results/translation-reference"
-entries <- subset(tinyAM::list_translations(),
-  !blocked & (tier == "curated" | assessment_id == "ices_haddock_iceland_2026"))
-ids <- entries$assessment_id
-release <- "saio-2026-12-23-digitization"
+cases <- read.csv("analysis/comp_assessments/results/tables/table_s1.csv", fileEncoding = "UTF-8")
+ids <- c(cases$assessment_id[cases$outcome != "Not fit"], "ices_haddock_iceland_2026")
+registry <- tinyAM::list_translations()
+entries <- registry[match(ids, registry$assessment_id), ]
+stopifnot(length(ids) == 37L, identical(ids, entries$assessment_id), !any(entries$blocked))
+release <- .saio_comparison_release
 paths <- setNames(file.path(folder, paste0(ids, ".rds")), ids)
 # The manuscript's 20-minute deadline left no Pacific ocean perch estimates.
 perch <- "afsc_pop_bsai_2024"
@@ -109,14 +110,16 @@ for (i in seq_len(nrow(entries))) {
   cat("\n", id, "using", release, "\n")
   reference <- readRDS(paths[[id]])
   if (inputs_only[i]) {
-    prepared <- .test_stock(read_assessment(id, db))$dat
+    spec <- tinyAM::translate_assessment(id, database = db, tier = tier)
+    args <- spec[intersect(names(spec), names(formals(tinyAM::prepare_tam)))]
+    prepared <- do.call(tinyAM::prepare_tam, args)
     stopifnot(isTRUE(all.equal(reference, prepared, check.environment = FALSE, tolerance = 0)))
     cat("Matched prepared inputs only. Original fit timed out.\n")
     next
   }
   stopifnot(startsWith(reference$assessment_provenance$tinyAM_revision, "34a23514"),
     identical(reference$assessment_provenance$translation_tier, tier))
-  result <- run_assessment(id, database = db, tier = tier)
+  result <- .run_assessment(id, database = db, tier = tier)
   expected <- if (id == "afsc_alaska_plaice_bsai_2024") "not_converged" else "converged"
   stopifnot(result$diagnostics$status == expected,
     expected == "not_converged" || nrow(result$summary) > 0L,

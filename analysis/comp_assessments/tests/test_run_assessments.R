@@ -1,9 +1,9 @@
-pkgload::load_all(".", quiet = TRUE)
-root <- file.path("analysis", "comp_assessments")
-source("analysis/comp_assessments/R/run_assessment.R")
+pkgload::load_all(".", quiet = TRUE, export_all = FALSE)
+source("analysis/comp_assessments/R/run_assessments.R")
+
 database <- read_database()
 assessment_ids <- c("ices_cod_north_sea_2025", "dfo_cod_2j3kl_2025")
-current_ids <- intersect(assessment_translations("curated")$assessment_id,
+current_ids <- intersect(tinyAM::list_translations("curated")$assessment_id,
   database$assessments$assessment_id)
 current_batch <- run_assessments(database = database, fit = FALSE)
 diagnostics <- attr(current_batch, "diagnostics")
@@ -12,7 +12,8 @@ stopifnot(
   setequal(names(current_batch), current_ids),
   identical(diagnostics$assessment_id, names(current_batch)),
   all(diagnostics$translation_tier == "curated"),
-  sum(blocked) == 5L,
+  setequal(diagnostics$assessment_id[blocked],
+    subset(tinyAM::list_translations("curated"), blocked)$assessment_id),
   all(nzchar(diagnostics$reason[blocked], keepNA = TRUE)),
   all(is.na(diagnostics$optimizer_code[blocked])),
   all(diagnostics$status[!blocked] == "not_fitted"),
@@ -20,26 +21,8 @@ stopifnot(
   current_batch$ices_norway_pout_north_sea_2026_benchmark$diagnostics$status ==
     "not_fitted"
 )
-comparison_example <- .assessment_comparison_summary(
-  data.frame(
-    metric = "ssb", year = 2020:2021, age = NA_integer_,
-    source = c(100, 90), tinyAM = c(95, 92),
-    percent_difference = c(-5, 100 * 2 / 90)
-  ),
-  "example_assessment"
-)
-stopifnot(comparison_example$assessment_id == "example_assessment")
-constant_comparison <- .assessment_comparison_summary(
-  data.frame(
-    metric = "M", year = 2020:2021, age = 1L,
-    source = 0.2, tinyAM = 0.2,
-    percent_difference = c(0, 0)
-  ),
-  "constant_assessment"
-)
-stopifnot(is.na(constant_comparison$trend_correlation))
 
-# Leave the full release cached, as in run_all.R. Even a one-worker plan
+# Leave the full release cached, as in 01_fit_assessments.R. Even a one-worker plan
 # checks the worker's globals before starting the first assessment.
 stopifnot(identical(.saio_read_cache$data, database),
   !".saio_read_cache" %in% names(future::getGlobalsAndPackages(

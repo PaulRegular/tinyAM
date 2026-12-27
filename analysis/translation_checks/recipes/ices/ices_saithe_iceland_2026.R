@@ -1,0 +1,39 @@
+assessment_id <- "ices_saithe_iceland_2026"
+source_data <- read_assessment(assessment_id, database)
+original_inputs <- source_data$inputs
+translated <- .prepare_stock(source_data)
+obs <- translated$obs
+dat <- translated$dat
+
+stopifnot(
+  tinyAM::check_tam_data(obs),
+  identical(translated$spec$years, 1980:2026),
+  identical(translated$spec$ages, 3:14),
+  identical(translated$comparison$age_plus_group, 14L),
+  nrow(obs$catch) == 47L * 12L,
+  sum(is.na(obs$catch$obs)) == 12L,
+  max(obs$catch$year[is.finite(obs$catch$obs)]) == 2025L,
+  nrow(obs$index) == 476L,
+  sum(is.na(obs$index$obs)) == 0L,
+  setequal(unique(obs$index$survey), "IS-SMB"),
+  identical(range(as.integer(obs$index$year)), c(1985L, 2026L)),
+  all(obs$index$samp_time == 0.20),
+  nrow(obs$weight) == 47L * 12L,
+  nrow(obs$maturity) == 47L * 12L,
+  nrow(obs$pop_covariates) == 47L * 12L,
+  all(obs$pop_covariates$M_assumption == 0.2),
+  identical(dat$N_settings$process, "iid"),
+  identical(dat$N_settings$init, "free"),
+  identical(dat$R_settings$process, "rw"),
+  identical(dat$R_settings$init, "free"),
+  identical(dat$F_settings$process, "cor_rw"),
+  identical(dat$F_settings$mean_ages, 4:9),
+  identical(dat$M_settings$process, "off"),
+  identical(paste(deparse(dat$index_settings$q_form), collapse = ""), "~0 + q_block"),
+  is.null(translated$fit),
+  is.null(attr(translated$spec, "warm_start")),
+  !"start_par" %in% names(translated$spec),
+  identical(original_inputs, source_data$inputs)
+)
+
+cat("Icelandic saithe 2026 translation preparation and default initialization passed.\n")
