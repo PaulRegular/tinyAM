@@ -5,6 +5,11 @@ stopifnot(
   .translation_biomass_to_kg(12, "million metric tons") == 12e9
 )
 .compare_fixture <- function(fit, reference, ...) {
+  fixture_unit <- function(metric) {
+    if (metric %in% c("N", "recruitment", "abundance")) return("fish")
+    if (metric %in% c("F", "M", "F_bar", "M_bar")) return("per year")
+    "kg"
+  }
   measures <- c(
     N = "numbers_at_age", F = "fishing_mortality_at_age",
     M = "natural_mortality_at_age", recruitment = "recruitment",
@@ -23,16 +28,21 @@ stopifnot(
       age = if (is.null(x$age)) NA else x$age,
       age_group = if (is.null(x$age_group)) "" else x$age_group,
       value = x$est, se = NA_real_, lwr = NA_real_, upr = NA_real_,
-      unit = if (!is.null(x$unit)) x$unit else if (metric %in% c("N", "abundance", "recruitment")) "fish" else if (metric %in% c("F", "M", "F_bar")) "per year" else "kg",
+      unit = if (is.null(x$unit)) fixture_unit(metric) else x$unit,
       source_type = if (is.null(x$source_type)) "fixture" else x$source_type, source_reference = "fixture", notes = ""
     )
   })
+  fit$dat$obs$weight <- data.frame(unit = "kg")
+  for (metric in names(fit$pop)) {
+    if (is.null(fit$pop[[metric]]) || !is.null(fit$pop[[metric]]$unit)) next
+    fit$pop[[metric]]$unit <- fixture_unit(metric)
+  }
   fit$rep <- fit$obs_pred <- fit$random_par <- list()
   fit$fixed_par <- data.frame()
   ref <- database_to_tam_ref("fixture", do.call(rbind, rows),
     template = fit, comparison_scales = reference$comparison_scales, ...
   )
-  .assessment_percent_differences(ref)
+  tinyAM:::.estimate_differences(tinyAM:::.reference_pairs(fit, ref))
 }
 
 years <- 2000:2002

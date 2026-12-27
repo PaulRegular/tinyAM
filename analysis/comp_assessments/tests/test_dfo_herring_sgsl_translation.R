@@ -219,7 +219,9 @@ matched_reference <- database_to_tam_ref(
   comparison_age_groups = translated$comparison_age_groups,
   comparison_scales = translated$comparison_scales, template = matched_fit
 )
-differences <- .assessment_percent_differences(matched_reference)
+differences <- tinyAM:::.estimate_differences(
+  tinyAM:::.reference_pairs(matched_fit, matched_reference)
+)
 m <- subset(differences, metric == "M")
 stopifnot(nrow(m) == 92L, setequal(m$age, c("2-6", "7-11+")),
           all(m$comparison_status == "matched"), all(abs(m$tinyAM - 0.2) < 1e-10))

@@ -165,12 +165,12 @@ template <- list(
   dat = dat,
   pop = list(
     M = data.frame(year = obs$pop_covariates$year, age = obs$pop_covariates$age,
-                   est = obs$pop_covariates$M_assumption),
+                   est = obs$pop_covariates$M_assumption, unit = "per year"),
     N = transform(m_expected, est = 1, unit = "thousand fish"),
-    F = transform(m_expected, est = 0.1),
+    F = transform(m_expected, est = 0.1, unit = "per year"),
     recruitment = data.frame(year = dat$years, age = 1L, est = 1, unit = "thousand fish"),
     abundance = data.frame(year = dat$years, est = 10, unit = "thousand fish"),
-    F_bar = data.frame(year = dat$years, est = 0.1),
+    F_bar = data.frame(year = dat$years, est = 0.1, unit = "per year"),
     ssb = data.frame(year = dat$years, est = 1, unit = "tonnes")
   ),
   rep = list(), obs_pred = list(), random_par = list(), fixed_par = data.frame()
@@ -199,7 +199,7 @@ stopifnot(
   all(abs(ref$pop$ssb$est - native$ssb$est[match(dat$years, native$ssb$year)]) < 1),
   all(is.na(ref$pop$ssb$se)), all(is.finite(native$ssb$se))
 )
-m_comparison <- .assessment_percent_differences(ref)
+m_comparison <- tinyAM:::.reference_pairs(template, ref)
 m_comparison <- m_comparison[m_comparison$metric == "M", ]
 stopifnot(
   nrow(m_comparison) == 19L * 10L,

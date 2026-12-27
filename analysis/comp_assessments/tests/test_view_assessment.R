@@ -43,30 +43,26 @@ testthat::test_that("previews use the supplied fit, refresh comparisons and do n
   testthat::expect_identical(result2$dashboard_file, "experiment.html")
   testthat::expect_identical(captured$model_list$tinyAM$pop$ssb$est, changed$pop$ssb$est)
   testthat::expect_false(isTRUE(all.equal(result2$summary, result$value$summary)))
-  testthat::expect_equal(
-    result2$ref$comparisons$tinyAM[result2$ref$comparisons$metric == "ssb"],
-    changed$pop$ssb$est * result2$ref$comparison_scales[["ssb"]]
-  )
+  # Reuse the original reference to compare the new estimates independently.
+  paired <- tinyAM::compare_estimates(changed, result$value$ref)$differences
+  testthat::expect_equal(paired, result2$differences)
+  testthat::expect_equal(paired$tinyAM[paired$metric == "ssb"],
+    changed$pop$ssb$est * result2$ref$comparison_scales[["ssb"]])
   testthat::expect_identical(fit, before)
   testthat::expect_identical(assessment$source, source_before)
   testthat::expect_identical(tools::md5sum(aggregate_files), hashes)
 })
 
 testthat::test_that("comparison construction reads the current fit grid and biological inputs", {
-  captured <- NULL
-  original <- database_to_tam_ref
-  testthat::local_mocked_bindings(database_to_tam_ref = function(...) {
-    captured <<- list(...)
-    original(...)
-  }, .env = environment(.assessment_comparison))
   changed <- fit
   changed$refit_args$data$maturity$obs <- changed$refit_args$data$maturity$obs * .8
-  .assessment_comparison(changed, assessment)
-  testthat::expect_identical(captured$obs, changed$refit_args$data)
-  testthat::expect_identical(captured$years, changed$dat$years)
-  testthat::expect_identical(captured$ages, changed$dat$ages)
-  testthat::expect_identical(captured$comparison_scales, assessment$comparison$comparison_scales)
-  testthat::expect_identical(captured$assumptions, assessment$source$assumptions)
+  ref <- .assessment_comparison(changed, assessment)$ref
+  alignment <- attr(ref, "alignment")
+  testthat::expect_identical(ref$dat$obs, changed$refit_args$data)
+  testthat::expect_identical(ref$dat$years, changed$dat$years)
+  testthat::expect_identical(ref$dat$ages, changed$dat$ages)
+  testthat::expect_identical(alignment$comparison_scales, assessment$comparison$comparison_scales)
+  testthat::expect_identical(alignment$assumptions, assessment$source$assumptions)
   incompatible <- assessment
   incompatible$comparison$comparison_age_groups <- list(N = list(`99+` = 99:100))
   testthat::expect_error(.assessment_comparison(fit, incompatible), "distinct fitted ages")
@@ -75,6 +71,12 @@ testthat::test_that("comparison construction reads the current fit grid and biol
   incompatible$comparison$comparison_age_groups <- NULL
   incompatible$comparison$age_plus_group <- max(fit$dat$ages) + 1
   testthat::expect_error(.assessment_comparison(fit, incompatible), "fitted plus age")
+  different <- fit
+  different$assessment_provenance$assessment_id <- "another_stock"
+  testthat::expect_error(view_assessment(different, assessment, open_file = FALSE), "assessment_id")
+  different$assessment_provenance <- NULL
+  preview <- .assessment_comparison(different, assessment)
+  testthat::expect_identical(unique(preview$summary$assessment_id), assessment$assessment_id)
   historical <- fit
   historical$assessment_provenance$database_key <- paste(rep("0", 40), collapse = "")
   testthat::expect_error(view_assessment(historical, assessment, open_file = FALSE),
@@ -112,19 +114,14 @@ testthat::test_that("projections rebuild reference grids and summaries use histo
 })
 
 testthat::test_that("unavailable metrics retain their status and explanation in summaries", {
-  reference <- .assessment_comparison(fit, assessment)$ref
-  row <- reference$comparisons[1L, ]
-  row$metric <- "unavailable_metric"
-  row$year <- NA_integer_
-  row$source <- row$tinyAM <- NA_real_
-  row$comparison_status <- "unavailable"
-  row$reason <- "No numerical official output is available."
-  reference$comparisons <- rbind(reference$comparisons, row)
-  result <- testthat::with_mocked_bindings(.assessment_comparison(fit, assessment),
-    database_to_tam_ref = function(...) reference,
-    .env = environment(.assessment_comparison)
-  )
-  summary <- result$summary[result$summary$metric == "unavailable_metric", ]
+  partial <- assessment
+  partial$comparison$comparison_outputs <- subset(
+    assessment$comparison$comparison_outputs, measure != "fishing_mortality_at_age")
+  result <- .assessment_comparison(fit, partial)
+  row <- subset(result$differences, metric == "F")
+  summary <- subset(result$summary, metric == "F")
+  testthat::expect_equal(nrow(row), 1L)
+  testthat::expect_true(nzchar(row$reason))
   testthat::expect_equal(nrow(summary), 1L)
   testthat::expect_identical(summary$comparison_status, "unavailable")
   testthat::expect_identical(summary$reason, row$reason)

@@ -28,7 +28,8 @@ ref <- database_to_tam_ref("nefsc_white_hake_2025", source_before$outputs,
   template = template, age_plus_group = 9,
   comparison_aggregates = prepared$comparison_aggregates,
   comparison_definitions = prepared$comparison_definitions)
-ssb_comparison <- subset(.assessment_percent_differences(ref), metric == "ssb")
+differences <- tinyAM:::.estimate_differences(tinyAM:::.reference_pairs(template, ref))
+ssb_comparison <- subset(differences, metric == "ssb")
 stopifnot(
   nrow(ssb_comparison) == 62L,
   isTRUE(all.equal(ssb_comparison$source, reported_ssb)),

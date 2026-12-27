@@ -105,7 +105,7 @@ fit_tam()
         ↓
 check convergence and record diagnostics
         ↓
-if converged: construct source reference with database_to_tam_ref()
+if converged: build the official reference and call compare_estimates()
         ↓
 return results; optionally render a dashboard or cache the fit locally
         ↓
@@ -153,13 +153,14 @@ Keep the routine workflow small:
 - one R driver loads the database and loops over stock specifications;
 - `database_to_tam_obs.R` creates the observation list, adds numerical M to
   `obs$pop_covariates$M_assumption`, and records the source M treatment;
-- `database_to_tam_ref.R` creates an assessment reference from recorded outputs;
-- one small R script per stock prepares the comparison and fits the selected model.
+- `make_tam_ref()` constructs a reference from the recorded outputs;
+- `compare_estimates()` pairs historical estimates and summarizes agreement.
 
 Shared code handles validation, diagnostics, references and exports.
 The observation converter lives in `R/translation-helpers.R`. The analysis
-uses the same code through `database_to_tam_obs.R`. Keep official reference
-construction and reporting in this analysis. Keep native file imports in SAIO.
+uses the same code through `database_to_tam_obs.R`. Keep alignment rules
+in tinyAM, study selection and figures in this analysis, and native file
+imports in SAIO.
 
 For a packaged translation, define years, ages, surveys, formulas, processes
 and initialization once in `inst/translations/<authority>/<assessment_id>.R`.
@@ -907,7 +908,7 @@ model's plus group. A stock recipe can declare an explicit
 comparison_age_groups mapping, such as N = list("10+" = 10:15), so a source
 10+ estimate is compared with the sum of tinyAM ages 10-15 without changing the
 tinyAM model plus age. Never compare a reported 10+ value with tinyAM age 10
-alone. In database_to_tam_ref(), additive N and biomass values are summed
+alone. In `make_tam_ref()`, additive N and biomass values are summed
 when multiple source ages are collapsed; F and M are N-weighted only when
 multiple source ages are actually combined. A single source rate already at
 the requested terminal age is retained as reported.
@@ -1367,13 +1368,11 @@ this cleanup does not convert numerical values. Existing explicit comparison
 conversions still control scale alignment. Unknown and descriptive survey
 units remain unchanged.
 
-Use `database_to_tam_ref()` to translate available canonical `outputs.csv`
-records for the same assessment into a `tam_ref`. Pass the converged tinyAM fit
-as `template` so the comparison list keeps the same output tables, years, ages,
-and groups. The helper blanks reported values first, then fills values available
-from the assessment; missing values remain `NA`. This `tam_ref` object has
-reporting tables arranged like a `tam_fit`; it cannot be fitted, updated,
-simulated, projected, or used for retrospective estimation.
+Use `make_tam_ref(id, database = db)` to read the official estimates on the
+default translation grid. Use `make_tam_ref(fit, database = db)` for an edited
+translation. Both return a `tam_ref` with reporting tables like a `tam_fit`.
+Missing estimates remain `NA`. A reporting reference cannot be fitted,
+updated, simulated, projected or used for retrospective estimation.
 
 Include year-age population tables and available aggregate trends. Supply
 translated source observations where needed to show the input data, but leave
@@ -1419,8 +1418,9 @@ attribute. The aligned series supplies both the dashboard and numerical
 comparison.
 
 Reference translation fills the requested year–age grid, including missing
-cells, and constructs its `comparisons` table before downstream reporting.
-Numerical summaries use this table; they do not repeat age/year matching.
+cells. `compare_estimates(fit, reference)` creates fresh pairs from the
+supplied fit and the official estimates. Its `differences` table contains
+the individual pairs used to calculate the `summary` table.
 Annual common-definition outputs appear in the reference's reporting tables,
 while native aggregates remain in `native_pop`. Derived aggregates have no
 invented uncertainty.

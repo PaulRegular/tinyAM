@@ -61,7 +61,8 @@ spawning <- transform(output, type = "biomass", measure = "mature_biomass_at_age
 restricted <- database_to_tam_ref("aligned", rbind(outputs, spawning), template = extended,
   comparison_definitions = list(recruitment = list(ages = 3L),
                                 abundance = list(ages = 3L), ssb = list(ages = 3L)))
-paired <- subset(restricted$comparisons, metric %in% c("recruitment", "abundance", "ssb"))
+paired <- subset(tinyAM:::.reference_pairs(extended, restricted),
+  metric %in% c("recruitment", "abundance", "ssb"))
 stopifnot(
   nrow(paired) == 9L, all(paired$source == paired$year * 10 + 3),
   all(paired$tinyAM == 3), all(restricted$pop$recruitment$est == expected),
@@ -87,7 +88,7 @@ stopifnot(
   all(c(1234, 5678) %in% attr(derived_ref, "native_pop")$N$est),
   all(c(1234, 5678) %in% attr(derived_ref, "source_pop")$N$est)
 )
-differences <- .assessment_percent_differences(ref)
+differences <- tinyAM:::.reference_pairs(fit, ref)
 r <- differences[differences$metric == "recruitment", ]
 stopifnot(
   all(r$source == expected), all(r$year == years),
@@ -106,7 +107,7 @@ stopifnot(all(labelled_ref$pop$recruitment$est == expected))
 # Missing official N at the requested recruitment age stays missing, never shifted.
 missing <- outputs[!(outputs$year == 2001 & outputs$age == 2), ]
 ref_missing <- database_to_tam_ref("aligned", missing, template = fit, age_plus_group = 3)
-missing_differences <- .assessment_percent_differences(ref_missing)
+missing_differences <- tinyAM:::.estimate_differences(tinyAM:::.reference_pairs(fit, ref_missing))
 missing_recruitment <- missing_differences[missing_differences$metric == "recruitment" &
   missing_differences$year == 2001, ]
 stopifnot(

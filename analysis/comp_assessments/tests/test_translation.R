@@ -874,7 +874,11 @@ template_reference <- database_to_tam_ref(
   years = template_years, ages = template_ages, terminal_year = 2002,
   comparison_scales = c(ssb = 1e-3), template = template_fit
 )
-expect_equal(names(template_reference), c(names(template_fit), "comparison_scales", "comparisons"))
+expect_equal(names(template_reference), c(
+  "dat", "pop", "rep", "obs_pred", "fixed_par", "random_par", "call", "comparison_scales"
+))
+stopifnot(is.null(template_reference$comparisons), is.null(template_reference$opt),
+  is.null(template_reference$obj), is.list(attr(template_reference, "alignment")))
 expect_equal(names(template_reference$pop), names(template_fit$pop))
 expect_equal(names(template_reference$rep), names(template_fit$rep))
 expect_equal(names(template_reference$obs_pred), names(template_fit$obs_pred))

@@ -73,6 +73,11 @@ cod$index_settings
 fit <- fit_translation(cod)
 check_tam(fit)
 
+# Compare the fitted historical population with the official assessment.
+official <- make_tam_ref(fit, database_dir = folder)
+comparison <- compare_estimates(fit, reference = official)
+subset(comparison$summary, metric %in% c("ssb", "recruitment", "abundance", "F_bar"))
+
 # Prepare a different model without fitting it.
 trial <- update(cod, N_settings = list(process = "iid"))
 
@@ -86,6 +91,15 @@ SAIO record can also be supplied with `database =`. Northern cod uses
 the median official Mbar across the full series. Recheck that calibration
 before using this translation for forecasting. Biomass uses January stock
 weights and yield uses midyear catch weights.
+
+The package constructs the official reference and aligns estimates for each
+comparison. The batch runner passes its prepared source and reviewed settings
+to the same constructor used by `make_tam_ref()`. It calls `compare_estimates()`
+for the paired series and summaries. The manuscript uses converged fits and
+retains matched and approximate comparisons. Inspect `comparison$differences`
+for the years, units, definitions and reasons behind each summary. A reference
+can be reused with an alternative fit on the same age grid. If the ages change,
+build a reference from the new fit.
 
 To omit Smith Sound, pass `smith_sound = FALSE` to `translate_assessment()`.
 Both versions start at age 2. See the [Northern cod notes](translation_notes/dfo_cod_2j3kl.md)
@@ -158,6 +172,14 @@ and compares its objective and parameters without interpreting uncertainty.
 If Pacific ocean perch times out at 20 minutes, the check compares the
 prepared inputs only. A completed reference fit takes precedence over
 the prepared inputs. The check leaves manuscript results untouched.
+
+To check the comparison calculations without refitting, use those same
+archived fits in a fresh R session and run
+`source("analysis/comp_assessments/tests/test_paper_comparisons.R")`.
+This reads the official references with `make_tam_ref()` and compares every
+summary column returned by `compare_estimates()` with the manuscript table.
+The original 34 converged assessments contribute 136 cells, including the
+unavailable and non-equivalent quantities.
 
 The Northern cod test compares the fitted states and their uncertainty
 with the archived fit. Catch weights affect yield and production, so

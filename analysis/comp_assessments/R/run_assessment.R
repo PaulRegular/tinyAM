@@ -95,57 +95,6 @@ rm(.assessment_helper)
 }
 
 
-.assessment_comparison_summary <- function(differences, assessment_id) {
-  if (!nrow(differences)) {
-    return(data.frame())
-  }
-  summary <- do.call(rbind, lapply(split(differences, differences$metric), function(x) {
-    valid <- x[is.finite(x$source) & is.finite(x$tinyAM), , drop = FALSE]
-    percent <- valid$percent_difference[is.finite(valid$percent_difference)]
-    terminal_year <- if (nrow(valid)) max(valid$year) else NA_integer_
-    terminal <- if (nrow(valid)) valid[valid$year == terminal_year, , drop = FALSE] else valid
-    trends <- if (nrow(valid)) split(valid, ifelse(is.na(valid$age), "all", valid$age)) else list()
-    has_variation <- function(value) {
-      diff(range(value)) > sqrt(.Machine$double.eps) * max(1, max(abs(value)))
-    }
-    correlations <- vapply(trends, function(z) {
-      if (nrow(z) > 1L && has_variation(z$source) && has_variation(z$tinyAM)) {
-        stats::cor(z$source, z$tinyAM)
-      } else {
-        NA_real_
-      }
-    }, numeric(1))
-    trend_correlation <- if (any(is.finite(correlations))) {
-      mean(correlations[is.finite(correlations)])
-    } else {
-      NA_real_
-    }
-    data.frame(
-      assessment_id = assessment_id,
-      metric = x$metric[[1]],
-      unit = if ("unit" %in% names(x)) x$unit[[1]] else "",
-      comparison_status = if ("comparison_status" %in% names(x)) x$comparison_status[[1]] else "matched",
-      definition = if ("definition" %in% names(x)) x$definition[[1]] else "",
-      reason = if ("reason" %in% names(x)) x$reason[[1]] else "",
-      figure_derived = if (nrow(valid)) any(valid$figure_derived %in% TRUE) else NA,
-      n = nrow(valid),
-      mean_absolute_difference = if (nrow(valid)) mean(abs(valid$tinyAM - valid$source)) else NA_real_,
-      mean_absolute_percent_difference = if (length(percent)) mean(abs(percent)) else NA_real_,
-      median_absolute_percent_difference = if (length(percent)) stats::median(abs(percent)) else NA_real_,
-      terminal_year = terminal_year,
-      terminal_mean_percent_difference = if (any(is.finite(terminal$percent_difference))) {
-        mean(terminal$percent_difference[is.finite(terminal$percent_difference)])
-      } else {
-        NA_real_
-      },
-      trend_correlation = trend_correlation
-    )
-  }))
-  rownames(summary) <- NULL
-  summary
-}
-
-
 print_sources <- function(assessment) {
   fields <- c(
     assessment_url = "Assessment report",
@@ -190,12 +139,6 @@ translation_background <- function(source, entry = .assessment_translation(sourc
   c(tinyAM:::.translation_note(entry), "", print_sources(source$assessment))
 }
 
-.comparison_fields <- c(
-  "age_plus_group", "comparison_scales", "comparison_outputs",
-  "comparison_aggregates", "comparison_age_groups", "comparison_definitions",
-  "catch_reporting"
-)
-
 .assessment_stock <- function(source, do_fit, silent, tier = NULL, ...) {
   entry <- .assessment_translation(source$assessment$assessment_id[[1]], tier)
   stock_env <- new.env(parent = environment(.assessment_stock))
@@ -220,17 +163,10 @@ translation_background <- function(source, entry = .assessment_translation(sourc
         stock_env$obs <- spec$data
         stock_env$years <- spec$years
         stock_env$ages <- spec$ages
-        if (entry$plus_group) stock_env$age_plus_group <- max(spec$ages)
-        if (is.function(recipe$comparison)) {
-          overrides <- recipe$comparison(source, spec)
-          if (!is.list(overrides) || is.null(names(overrides)) || anyDuplicated(names(overrides)) ||
-              !all(names(overrides) %in% c(.comparison_fields, "background"))) {
-            cli::cli_abort("Check the named comparison settings for {.val {entry$assessment_id}}.")
-          }
-          stock_env$background <- c(overrides$background, stock_env$background)
-          overrides$background <- NULL
-          list2env(overrides, stock_env)
-        }
+        settings <- tinyAM:::.comparison_settings(entry, recipe, source, spec)
+        stock_env$background <- c(settings$background, stock_env$background)
+        settings$background <- NULL
+        list2env(settings, stock_env)
         stock_env$fit <- NULL
         if (do_fit) {
           stock_env$fit_stage <- "fit"
@@ -252,7 +188,7 @@ translation_background <- function(source, entry = .assessment_translation(sourc
 
 .assessment_context <- function(source, translated) {
   source$translation_tier <- translated$translation_tier
-  keys <- .comparison_fields
+  keys <- tinyAM:::.comparison_fields
   list(
     assessment_id = source$assessment$assessment_id[[1]], source = source,
     translation_tier = translated$translation_tier,
@@ -274,67 +210,20 @@ translation_background <- function(source, entry = .assessment_translation(sourc
     }, logical(1)))) {
     cli::cli_abort("This fit has no usable reporting predictions. Inspect {.code check_tam(fit)} and refit before previewing.")
   }
-  comparison <- assessment$comparison
-  plus <- comparison$age_plus_group
-  source_ages <- suppressWarnings(as.numeric(c(
-    assessment$source$inputs$age,
-    assessment$source$outputs$age
-  )))
-  if (!is.null(plus)) {
-    if (!is.numeric(plus) || length(plus) != 1L || !is.finite(plus) ||
-      plus != trunc(plus) || !plus %in% c(source_ages, fit$dat$ages)) {
-      cli::cli_abort("The comparison plus age must be a recorded source age or the fitted plus age.")
-    }
-    # The supplied fit determines the terminal group, including for age subsets.
-    plus <- max(fit$dat$ages)
-  }
-  mappings <- comparison$comparison_age_groups
-  if (!is.null(mappings) && (!is.list(mappings) || (length(mappings) &&
-    (is.null(names(mappings)) || anyNA(names(mappings)) || any(!nzchar(names(mappings))) ||
-      anyDuplicated(names(mappings)))))) {
-    cli::cli_abort("{.code assessment$comparison$comparison_age_groups} must be a uniquely named list of metrics.")
-  }
-  for (metric in names(mappings)) {
-    groups <- comparison$comparison_age_groups[[metric]]
-    if (!is.list(groups) || (length(groups) &&
-      (is.null(names(groups)) || anyNA(names(groups)) || any(!nzchar(names(groups))) ||
-        anyDuplicated(names(groups))))) {
-      cli::cli_abort("Comparison age groups for {metric} must be a uniquely named list.")
-    }
-    valid <- vapply(groups, function(ages) {
-      is.numeric(ages) && length(ages) > 0L &&
-        all(is.finite(ages)) && all(ages == trunc(ages)) &&
-        all(ages %in% c(source_ages, fit$dat$ages)) &&
-        !anyDuplicated(ages)
-    }, logical(1))
-    if (!all(valid) || anyDuplicated(unlist(groups, use.names = FALSE))) {
-      cli::cli_abort("Comparison age groups for {metric} must map to distinct fitted ages. Update {.code assessment$comparison$comparison_age_groups} for this age range.")
-    }
-  }
-  fit <- .assessment_catch_reporting(fit, comparison$catch_reporting)
-  outputs <- if (is.null(comparison$comparison_outputs)) {
-    assessment$source$outputs
-  } else {
-    comparison$comparison_outputs
-  }
-  obs <- if (is.null(fit$refit_args$data)) fit$dat$obs else fit$refit_args$data
-  ref <- database_to_tam_ref(
-    assessment$assessment_id, outputs,
-    obs = obs,
-    years = fit$dat$years, ages = fit$dat$ages,
-    terminal_year = assessment$source$assessment$terminal_year[[1]],
-    age_plus_group = plus, comparison_scales = comparison$comparison_scales,
-    template = fit, assumptions = assessment$source$assumptions,
-    comparison_aggregates = comparison$comparison_aggregates,
-    comparison_age_groups = comparison$comparison_age_groups,
-    comparison_definitions = comparison$comparison_definitions
+  provenance <- list(
+    assessment_id = assessment$source$assessment$assessment_id[[1L]],
+    database_release = assessment$source$database_release,
+    database_key = assessment$source$database_key,
+    translation_tier = assessment$translation_tier
   )
-  differences <- .assessment_percent_differences(ref)
-  historical <- is.na(differences$year) | differences$year %in% fit$dat$years[!fit$dat$is_proj]
-  list(
-    fit = fit, ref = ref, differences = differences,
-    summary = .assessment_comparison_summary(differences[historical, ], assessment$assessment_id)
+  tinyAM:::.check_reference_source(fit$assessment_provenance, provenance)
+  fit <- .assessment_catch_reporting(fit, assessment$comparison$catch_reporting)
+  # The runner already holds the translated source and any review edits.
+  # Use the same constructor as make_tam_ref() without reloading the recipe.
+  ref <- tinyAM:::.reference_from_source(
+    assessment$source, fit$refit_args, assessment$comparison, fit, provenance
   )
+  c(list(fit = fit, ref = ref), tinyAM::compare_estimates(fit, ref))
 }
 
 # Preview a supplied fit without re-running its stock script or exporting results.
