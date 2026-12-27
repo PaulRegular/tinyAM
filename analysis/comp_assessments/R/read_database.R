@@ -6,33 +6,9 @@
   value[[1]]
 }
 
-.saio_git <- function(repo, args, stdout = TRUE) {
-  suppressWarnings(system2("git", c("-C", shQuote(repo), shQuote(args)),
-    stdout = stdout, stderr = FALSE))
-}
-
-.saio_repo <- function() {
-  configured <- Sys.getenv("SAIO_REPO")
-  if (nzchar(configured)) return(configured)
-  # Resolve the sibling of the primary tinyAM checkout from linked worktrees too.
-  common_dir <- .saio_git(".", c("rev-parse", "--path-format=absolute", "--git-common-dir"))
-  if (length(common_dir) == 1L) file.path(dirname(dirname(common_dir)), "saio") else "../saio"
-}
-
-.saio_commit <- function(saio_repo = .saio_repo(), revision = "HEAD") {
-  if (!dir.exists(saio_repo)) cli::cli_abort("Set {.envvar SAIO_REPO} to your local SAIO repository. Could not find {.path {saio_repo}}.")
-  commit <- .saio_git(saio_repo, c("rev-parse", "--verify", "--end-of-options", paste0(revision, "^{commit}")))
-  if (length(commit) != 1L || !grepl("^[[:xdigit:]]{40}$", commit)) {
-    cli::cli_abort("Cannot resolve SAIO revision {.val {revision}} in {.path {saio_repo}}. Check the local Git repository and revision.")
-  }
-  commit
-}
-
 # Keep only the most recently read database in memory for repeated lookups.
 if (!exists(".saio_read_cache", inherits = FALSE)) .saio_read_cache <- new.env(parent = emptyenv())
 
-# Keep the legacy snapshot and cache key used by the original 28-stock comparison.
-.saio_comparison_revision <- "c36cc22df29dc0efb9a96b7e2500caf4bec36c86"
 .saio_comparison_release <- "saio-2026-12-23-digitization"
 .saio_tables <- c("stocks", "assessments", "assumptions", "inputs", "outputs")
 
@@ -90,7 +66,10 @@ if (!exists(".saio_read_cache", inherits = FALSE)) .saio_read_cache <- new.env(p
     commit = unname(manifest_commits[key]), manifest = manifest)
 }
 
-.read_saio_release <- function(source, assessment_id = NULL, tables = .saio_tables) {
+read_database <- function(release = NULL, database_dir = NULL,
+                          assessment_id = NULL, tables = .saio_tables) {
+  if (!is.null(assessment_id)) .saio_assessment_id(assessment_id)
+  source <- .saio_release_source(release, database_dir)
   if (!is.character(tables) || !length(tables) || anyDuplicated(tables) ||
       !all(tables %in% .saio_tables)) {
     cli::cli_abort("Choose from these SAIO tables: {.val {.saio_tables}}.")
@@ -131,77 +110,6 @@ if (!exists(".saio_read_cache", inherits = FALSE)) .saio_read_cache <- new.env(p
     .saio_read_cache$data <- database
   }
   database
-}
-
-read_database <- function(saio_repo = NULL, revision = NULL, release = NULL,
-                          database_dir = NULL, assessment_id = NULL, tables = .saio_tables) {
-  if (!is.null(assessment_id)) .saio_assessment_id(assessment_id)
-  if (!is.null(revision)) {
-    if (!is.null(release) || !is.null(database_dir) || !is.null(assessment_id) ||
-        !identical(tables, .saio_tables)) {
-      cli::cli_abort("Read a historical SAIO revision in full, then select the assessment from it.")
-    }
-    if (is.null(saio_repo)) saio_repo <- .saio_repo()
-    return(.read_saio_revision(saio_repo, revision))
-  }
-  if (!is.null(saio_repo)) {
-    cli::cli_abort("Use {.arg saio_repo} with a historical {.arg revision}, or {.arg database_dir} for a downloaded release.")
-  }
-  .read_saio_release(.saio_release_source(release, database_dir), assessment_id, tables)
-}
-
-# Read committed Git blobs or their local Git LFS objects for a legacy revision.
-.read_saio_revision <- function(saio_repo, revision) {
-  commit <- .saio_commit(saio_repo, revision)
-  repo <- normalizePath(saio_repo, winslash = "/", mustWork = TRUE)
-  selection <- list(repo = repo, commit = commit)
-  if (identical(selection, .saio_read_cache$selection)) return(.saio_read_cache$data)
-  .saio_read_cache$selection <- .saio_read_cache$data <- NULL
-
-  blob <- tempfile("saio-table-")
-  on.exit(unlink(blob))
-  media_dir <- NULL
-  tables <- lapply(.saio_tables, function(name) {
-    file <- paste0("database/", name, ".csv")
-    status <- .saio_git(repo, c("cat-file", "blob", paste0(commit, ":", file)), stdout = blob)
-    if (status != 0L) {
-      cli::cli_abort(c("SAIO commit {.val {commit}} does not provide legacy table {.file {file}}.",
-        "i" = "For current SAIO data, run {.code saio::download_database()} and read it without {.arg revision}."))
-    }
-    header <- if (file.size(blob) < 1024) readLines(blob, n = 3L, warn = FALSE) else character()
-    path <- blob
-    if (identical(header[1L], "version https://git-lfs.github.com/spec/v1")) {
-      if (is.null(media_dir)) {
-        env <- .saio_git(repo, c("lfs", "env"))
-        media_dir <- sub("^LocalMediaDir=", "", grep("^LocalMediaDir=", env, value = TRUE))
-        if (length(media_dir) != 1L) cli::cli_abort("Install Git LFS to read the local SAIO data.")
-      }
-      oid <- sub("^oid sha256:", "", header[2L])
-      size <- as.numeric(sub("^size ", "", header[3L]))
-      path <- file.path(media_dir, substr(oid, 1L, 2L), substr(oid, 3L, 4L), oid)
-      if (.Platform$OS.type == "windows" && nchar(path) >= 260L) {
-        # The LFS hash directories can push an otherwise valid path past MAX_PATH.
-        path <- chartr("/", "\\", path)
-        if (grepl("^[A-Za-z]:", path)) {
-          path <- paste0("\\\\?\\", path)
-        } else if (startsWith(path, "\\\\") && !startsWith(path, "\\\\?\\")) {
-          path <- paste0("\\\\?\\UNC\\", substring(path, 3L))
-        }
-      }
-      if (!isTRUE(file.size(path) == size)) {
-        cli::cli_abort(c("The local Git LFS object for {.file {file}} is missing or incomplete.",
-          "i" = "Fetch the data from SAIO with {.code git lfs fetch origin {commit}} and retry."))
-      }
-    }
-    read.csv(path, stringsAsFactors = FALSE, na.strings = c("", "NA"), check.names = FALSE)
-  })
-  names(tables) <- .saio_tables
-  tables$database_source <- "saio"
-  tables$commit <- tables$database_ref <- tables$database_key <- commit
-  tables$database_selection <- "local_commit"
-  .saio_read_cache$selection <- selection
-  .saio_read_cache$data <- tables
-  tables
 }
 
 .saio_assessment_id <- function(assessment_id) {
