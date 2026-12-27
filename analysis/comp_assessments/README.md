@@ -15,13 +15,15 @@ Set `tier = "preliminary"` in `run_assessments()` for the preliminary batch.
 The single-stock runner looks up the tier by ID unless you specify it.
 An explicit tier must match the registry.
 
-| Status | Where to find the translation |
+| `blocked` | Where to find the translation |
 |---|---|
-| `available` | Packaged recipe and dashboard notes in `inst/translations/<authority>/` |
-| `blocked` | Source limitations in a packaged note or the original readiness script |
+| `FALSE` | Packaged recipe and dashboard notes in `inst/translations/<authority>/` |
+| `TRUE` | Source limitations in a packaged note or the original readiness script |
 
-These labels are independent of convergence and agreement with the reference.
-To promote a packaged assessment after scientific review, change its tier
+The package author (P. Regular) has reviewed the curated entries. Preliminary
+translations were developed using OpenAI’s GPT-6 model and await author review.
+Review and availability are independent of convergence and agreement with the reference.
+To promote a packaged assessment after author review, change its tier
 in the registry. The [curated](scripts/curated/) and [preliminary](scripts/preliminary/)
 folders retain five and thirteen source checks respectively. The remaining
 blocked assessment has a packaged note.
@@ -62,7 +64,7 @@ these lines from the tinyAM root.
 
 ```r
 pkgload::load_all(".", export_all = FALSE)
-subset(list_translations(), status == "available")
+subset(list_translations(), !blocked)
 id <- "dfo_cod_2j3kl_2025"
 folder <- "analysis/comp_assessments/results/saio/saio-2026-12-23-digitization"
 cod <- translate_assessment(id, database_dir = folder)
@@ -128,7 +130,7 @@ pkgload::load_all(".", export_all = FALSE)
 source("analysis/comp_assessments/R/run_assessment.R")
 source("analysis/comp_assessments/tests/helper_stock.R")
 entries <- read.csv(file.path(current, "inst/translations/registry.csv"))
-entries <- subset(entries, status == "available" &
+entries <- subset(entries, !blocked &
   (tier == "curated" | assessment_id == "ices_haddock_iceland_2026"))
 folder <- file.path(current, "analysis/comp_assessments/results/translation-reference")
 dir.create(folder, recursive = TRUE, showWarnings = FALSE)

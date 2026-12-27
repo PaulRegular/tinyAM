@@ -29,9 +29,9 @@ to both models.
 library(tinyAM)
 
 registry <- list_translations()
-with(registry, table(tier, status))
+with(registry, table(tier, blocked))
 
-available <- subset(registry, tier == "curated" & status == "available")
+available <- subset(registry, tier == "curated" & !blocked)
 subset(available, grepl("cod", stock, ignore.case = TRUE),
        select = c(stock, assessment_id))
 ```

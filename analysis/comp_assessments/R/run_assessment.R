@@ -213,7 +213,7 @@ translation_background <- function(source, entry = .assessment_translation(sourc
         sys.source(entry$script, envir = stock_env)
       } else {
         stock_env$background <- translation_background(source, entry)
-        if (entry$status == "blocked") stock_env$fit_stage <- "source_readiness"
+        if (entry$blocked) stock_env$fit_stage <- "source_readiness"
         recipe <- tinyAM:::.load_translation(entry)
         spec <- tinyAM:::.prepare_translation(entry, recipe, source, ...)
         stock_env$spec <- spec

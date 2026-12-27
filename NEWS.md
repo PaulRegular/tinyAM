@@ -17,7 +17,7 @@
   test a change in model settings across stocks.
 
 * `list_translations()` lists each SAIO assessment once across the curated
-  and preliminary tiers. Filter on `status == "available"` to find packaged
+  and preliminary tiers. Use `!blocked` in place of the former status filter to find packaged
   recipes. Use `translate_assessment()` to inspect or edit a model and
   `fit_translation()` to fit it. Request preliminary IDs explicitly with
   `tier = "preliminary"`. The package and comparison workflow share

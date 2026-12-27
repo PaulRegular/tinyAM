@@ -4,7 +4,7 @@ stopifnot(!anyDuplicated(registry$assessment_id),
   nrow(assessment_translations("curated")) == 41L)
 recipes <- file.path(registry$authority, registry$assessment_id)
 installed <- list.files(file.path("inst", "translations"), recursive = TRUE, pattern = "[.]R$")
-stopifnot(setequal(installed, paste0(recipes[registry$status == "available"], ".R")),
+stopifnot(setequal(installed, paste0(recipes[!registry$blocked], ".R")),
   all(file.exists(file.path("inst", "translations", paste0(recipes, ".md"))) == is.na(registry$script)))
 for (tier in c("curated", "preliminary")) {
   scripts <- list.files(file.path("analysis", "comp_assessments", "scripts", tier),
@@ -111,7 +111,7 @@ local({
     error = identity)
   stopifnot(inherits(invalid, "error"))
   entries <- data.frame(assessment_id = c("shared", "extra"),
-    tier = c("curated", "preliminary"), status = "blocked", plus_group = FALSE,
+    tier = c("curated", "preliminary"), blocked = TRUE, plus_group = FALSE,
     source_commit = revision)
   dir.create(file.path("inst", "translations"), recursive = TRUE)
   write.csv(entries, file.path("inst", "translations", "registry.csv"), row.names = FALSE)

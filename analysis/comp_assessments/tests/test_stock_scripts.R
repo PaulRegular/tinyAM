@@ -8,7 +8,7 @@ reviewed <- c(blocked, "afsc_alaska_plaice_bsai_2024", "afsc_northern_rock_sole_
   "afsc_pollock_ai_2024", "afsc_pop_bsai_2024", "afsc_yellowfin_sole_ebs_2024",
   "ices_saithe_north_sea_2026", "nefsc_summer_flounder_2018")
 curated <- assessment_translations("curated")$assessment_id
-packaged <- subset(tinyAM::list_translations("curated"), status == "available")$assessment_id
+packaged <- subset(tinyAM::list_translations("curated"), !blocked)$assessment_id
 stopifnot(setequal(packaged, setdiff(curated, blocked)))
 stopifnot(all(reviewed %in% curated),
   !any(reviewed %in% assessment_translations("preliminary")$assessment_id))
@@ -49,7 +49,7 @@ stopifnot(!exists("warm_fit", inherits = FALSE))
 
 # Check both entry points for every preliminary recipe in the local release.
 # Southern Argentine hake also has a standalone test with synthetic inputs.
-preliminary <- subset(assessment_translations("preliminary"), status == "available")
+preliminary <- subset(assessment_translations("preliminary"), !blocked)
 stopifnot(all(is.na(preliminary$script)))
 ids <- intersect(preliminary$assessment_id, database$assessments$assessment_id)
 stopifnot(length(ids) > 0L)

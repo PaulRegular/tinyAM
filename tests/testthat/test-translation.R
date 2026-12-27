@@ -33,7 +33,11 @@ test_that("the registered recipe translates only the selected assessment", {
   registry <- list_translations()
   expect_false(anyDuplicated(registry$assessment_id) > 0)
   expect_true(id %in% list_translations("curated")$assessment_id)
-  registry <- registry[registry$status == "available", ]
+  expect_type(registry$blocked, "logical")
+  expect_false(anyNA(registry$blocked))
+  expect_false("status" %in% names(registry))
+  expect_true(registry$blocked[registry$assessment_id == "nefsc_cod_georges_bank_2024"])
+  registry <- registry[!registry$blocked, ]
   for (i in seq_len(nrow(registry))) {
     recipe <- tinyAM:::.load_translation(registry[i, ])
     expect_true(is.function(recipe$translate))
@@ -68,19 +72,17 @@ test_that("the registered recipe translates only the selected assessment", {
 test_that("tiers are mutually exclusive and preliminary fitting requires explicit selection", {
   curated <- list_translations("curated")
   preliminary <- list_translations("preliminary")
-  expect_false(any(curated$status == "script"))
   expect_length(intersect(curated$assessment_id, preliminary$assessment_id), 0L)
   overlaps <- c("dfo_cod_2j3kl_2025", "afsc_pollock_goa_2024",
     "ices_bluewhiting_northeast_atlantic_2026", "ices_cod_north_sea_2025",
     "ices_norway_pout_north_sea_2026_benchmark")
-  expect_true(all(overlaps %in% curated$assessment_id[curated$status == "available"]))
+  expect_true(all(overlaps %in% curated$assessment_id[!curated$blocked]))
   expect_error(translate_assessment(overlaps[1], tier = "preliminary"), "curated")
   id <- "ices_haddock_iceland_2026"
   expect_error(fit_translation(id), "preliminary")
   expect_error(fit_translation(id, tier = "preliminary", database = list()), "SAIO")
   expect_error(translate_assessment("nefsc_cod_georges_bank_2024", tier = "preliminary"),
     "original catch/survey age inputs", class = "tinyAM_source_blocked")
-  expect_false(any(preliminary$status == "script"))
   expect_error(list_translations("invalid"), "arg")
 })
 

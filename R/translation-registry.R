@@ -7,9 +7,9 @@
     cli::cli_abort("Each assessment ID must appear exactly once across both tiers.")
   }
   if (any(!registry$tier %in% tiers) ||
-      any(!registry$status %in% c("available", "blocked")) ||
-      !is.logical(registry$plus_group) || anyNA(registry$plus_group[registry$status == "available"])) {
-    cli::cli_abort("Check the review tier, status and plus group in the translation registry.")
+      !is.logical(registry$blocked) || anyNA(registry$blocked) ||
+      !is.logical(registry$plus_group) || anyNA(registry$plus_group[!registry$blocked])) {
+    cli::cli_abort("Check the review tier, blocked flag and plus group in the translation registry.")
   }
   if (!is.null(tier)) {
     tier <- match.arg(tier, tiers)

@@ -91,7 +91,7 @@ check_cod_yield <- function(reference, fit, inputs) {
 ## Refit the 37 recipes with independent references from 34a23514 ----
 folder <- "analysis/comp_assessments/results/translation-reference"
 entries <- subset(tinyAM::list_translations(),
-  status == "available" & (tier == "curated" | assessment_id == "ices_haddock_iceland_2026"))
+  !blocked & (tier == "curated" | assessment_id == "ices_haddock_iceland_2026"))
 ids <- entries$assessment_id
 release <- "saio-2026-12-23-digitization"
 paths <- setNames(file.path(folder, paste0(ids, ".rds")), ids)

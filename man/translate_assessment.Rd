@@ -70,10 +70,13 @@ Install saio and run \code{saio::download_database()} once to obtain a local
 release. No download occurs during translation or fitting. An existing
 translation contains the observations, so fitting it needs no database.
 
-Each assessment ID occurs once. Filter on \code{status == "available"} for
-packaged recipes. The status \code{"blocked"} identifies a
-source limitation that prevents fitting. These labels describe access to
-a translation. Check convergence separately with \code{\link[=check_tam]{check_tam()}}.
+Each assessment ID occurs once. The package author (P. Regular) has
+reviewed the curated entries. The preliminary translations were developed
+using OpenAI's GPT-6 model and await author review.
+
+Use \code{!blocked} to select packaged recipes. A blocked assessment lacks
+essential source information or a suitable model formulation. Check
+coverage in your SAIO release and convergence with \code{\link[=check_tam]{check_tam()}}.
 
 The curated 2025 Northern cod recipe uses 1968-2024, ages 2-14, the fall
 research vessel survey and Smith Sound acoustics. The median reported
@@ -102,7 +105,7 @@ the whole group. Omitted entries then use \code{\link[=fit_tam]{fit_tam()}} defa
 a fitted model \link[=update.tam_fit]{refits it}.
 }
 \examples{
-subset(list_translations(), status == "available")
+subset(list_translations(), !blocked)
 \dontrun{
 id <- "dfo_cod_2j3kl_2025"
 fit <- fit_translation(id)

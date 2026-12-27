@@ -23,12 +23,11 @@ and its [dashboard notes](../../inst/translations/dfo/dfo_cod_2j3kl_2025.md).
    Make any changes to official outputs on a copy.
 3. Write a concise `.md` file beside the recipe. Start with a level-three
    heading. The runner adds links from SAIO. If inputs are missing, set
-   status to `blocked` and provide just the note. Explain the blocker in
+   `blocked` to `TRUE` and provide just the note. Explain the blocker in
    the first paragraph.
 4. Before retiring a script, compare the prepared data, fit, uncertainty
-   and official comparisons on a common SAIO release. Set status to
-   `available` for the packaged recipe and remove the superseded script.
-   Keep `script` for models awaiting migration.
+   and official comparisons on a common SAIO release. Set `blocked` to
+   `FALSE` for the packaged recipe and remove the superseded script.
 
 Stock-specific model choices and inherited fitting notes are kept in [translation_notes/](translation_notes/README.md). Official source evidence belongs in SAIO, even when a downstream comparison revealed the issue. The registered recipe and its tier define current settings; transferred notes do not constitute a new fit or review.
 
