@@ -19,7 +19,8 @@ stopifnot(
   source_data$stocks$authority_stock_id == "pok.27.5a",
   source_data$stocks$common_name == "Icelandic saithe",
   source_data$stocks$ocean == "Northeast Atlantic",
-  grepl("source_reviews/ices_saithe_iceland_2026.md", source_data$stocks$notes, fixed = TRUE),
+  grepl(paste0("source_reviews/", source_data$stocks$stock_id, ".md"),
+        source_data$stocks$notes, fixed = TRUE),
   nrow(source_data$assessment) == 1L,
   isTRUE(source_data$assessment$is_current),
   isTRUE(source_data$assessment$is_applied),
@@ -69,7 +70,5 @@ stopifnot(
   abs(fbar$value[fbar$year == 2025] - 0.167390866) < 1e-8,
   !any(outputs$measure == "Fbar" & outputs$year == 2026L)
 )
-
-# Source-review text is validated in SAIO; this test checks the cached source records.
 
 cat("Icelandic saithe 2026 source records passed.\n")

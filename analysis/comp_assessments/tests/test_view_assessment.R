@@ -99,7 +99,7 @@ testthat::test_that("failed numerical checks do not block usable exploratory pre
   empty$obs_pred$index$pred[] <- NA_real_
   testthat::expect_error(.view_assessment(empty, assessment), "no usable reporting predictions")
   testthat::expect_error(.view_assessment(NULL, assessment), "fitted tinyAM")
-  testthat::expect_error(.view_assessment(fit, list()), "assessment context")
+  testthat::expect_error(.view_assessment(fit, list()), "run_assessments")
   testthat::expect_error(.view_assessment(fit, assessment, open_file = NA), "open_file")
   testthat::expect_error(.view_assessment(fit, assessment, output_file = NA_character_), "output_file")
 })
