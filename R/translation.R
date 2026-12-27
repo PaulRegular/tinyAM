@@ -86,6 +86,11 @@
 #' @export
 translate_assessment <- function(assessment_id, database = NULL, database_dir = NULL, ...,
                                  tier = "curated") {
+  entry <- .translation_entry(assessment_id, tier)
+  .prepare_translation(entry, .load_translation(entry), database, database_dir, ...)
+}
+
+.translation_entry <- function(assessment_id, tier) {
   tier <- match.arg(tier, c("curated", "preliminary"))
   registry <- list_translations()
   if (!is.character(assessment_id) || length(assessment_id) != 1L ||
@@ -96,19 +101,12 @@ translate_assessment <- function(assessment_id, database = NULL, database_dir = 
   if (entry$tier != tier) {
     cli::cli_abort("Assessment {.val {assessment_id}} is registered only in tier {.val {entry$tier}}. Specify that tier explicitly.")
   }
-  .prepare_translation(entry, .load_translation(entry), database, database_dir, ...)
+  entry
 }
 
-.prepare_translation <- function(entry, recipe, database, database_dir = NULL, ...) {
-  assessment_id <- entry$assessment_id
+.translation_database <- function(assessment_id, database, database_dir) {
   if (!is.null(database) && !is.null(database_dir)) {
     cli::cli_abort("Supply either {.arg database} or {.arg database_dir}.")
-  }
-  translate <- recipe$translate
-  recipe_options <- list(...)
-  if (length(recipe_options) && (is.null(names(recipe_options)) || anyDuplicated(names(recipe_options)) ||
-      !all(names(recipe_options) %in% setdiff(names(formals(translate)), "source")))) {
-    cli::cli_abort("Supply unique named options supported by {.val {assessment_id}}.")
   }
   if (is.null(database)) {
     if (!requireNamespace("saio", quietly = TRUE)) {
@@ -120,15 +118,32 @@ translate_assessment <- function(assessment_id, database = NULL, database_dir = 
       assessment_id = assessment_id,
       tables = c("assessments", "inputs", "assumptions", "outputs"))
   }
+  database
+}
+
+.prepare_translation <- function(entry, recipe, database, database_dir = NULL, ...) {
+  assessment_id <- entry$assessment_id
+  translate <- recipe$translate
+  recipe_options <- list(...)
+  if (length(recipe_options) && (is.null(names(recipe_options)) || anyDuplicated(names(recipe_options)) ||
+      !all(names(recipe_options) %in% setdiff(names(formals(translate)), "source")))) {
+    cli::cli_abort("Supply unique named options supported by {.val {assessment_id}}.")
+  }
+  database <- .translation_database(assessment_id, database, database_dir)
   source <- .translation_record(database, assessment_id)
-  args <- .complete_settings(translate(source, ...))
+  .translation_spec(entry, source, database, recipe, ...)
+}
+
+.translation_spec <- function(entry, source, database, recipe, ...) {
+  assessment_id <- entry$assessment_id
+  args <- .complete_settings(recipe$translate(source, ...))
   attr(args, "warm_start") <- recipe$warm_start
   attr(args, "assessment_provenance") <- list(
     assessment_id = assessment_id, stock = entry$stock, translation_tier = entry$tier,
     database_release = database$database_release, database_source = database$database_source,
     database_key = database$database_key,
     tinyAM_version = as.character(getNamespaceVersion("tinyAM")),
-    recipe_options = recipe_options
+    recipe_options = list(...)
   )
   class(args) <- c("tam_translation", "list")
   args

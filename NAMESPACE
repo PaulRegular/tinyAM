@@ -64,6 +64,7 @@ export(logistic)
 export(lognormal)
 export(make_par)
 export(make_tam_data)
+export(make_tam_ref)
 export(mono)
 export(nll_fun)
 export(normal)
@@ -110,41 +111,27 @@ import(RTMB)
 import(plotly)
 importFrom(MASS,mvrnorm)
 importFrom(Matrix,solve)
-importFrom(cli,
-  cli_abort,
-  cli_warn
-)
+importFrom(cli,cli_abort)
+importFrom(cli,cli_warn)
 importFrom(flexdashboard,flex_dashboard)
-importFrom(furrr,
-  furrr_options,
-  future_map
-)
-importFrom(future,
-  multisession,
-  plan
-)
+importFrom(furrr,furrr_options)
+importFrom(furrr,future_map)
+importFrom(future,multisession)
+importFrom(future,plan)
 importFrom(knitr,kable)
-importFrom(progressr,
-  progressor,
-  with_progress
-)
-importFrom(rmarkdown,
-  pandoc_available,
-  render
-)
-importFrom(stats,
-  aggregate,
-  model.frame,
-  model.matrix,
-  nlminb,
-  residuals,
-  rnorm,
-  setNames,
-  update
-)
-importFrom(utils,
-  browseURL,
-  tail,
-  type.convert
-)
+importFrom(progressr,progressor)
+importFrom(progressr,with_progress)
+importFrom(rmarkdown,pandoc_available)
+importFrom(rmarkdown,render)
+importFrom(stats,aggregate)
+importFrom(stats,model.frame)
+importFrom(stats,model.matrix)
+importFrom(stats,nlminb)
+importFrom(stats,residuals)
+importFrom(stats,rnorm)
+importFrom(stats,setNames)
+importFrom(stats,update)
+importFrom(utils,browseURL)
+importFrom(utils,tail)
+importFrom(utils,type.convert)
 importFrom(xfun,embed_file)

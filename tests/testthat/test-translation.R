@@ -160,6 +160,33 @@ test_that("the southern Gulf cod warm start respects edits and explicit starting
   expect_error(fit_translation(spec), class = "tinyAM_warm_start_failed")
 })
 
+test_that("an ID builds a reusable reference from official estimates without fitting", {
+  db <- cod_translation_data()
+  id <- db$assessments$assessment_id
+  db$assessments$terminal_year <- 2024L
+  db$outputs <- data.frame(
+    assessment_id = id, year = 1968L, age = c(NA, 2:14), age_group = NA_character_,
+    type = c("mortality", rep("population", 13)),
+    measure = c("Mbar", rep("numbers_at_age", 13)), value = c(0.2, 1:13),
+    unit = c("per year", rep("thousand fish", 13)),
+    se = NA_real_, lwr = NA_real_, upr = NA_real_
+  )
+  local_mocked_bindings(fit_tam = function(...) stop("Unexpected fit"))
+  ref <- make_tam_ref(id, database = db)
+  expect_s3_class(ref, "tam_ref")
+  expect_null(ref$comparisons)
+  expect_null(ref$opt)
+  expect_identical(ref$assessment_provenance$assessment_id, id)
+  expect_equal(ref$pop$recruitment$est[1], 1)
+  expect_equal(ref$pop$abundance$est[1], sum(1:13))
+  expect_equal(ref$pop$ssb$est[1], sum(1:13) * 2 * 0.5)
+  expect_true(all(is.na(ref$pop$ssb$est[-1])))
+  expect_error(make_tam_ref(id, tier = "preliminary"), "curated")
+  expect_error(make_tam_ref("nefsc_cod_georges_bank_2024", tier = "preliminary"),
+    class = "tinyAM_source_blocked")
+  expect_error(make_tam_ref(id, db, database_dir = "other"), "either")
+})
+
 test_that("unregistered translations and incompatible inputs fail before fitting", {
   db <- cod_translation_data()
   id <- db$assessments$assessment_id
