@@ -4,7 +4,7 @@
 Rex sole is blocked before fitting because final-run age observations and
 biology are incomplete. The draft composition appendix and conditional
 age-at-length data do not verify final-run age-specific observations. See the
-2026 SAIO source review and Step 5 translation-readiness note.
+SAIO source review for the 2026 assessment.
 
 The final-run numerical age-composition inputs are unavailable; the
 report-linked composition appendix is marked draft. The report does not provide

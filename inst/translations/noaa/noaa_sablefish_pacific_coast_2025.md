@@ -11,11 +11,17 @@ Unsampled years retain missing catch at age. The total yield panel includes
 all reported removals, even in years without an age sample. The likelihood
 uses reconstructed numbers at age.
 
-**Population model.** The translation uses independent recruitment and
-cohort deviations, exponential initialization and a common natural mortality.
-The Gaussian effect on log mortality has mean −2.63062 and SD 0.19036.
-The narrower SD than the official bounded prior limits probability below
-0.04. Fleet-specific AR(1) effects represent annual fishing intensity.
+**Population model.** Both models allow recruitment deviations. The
+official model calculates survival from fishing and natural mortality.
+We also allow independent cohort deviations to represent unexplained
+variation in apparent survival after pooling sexes. We use exponential
+initialization and a common natural mortality rate.
+
+**Mortality.** The official model bounds natural mortality between 0.04
+and 0.13 per year. Our Gaussian effect on log mortality has mean −2.63062
+and SD 0.19036. This places about 0.1% of the prior probability below
+0.04 while allowing values outside the official bounds.
+Fleet-specific AR(1) effects represent annual fishing intensity.
 Selectivity changes in 2002 for fixed gear and in 2011 and 2019 for discards.
 
 | Survey | Years with usable age samples | Effective catchability |

@@ -11,8 +11,10 @@ ages 3–12+**. Treat the two recruitment series as different quantities.
 | Fishing mortality | Fully recruited mortality and period-specific logistic selectivity | Separate means at ages 3–4, 5–6, 7–8 and 9–12+ with correlated AR(1) deviations |
 | Natural mortality | Random walks at ages 2–4, 5–8 and 9+ with initial priors and fixed log increment SD 0.075 | Random walks at ages 3–4, 5–8 and 9+ with supplied baselines 0.65, 0.15 and 0.15 |
 
-We initialize the mortality walks from a preliminary fit with independent
-mortality deviations. The dashboard expands the reported terminal mortality
+The 1971 mortality levels have no prior penalty. We estimate the SD of
+annual changes in log M from 1972 onward. Direct fits were unstable, so
+we initialize the walks from a fit with independent mortality deviations.
+The dashboard expands the reported terminal mortality
 estimates at ages 5–8 and 9+ across the corresponding modeled ages.
 
 **Surveys.** We use the September research vessel survey and August mobile

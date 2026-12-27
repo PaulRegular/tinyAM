@@ -12,7 +12,7 @@ uses the common historical years.
 | Fishing mortality | Age-specific rates and a mean over ages 5–12+ | Independent random walks by age with the same averaging ages. |
 | Natural mortality | Standard annual rates with additional deviations | Fix rates to 0.9 at age 2 and 0.15 from age 3. The annual deviations were unavailable. |
 | Catch and surveys | Aggregate catch and age-specific abundance indices with external error weights | Fit one catch SD, one SD per survey and catchability by survey and age. Relative errors remain in SAIO. |
-| Biology | Annual weights and maturity by birth cohort | Match maturity to calendar year by adding age to birth year. Sum observations at ages 12 and older. Age-12 biology represents the plus group. |
+| Biology | Annual weights and maturity by birth cohort | Add age to birth year to obtain calendar year. Sum observations for ages 12 and older. We use age-12 weight and maturity for 12+ because separate abundances at older ages are unavailable for weighting. |
 
 **Survey coverage.** We treat the two NASF periods as separate series.
 The IESNS Barents series covers age 2 only, with 2008 missing. IESNS

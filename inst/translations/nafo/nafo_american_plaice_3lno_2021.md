@@ -9,4 +9,8 @@
 | M and biology | M=0.2 per year, except 0.53 in 1989–1996; stock weights and maturity are annual. | Use the recorded year-age M surface and original stock weights/maturity. | Fixed M agreement is by construction, not evidence of estimated-M performance. |
 | Outputs | SAIO digitized the ADAPT base run in Figures 19–20 and Figure 3 of the [companion report](https://www.nafo.int/Portals/0/PDFs/sc/2021/scr21-025.pdf#page=14). | Compare January SSB, age-5 recruitment and total abundance at ages 5+. | Read the trends cautiously. The total abundance axis is in millions of fish despite the thousands label. The published mean for ages 9–14 cannot supply abundance weights for the common F comparison. |
 
-The 2021 source warns that its absolute population estimates are unreliable. A fit or trend comparison would not validate absolute stock size. The 2026 interim-monitoring record remains a separate current record and is not a model-fitting target.
+Surveys stop at age 14. Fitting a separate fishing mortality for the
+15+ group led to implausibly high initial abundance even though numerical
+checks passed. Sharing fishing mortality with age 14 follows the ADAPT
+constraint. Interpret the trends cautiously because NAFO considers
+absolute stock size unreliable.

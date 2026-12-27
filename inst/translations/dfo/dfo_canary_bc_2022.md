@@ -17,6 +17,8 @@ likelihood. The official model uses the annual catch totals.
 | Natural mortality | Female M has a bounded normal prior with mean 0.06 and SD 0.018 | A constant log M has a normal prior with mean log(0.06) and SD 0.3 |
 | Surveys | Six surveys and commercial catch rates | QCS, WCVI and NMFS surveys with separate logistic catchability curves and estimated log SDs |
 
+Only QCS, WCVI and NMFS have survey age samples. We omit the other
+indices because their biomass totals alone cannot establish numbers at age.
 The data retain the published survey log SDs for aggregate indices.
 The age-specific likelihood estimates its own SDs and assumes independent
 errors for ages that share the same biomass total. It omits ageing error.

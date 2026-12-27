@@ -13,4 +13,8 @@ with deterministic survival and exponential initial abundance.
 **Survey coverage.** The model uses the Bigelow spring and fall indices
 at ages with information. All spring age-0 values are zero. These rows
 cannot identify catchability in the lognormal model, so we omit them.
-The fall series retains age 0.
+The fall series retains age 0. We approximate survey timing by the
+midpoint of each season.
+
+**Biomass.** We apply the 2013–2017 mean November spawning weights
+at age to all years. This approximation omits annual changes in weight.

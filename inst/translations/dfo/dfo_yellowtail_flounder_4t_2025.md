@@ -15,4 +15,5 @@ ages for 1985–2025. DFO reports the 2025 biomass of 8,269 t directly. These
 aggregate outputs cannot supply spawning biomass, mortality by age or the
 missing observations.
 
-No fit or source-based starting values are attempted.
+The earlier assessment through 2020 reported survey biomass for two
+length groups. Those data cannot supply the age observations for 2025.

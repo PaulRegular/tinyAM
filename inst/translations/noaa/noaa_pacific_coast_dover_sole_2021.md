@@ -4,8 +4,7 @@
 Dover sole is blocked before fitting because total removals cannot be
 reconstructed at age from the verified source inputs. The source age samples do
 not represent discards, and compatible catch weights at age are unavailable. See
-the 2021 assessment inputs and the translation notes for the specific source
-gap.
+the 2021 assessment inputs.
 
 The assessment's removals include retained catch and discards, while the
 available catch-age samples describe retained fish. Discard age composition is

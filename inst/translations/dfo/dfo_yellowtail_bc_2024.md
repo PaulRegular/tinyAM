@@ -20,10 +20,15 @@ and omits ageing error.
 | Natural mortality | A single lognormal prior matches the official mean of 0.08 and SD of 0.024 for each sex. The official model bounds the rates between 0.02 and 0.20. |
 | Surveys | Six NMFS, eight Queen Charlotte Sound and six West Coast Vancouver Island survey years. Each survey has its own logistic catchability and estimated error SD. |
 
-The West Coast Vancouver Island catchability midpoint is poorly
-determined. The data retain the aggregate survey SDs for reference.
+We retain the aggregate survey SDs for reference. Most survey observations
+at ages 31–45+ are zeros, which the lognormal
+likelihood omits. The West Coast Vancouver Island catchability midpoint
+is poorly determined. We retained deterministic survival because a trial
+with independent cohort deviations failed numerical checks.
 
 **Comparison.** We weight official mortality by abundance across sexes.
 The January spawning biomass comparison uses the native point estimates
 of female numbers and reproductive weights. The tinyAM estimate assumes
-equal numbers of males and females at each age.
+equal numbers of males and females at each age. This can inflate spawning
+biomass relative to the same total abundance when fewer than half of
+the mature fish are female.

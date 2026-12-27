@@ -25,6 +25,14 @@ mean estimates over the full series. For hindcasts, use a baseline available at 
 **Survey timing.** The curated comparison uses the fall survey timing
 in SAIO (0.75 of the year). The 2025 NCAM model uses 0.8.
 
+**Juvenile surveys.** We retained ages 2–14 after trials with the Fleming
+and Newman Sound surveys. With a random walk for recruitment at age 0,
+spawning biomass was sensitive to starting values even with fishing mortality
+fixed at zero for ages 0 and 1. A trial with annual variation in natural
+mortality from age 1 failed numerical checks.
+
 **Smith Sound.** We reconstructed numbers at age from acoustic biomass, age
 samples and beginning-of-year stock weights for seven years (1995 and 1998–2003).
+The conversion includes age-1 fish in the sample mean weight before we
+select the modelled ages.
 Catchability by age absorbs local availability. DFO models the inshore population explicitly.

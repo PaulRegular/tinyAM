@@ -7,8 +7,10 @@ begins in 2007.
 **Reconstructing numbers at age.** For each fishery and the bottom-trawl
 survey we pool age samples by length bin across years, weighting them by
 sample size. Matching labels must cover at least 95% of a length composition.
-We interpolate the age probabilities to the centres of the 5 cm length bins
-and hold the endpoints fixed. The 2025 catch uses age samples through 2024.
+The same label can refer to different lengths in the age samples and the
+length compositions. We therefore interpolate age probabilities to the centres
+of the 5 cm length bins and hold the endpoints fixed. The 2025 catch uses
+age samples through 2024.
 
 #### Curated model assumptions
 
@@ -26,6 +28,7 @@ and hold the endpoints fixed. The 2025 catch uses age samples through 2024.
 female spawning biomass and abundance-weighted fishing mortality over
 ages 1–10+. The official comparison combines fishing mortality from all
 three fleets. Published recruitment uses age 0, so we compare age-1
-numbers in the same calendar year. We retain the Model 24.0 stock and
-spawning weights with a female fraction of 0.5. Uncertainty in the
-official age-specific estimates was unavailable.
+numbers in the same calendar year. We divide the Model 24.0 spawning
+weight by the January stock weight to preserve the official calculation
+of maturity and fecundity over lengths. We apply a female fraction of
+0.5. Uncertainty in the official age-specific estimates was unavailable.

@@ -10,4 +10,7 @@
 | Survey q/selectivity | Survey scaling and age-specific selectivity; the ecosystem and winter surveys have high selectivity for young fish that declines at older ages. | Estimate a separate quadratic log-q curve for each survey. | This is a compact approximation to the source's survey-specific age-selectivity curves. |
 | Biology and SSB | Fixed M, stock weights and model-input maturity; age-2 to 5 are immature. | Published fixed biology for ages 6-19+, with January-start SSB. | The 19+ group uses published mean weight and maturity; native older-cohort detail is unavailable. |
 
-Only ages 6-19+ are fitted. The source's age-2 recruitment is not compared to tinyAM's age-6 entry. SSB, age-specific N and F, and Fbar are common-definition approximations; total abundance and total biomass are not comparable.
+We compare spawning biomass at ages 6–19+ using the published numbers,
+weights and maturity at those ages. Pooling older fish at 19+ can change
+their contribution to spawning biomass. The age restriction also prevents
+comparisons of age-2 recruitment, total abundance and total biomass.

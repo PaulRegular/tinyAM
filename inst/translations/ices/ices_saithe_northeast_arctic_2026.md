@@ -11,4 +11,6 @@
 | Biology and SSB | Annual stock and catch weights, maturity, and spawning fractions are supplied; no mortality occurs before spawning. | Retain the source annual biological surfaces and compare SSB at the same beginning-of-year timing. | Native SSB uncertainty is retained only for the official reference. |
 | Other outputs | SAM reports N-at-age, F-at-age, fitted observations, q, recruitment, SSB, total biomass and arithmetic Fbar. | Compare available age-specific and aggregate outputs; derive total abundance from N-at-age. | Derived abundance has no propagated uncertainty; Fbar definitions differ. |
 
-The source age-12 row represents the 12+ group. The acoustic index scale is retained as reported because its physical unit is unresolved. The raw StoX CV table is preserved in the database, but its year-age pairing with native model precision weights is unresolved; the fit uses only the weights aligned to the fitted observations.
+We retain the reported acoustic index scale because its physical unit is unresolved. The fit uses only precision weights matched to observations. The correspondence between the raw StoX coefficients of variation and these weights by year and age remains uncertain.
+
+The reference intervals for abundance and fishing mortality at age use a normal approximation on the log scale. SAIO converts the SAM log-scale standard errors to the original scale by the delta method.

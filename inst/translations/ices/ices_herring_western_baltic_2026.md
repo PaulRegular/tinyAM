@@ -1,9 +1,10 @@
 ### Western Baltic spring-spawning herring, 2026 assessment
 
 The curated fit covers **1991–2025 and ages 0–5+**. SAM follows fish
-through age 8+. Pooling at 5+ aligns the population with the earliest
-survey plus group. The sensitivity fit with `plus_age = 4` pools at 4+
-and averages fishing mortality over ages 2–4.
+through age 8+. We pool at 5+ to match the IBTS/BITS Q1 survey.
+Summing HERAS ages 5 and 6+ preserves their total. Fitting one lognormal
+error to the sum changes the likelihood. The sensitivity fit with
+`plus_age = 4` pools at 4+ and averages fishing mortality over ages 2–4.
 
 #### Curated model assumptions
 

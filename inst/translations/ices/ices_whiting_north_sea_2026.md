@@ -1,8 +1,10 @@
 ### North Sea whiting, 2026 assessment
 
 The fit covers **1978–2026 and ages 0–6+**. SAM uses ages 0–8+.
-Both surveys group fish aged 6 and older. The comparison uses the
-same grouping for catches, predictions and official abundance.
+Both surveys group fish aged 6 and older. Pooling these ages preserves
+total catch and avoids estimating separate fishing mortalities for ages
+that the surveys cannot distinguish. We use the same grouping for
+predictions and official abundance.
 
 **Natural mortality.** The 2022 numerical surface is extended through 2026
 as a fixed assumption in tinyAM. SAM estimates later rates with a Gaussian

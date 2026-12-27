@@ -6,8 +6,10 @@ West Yakutat areas. Both models cover **1970–2024 and ages 1–10+**.
 **Survey catchability.** We estimate an environmental time series from 40
 measurements using an AR(1) process and a fixed measurement SD of 0.02.
 It affects only the Shelikof winter acoustic survey. Only the ADF&G trawl
-survey has a catchability random walk. The logit link replaces the official
-log link. Check how well the data identify catchability under this assumption.
+survey has a catchability random walk. We retained the logit link after
+a trial with the official log link failed the Hessian check. The reconstructed
+indices may provide little information to separate catchability from
+absolute abundance.
 
 #### Curated model assumptions
 

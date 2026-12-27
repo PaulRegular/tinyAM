@@ -6,12 +6,7 @@ population fit. The separately imported 2023 SCAA and SSM MSE runs are distinct
 assessment events, not substitutes for current annual advice. No current-event
 age-structured states are available to translate.
 
-The current event is a survey-based management procedure, not an applied
-population assessment with fitted age-specific states.
-
-The 2026 advice event is a survey-based management procedure, not a fitted
-population model. Separate 2023 SCAA and SSM operating models were developed for
-MSE and were not used for annual TAC advice; their inputs and outputs are not
-combined with this event.
-
-No observations or fit are constructed from these mismatched sources.
+The 2026 catch advice uses a survey-based management procedure. The 2023
+operating models evaluated management strategies. A separate historical
+translation of the state-space model would require survey timing, maturity
+and stock weights from that model.

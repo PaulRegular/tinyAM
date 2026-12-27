@@ -19,6 +19,10 @@ discards as dead removals.
 | Surveys | Total indices and age compositions | Positive numbers per tow at age from the NEFSC and CTDEEP fall trawls | Catchability varies by survey and age. Each survey has one error SD. |
 | Body weight | Annual fishery weights through age 10 | Catch-weighted average for ages 7–10 | All fleets share the weights. We interpolated the 1999 value because catches at these ages were zero. |
 
+**Survey coverage.** The CTDEEP survey adds information on older fish.
+It recorded positive catches at age 7+ in 13 years, compared with seven
+years for the NEFSC survey.
+
 **Spawning biomass (SSB).** The age-specific comparison uses official abundance
 and mortality, translated weights, annual maturity and survival to a June
 spawning midpoint. The 7+ weights and spawning date make this comparison

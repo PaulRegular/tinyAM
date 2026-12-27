@@ -10,4 +10,8 @@
 | Biology and SSB | January-1 weights, fixed female maturity, female proportions and separate female SSB weights. | Use January-1 weights and female maturity multiplied by the female fraction in tinyAM's single maturity surface. | SSB is approximate because tinyAM has one weight surface; source spawning weights and the full spawning-time calculation are not represented. |
 | Outputs | N-at-age, total F-at-age, recruitment, total abundance and female SSB with natural-scale SE are reported. | Compare available N, F, recruitment, fixed M, approximate SSB and derived January-1 biomass. | Derived biomass has no uncertainty; source point estimates and available SSB uncertainty remain in the reference. |
 
-The 2018 report recommends this single-stock model for management. The 2024 update is a separate assessment. Catch-at-age and age-specific indices are analysis-only transformations of the original totals and proportions. The lognormal likelihood uses positive survey-age observations. The fit uses default starting values.
+The 2018 report recommends this single-stock model for management. The 2024 update is a separate assessment. The lognormal likelihood uses positive survey observations at age.
+
+**Fleet pooling.** Trials with separate fleets were sensitive to starting
+values. Even a converged fit greatly overestimated abundance at age 15+
+and female spawning biomass. We retained the pooled catch series.

@@ -2,7 +2,8 @@
 
 Both models cover **1978–2023, ages 2–11+**. The comparison uses January 1
 mature biomass at ages 4 and older. The [DFO rebuilding plan](https://www.dfo-mpo.gc.ca/fisheries-peches/ifmp-gmp/herring-hareng/2025/herring-4t-hareng-eng.html)
-also reports April 1 spawning biomass. We keep these series separate.
+also reports April 1 spawning biomass. That series reflects survival
+to spawning and is the only one of the two with published posterior limits.
 
 | Component | tinyAM treatment |
 |---|---|

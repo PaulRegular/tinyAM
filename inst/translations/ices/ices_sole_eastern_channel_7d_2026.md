@@ -10,4 +10,6 @@
 | Commercial indices | Three commercial LPUE series are fitted as aggregate fishable-stock-biomass indices. | Retain these source inputs but do not fit them. | tinyAM's age-structured index likelihood cannot represent this aggregate likelihood. |
 | Biology and outputs | Annual stock weights, maturity by age, fixed M, and start-of-year mature biomass. | Use source biology and compare SSB, N-at-age, F-at-age, recruitment, abundance, and biomass. | Age-specific N, F, and derived SSB have no uncertainty estimates. The SSB-at-age comparison is calculated from N × weight × maturity because the published 2021–2025 values appear misaligned. |
 
-The survey-index scale is unresolved, so the reported index values are not rescaled. Stock weights for 1982–2003 are reconstructed in the source report. The comparison retains published aggregate SSB and uses a common biological calculation for SSB-at-age; canonical Table 17.19 values remain unchanged.
+The UK BTS survey uses a shared error SD for ages 3–6, following Table 17.13 and the SAM configuration. Table 17.15 reports different SDs within that group. The discrepancy remains unresolved.
+
+We retain the reported index scale because its units are uncertain. The source report reconstructs stock weights for 1982–2003. We retain the published total spawning biomass and recalculate its age components because the 2021–2025 entries in Table 17.19 do not sum to the published totals.

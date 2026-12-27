@@ -11,9 +11,9 @@ comparison we sum tinyAM ages 10–15+. Biomass uses ages 3 and older.
 | Abundance | Annual recruitment, penalized initial ages and deterministic survival | Log recruitment random walk, exponential initial numbers and deterministic survival |
 | Fishing mortality | Annual intensity and changing age selectivity | Random walks with correlated increments across ages |
 | Natural mortality | Fixed at 0.9, 0.45 and 0.3 for ages 1, 2 and 3+ | Same values |
-| Catch | Biomass and weighted age compositions | Reconstructed numbers using catch weights and one lognormal SD. Values below 0.02 round to zero and leave the likelihood. |
+| Catch | Biomass and weighted age compositions | Reconstructed numbers using catch weights and one lognormal SD. We omit catches below 20 fish to match rounded zeros in the report. |
 | Bottom-trawl survey | VAST biomass with covariance across years and separate age composition | Midyear index at age from biomass, survey weights and age proportions |
-| Acoustic-trawl survey | Separate age-1 recruitment index and age-2+ compositions | One age-specific index retaining the 2024 age-1 exclusion |
+| Acoustic-trawl survey | Separate age-1 recruitment index and age-2+ compositions | One age-specific index. Both models omit age 1 in 2024 because its relative uncertainty exceeded 40%. |
 | Survey selectivity | Changes over time | Separate static logistic curves, catchability levels and observation SDs |
 
 **Coverage.** No 2024 fishery age composition was available. We omit

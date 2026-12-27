@@ -4,7 +4,7 @@
 Yelloweye rockfish is blocked before fitting because source catch-at-age is
 incomplete and catch units are unresolved. The active California trawl removals
 have no age composition; one numbers stream has no verified multiplier. See the
-2025 source assessment and the translation notes for the documented limits.
+2025 source assessment.
 
 The assessment has California and Oregon/Washington components. Positive
 California trawl removals lack age samples, and a numbers-based recreational

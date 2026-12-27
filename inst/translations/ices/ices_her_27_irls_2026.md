@@ -11,4 +11,6 @@ All annual labels refer to 1 April–31 March, labelled by the first year; they 
 | Observations | Catch biomass and number compositions; acoustic age inputs with total CV 0.5. | Fit published catch and index counts with estimated lognormal SDs. | Shared totals, composition weights and aggregate CVs are not equivalent to independent age errors. |
 | Survey exclusions | 2004, 2017 and 2024 excluded from tuning. | Same exclusions. | No unavailable or excluded zero index is fitted. |
 
-The published 2019 age-2 acoustic value exceeds its published total. It is retained without correction and limits interpretation. The conflicting 2025 catch totals are outside this fit. No agreement-based changes or source-state starts are used.
+The published 2019 age-2 acoustic value exceeds its published total. We retained that value. The conflicting 2025 catch totals fall outside the fit.
+
+The report describes recruitment at one winter ring. SAIO records this in the notes but leaves the age field blank, so the automated comparison excludes recruitment.

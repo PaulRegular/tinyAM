@@ -5,8 +5,10 @@ AFSC Model 23.0 covers 1954–2024 and both sexes. We fit **female ages
 The VAST biomass series starts in 1982.
 
 **Observations.** We convert biomass to numbers with age proportions and
-weights from both sexes. Only female observations enter the likelihood.
-The source repeats the 2022 catch proportions in 2023.
+weights from both sexes. Fitting females alone avoids assuming a constant
+sex ratio for spawning biomass and combining fixed female mortality with
+estimated male mortality. The source repeats the 2022 catch proportions
+in 2023.
 
 #### Curated model assumptions
 
