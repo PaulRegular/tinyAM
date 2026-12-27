@@ -162,15 +162,41 @@ list_translations <- function(tier = NULL) {
   if (nzchar(path)) readLines(path, encoding = "UTF-8")
 }
 
+# Migrated notes mark the original diagnostic stage above the first paragraph.
+# Keep the historical reason separate from the text shown in the dashboard.
+.translation_block <- function(entry, abort = FALSE) {
+  text <- paste(.translation_note(entry), collapse = "\n")
+  parts <- strsplit(text, "\n\n", fixed = TRUE)[[1L]]
+  if (length(parts) < 2L || !startsWith(parts[1L], "### ")) {
+    cli::cli_abort("Supply a heading and reason for blocked assessment {.val {entry$assessment_id}}.")
+  }
+  first <- strsplit(parts[2L], "\n", fixed = TRUE)[[1L]]
+  if (startsWith(first[1L], "<!-- stage: ")) {
+    stage <- switch(first[1L],
+      "<!-- stage: translation -->" = "translation",
+      "<!-- stage: source_readiness -->" = "source_readiness",
+      cli::cli_abort("Check the diagnostic stage for {.val {entry$assessment_id}}.")
+    )
+    reason <- paste(first[-1L], collapse = " ")
+    if (!nzchar(reason)) cli::cli_abort("Supply a reason for blocking {.val {entry$assessment_id}}.")
+    message <- "{reason}"
+    text <- paste(parts[-2L], collapse = "\n\n")
+  } else {
+    # An unmarked note uses the standard source-readiness message.
+    stage <- "source_readiness"
+    message <- c(
+      "Assessment {.val {entry$assessment_id}} is blocked with the current inputs and assumptions.",
+      "i" = "{parts[2L]}")
+    reason <- cli::format_error(message)
+  }
+  if (abort) cli::cli_abort(message, class = "tinyAM_source_blocked")
+  list(stage = stage, reason = reason, background = strsplit(text, "\n", fixed = TRUE)[[1L]])
+}
+
 # The path comes only from the installed registry. Use a fresh environment
 # with the package namespace as parent, even when called from another project.
 .load_translation <- function(entry) {
-  if (entry$blocked) {
-    note <- .translation_note(entry)
-    reason <- if (length(note)) strsplit(paste(note, collapse = "\n"), "\n\n")[[1]][2L]
-    cli::cli_abort(c("Assessment {.val {entry$assessment_id}} is blocked with the current inputs and assumptions.",
-      if (length(reason)) c("i" = "{reason}")), class = "tinyAM_source_blocked")
-  }
+  if (entry$blocked) .translation_block(entry, abort = TRUE)
   path <- system.file("translations", entry$authority, paste0(entry$assessment_id, ".R"),
     package = "tinyAM", mustWork = TRUE)
   env <- new.env(parent = environment(.load_translation))

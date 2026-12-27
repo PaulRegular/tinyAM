@@ -5,7 +5,7 @@ if (!exists("translation_tier", inherits = FALSE)) translation_tier <- "curated"
 if (!exists("database", inherits = FALSE)) database <- read_database()
 assessments <- database$assessments
 assessments <- assessments[assessments$assessment_id %in%
-  assessment_translations(translation_tier)$assessment_id, , drop = FALSE]
+  tinyAM::list_translations(translation_tier)$assessment_id, , drop = FALSE]
 
 setting <- function(x, component, name, default = NA_character_) {
   values <- unique(x$value[x$component == component & x$setting == name])
@@ -159,7 +159,7 @@ readiness <- lapply(seq_len(nrow(assessments)), function(i) {
   conversion_ok <- is.null(stock$error)
   conversion_error <- if (conversion_ok) "" else conditionMessage(stock$error)
   check_tam_data_ok <- conversion_ok && isTRUE(tryCatch(
-    tinyAM::check_tam_data(stock$env$obs, quiet = TRUE), error = function(e) FALSE
+    tinyAM::check_tam_data(stock$obs, quiet = TRUE), error = function(e) FALSE
   ))
   missing <- c(
     if (!nrow(catch_age)) "numerical catch-at-age inputs",

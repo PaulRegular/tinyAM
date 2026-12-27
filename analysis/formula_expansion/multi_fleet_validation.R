@@ -191,10 +191,9 @@ run_fleet_herring_trial <- function(database_dir,
   output="analysis/formula_expansion/results/multi_fleet/herring") {
   dir.create(output,recursive=TRUE,showWarnings=FALSE)
   source("analysis/comp_assessments/R/read_database.R",local=TRUE)
-  source("analysis/comp_assessments/R/database_to_tam_obs.R",local=TRUE)
-  source("analysis/comp_assessments/R/database_to_tam_ref.R",local=TRUE)
   id <- "ices_herring_west_scotland_ireland_2020"
-  paths <- file.path(database_dir,.assessment_database_files)
+  # This trial takes the five original uncompressed tables.
+  paths <- file.path(database_dir,paste0(.saio_tables,".csv"))
   if (!all(file.exists(paths))) cli::cli_abort("Supply the source database containing the historical 2020 herring assessment.")
   hashes <- tools::md5sum(paths)
   read_source_table <- function(path) {
@@ -211,12 +210,15 @@ run_fleet_herring_trial <- function(database_dir,
   if (file.exists(source_cache) && identical(readRDS(source_cache)$hashes,hashes)) {
     source <- readRDS(source_cache)$source
   } else {
-    database <- .assessment_database(function(name) {
-      cli::cli_inform("Reading source {name}.")
-      x <- read_source_table(file.path(database_dir,name))
+    database <- lapply(paths,function(path) {
+      cli::cli_inform("Reading source {basename(path)}.")
+      x <- read_source_table(path)
       if ("assessment_id" %in% names(x)) x <- x[!is.na(x$assessment_id) & x$assessment_id == id,,drop=FALSE]
       x
-    },source=normalizePath(database_dir,winslash="/"))
+    })
+    names(database) <- .saio_tables
+    database$database_source <- database$database_selection <- normalizePath(database_dir,winslash="/")
+    database$commit <- database$database_ref <- database$database_key <- NA_character_
     source <- read_assessment(id,database)
     saveRDS(list(source=source,hashes=hashes),source_cache)
   }
@@ -234,9 +236,8 @@ run_fleet_herring_trial <- function(database_dir,
     raw$unit[raw$type == "index"] <- "native survey index"
     fleets <- unique(raw$fleet[raw$type == "catch" & raw$measure == "numbers_at_age"])
     catch_row <- raw$type == "catch" & raw$measure == "numbers_at_age"
-    # The canonical converter selects one stream at a time. Preserve both streams
-    # here; do not alter the settled aggregate recipe or canonical database.
-    converted <- lapply(fleets,function(f)database_to_tam_obs(id,
+    # Reproduce the historical trial with its own fleet and survey settings.
+    converted <- lapply(fleets,function(f)tinyAM:::.database_to_tam_obs(id,
       raw[!catch_row | (!is.na(raw$fleet) & raw$fleet == f),,drop=FALSE],
       years=1957:2019,ages=1:9,surveys=c("MS_HERAS","IBTS_Q1","IBTS_Q4"),
       assumptions=source$assumptions))
@@ -255,7 +256,7 @@ run_fleet_herring_trial <- function(database_dir,
     catch_weights <- lapply(fleets,function(f) {
       x <- raw[raw$type == "catch_weight" & !is.na(raw$fleet) & raw$fleet == f,,drop=FALSE]
       data.frame(year=as.numeric(x$year),age=as.numeric(x$age),
-        obs=mapply(.translation_weight_to_kg,as.numeric(x$value),x$unit),
+        obs=mapply(tinyAM:::.translation_weight_to_kg,as.numeric(x$value),x$unit),
         unit="kg",type="catch",fleet=f)
     })
     obs$weight <- do.call(rbind,c(list(stock),catch_weights))
@@ -295,16 +296,13 @@ run_fleet_herring_trial <- function(database_dir,
 }
 
 render_fleet_herring <- function(result,output="analysis/formula_expansion/results/multi_fleet/herring") {
-  source("analysis/comp_assessments/R/database_to_tam_obs.R",local=TRUE)
-  source("analysis/comp_assessments/R/compare_assessment.R",local=TRUE)
-  source("analysis/comp_assessments/R/database_to_tam_ref.R",local=TRUE)
   outputs <- result$source$outputs
   area_to_fleet <- c("ICES Division 6.a North"="Catch 6aN",
     "ICES divisions 6.a South, 7.b-c"="Catch 6aS/7bc")
   f <- outputs$measure == "fishing_mortality_at_age"
   if (any(!outputs$region[f] %in% names(area_to_fleet))) stop("Unknown source F area; do not infer its fleet.")
   outputs$fleet[f] <- unname(area_to_fleet[outputs$region[f]])
-  reference <- database_to_tam_ref("ices_herring_west_scotland_ireland_2020",outputs,
+  reference <- tinyAM:::.database_to_tam_ref("ices_herring_west_scotland_ireland_2020",outputs,
     obs=result$data,years=1957:2019,ages=1:9,age_plus_group=9,template=result$fit,
     assumptions=result$source$assumptions)
   tinyAM::vis_tam(tinyAM=result$fit,Official=reference,open_file=FALSE,

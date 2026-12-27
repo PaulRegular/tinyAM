@@ -1,16 +1,5 @@
-sys.source(file.path("R", "translation-registry.R"), envir = environment())
-
-assessment_translations <- function(tier = NULL) {
-  registry <- .read_translation_registry(file.path("inst", "translations", "registry.csv"), tier)
-  # Only blocked assessments can have a standalone source check.
-  registry$script <- file.path("analysis", "comp_assessments", "scripts",
-    registry$tier, paste0(registry$assessment_id, ".R"))
-  registry$script[!registry$blocked | !file.exists(registry$script)] <- NA_character_
-  registry
-}
-
 .assessment_translation <- function(assessment_id, tier = NULL, required = TRUE) {
-  entries <- assessment_translations(tier)
+  entries <- tinyAM::list_translations(tier)
   entries <- entries[entries$assessment_id == assessment_id, , drop = FALSE]
   if (nrow(entries) != 1L) {
     if (!required && !nrow(entries)) return(NULL)
@@ -19,9 +8,6 @@ assessment_translations <- function(tier = NULL) {
   entries
 }
 
-.assessment_script <- function(assessment_id, tier = NULL) {
-  .assessment_translation(assessment_id, tier)$script[[1]]
-}
 
 .assessment_results <- function(tier = "curated") {
   tier <- match.arg(tier, c("curated", "preliminary"))
@@ -102,7 +88,7 @@ assessment_translations <- function(tier = NULL) {
   if (!all(checks$translation_tier %in% tier)) {
     cli::cli_abort("The saved diagnostics do not match the selected translation tier.")
   }
-  ids <- assessment_translations(tier)$assessment_id
+  ids <- tinyAM::list_translations(tier)$assessment_id
   metrics <- c("ssb", "recruitment", "abundance", "F_bar")
   estimates <- readr::read_csv(file.path(folder, "comparison_summary.csv"), show_col_types = FALSE)
   estimates <- estimates[estimates$metric %in% metrics, ]
@@ -121,7 +107,7 @@ assessment_translations <- function(tier = NULL) {
         !identical(checks$tinyAM_revision, archived))) {
       cli::cli_abort("Use one tinyAM revision for the curated comparison.")
     }
-    registry <- assessment_translations(tier)
+    registry <- tinyAM::list_translations(tier)
     blocked <- registry$assessment_id[registry$blocked]
     if (!setequal(ids, checks$assessment_id) || anyDuplicated(checks$assessment_id) ||
         !setequal(checks$assessment_id[checks$status == "translation_failed"], blocked) ||

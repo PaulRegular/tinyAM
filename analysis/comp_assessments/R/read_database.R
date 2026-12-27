@@ -231,15 +231,11 @@ read_database <- function(saio_repo = NULL, revision = NULL, release = NULL,
   database
 }
 
-if (!exists(".translation_inputs", mode = "function")) {
-  sys.source(file.path("R", "translation-registry.R"), envir = environment())
-}
-
 read_assessment <- function(assessment_id, database = NULL) {
   .saio_assessment_id(assessment_id)
   tables <- if (is.null(database)) read_database(assessment_id = assessment_id) else
     .subset_saio_assessment(assessment_id, database)
-  tables$inputs <- .translation_inputs(tables$inputs)
+  tables$inputs <- tinyAM:::.translation_inputs(tables$inputs)
   tables$assessment <- tables$assessments
   tables
 }

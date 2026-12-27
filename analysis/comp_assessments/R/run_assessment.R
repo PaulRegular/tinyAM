@@ -1,7 +1,6 @@
 .assessment_root <- file.path("analysis", "comp_assessments")
 for (.assessment_helper in c(
-  "translation_registry.R", "read_database.R", "database_to_tam_obs.R", "database_to_tam_ref.R",
-  "audit_assumptions.R", "compare_assessment.R"
+  "translation_registry.R", "read_database.R", "audit_assumptions.R"
 )) {
   sys.source(file.path(.assessment_root, "R", .assessment_helper),
     envir = environment()
@@ -135,66 +134,46 @@ print_sources <- function(assessment) {
   c("#### Assessment documentation", links)
 }
 
-translation_background <- function(source, entry = .assessment_translation(source$assessment$assessment_id)) {
-  c(tinyAM:::.translation_note(entry), "", print_sources(source$assessment))
-}
+# The package owns the recipe. Retain its comparison settings so an edited fit
+# can be previewed against the same source without refitting or reloading SAIO.
+.assessment_stock <- function(source, do_fit, silent, tier = NULL, ...,
+                              entry = .assessment_translation(source$assessment$assessment_id, tier)) {
+  id <- source$assessment$assessment_id[[1L]]
+  stock <- list(assessment_id = id, source = source, translation_tier = entry$tier,
+    fit_stage = "translation", fit_started = Sys.time(), fit = NULL)
+  links <- print_sources(source$assessment)
+  if (entry$blocked) {
+    block <- tinyAM:::.translation_block(entry)
+    stock$fit_stage <- block$stage
+    stock$background <- c(block$background, "", links)
+    stock$error <- simpleError(block$reason)
+    return(stock)
+  }
 
-.assessment_stock <- function(source, do_fit, silent, tier = NULL, ...) {
-  entry <- .assessment_translation(source$assessment$assessment_id[[1]], tier)
-  stock_env <- new.env(parent = environment(.assessment_stock))
-  stock_env$source <- source
-  stock_env$translation_tier <- entry$tier[[1]]
-  stock_env$do_fit <- do_fit
-  stock_env$silent <- silent
-  stock_env$fit_stage <- "translation"
-  stock_env$fit_started <- Sys.time()
-  error <- tryCatch(
-    {
-      if (!is.na(entry$script)) {
-        # Some blocked assessments still have standalone source checks.
-        list2env(list(...), stock_env)
-        sys.source(entry$script, envir = stock_env)
-      } else {
-        stock_env$background <- translation_background(source, entry)
-        if (entry$blocked) stock_env$fit_stage <- "source_readiness"
-        recipe <- tinyAM:::.load_translation(entry)
-        spec <- tinyAM:::.prepare_translation(entry, recipe, source, ...)
-        stock_env$spec <- spec
-        stock_env$obs <- spec$data
-        stock_env$years <- spec$years
-        stock_env$ages <- spec$ages
-        settings <- tinyAM:::.comparison_settings(entry, recipe, source, spec)
-        stock_env$background <- c(settings$background, stock_env$background)
-        settings$background <- NULL
-        list2env(settings, stock_env)
-        stock_env$fit <- NULL
-        if (do_fit) {
-          stock_env$fit_stage <- "fit"
-          stock_env$fit_started <- Sys.time()
-          stock_env$fit <- tinyAM::fit_translation(spec, silent = silent)
-          if (!is.null(recipe$ssb_warning) && any(!is.finite(stock_env$fit$pop$ssb$upr))) {
-            cli::cli_warn(recipe$ssb_warning)
-            stock_env$background <- c(paste0("**", recipe$ssb_warning, "**"), "", stock_env$background)
-          }
-        }
+  error <- tryCatch({
+    recipe <- tinyAM:::.load_translation(entry)
+    stock$background <- c(tinyAM:::.translation_note(entry), "", links)
+    spec <- tinyAM:::.prepare_translation(entry, recipe, source, ...)
+    stock$spec <- spec
+    stock$obs <- spec$data
+    settings <- tinyAM:::.comparison_settings(entry, recipe, source, spec)
+    stock$background <- c(settings$background, stock$background)
+    keys <- tinyAM:::.comparison_fields
+    stock$comparison <- stats::setNames(lapply(keys, function(key) settings[[key]]), keys)
+    if (do_fit) {
+      stock$fit_stage <- "fit"
+      stock$fit_started <- Sys.time()
+      stock$fit <- tinyAM::fit_translation(spec, silent = silent)
+      if (!is.null(recipe$ssb_warning) && any(!is.finite(stock$fit$pop$ssb$upr))) {
+        cli::cli_warn(recipe$ssb_warning)
+        stock$background <- c(paste0("**", recipe$ssb_warning, "**"), "", stock$background)
       }
-      NULL
-    },
-    error = identity
-  )
-  if (inherits(error, "tinyAM_warm_start_failed")) stock_env$fit_stage <- "warm_start"
-  list(env = stock_env, error = error)
-}
-
-.assessment_context <- function(source, translated) {
-  source$translation_tier <- translated$translation_tier
-  keys <- tinyAM:::.comparison_fields
-  list(
-    assessment_id = source$assessment$assessment_id[[1]], source = source,
-    translation_tier = translated$translation_tier,
-    background = translated$background,
-    comparison = stats::setNames(lapply(keys, function(key) translated[[key]]), keys)
-  )
+    }
+    NULL
+  }, error = identity)
+  if (inherits(error, "tinyAM_warm_start_failed")) stock$fit_stage <- "warm_start"
+  stock$error <- error
+  stock
 }
 
 .assessment_comparison <- function(fit, assessment) {
@@ -375,7 +354,7 @@ run_assessment <- function(assessment_id, database = NULL, fit = TRUE,
     dashboard_file = NULL
   )
 
-  if (is.null(entry) || (!is.na(entry$script) && !file.exists(entry$script))) {
+  if (is.null(entry)) {
     result$diagnostics <- .assessment_diagnostics(
       assessment_id, database, "blocked_no_stock_spec",
       reason = "No stock translation recipe is available."
@@ -384,15 +363,12 @@ run_assessment <- function(assessment_id, database = NULL, fit = TRUE,
   }
 
   .assessment_log(log_file, if (fit) "Translating inputs and fitting model." else "Translating inputs.")
-  stock <- .assessment_stock(source, do_fit = fit, silent = silent, tier = tier)
-  stock_env <- stock$env
+  stock <- .assessment_stock(source, do_fit = fit, silent = silent, entry = entry)
+  result$obs <- stock$obs
+  result$background <- stock$background
+  result$comparison <- stock$comparison
   sourced <- stock$error
-  translated <- as.list(stock_env)
-  result$obs <- translated$obs
-  context <- .assessment_context(source, translated)
-  result$background <- context$background
-  result$comparison <- context$comparison
-  elapsed <- as.numeric(difftime(Sys.time(), stock_env$fit_started, units = "secs"))
+  elapsed <- as.numeric(difftime(Sys.time(), stock$fit_started, units = "secs"))
   if (inherits(sourced, "error")) {
     attempts <- sourced$initialization_attempts
     result$initialization_attempts <- attempts
@@ -402,7 +378,7 @@ run_assessment <- function(assessment_id, database = NULL, fit = TRUE,
         attempts$optimizer_message, attempts$notes, sep = ": ", collapse = " | "))
     }
     result$diagnostics <- .assessment_diagnostics(
-      assessment_id, database, paste0(stock_env$fit_stage, "_failed"),
+      assessment_id, database, paste0(stock$fit_stage, "_failed"),
       elapsed = elapsed, reason = failure_reason
     )
     return(result)
@@ -414,9 +390,9 @@ run_assessment <- function(assessment_id, database = NULL, fit = TRUE,
     )
     return(result)
   }
-  fitted <- stock_env$fit
+  fitted <- stock$fit
   .assessment_log(log_file, "Model returned; checking diagnostics.")
-  fitted <- .assessment_catch_reporting(fitted, translated$catch_reporting)
+  fitted <- .assessment_catch_reporting(fitted, stock$comparison$catch_reporting)
   provenance <- list(
     database_revision = database$commit, database_source = database$database_source,
     database_ref = database$database_ref, database_selection = database$database_selection,
@@ -558,7 +534,7 @@ run_assessments <- function(assessment_ids = NULL, database = NULL,
   }
 
   database$translation_tier <- tier
-  eligible <- assessment_translations(tier)$assessment_id
+  eligible <- tinyAM::list_translations(tier)$assessment_id
   eligible <- eligible[eligible %in% database$assessments$assessment_id]
   if (is.null(assessment_ids)) {
     assessment_ids <- eligible
@@ -570,8 +546,7 @@ run_assessments <- function(assessment_ids = NULL, database = NULL,
         call. = FALSE
       )
     }
-    unknown <- setdiff(assessment_ids, intersect(database$assessments$assessment_id,
-      assessment_translations(tier)$assessment_id))
+    unknown <- setdiff(assessment_ids, eligible)
     if (length(unknown)) {
       stop("Unknown or unregistered assessment_id in the selected tier: ", paste(unknown, collapse = ", "), call. = FALSE)
     }

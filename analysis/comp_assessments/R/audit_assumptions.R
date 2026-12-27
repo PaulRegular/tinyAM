@@ -16,18 +16,18 @@ audit_assumptions <- function(assessment_id, assumptions) {
   )
   missing <- setdiff(required, names(assumptions))
   if (length(missing)) {
-    .translation_abort(paste(
+    cli::cli_abort(paste(
       "assumptions is missing required columns:",
       paste(missing, collapse = ", ")
     ))
   }
   if (length(assessment_id) != 1L || is.na(assessment_id) ||
     !nzchar(assessment_id)) {
-    .translation_abort("assessment_id must be one non-empty value.")
+    cli::cli_abort("assessment_id must be one non-empty value.")
   }
   x <- assumptions[!is.na(assumptions$assessment_id) &
     assumptions$assessment_id == assessment_id, , drop = FALSE]
-  if (!nrow(x)) .translation_abort(paste("No assumptions recorded for", assessment_id))
+  if (!nrow(x)) cli::cli_abort(paste("No assumptions recorded for", assessment_id))
 
   for (column in c("fleet", "survey", "sex", "region", "season")) {
     if (!column %in% names(x)) x[[column]] <- NA_character_
