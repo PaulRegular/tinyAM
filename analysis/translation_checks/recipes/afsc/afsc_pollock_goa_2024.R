@@ -20,12 +20,16 @@ stopifnot(
   identical(dat$ages, translated$spec$ages)
 )
 
+cw <- subset(source_data$inputs, type == "catch_weight" & measure == "weight_at_age")
+grid <- expand.grid(year = dat$years, age = dat$ages)
+key <- function(x) paste(x$year, x$age)
 stopifnot(
   identical(deparse(translated$spec$catch_settings$sd_form), "~1"),
   qr(dat$q_modmat)$rank == ncol(dat$q_modmat),
   !any(grepl("^adfg_q_", names(obs$index))),
-  nrow(translated$comparison$catch_reporting$weights) == 55 * 10,
-  nrow(translated$comparison$catch_reporting$totals) == 55
+  nrow(cw) == 55 * 10, all(cw$unit == "kg"),
+  identical(as.vector(dat$W_catch), cw$value[match(key(grid), key(cw))]),
+  !identical(dat$W, dat$W_catch)
 )
 
 # Use shared age-pattern curves, deterministic survival and bounded q.
@@ -139,7 +143,8 @@ stopifnot(
 
 totals <- source_data$inputs[source_data$inputs$type == "catch" &
   source_data$inputs$measure == "total_biomass", ]
-stopifnot(identical(translated$comparison$catch_reporting$totals$yield, totals$value * 1000))
+stopifnot(nrow(totals) == 55, all(totals$unit == "t"),
+  identical(translated$comparison$catch_reporting$annual_tonnes, totals[c("year", "value")]))
 cat("GOA pollock translation tests passed.\n")
 
 assessment <- .run_assessment("afsc_pollock_goa_2024", fit = FALSE)

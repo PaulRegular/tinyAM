@@ -23,7 +23,8 @@ absolute abundance.
 | Survey selectivity | Separate curves and a bottom-trawl prior | One descending curve for acoustic surveys and one rising curve for trawls | Each survey has its own baseline. We omit the bottom-trawl prior. |
 | Spawning biomass | Spawning weights and survival to year fraction 0.21 | Beginning-of-year stock weights | Both use a female fraction of 0.5. |
 
-**Yield and fishing mortality.** The yield panel uses reported catch totals
-and catch weights applied to median predicted numbers.
+**Yield and fishing mortality.** The model uses stock weights for biomass
+and catch weights for predicted yield and surplus production. The dashboard
+shows reported annual catches even in years without age samples.
 Direct official F-at-age is unavailable. We reconstructed a partial series
 from rounded official numbers at age. This series has no reported uncertainty.

@@ -61,8 +61,9 @@ R session with the same release.
   For Pacific ocean perch a completed archived fit takes precedence over
   the prepared data. If only the latter exist, the test checks inputs
   alone. The Alaska plaice check preserves its nonconvergence and omits
-  inferential comparisons. Northern cod uses separate checks for yield
-  and production because the current recipe uses midyear catch weights.
+  inferential comparisons. Northern cod and Gulf of Alaska pollock have
+  independent yield and production checks because the current recipes
+  supply separate catch weights to the model.
 
 The original manuscript fits predate the data release. The rows in all
 five tables for the 41 manuscript cases were checked against the published

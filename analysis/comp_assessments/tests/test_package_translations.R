@@ -11,13 +11,16 @@ compare <- function(label, x, y, tolerance = 1e-7) {
   stopifnot(all(difference <= tolerance * pmax(1, abs(x))))
 }
 
+new_catch_weights <- c("dfo_cod_2j3kl_2025", "afsc_pollock_goa_2024")
 check_translation <- function(reference, fit) {
-  cod <- identical(fit$assessment_provenance$assessment_id, "dfo_cod_2j3kl_2025")
+  id <- fit$assessment_provenance$assessment_id
   original <- reference$refit_args$data
   current <- fit$refit_args$data
-  if (cod) {
-    # The archived comparison stored unused survey timings and stock weights only.
+  if (id == "dfo_cod_2j3kl_2025") {
+    # The archived comparison stored unused survey timings.
     attr(original, "translation")["sampling_times_override"] <- list(NULL)
+  }
+  if (id %in% new_catch_weights) {
     current$weight <- subset(current$weight, type == "stock", select = -type)
   }
   stopifnot(
@@ -52,7 +55,9 @@ check_translation <- function(reference, fit) {
   compare("Fitted catches", reference$obs_pred$catch$pred, fit$obs_pred$catch$pred)
   compare("Fitted surveys", reference$obs_pred$index$pred, fit$obs_pred$index$pred)
   quantities <- c("biomass", "ssb", "recruitment", "F_bar", "M_bar")
-  if (!cod) quantities <- c(quantities, "total_yield_pred", "production", "production_rate")
+  if (!id %in% new_catch_weights) quantities <- c(quantities, "total_yield_pred", "production", "production_rate")
+  compare("Production identity", diff(fit$pop$biomass$est) + head(fit$pop$total_yield_pred$est, -1L),
+    fit$pop$production$est)
   for (name in quantities) {
     x <- reference$pop[[name]]
     y <- fit$pop[[name]]
@@ -63,8 +68,8 @@ check_translation <- function(reference, fit) {
   }
 }
 
-# Check the three quantities that change when using midyear catch weights.
-check_cod_yield <- function(reference, fit, inputs) {
+# Independently reconstruct yield and production from the supplied catch weights.
+check_catch_weights <- function(reference, fit, inputs) {
   spec <- fit$refit_args
   compare("Stock weights", reference$dat$W, fit$dat$W, 0)
 
@@ -74,7 +79,7 @@ check_cod_yield <- function(reference, fit, inputs) {
     year %in% spec$years & age %in% spec$ages)
   key <- function(x) paste(x$year, x$age)
   grid <- expand.grid(year = spec$years, age = spec$ages)
-  stopifnot(all(weights$unit == "kg/fish"), all(weights$value > 0),
+  stopifnot(all(weights$unit %in% c("kg/fish", "kg")), all(weights$value > 0),
     !anyDuplicated(key(weights)), setequal(key(weights), key(grid)))
   compare("Catch weights", weights$value[match(key(grid), key(weights))],
     as.vector(fit$dat$W_catch), 0)
@@ -126,7 +131,7 @@ for (i in seq_len(nrow(entries))) {
     identical(result$fit$assessment_provenance$translation_tier, tier),
     identical(result$fit$assessment_provenance$assessment_id, id))
   check_translation(reference, result$fit)
-  if (id == "dfo_cod_2j3kl_2025") {
-    check_cod_yield(reference, result$fit, read_assessment(id, db)$inputs)
+  if (id %in% new_catch_weights) {
+    check_catch_weights(reference, result$fit, read_assessment(id, db)$inputs)
   }
 }

@@ -457,6 +457,14 @@ test_that("catch and index multipliers respect reported units", {
     attr(thousand_obs, "translation")$catch_units$multiplier_to_fish,
     1000
   )
+  units <- c("thousands of fish", "millions of fish per tow", "billions of fish",
+    "thousand fish (inferred; table unit not stated)", "thousand fish at January 1",
+    "10^6 individuals", "1,000,000,000 fish", "mean numbers per tow")
+  expect_equal(vapply(units, .translation_number_multiplier, numeric(1), USE.NAMES = FALSE),
+    c(1e3, 1e6, 1e9, 1e3, 1e3, 1e6, 1e9, 1))
+  expect_error(.translation_number_multiplier("unscaled fish"), "Cannot convert number unit")
+  expect_error(.translation_number_multiplier("relative population number"), "Cannot convert number unit")
+  expect_equal(.translation_index_multiplier("relative population number"), 1)
   expect_equal(unname(vapply(
     c(
       "native survey index", "survey_index",

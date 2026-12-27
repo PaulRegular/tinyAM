@@ -25,12 +25,7 @@ translate <- function(source, smith_sound = TRUE) {
 
   # DFO Tables 9 and 10. Use January weights for the population and
   # Smith Sound, and midyear weights to convert catch numbers to yield.
-  cw <- .translation_measure(inputs, "catch_weight", "weight_at_age")
-  if (!all(cw$unit %in% "kg/fish")) cli::cli_abort("Expected catch weights in kg/fish.")
-  cw <- .translation_surface(cw, years, ages, "Northern cod catch weight")
-  if (any(!is.finite(cw$obs) | cw$obs <= 0)) cli::cli_abort("Check Northern cod catch weights.")
-  obs$weight$type <- "stock"
-  obs$weight <- rbind(obs$weight, transform(cw, type = "catch", unit = "kg"))
+  obs$weight <- .translation_stock_and_catch_weights(obs$weight, inputs, years, ages)
 
   ## Natural mortality ----
   # The replication uses the median reported Mbar over the official series.

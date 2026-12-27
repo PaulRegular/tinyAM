@@ -1,5 +1,10 @@
 # tinyAM 0.1.1.9003
 
+* Gulf of Alaska pollock now uses the supplied catch weights for predicted
+  yield and production. Refit this translation before using those quantities
+  or their uncertainty. Translations also recognize equivalent count units
+  such as `thousand fish` and `thousands of fish`.
+
 * Catch projections now refine the fishing mortality multiplier during
   automatic differentiation. This keeps the projected mean fishing
   mortality used for uncertainty estimates consistent with the reported

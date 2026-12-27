@@ -135,6 +135,16 @@
   data.frame(year = grid$year, age = grid$age, obs = x$value[i])
 }
 
+# For assessments that supply a single catch weight for each modelled year and age.
+.translation_stock_and_catch_weights <- function(stock, inputs, years, ages) {
+  rows <- .translation_measure(inputs, "catch_weight", "weight_at_age")
+  if (!all(rows$unit %in% c("kg", "kg/fish"))) cli::cli_abort("Expected catch weights in kg per fish.")
+  catch <- .translation_surface(rows, years, ages, "The catch weight table")
+  if (any(!is.finite(catch$obs) | catch$obs <= 0)) cli::cli_abort("Check catch weights for missing or non-positive values.")
+  stock$type <- "stock"
+  rbind(stock, transform(catch, type = "catch", unit = "kg"))
+}
+
 .translation_start_surface <- function(outputs, type, measure, years, ages,
                                        multiplier = 1) {
   rows <- outputs[outputs$type == type & outputs$measure == measure, , drop = FALSE]
@@ -296,28 +306,25 @@
 }
 
 .translation_number_multiplier <- function(unit) {
-  unit <- tolower(trimws(as.character(unit)))
-  unit <- gsub("_", " ", unit, fixed = TRUE)
-  unit <- gsub("\\s+", " ", unit)
-  count_unit <- "(fish|individuals?|numbers?|counts?)"
-  if (grepl(paste0("(million|10\\^?6|1,?000,?000)\\s*", count_unit), unit)) {
-    return(1e6)
+  # Normalize SAIO annotations and numeric scales before using the shared units.
+  label <- gsub("[_[:space:]]+", " ", tolower(trimws(as.character(unit))))
+  label <- sub("( at january 1| ?[(;] *inferred\\b.*)$", "", label)
+  label <- sub("^(10\\^?9|1,?000,?000,?000) *", "billion ", label)
+  label <- sub("^(10\\^?6|1,?000,?000) *", "million ", label)
+  label <- sub("^(10\\^?3|1,?000) *", "thousand ", label)
+  label <- sub("^((thousand|million|billion) )?(individuals?|numbers?|counts?)\\b", "\\1fish", label)
+  scale <- .count_unit(label)$scale
+  if (!is.finite(scale)) {
+    .translation_abort(paste("Cannot convert number unit to individual fish:", unit))
   }
-  if (grepl(paste0("(billion|10\\^?9|1,?000,?000,?000)\\s*", count_unit), unit)) {
-    return(1e9)
-  }
-  if (grepl(paste0("(thousand|10\\^?3|1,?000)\\s*", count_unit), unit)) {
-    return(1e3)
-  }
-  if (grepl(count_unit, unit)) {
-    return(1)
-  }
-  .translation_abort(paste("Cannot convert number unit to individual fish:", unit))
+  scale
 }
 
 .translation_index_multiplier <- function(unit) {
   unit <- tolower(trimws(as.character(unit)))
+  # Relative survey indices retain their native scale, never a catch unit.
   if (grepl("^source index scale per effort unit", unit) ||
+    grepl("^(relative population number|number \\(index scale|number index \\(scaled)", unit) ||
     grepl("^(native[ _-]+)?survey[ _-]?index( \\(unit unresolved\\)| units?)?$", unit)) {
     return(1)
   }
@@ -728,7 +735,7 @@
         total_value <- total$value[[1]]
         total_measure <- total$measure[[1]]
         if (total_measure == "total_numbers") {
-          total_numbers <- total_value * .translation_number_multiplier(total$unit[[1]])
+          total_numbers <- total_value * .translation_index_multiplier(total$unit[[1]])
           if (basis == "proportion_numbers") {
             age_numbers <- total_numbers * p
           } else {

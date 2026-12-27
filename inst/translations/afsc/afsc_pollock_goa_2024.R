@@ -32,6 +32,9 @@ translate <- function(source) {
     assumptions = source$assumptions
   )
 
+  # The supplied catch weights already refer to ages 1-10+.
+  obs$weight <- .translation_stock_and_catch_weights(obs$weight, source$inputs, years, ages)
+
   # Omit the pooled Shelikof ages 1-3 index.
   shelikof <- obs$index$survey == "Shelikof winter acoustic"
   obs$index <- obs$index[!(shelikof & obs$index$age == 3), , drop = FALSE]
@@ -80,19 +83,9 @@ translate <- function(source) {
   )
 }
 
-# Use reported totals and catch weights for the yield comparison.
+# Report annual tonnage even in years without catch numbers at age.
 comparison <- function(source, spec) {
-  catch_weights <- .translation_measure(source$inputs, "catch_weight", "weight_at_age")
   catch_totals <- .translation_measure(source$inputs, "catch", "total_biomass")
-  catch_reporting <- list(
-    weights = data.frame(
-      year = catch_weights$year, age = catch_weights$age,
-      weight = mapply(.translation_weight_to_kg, catch_weights$value, catch_weights$unit)
-    ),
-    totals = data.frame(
-      year = catch_totals$year,
-      yield = mapply(.translation_biomass_to_kg, catch_totals$value, catch_totals$unit)
-    )
-  )
-  list(catch_reporting = catch_reporting)
+  if (!all(catch_totals$unit == "t")) cli::cli_abort("Expected reported catch in tonnes.")
+  list(catch_reporting = list(annual_tonnes = catch_totals[c("year", "value")]))
 }
