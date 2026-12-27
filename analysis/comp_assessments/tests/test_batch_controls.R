@@ -77,13 +77,16 @@ tryCatch({
   unlink(test_root, recursive = TRUE)
 })
 
-checkpoint <- tempfile(fileext = ".rds")
+# A 243-character cache folder fits the longest manuscript ID in a deep checkout.
+folder <- tempfile("cache")
+folder <- paste0(folder, strrep("x", max(0L, 243L - nchar(folder))))
+checkpoint <- file.path(folder, "result.rds")
 .assessment_save_rds(list(version = 1), checkpoint)
 interrupted <- tryCatch(.assessment_save_rds(stop("Interrupted serialization"), checkpoint), error = identity)
 stopifnot(inherits(interrupted, "error"), identical(readRDS(checkpoint), list(version = 1)))
 .assessment_save_rds(list(version = 2), checkpoint)
 stopifnot(identical(readRDS(checkpoint), list(version = 2)))
-unlink(checkpoint)
+unlink(folder, recursive = TRUE)
 
 # Rendering never refits, rereads the source, changes eligibility or loses failures.
 local({

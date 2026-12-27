@@ -131,7 +131,8 @@ rm(.assessment_helper)
 .assessment_save_rds <- function(object, file) {
   # Keep the previous complete checkpoint if serialization is interrupted.
   dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
-  temporary <- tempfile(paste0(".", basename(file), "-"), tmpdir = dirname(file))
+  # Long stock IDs leave little room for a temporary name on Windows.
+  temporary <- tempfile(".", tmpdir = dirname(file))
   on.exit(unlink(temporary), add = TRUE)
   saveRDS(object, temporary)
   if (!file.rename(temporary, file)) cli::cli_abort("Could not replace checkpoint {.file {file}}.")
