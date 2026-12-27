@@ -164,6 +164,7 @@ test_that("an ID builds a reusable reference from official estimates without fit
   db <- cod_translation_data()
   id <- db$assessments$assessment_id
   db$assessments$terminal_year <- 2024L
+  db$assumptions <- data.frame(assessment_id = id, setting = "recruitment_age", value = "2")
   db$outputs <- data.frame(
     assessment_id = id, year = 1968L, age = c(NA, 2:14), age_group = NA_character_,
     type = c("mortality", rep("population", 13)),

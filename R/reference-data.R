@@ -466,7 +466,7 @@
       value <- unique(assumptions$value[assumptions$setting == "recruitment_age"])
       if (length(value) == 1L && grepl("^[0-9]+$", value)) recruitment_age <- as.integer(value)
     }
-    if (length(recruitment_age) != 1L || recruitment_age != min(ages)) {
+    if (is.null(pop$recruitment) || length(recruitment_age) != 1L || recruitment_age != min(ages)) {
       n <- pop$N
       if (!is.null(n)) {
         at_age <- suppressWarnings(as.integer(as.character(n$age))) == min(ages)

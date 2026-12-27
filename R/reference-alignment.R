@@ -66,7 +66,7 @@
   do.call(rbind, lapply(split(x, x$year), function(z) {
     if (!setequal(z$group, names(groups)) || any(!is.finite(z$f)) ||
         any(z$n < 0) || sum(z$n) <= 0) return(NULL)
-    data.frame(year = z$year[1], est = weighted.mean(z$f, z$n))
+    data.frame(year = z$year[1], est = stats::weighted.mean(z$f, z$n))
   }))
 }
 
@@ -275,11 +275,18 @@
   if (is.null(native)) native <- reference$pop
   # Definition matching below uses fish/kg internally, then reports thousands/tonnes.
   # Never assume the fitted tables already use those internal scales.
-  for (name in names(fit$pop)) {
-    if (name %in% c("N", "recruitment", "abundance")) {
-      fit$pop[[name]] <- .convert_report_units(fit$pop[[name]], "fish", "numbers")
-    } else if (name %in% c("biomass", "B", "ssb", "S")) {
-      fit$pop[[name]] <- .convert_report_units(fit$pop[[name]], "kg", "mass")
+  weight_scale <- .unit_scale(.table_unit(fit$dat$obs$weight, "weight"), "weight")
+  if (!display) {
+    kinds <- c(N = "numbers", recruitment = "numbers", abundance = "numbers",
+      biomass = "mass", B = "mass", ssb = "mass", S = "mass",
+      F = "rate", M = "rate", F_bar = "rate", M_bar = "rate")
+    targets <- c(numbers = "fish", mass = "kg", rate = "per year")
+    for (name in intersect(names(kinds), names(fit$pop))) {
+      kind <- kinds[[name]]
+      target <- targets[[kind]]
+      x <- .convert_report_units(fit$pop[[name]], target, kind)
+      if (is.null(x$unit) || !all(x$unit[is.finite(x$est)] %in% target)) x <- NULL
+      fit$pop[name] <- list(x)
     }
   }
   for (name in names(native)) {
@@ -435,11 +442,11 @@
         definition <- paste("Sum of reported", age_quantity, "over ages", paste(range(ages), collapse = "-"))
         start_of_year <- all(c(fit$dat$spawn_time, fit$dat$spawn_time_plus) == 0)
         if (is.null(source) && metric %in% c("biomass", "ssb") &&
-          !is.null(native$N) && !is.null(fit$dat$W)) {
+          !is.null(native$N) && !is.null(fit$dat$W) && is.finite(weight_scale)) {
           n <- native$N
           contributors <- list(n)
           index <- cbind(match(n$year, fit$dat$years), match(n$age, ages))
-          biology <- fit$dat$W[index]
+          biology <- fit$dat$W[index] * weight_scale
           if (metric == "ssb") {
             biology <- biology * fit$dat$P[index]
             if (!start_of_year) {

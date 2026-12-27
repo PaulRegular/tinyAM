@@ -58,6 +58,20 @@ test_that("one official reference pairs with each new candidate independently", 
   expect_equal(second$source, first$source)
   expect_equal(second$tinyAM, first$tinyAM * 2)
   expect_equal(second$percent_difference, rep(100, nrow(second)))
+  grams <- fit
+  grams$dat$obs$weight$unit <- "g/fish"
+  grams$dat$W <- grams$dat$W * 1000
+  biomass <- function(model) {
+    subset(compare_estimates(model, ref)$differences, metric == "biomass")$source
+  }
+  expect_true(any(is.finite(biomass(fit))))
+  expect_equal(biomass(grams), biomass(fit))
+  grams$dat$obs$weight$unit <- "unknown"
+  expect_true(all(is.na(biomass(grams))))
+  grams$pop$N$unit <- NA_character_
+  missing <- subset(compare_estimates(grams, ref)$summary, metric == "N")
+  expect_identical(missing$comparison_status, "unavailable")
+  expect_equal(missing$n, 0)
   ref$assessment_provenance <- list(database_release = "old")
   fit$assessment_provenance <- list(database_release = "new")
   expect_error(compare_estimates(fit, ref), "database_release")
