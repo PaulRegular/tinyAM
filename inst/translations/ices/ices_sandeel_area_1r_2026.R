@@ -4,32 +4,11 @@ translate <- function(source) {
   ages <- 1:4
   inputs <- source$inputs
 
-  catch <- inputs[inputs$type == "catch" & inputs$measure == "numbers_at_age" &
-    inputs$age %in% ages, ]
-  annual_catch <- stats::aggregate(value ~ year + age, catch, sum)
-  annual_rows <- function(rows, values) {
-    out <- rows[match(paste(values$year, values$age), paste(rows$year, rows$age)), ]
-    out$value <- values$value
-    out$season <- "annual"
-    out
-  }
-  catch_rows <- annual_rows(catch, annual_catch)
-  catch_rows$transformation <- "Analysis only: sum first- and second-half catch numbers at the same year and age."
-
-  m <- inputs[inputs$type == "M" & inputs$age %in% ages, ]
-  m_rows <- annual_rows(m, stats::aggregate(value ~ year + age, m, sum))
-  m_rows$basis <- "per_year"
-  m_rows$unit <- "per year"
-  m_rows$transformation <- "Analysis only: add the two integrated half-year M hazards at the same year and age."
-
-  biology <- inputs[inputs$type %in% c("weight", "maturity") &
-    inputs$season == "1" & inputs$age %in% ages, ]
-  biology$season <- "annual"
   index <- inputs[inputs$type == "index" & inputs$age %in% ages, ]
   # These are scaled indices, not absolute fish counts to normalize to thousands.
   index$unit <- ifelse(index$survey == "Dredge", "native survey index (unit unresolved)",
     "source index scale per effort unit (RTM; absolute multiplier not stated)")
-  translated_inputs <- rbind(catch_rows, m_rows, biology, index)
+  translated_inputs <- rbind(.sandeel_annual_inputs(inputs, ages), index)
   obs <- .database_to_tam_obs(assessment_id, translated_inputs,
     years = years, ages = ages, sampling_times = c(Dredge = .9375, RTM = 0),
     surveys = c("Dredge", "RTM"), assumptions = source$assumptions)
@@ -58,34 +37,4 @@ translate <- function(source) {
   )
 }
 
-comparison <- function(source, spec) {
-  catch_reporting <- .sandeel_catch_reporting(source$inputs, spec$ages)
-  comparison_outputs <- source$outputs[!(source$outputs$measure == "fishing_mortality_at_age" &
-    source$outputs$season != "annual"), ]
-  comparison_aggregates <- c("abundance", "biomass", "ssb")
-  comparison_definitions <- list(
-    N = list(status = "approximate", definition = "January abundance at ages 1-4+.",
-      reason = "An annual model approximates the two-season assessment; July age-0 states are omitted."),
-    F = list(status = "approximate", definition = "Annual integrated F at ages 1-4+.",
-      reason = "The annual F mean uses effort and source age/period groups, with independent residual states."),
-    F_bar = list(status = "approximate", definition = "January-N-weighted annual F over ages 1-2.",
-      reason = "Recalculated from official annual F and January N, rather than comparing native arithmetic Fbar."),
-    M = list(status = "matched", definition = "Sum of the supplied integrated half-year M hazards at each age.",
-      reason = "Fixed-M input consistency only; M is not estimated in either fit."),
-    M_bar = list(status = "approximate", definition = "January-N-weighted fixed annual M over ages 1-4+.",
-      reason = "Any difference comes from N weights, not M estimation. This is not evidence of estimated-M agreement."),
-    recruitment = list(status = "approximate", definition = "January age-1 abundance in the same calendar year.",
-      reason = "Official January N at age 1 replaces native July age-0 recruitment for this comparison; no cohort-year shift."),
-    ssb = list(status = "approximate", definition = "January SSB over ages 1-4+ under shared first-half biology.",
-      reason = "Same timing and biology, but annual rather than seasonal population dynamics and rounded source inputs."),
-    abundance = list(status = "approximate", definition = "January total abundance over ages 1-4+.",
-      reason = "The later July age-0 recruits are not added to January abundance."),
-    biomass = list(status = "approximate", definition = "January biomass over ages 1-4+ under shared first-half weights.",
-      reason = "Reported weights are rounded; source native aggregates are retained separately."))
-  list(
-    catch_reporting = catch_reporting,
-    comparison_outputs = comparison_outputs,
-    comparison_aggregates = comparison_aggregates,
-    comparison_definitions = comparison_definitions
-  )
-}
+comparison <- .sandeel_1r_2r_comparison

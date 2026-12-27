@@ -138,6 +138,7 @@ translate_assessment <- function(assessment_id, database = NULL, database_dir = 
   assessment_id <- entry$assessment_id
   args <- .complete_settings(recipe$translate(source, ...))
   attr(args, "warm_start") <- recipe$warm_start
+  attr(args, "ssb_warning") <- recipe$ssb_warning
   attr(args, "assessment_provenance") <- list(
     assessment_id = assessment_id, stock = entry$stock, translation_tier = entry$tier,
     database_release = database$database_release, database_source = database$database_source,
@@ -292,5 +293,10 @@ fit_translation <- function(assessment_id, ..., database = NULL, database_dir = 
   fit <- do.call(fit_tam, unclass(args))
   fit$call <- match.call()
   fit$assessment_provenance <- attr(args, "assessment_provenance")
+  ssb_warning <- attr(args, "ssb_warning")
+  if (!is.null(ssb_warning) && any(!is.finite(fit$pop$ssb$upr))) {
+    cli::cli_warn(ssb_warning, class = "tinyAM_ssb_uncertainty")
+    attr(fit, "ssb_warning") <- ssb_warning
+  }
   fit
 }

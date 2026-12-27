@@ -41,9 +41,9 @@ rm(.assessment_helper)
       stock$fit_stage <- "fit"
       stock$fit_started <- Sys.time()
       stock$fit <- tinyAM::fit_translation(spec, silent = silent)
-      if (!is.null(recipe$ssb_warning) && any(!is.finite(stock$fit$pop$ssb$upr))) {
-        cli::cli_warn(recipe$ssb_warning)
-        stock$background <- c(paste0("**", recipe$ssb_warning, "**"), "", stock$background)
+      ssb_warning <- attr(stock$fit, "ssb_warning")
+      if (!is.null(ssb_warning)) {
+        stock$background <- c(paste0("**", ssb_warning, "**"), "", stock$background)
       }
     }
     NULL

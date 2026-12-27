@@ -1,5 +1,8 @@
 # tinyAM 0.1.1.9003
 
+* `fit_translation()` warns when SSB upper limits are non-finite for the
+  preliminary sandeel assessments in Areas 3r and 4.
+
 * Official references now show the same pooled ages and historical survey
   years as the fitted model. Dashboard catch adjustments leave saved fits
   unchanged.

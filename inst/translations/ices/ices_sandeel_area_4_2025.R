@@ -3,23 +3,6 @@ translate <- function(source) {
   years <- 1993:2024
   ages <- 1:4
   inputs <- source$inputs
-  annual_rows <- function(rows, values) {
-    out <- rows[match(paste(values$year, values$age), paste(rows$year, rows$age)), ]
-    out$value <- values$value
-    out$season <- "annual"
-    out
-  }
-  catch <- inputs[inputs$type == "catch" & inputs$measure == "numbers_at_age" & inputs$age %in% ages, ]
-  annual_catch <- stats::aggregate(value ~ year + age, catch, sum)
-  catch_rows <- annual_rows(catch, annual_catch)
-  catch_rows$transformation <- "Analysis only: sum the two source half-year age-count cells; retain zero-coded counts without equating them to total landings."
-  m <- inputs[inputs$type == "M" & inputs$age %in% ages, ]
-  m_rows <- annual_rows(m, stats::aggregate(value ~ year + age, m, sum))
-  m_rows$basis <- "per_year"; m_rows$unit <- "per year"
-  m_rows$basis <- "per_year"; m_rows$unit <- "per year"
-  m_rows$transformation <- "Analysis only: sum the two integrated same-age half-year M hazards."
-  biology <- inputs[inputs$type %in% c("weight", "maturity") & inputs$season == "1" & inputs$age %in% ages, ]
-  biology$season <- "annual"
 
   # With constant supplied M0 and F0=0, the juvenile index is proportional to next January N1.
   m0 <- inputs[inputs$type == "M" & inputs$age == 0 & inputs$season == "2", ]
@@ -44,7 +27,7 @@ translate <- function(source) {
   index$unit <- "native survey index (unit unresolved)"
   sampling_times <- c("Dredge (source age 0)" = 0, "Dredge (source age 1)" = .9375,
     "Dredge2 (source age 0)" = 0, "Dredge2 (source age 1)" = .9375)
-  translated_inputs <- rbind(catch_rows, m_rows, biology, index)
+  translated_inputs <- rbind(.sandeel_annual_inputs(inputs, ages), index)
   obs <- .database_to_tam_obs(assessment_id, translated_inputs, years = years, ages = ages,
     surveys = names(sampling_times), sampling_times = sampling_times, assumptions = source$assumptions)
   obs$maturity$spawn_time <- 0
@@ -71,9 +54,6 @@ translate <- function(source) {
 ssb_warning <- "Exploratory result: SSB has non-finite upper uncertainty limits. Numerical convergence alone does not establish a usable abundance scale."
 
 comparison <- function(source, spec) {
-  catch_reporting <- .sandeel_catch_reporting(source$inputs, spec$ages, zero_catch = "check_landings")
-  comparison_outputs <- source$outputs[!(source$outputs$measure == "fishing_mortality_at_age" & source$outputs$season != "annual"), ]
-  comparison_aggregates <- c("abundance", "biomass", "ssb")
   comparison_definitions <- list(
     N = list(status = "approximate", definition = "January N at ages 1-4+.",
       reason = "Annual dynamics replace seasonal dynamics; source M and biology are rounded."),
@@ -93,10 +73,5 @@ comparison <- function(source, spec) {
       reason = "July age-0 recruits are not added to January abundance."),
     biomass = list(status = "approximate", definition = "January biomass at ages 1-4+ under shared first-half weights.",
       reason = "Rounded source weights; native aggregates remain separate source context."))
-  list(
-    catch_reporting = catch_reporting,
-    comparison_outputs = comparison_outputs,
-    comparison_aggregates = comparison_aggregates,
-    comparison_definitions = comparison_definitions
-  )
+  .sandeel_comparison(source, spec, comparison_definitions, zero_catch = "check_landings")
 }

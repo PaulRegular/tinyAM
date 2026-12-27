@@ -184,6 +184,25 @@ test_that("the southern Gulf cod warm start respects edits and explicit starting
   expect_error(fit_translation(spec), class = "tinyAM_warm_start_failed")
 })
 
+test_that("recipe warnings reach both fitting paths only for non-finite SSB limits", {
+  db <- cod_translation_data()
+  id <- db$assessments$assessment_id
+  recipe <- tinyAM:::.load_translation(tinyAM:::.translation_entry(id, "curated"))
+  recipe$ssb_warning <- "Check the SSB uncertainty."
+  upper <- c(1, Inf)
+  local_mocked_bindings(
+    .load_translation = function(entry) recipe,
+    fit_tam = function(...) list(pop = list(ssb = data.frame(upr = upper)))
+  )
+  spec <- translate_assessment(id, database = db)
+  expect_warning(fit_translation(id, database = db), class = "tinyAM_ssb_uncertainty")
+  expect_warning(fit <- fit_translation(spec), class = "tinyAM_ssb_uncertainty")
+  expect_identical(attr(fit, "ssb_warning"), recipe$ssb_warning)
+  upper <- c(1, 2)
+  expect_no_warning(fit <- fit_translation(spec))
+  expect_null(attr(fit, "ssb_warning"))
+})
+
 test_that("an ID builds a reusable reference from official estimates without fitting", {
   db <- cod_translation_data()
   id <- db$assessments$assessment_id
