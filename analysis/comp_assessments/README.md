@@ -46,6 +46,12 @@ steps from saved results without repeating the fits.
 | [04_agreement_plots.R](04_agreement_plots.R) | Rebuild the [agreement heatmap](results/figures/agreement_heatmap.png). |
 | [05_trend_plots.R](05_trend_plots.R) | Rebuild the [time series](results/figures/) for spawning stock biomass, recruitment, abundance and mean fishing mortality. |
 
+To reproduce the saved PNGs, make the Arial font and the `ragg` package
+available before running steps 4 and 5. We verified the five figures on
+Windows with `ragg` 1.5.2. Without it, `ggsave()` may use a different
+graphics device. Table S1 records the processing time and source revisions,
+so those fields can differ between runs.
+
 For a preliminary batch, set `translation_tier <- "preliminary"` in
 step 1 and use the same tier for steps 2, 4 and 5. Skip step 3.
 Preliminary plots go to `results/preliminary/figures/`.
