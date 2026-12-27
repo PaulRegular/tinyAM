@@ -19,7 +19,7 @@ stopifnot(all(cases$ocean[cases$outcome != "Converged"] == "Northeast Pacific"),
           identical(failed$assessment_id, "afsc_alaska_plaice_bsai_2024"),
           identical(timeout$assessment_id, "afsc_pop_bsai_2024"))
 
-# The reason for stopping before optimization comes from the stock reviews.
+# Table S1 records why these assessments were excluded before fitting.
 unverified <- c("afsc_cod_ai_2024", "afsc_arrowtooth_flounder_bsai_2022", "dfo_pop_bc_2023")
 observation <- c("dfo_herring_sog_2025", "dfo_petrale_bc_2024")
 stopifnot(
