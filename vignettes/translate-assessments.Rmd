@@ -1,10 +1,10 @@
 ---
-title: "Compare stock assessments with SAIO and tinyAM"
+title: "Comparative stock assessment with tinyAM and SAIO"
 output:
   rmarkdown::html_vignette:
     toc: true
 vignette: >
-  %\VignetteIndexEntry{Compare stock assessments with SAIO and tinyAM}
+  %\VignetteIndexEntry{Comparative stock assessment with tinyAM and SAIO}
   %\VignetteEngine{knitr::rmarkdown}
   %\VignetteEncoding{UTF-8}
 ---
@@ -13,47 +13,61 @@ vignette: >
 knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
 ```
 
-How closely can we reproduce changes in the number of two-year-old cod
-in two stocks? Does changing the recruitment model improve agreement
-for both stocks?
+tinyAM includes a collection of age-structured models based on official
+stock assessments. Each *translation* aims to reproduce one assessment
+as closely as the available data and tinyAM's modelling capabilities allow.
+The observations and official estimates come from the Stock Assessment
+Inputs and Outputs Database (SAIO).
 
-We will fit the built-in translations for Northern cod (2J3KL) and
-Flemish Cap cod (3M). Each translation uses the observations and model
-settings chosen to approximate one official assessment. We will compare
-each fit with the corresponding assessment, then apply the same change
-to both models.
+Here we fit a translation for North Sea autumn-spawning herring, compare
+its estimates with the official assessment and change how we model
+recruitment. We then apply a common population model to three herring
+stocks.
 
-## Find available translations
+## Find a translation
+
+Use `list_translations()` to see the registry included with your version
+of tinyAM. You can browse it before downloading any data.
 
 ```{r registry}
 library(tinyAM)
 
-registry <- list_translations()
-with(registry, table(tier, blocked))
-
-available <- subset(registry, tier == "curated" & !blocked)
-subset(available, grepl("cod", stock, ignore.case = TRUE),
-       select = c(stock, assessment_id))
+translations <- list_translations()
+with(translations, table(tier, blocked))
 ```
 
-Each `assessment_id` identifies one assessment of a stock. Use the ID
-to keep different assessment years separate. Start with the curated
-translations. Preliminary translations have had less review and require
-`tier = "preliminary"` when you supply an ID. A blocked entry records
-a gap in the source data or model specification. An available translation
-can still fail to converge.
+The registry has two review tiers.
+
+- **Curated** translations have been reviewed by the package author,
+  P. Regular.
+- **Preliminary** translations were developed using OpenAI's GPT-6 model
+  and await the same review. To use one, specify `tier = "preliminary"`
+  when supplying its assessment ID.
+
+A blocked entry records an assessment that tinyAM cannot yet translate.
+For example, essential inputs may be missing. Filter on `!blocked` to find
+the implemented translations. Check convergence separately after fitting.
 
 ```{r select}
-ids <- c(Northern = "dfo_cod_2j3kl_2025",
-         `Flemish Cap` = "nafo_cod_3m_2026")
-stopifnot(all(ids %in% available$assessment_id))
+stocks <- subset(translations,
+  tier == "curated" & !blocked & authority == "ices" &
+    grepl("herring", stock)
+)
+stocks[c("stock", "assessment_id")]
 ```
 
-## Fit the translations
+Each ID refers to a particular assessment of a stock. Here we use
+the 2026 assessment of North Sea herring
+([ICES 2026](https://doi.org/10.17895/ices.pub.31424315)).
 
-Install [saio](https://github.com/PaulRegular/saio) to read the Stock
-Assessment Inputs and Outputs Database (SAIO). Download the
-[23 December 2026 release](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-23-digitization)
+```{r choose}
+id <- "ices_herring_north_sea_2026"
+```
+
+## Fit one assessment
+
+Install [saio](https://github.com/PaulRegular/saio) and download the
+[SAIO release used here](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-23-digitization)
 once. If you already have it, set `folder` to the directory containing
 `manifest.csv` and skip the download.
 
@@ -64,180 +78,254 @@ folder <- saio::download_database(
 )
 ```
 
-For one assessment, `fit_translation(ids[["Northern"]], database_dir = folder)`
-reads the data and fits the model. For several assessments, read the database
-once and keep the model specifications so you can edit them later.
+Read the database once so we can reuse it across stocks. For a single
+assessment on a computer with limited memory, use
+`fit_translation(id, database_dir = folder)` to read only that assessment.
 
-```{r prepare, eval=FALSE}
+```{r database, eval=FALSE}
 db <- saio::read_database(database_dir = folder)
+```
+
+```{r fit, eval=FALSE}
+fit <- fit_translation(id, database = db, silent = TRUE)
+check_tam(fit)
+```
+
+The translation fits catch numbers and four surveys at age for 1947–2025.
+Ages count winter rings, and the oldest group includes all fish with eight
+or more rings. The translation omits the larval indices because they cover
+only parts of the spawning population.
+
+## Compare with the official assessment
+
+Use `make_tam_ref()` to read the official estimates from SAIO. The resulting
+`tam_ref` holds estimates for reporting and comparison. Creating it
+requires no model fitting.
+
+```{r reference, eval=FALSE}
+official <- make_tam_ref(id, database = db)
+comparison <- compare_estimates(fit, reference = official)
+```
+
+If you change the fitted years or ages, use
+`make_tam_ref(fit, database = db)` to build a reference for that fit.
+To explore the time series in the dashboard, run
+`vis_tam(official, fit)`. For a numerical comparison, select the four
+quantities used in the tinyAM paper.
+
+```{r summary, eval=FALSE}
+metrics <- c("ssb", "recruitment", "abundance", "F_bar")
+
+subset(comparison$summary, metric %in% metrics,
+       select = c(metric, comparison_status, n,
+                  median_absolute_percent_difference, trend_correlation))
+```
+
+For each quantity, the paper paired estimates over the same historical
+years. The median absolute percentage difference measures agreement in
+magnitude. Percentages use the reference as the denominator and exclude
+years when it is zero. Pearson's correlation measures how closely the two
+series track each other.
+
+| North Sea herring | Paired years | Median absolute difference (%) | Correlation |
+|:---|---:|---:|---:|
+| Spawning stock biomass (SSB) | 79 | 0.80 | 0.9998 |
+| Recruitment | 79 | 0.61 | 0.9997 |
+| Total abundance | 79 | 0.61 | 0.9996 |
+| Mean fishing mortality | 79 | 0.91 | 0.9994 |
+
+Check how the quantities were defined. For example, the reference SSB
+here uses official numbers at age with the same weights and maturity as
+the translation. It can differ from the published SSB. Mean fishing
+mortality is weighted by abundance at ages 2–6.
+
+```{r definitions, eval=FALSE}
+subset(comparison$summary, metric %in% metrics,
+       select = c(metric, definition, reason))
+```
+
+A small median can hide differences in individual years. For example,
+the translation estimated 16.6% more recruits than the reference in 2025.
+Inspect the paired estimates in `differences` to see when the series diverge.
+
+```{r plot, eval=FALSE, fig.width=6.5, fig.height=3.2, fig.alt="Annual percentage differences in North Sea herring recruitment between tinyAM and the official assessment."}
+recruits <- subset(comparison$differences, metric == "recruitment")
+plot(percent_difference ~ year, data = recruits, type = "h",
+     xlab = "Year", ylab = "Recruitment difference (%)",
+     col = "#156277", lwd = 2)
+abline(h = 0, col = "grey40")
+```
+
+## Change a model assumption
+
+The North Sea herring translation models log recruitment as a random walk.
+Expected log recruitment next year equals the current value. A first-order
+autoregressive process (AR1) allows deviations to persist while drawing
+log recruitment back towards a long-term mean.
+
+### Update the fitted model
+
+Use `update()` on the fit to change the recruitment process and refit
+immediately. The formula `~ 1` specifies a constant mean.
+
+```{r refit, eval=FALSE}
+ar1 <- list(process = "ar1", mu_form = ~ 1)
+fit_ar1 <- update(fit, R_settings = ar1)
+check_tam(fit_ar1)
+```
+
+To measure the effect of the change, use the original fit as the
+reference. To measure agreement with the official assessment, reuse
+`official`.
+
+```{r compare, eval=FALSE}
+change <- compare_estimates(fit_ar1, reference = fit)
+agreement <- compare_estimates(fit_ar1, reference = official)
+```
+
+### Edit the arguments before fitting
+
+When planning the same change across many stocks, it helps to inspect
+the model specifications first. `translate_assessment()` returns the
+observations and arguments for `fit_tam()` without fitting the model.
+
+```{r inspect, eval=FALSE}
+herring <- translate_assessment(id, database = db)
+herring
+head(herring$data$catch)
+herring$R_settings
+herring$index_settings
+```
+
+Applied to a translation, `update()` returns an edited specification.
+It retains settings that you did not supply. The following is an alternative
+way to fit the AR1 model above.
+
+```{r edit, eval=FALSE}
+herring_ar1 <- update(herring, R_settings = ar1)
+herring_ar1
+fit_from_spec <- fit_translation(herring_ar1, silent = TRUE)
+```
+
+## Fit several assessments
+
+Return to the three stocks selected above. Alongside North Sea herring,
+we have Norwegian spring-spawning herring
+([ICES 2025](https://doi.org/10.17895/ices.pub.30233824)) and Western
+Baltic spring-spawning herring
+([ICES 2026](https://doi.org/10.17895/ices.pub.31424315)).
+
+Use assessment IDs as list names to keep each specification, fit and
+reference together.
+
+```{r specifications, eval=FALSE}
+ids <- setNames(stocks$assessment_id, stocks$assessment_id)
 specs <- lapply(ids, translate_assessment, database = db)
 specs
 ```
 
-`translate_assessment()` returns the observations and arguments for
-`fit_tam()`. Inspect `specs$Northern$data` to see the observations or
-`specs$Northern$index_settings` to see how the surveys enter the model.
-
-```{r fit, eval=FALSE}
-fits <- lapply(specs, fit_translation, silent = TRUE)
-lapply(fits, check_tam)
-```
-
-Check the optimizer, gradient and Hessian for each stock. Review residuals
-and the scale of the fitted population even if the numerical checks pass.
-Keep the assessment ID and reason for each failed fit in your study record.
-
-## Compare estimates on the same basis
-
-Northern cod enter the tinyAM model at age 2. Flemish Cap cod enter at
-age 1. The official Northern cod assessment reports recruitment at age 0.
-Comparing series labelled *recruitment* would mix three ages.
-
-Instead, use the estimated number of fish at age 2 at the start of each
-year. The official estimates are in Table 19 of
-[Regular et al. (2026)](https://publications.gc.ca/collections/collection_2026/mpo-dfo/fs70-5/Fs70-5-2026-026-eng.pdf)
-and Table 9 of [Garrido et al. (2026)](https://www.nafo.int/Portals/0/PDFs/sc/2026/scr26-023.pdf).
-Check the units before joining the series.
-
-```{r official, eval=FALSE}
-official <- subset(db$outputs,
-  assessment_id %in% ids & type == "population" &
-    measure == "numbers_at_age" & age == 2,
-  select = c(assessment_id, year, value, unit)
-)
-unique(official[c("assessment_id", "unit")])
-```
-
-Convert both series to thousands of fish. Match each fit to its own
-assessment ID and years. The checks below stop the comparison if a year
-is missing or duplicated, or if a new stock uses an unfamiliar unit.
-
-```{r pairs, eval=FALSE}
-to_thousands <- c("million fish" = 1000, "thousand fish" = 1)
-official$reference <- official$value * to_thousands[as.character(official$unit)]
-
-compare_age2 <- function(fit) {
-  stopifnot(isTRUE(fit$is_converged))
-  id <- fit$assessment_provenance$assessment_id
-  ref <- subset(official, assessment_id == id)
-  n <- subset(tidy_pop(fit)$N, age == 2 & !is_proj)
-  stopifnot(nrow(n) > 0, all(n$unit == "thousand fish"),
-            max(fit$dat$ages) > 2, !anyDuplicated(ref$year), !anyDuplicated(n$year))
-  reference <- ref$reference[match(n$year, ref$year)]
-  stopifnot(all(is.finite(reference)), all(is.finite(n$est)))
-  data.frame(year = n$year, official = reference, translated = n$est)
-}
-
-paired <- lapply(fits, compare_age2)
-lapply(paired, tail, 3)
-```
-
-Plot the annual estimates for each stock. Separate vertical scales make
-it easier to see whether a discrepancy persists or is confined to a few
-years.
-
-```{r plot, eval=FALSE, fig.width=7, fig.height=3.2, fig.alt="Official and translated estimates of cod abundance at age 2 by year for each stock."}
-old <- par(mfrow = c(1, 2), mar = c(3.5, 4.5, 2, 0.5), mgp = c(2.3, 0.7, 0))
-colours <- c("#173C56", "#C04A20")
-for (stock in names(paired)) {
-  x <- paired[[stock]]
-  matplot(x$year, x[c("official", "translated")] / 1000,
-          type = "l", lty = 1:2, lwd = 2, col = colours,
-          xlab = "Year", ylab = "Age-2 abundance (million fish)",
-          main = paste(stock, "cod"))
-  legend("topright", c("Official", "tinyAM"), col = colours,
-         lty = 1:2, lwd = 2, bty = "n", cex = 0.8)
-}
-par(old)
-```
-
-## Change one setting across stocks
-
-Both translations model log recruitment as a random walk. The most recent log recruitment sets the expected level for the next year. A first-order autoregressive model (AR1) allows deviations to persist
-but draws expected log recruitment back towards a long-term mean.
-
-Use `update()` on each specification to change the recruitment process
-and supply a constant mean. The original specifications remain available.
-Use the matching fitted model to initialize each new fit.
-
-```{r change, eval=FALSE}
-ar1_specs <- lapply(specs, update,
-  R_settings = list(process = "ar1", mu_form = ~ 1)
-)
-ar1_fits <- Map(fit_translation, ar1_specs, start_par = fits, silent = TRUE)
-lapply(ar1_fits, check_tam)
-```
-
-Compare the two recruitment assumptions over the same years within each
-stock. The median absolute percentage difference describes agreement in
-magnitude. It is undefined when the official estimate is zero, so check
-the denominator before using it.
-
-```{r compare, eval=FALSE}
-difference <- function(x) {
-  stopifnot(all(x$official > 0))
-  median(100 * abs(x$translated - x$official) / x$official)
-}
-
-ar1_paired <- lapply(ar1_fits, compare_age2)
-for (stock in names(paired)) {
-  stopifnot(identical(paired[[stock]]$year, ar1_paired[[stock]]$year))
-}
-results <- data.frame(
-  years = vapply(paired, nrow, integer(1)),
-  random_walk = vapply(paired, difference, numeric(1)),
-  ar1 = vapply(ar1_paired, difference, numeric(1))
-)
-round(results, 1)
-```
-
-For Northern cod, the median difference fell from **27.2% to 24.9%**
-over 57 years. For Flemish Cap cod it changed little, from **23.6% to
-23.5%** over 38 years. The change in recruitment affects the quantity we
-compare more directly for Northern cod. For Flemish Cap cod, the number
-at age 2 also depends on survival from age 1.
-
-## Extend the comparison
-
-Choose the stocks and biological quantity before examining agreement.
-Check the age range, plus group, timing and units for every new stock.
-For example, an age-2 plus group includes older fish and cannot be compared
-directly with a single age. Record the number of stocks selected, fitted
-and compared under both assumptions.
-
-When fitting many stocks, keep a failed assessment from stopping the whole
-run. For example, the following code records errors alongside successful
-fits. Start with a small set of IDs to check the workflow.
+A fit can stop with an error or return a model that fails numerical
+checks. Keep both outcomes in the record so one unsuccessful fit does
+not interrupt the rest of the batch.
 
 ```{r batch, eval=FALSE}
-batch <- lapply(ids, function(id) {
-  tryCatch(fit_translation(id, database = db, silent = TRUE), error = identity)
-})
-status <- vapply(batch, function(x) {
+fit_one <- function(spec) {
+  tryCatch(fit_translation(spec, silent = TRUE), error = identity)
+}
+
+fit_status <- function(x) {
   if (inherits(x, "error")) return(conditionMessage(x))
   if (isTRUE(x$is_converged)) "Converged" else "Failed numerical checks"
-}, character(1))
-data.frame(assessment_id = ids, status)
+}
+
+fits <- lapply(specs, fit_one)
+status <- vapply(fits, fit_status, character(1))
+status
 ```
 
-The official estimates also have uncertainty and often use the same
-observations. Closer agreement indicates a closer approximation to the
-assessment. To test forecast skill, withhold future observations and
-re-estimate the model using information available at each forecast date.
-For Northern cod this includes revisiting the natural mortality baseline,
-which uses official estimates from the full time series.
+`Map()` pairs the first fit with the first reference, and so on. Select
+both lists in the same order using the IDs of the converged fits.
+Combine their summaries into one table and inspect SSB across stocks.
 
-Save the IDs, SAIO release, package version and settings used in each
-comparison. For example, inspect `fits$Northern$assessment_provenance`
-and keep the code that created `ar1_specs`.
+```{r comparisons, eval=FALSE}
+refs <- lapply(ids, make_tam_ref, database = db)
+keep <- names(status)[status == "Converged"]
+stopifnot(length(keep) > 0)
+comparisons <- Map(compare_estimates, fits[keep], refs[keep])
+
+results <- do.call(rbind, lapply(comparisons, function(x) x$summary))
+ssb <- subset(results, metric == "ssb")
+with(ssb, data.frame(
+  assessment_id, status = comparison_status, n,
+  median_pct = round(median_absolute_percent_difference, 2),
+  r = round(trend_correlation, 4)
+))
+```
+
+When extending the analysis, inspect the definition and reason for each
+comparison. The paper included matched and approximate comparisons and
+excluded unavailable or non-equivalent quantities. For each quantity,
+each stock contributed one summary value, regardless of series length.
+
+## Apply common population processes
+
+Define the changes once. Here we use AR1 recruitment, independent
+deviations in survival of older cohorts and random walks in fishing
+mortality with changes correlated across ages.
+
+```{r standardize, eval=FALSE}
+standardize <- function(spec) {
+  update(spec,
+    R_settings = ar1,
+    N_settings = list(process = "iid"),
+    F_settings = list(process = "cor_rw")
+  )
+}
+
+standardized <- lapply(specs, standardize)
+alternatives <- lapply(standardized, fit_one)
+
+alternative_status <- vapply(alternatives, fit_status, character(1))
+data.frame(stock = stocks$stock, original = status,
+           common = alternative_status, row.names = NULL)
+```
+
+The models retain stock-specific age ranges, natural mortality inputs,
+survey catchability and observation errors. For Norwegian herring the
+change also introduces correlation in fishing mortality across ages.
+To isolate the effect of recruitment alone, change only `R_settings`.
+
+In this example all three original fits passed numerical checks. Under
+the common structure the Western Baltic fit failed. Its Hessian was
+not positive definite, so the estimated parameter covariance was unreliable.
+The Norwegian fit passed, but its estimate of recruitment persistence
+was imprecise. Inspect individual fits with `check_tam()` and review the
+residuals even when numerical checks pass.
+
+```{r checks, eval=FALSE}
+baltic <- alternatives[["ices_herring_western_baltic_2026"]]
+if (!inherits(baltic, "error")) check_tam(baltic)
+```
+
+## Extend the analysis
+
+Select stocks before examining the results. Record the assessment IDs,
+SAIO release, tinyAM version and model settings for every attempted fit.
+For comparisons between model structures, use the same stocks and
+years and report which cases you excluded.
+
+The official estimates also have uncertainty and often rely on the
+same observations. To test whether an alternative recruitment process
+improves forecasts, withhold observations with `fit_hindcast()` and
+use only information available at each forecast date. For ecological
+questions, such as whether production declines disproportionately at
+low biomass, use `sim_tam()` to carry uncertainty in population estimates
+into the analysis.
 
 ## References
 
-Garrido, I., González-Troncoso, D., and González-Costas, F. 2026.
-[Assessment of the Cod Stock in NAFO Division 3M](https://www.nafo.int/Portals/0/PDFs/sc/2026/scr26-023.pdf).
-NAFO Scientific Council Research Document 26/023.
+ICES. 2025. [Working Group on Widely Distributed Stocks (WGWIDE)](https://doi.org/10.17895/ices.pub.30233824).
+ICES Scientific Reports 7(96).
 
-Regular, P. M., Skanes, K., Kumar, R., Rideout, R. M., Novaczek, E.,
-Trueman, S., Gregory, R. S., Koen-Alonso, M., and Dwyer, K. S. 2026.
-[Assessment of the Northern Cod (Gadus morhua) Stock in NAFO Divisions 2J3KL in 2025](https://publications.gc.ca/collections/collection_2026/mpo-dfo/fs70-5/Fs70-5-2026-026-eng.pdf).
-DFO Canadian Science Advisory Secretariat Research Document 2026/026.
+ICES. 2026. [Herring Assessment Working Group for the Area South of 62° North (HAWG)](https://doi.org/10.17895/ices.pub.31424315).
+ICES Scientific Reports 8(16).
