@@ -603,12 +603,18 @@
     }
   }
 
-  # Preserve source groups for comparison construction, then fill model grids.
-  source_pop <- lapply(pop, function(x) x[x$year %in% years, , drop = FALSE])
+  # A survey may extend the fitted history beyond the last catch year.
+  # Keep the source calendar in native_pop and use the model's for comparisons.
+  is_proj <- template$dat$is_proj
+  if (is.null(is_proj)) is_proj <- !is.na(terminal_year) & years > terminal_year
+  source_pop <- pop
   age_metrics <- c("N", "F", "F_fleet", "M", "Z", "B", "S")
   for (name in names(pop)) {
-    x <- source_pop[[name]]
+    x <- pop[[name]]
     if (is.null(x)) next
+    x <- x[x$year %in% years, , drop = FALSE]
+    x$is_proj <- is_proj[match(x$year, years)]
+    source_pop[[name]] <- x
     age_specific <- name %in% age_metrics
     if (age_specific) {
       if ("age_group" %in% names(x)) {
@@ -631,7 +637,7 @@
     grid$est <- NA_real_
     grid$se <- grid$lwr <- grid$upr <- NA_real_
     grid$se_scale <- NA_character_
-    grid$is_proj <- grid$year > terminal_year
+    grid$is_proj <- is_proj[match(grid$year, years)]
     pop[[name]] <- .fill_tam_table(grid, x)
   }
 
@@ -660,7 +666,7 @@
       call = match.call(),
       dat = list(
         obs = obs, years = years, ages = ages,
-        is_proj = !is.na(terminal_year) & years > terminal_year
+        is_proj = is_proj
       ),
       pop = pop, obs_pred = obs_pred, fixed_par = fixed_par, random_par = list()
     )
@@ -669,10 +675,10 @@
     # must never become part of a reusable reference.
     out <- .tam_template_na(template[c("dat", "pop", "rep", "obs_pred", "fixed_par", "random_par")])
     out$call <- match.call()
-    out$dat$obs <- if (is.null(obs)) template$dat$obs else obs
+    out$dat$obs <- template$dat$obs
     out$dat$years <- template$dat$years
     out$dat$ages <- template$dat$ages
-    out$dat$is_proj <- template$dat$is_proj
+    out$dat$is_proj <- is_proj
 
     for (name in names(template$obs_pred)) {
       input <- template$obs_pred[[name]]

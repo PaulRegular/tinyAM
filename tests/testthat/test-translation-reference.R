@@ -238,6 +238,32 @@ test_that("official estimates populate only the reported cells in the model temp
   )
 })
 
+test_that("references use pooled observations and the model's last survey year", {
+  spec <- list(data = cod_obs, years = 2018:2020, ages = 2:12,
+    proj_settings = list(n_proj = 1, n_mean = 2, F_mult = 1))
+  template <- .reference_template(spec)
+  # The last survey extends one year beyond the source catch series.
+  outputs <- data.frame(
+    assessment_id = "fixture", year = 2020:2021, age = 2L, age_group = NA_character_,
+    type = "population", measure = "numbers_at_age", value = c(123, 456),
+    unit = "thousand fish", se = NA_real_, lwr = NA_real_, upr = NA_real_
+  )
+  ref <- .database_to_tam_ref("fixture", outputs, obs = spec$data,
+    terminal_year = 2019L, template = template)
+  for (type in c("catch", "index")) {
+    raw <- spec$data[[type]]
+    expected <- sum(raw$obs[raw$year == 2020 & raw$age >= 12])
+    rows <- ref$obs_pred[[type]]
+    expect_equal(rows$obs[rows$year == 2020 & rows$age == 12], expected)
+    expect_identical(rows$obs, ref$dat$obs[[type]]$obs)
+    expect_true(all(is.na(rows$obs[rows$year == 2021])))
+  }
+  expect_equal(ref$pop$recruitment$est, c(NA, NA, 123, 456))
+  expect_equal(ref$pop$N$est[ref$pop$N$age == 2], ref$pop$recruitment$est)
+  expect_identical(ref$pop$recruitment$is_proj, c(FALSE, FALSE, FALSE, TRUE))
+  expect_true(all(attr(ref, "native_pop")$N$is_proj))
+})
+
 test_that("plus groups sum numbers and weight mortality by abundance", {
   years <- 2000:2002
   ages <- 1:2

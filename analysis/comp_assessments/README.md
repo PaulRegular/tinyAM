@@ -38,6 +38,10 @@ with ten workers and a 20-minute limit per assessment. Set `workers <- 1L`
 to troubleshoot one assessment at a time. You can rerun the reporting
 steps from saved results without repeating the fits.
 
+Use the fitted model for yield and production. Dashboard catch panels
+may show reported annual totals or seasonal catch weights. Refit older
+Gulf of Alaska pollock runs before using their production estimates.
+
 | Script | What it does |
 |---|---|
 | [01_fit_assessments.R](01_fit_assessments.R) | Select the manuscript assessments, check input coverage, fit models and save diagnostics and paired estimates. |

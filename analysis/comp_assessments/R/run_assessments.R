@@ -9,47 +9,6 @@ for (.assessment_helper in c(
 }
 rm(.assessment_helper)
 
-.assessment_catch_reporting <- function(fit, reporting) {
-  if (is.null(reporting)) {
-    return(fit)
-  }
-  # Some assessments report annual tonnage even when ages were not sampled.
-  # Retain the model's own predictions and fleet-specific catch weights.
-  annual <- reporting$annual_tonnes
-  if (!is.null(annual)) {
-    if (anyDuplicated(annual$year) || any(!is.finite(annual$value) | annual$value < 0)) {
-      cli::cli_abort("Annual catch totals must be non-negative tonnes with one value per year.")
-    }
-    fit$pop$total_yield$est <- annual$value[match(fit$pop$total_yield$year, annual$year)]
-    fit$rep$total_yield <- fit$pop$total_yield$est
-    return(fit)
-  }
-  catch <- fit$obs_pred$catch
-  weights <- reporting$weights
-  key <- function(x) paste(x$year, x$age)
-  index <- match(key(catch), key(weights))
-  if (anyDuplicated(key(weights)) || anyNA(index) ||
-    any(!is.finite(weights$weight) | weights$weight <= 0)) {
-    cli::cli_abort("Catch reporting requires one positive catch weight for every predicted year and age.")
-  }
-  count_scale <- tinyAM:::.unit_scale(unique(catch$unit), "numbers")
-  if (length(count_scale) != 1L || !is.finite(count_scale)) {
-    cli::cli_abort("Catch reporting requires known, consistent abundance units in the fitted catch table.")
-  }
-  predicted <- tapply(catch$pred * count_scale * weights$weight[index] / 1000, catch$year, sum)
-  totals <- reporting$totals
-  if (anyDuplicated(totals$year) || any(!is.finite(totals$yield) | totals$yield < 0)) {
-    cli::cli_abort("Catch reporting requires unique years and non-negative total yields in kg.")
-  }
-  # Reporting only: source total biomass and all-age predictions use catch weights.
-  fit$pop$total_yield$est <- totals$yield[match(fit$pop$total_yield$year, totals$year)] / 1000
-  fit$pop$total_yield_pred$est <- as.numeric(predicted[as.character(fit$pop$total_yield_pred$year)])
-  fit$pop$total_yield$unit <- fit$pop$total_yield_pred$unit <- "tonnes"
-  fit$rep$total_yield <- fit$pop$total_yield$est
-  fit$rep$total_yield_pred <- fit$pop$total_yield_pred$est
-  fit
-}
-
 # The package owns the recipe. Retain its comparison settings so an edited fit
 # can be previewed against the same source without refitting or reloading SAIO.
 .assessment_stock <- function(source, do_fit, silent, tier = NULL, ...,
@@ -114,7 +73,6 @@ rm(.assessment_helper)
     translation_tier = assessment$translation_tier
   )
   tinyAM:::.check_reference_source(fit$assessment_provenance, provenance)
-  fit <- .assessment_catch_reporting(fit, assessment$comparison$catch_reporting)
   # The runner already holds the translated source and any review edits.
   # Use the same constructor as make_tam_ref() without reloading the recipe.
   ref <- tinyAM:::.reference_from_source(
@@ -207,7 +165,6 @@ rm(.assessment_helper)
   }
   fitted <- stock$fit
   .assessment_log(log_file, "Model returned; checking diagnostics.")
-  fitted <- .assessment_catch_reporting(fitted, stock$comparison$catch_reporting)
   provenance <- list(
     database_revision = database$commit, database_source = database$database_source,
     database_ref = database$database_ref, database_selection = database$database_selection,

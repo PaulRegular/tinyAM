@@ -38,6 +38,47 @@ print_sources <- function(assessment) {
   c("#### Assessment documentation", links)
 }
 
+.assessment_catch_reporting <- function(fit, reporting) {
+  if (is.null(reporting)) {
+    return(fit)
+  }
+  # Some assessments report annual tonnage even when ages were not sampled.
+  # Retain the model's own predictions and fleet-specific catch weights.
+  annual <- reporting$annual_tonnes
+  if (!is.null(annual)) {
+    if (anyDuplicated(annual$year) || any(!is.finite(annual$value) | annual$value < 0)) {
+      cli::cli_abort("Annual catch totals must be non-negative tonnes with one value per year.")
+    }
+    fit$pop$total_yield$est <- annual$value[match(fit$pop$total_yield$year, annual$year)]
+    fit$rep$total_yield <- fit$pop$total_yield$est
+    return(fit)
+  }
+  catch <- fit$obs_pred$catch
+  weights <- reporting$weights
+  key <- function(x) paste(x$year, x$age)
+  index <- match(key(catch), key(weights))
+  if (anyDuplicated(key(weights)) || anyNA(index) ||
+    any(!is.finite(weights$weight) | weights$weight <= 0)) {
+    cli::cli_abort("Catch reporting requires one positive catch weight for every predicted year and age.")
+  }
+  count_scale <- tinyAM:::.unit_scale(unique(catch$unit), "numbers")
+  if (length(count_scale) != 1L || !is.finite(count_scale)) {
+    cli::cli_abort("Catch reporting requires known, consistent abundance units in the fitted catch table.")
+  }
+  predicted <- tapply(catch$pred * count_scale * weights$weight[index] / 1000, catch$year, sum)
+  totals <- reporting$totals
+  if (anyDuplicated(totals$year) || any(!is.finite(totals$yield) | totals$yield < 0)) {
+    cli::cli_abort("Catch reporting requires unique years and non-negative total yields in kg.")
+  }
+  # Reporting only: source total biomass and all-age predictions use catch weights.
+  fit$pop$total_yield$est <- totals$yield[match(fit$pop$total_yield$year, totals$year)] / 1000
+  fit$pop$total_yield_pred$est <- as.numeric(predicted[as.character(fit$pop$total_yield_pred$year)])
+  fit$pop$total_yield$unit <- fit$pop$total_yield_pred$unit <- "tonnes"
+  fit$rep$total_yield <- fit$pop$total_yield$est
+  fit$rep$total_yield_pred <- fit$pop$total_yield_pred$est
+  fit
+}
+
 # Preview a supplied fit without refitting or exporting results.
 .view_assessment <- function(fit, assessment, output_file = NULL, open_file = TRUE) {
   if (!is.logical(open_file) || length(open_file) != 1L || is.na(open_file)) {
@@ -82,8 +123,15 @@ print_sources <- function(assessment) {
       "† Official values read from published graphs may contain digitization error.",
       "Affected comparisons include", paste(digitized, collapse = ", ")))
   }
+  # Reporting adjustments belong only to the dashboard. Keep the saved fit
+  # and its production estimates on the model's original catch basis.
+  display_fit <- .assessment_catch_reporting(fit, assessment$comparison$catch_reporting)
+  if (!is.null(assessment$comparison$catch_reporting$weights)) {
+    provenance <- c(provenance, "",
+      "The yield panel uses reporting weights. Production uses the catch weights in the fitted model.")
+  }
   tinyAM::vis_tam(
-    model_list = list(Official = result$ref, tinyAM = result$fit),
+    model_list = list(Official = result$ref, tinyAM = display_fit),
     background = c(if (!isTRUE(result$diagnostics$is_converged)) c(
       "### Troubleshooting fit", "Numerical checks did not pass. Inspect Diagnostics before interpreting estimates or uncertainty.", ""),
       assessment$background, "", provenance), output_file = result$dashboard_file,

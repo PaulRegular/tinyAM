@@ -115,11 +115,12 @@ Check whether landings and discards both represent removals. When pooling
 fleets, document the loss of fleet-specific fishing mortality, selectivity
 and error structures.
 
-For reporting only, `catch_reporting` can supply `annual_tonnes` or a
+For dashboard display only, `catch_reporting` can supply `annual_tonnes` or a
 weight table (kg per fish) and annual `totals` (yield in kg). The latter
 allows predicted all-age catch biomass in tonnes to be compared with a
-reported total when ages were sampled incompletely. This leaves the
-likelihood and fitted catch numbers unchanged.
+reported total when ages were sampled incompletely. Supply catch weights
+to the model when estimating yield and production. Dashboard adjustments
+leave the saved fit and its uncertainty unchanged.
 
 **Surveys.** Consider each official survey separately. Retain effort
 denominators for count rates and preserve native scale for relative

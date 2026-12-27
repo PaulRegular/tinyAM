@@ -86,10 +86,9 @@ make_tam_ref <- function(assessment_id, database = NULL, database_dir = NULL,
     x
   })
   names(pop) <- fields
-  obs <- lapply(spec$data[c("catch", "index")], function(x) {
+  # prepare_tam() has already pooled older ages and separated projection rows.
+  obs <- lapply(dat$obs[c("catch", "index")], function(x) {
     if (is.null(x)) return(NULL)
-    x <- x[x$year %in% dat$years & x$age %in% dat$ages, , drop = FALSE]
-    x$is_proj <- dat$is_proj[match(x$year, dat$years)]
     x$pred <- x$sd <- x$std_res <- rep(NA_real_, nrow(x))
     if ("survey" %in% names(x)) x$q <- x$q_se <- x$pred
     x

@@ -1,5 +1,9 @@
 # tinyAM 0.1.1.9003
 
+* Official references now show the same pooled ages and historical survey
+  years as the fitted model. Dashboard catch adjustments leave saved fits
+  unchanged.
+
 * Gulf of Alaska pollock now uses the supplied catch weights for predicted
   yield and production. Refit this translation before using those quantities
   or their uncertainty. Translations also recognize equivalent count units

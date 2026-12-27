@@ -35,6 +35,14 @@ testthat::test_that("previews use the supplied fit, refresh comparisons and do n
     x
   }
   testthat::expect_equal(order_summary(result$value$summary), order_summary(assessment$summary))
+  # Source totals affect the plot alone, including when a preview returns its fit.
+  reported <- assessment
+  reported$comparison$catch_reporting <- list(annual_tonnes = data.frame(
+    year = fit$pop$total_yield$year, value = 42))
+  preview <- .view_assessment(fit, reported, open_file = FALSE)
+  testthat::expect_true(all(captured$model_list$tinyAM$pop$total_yield$est == 42))
+  testthat::expect_identical(preview$fit, fit)
+  testthat::expect_identical(preview$summary, result$value$summary)
   .view_assessment(fit, assessment)
   testthat::expect_true(captured$open_file)
   changed <- fit
@@ -56,9 +64,11 @@ testthat::test_that("previews use the supplied fit, refresh comparisons and do n
 testthat::test_that("comparison construction reads the current fit grid and biological inputs", {
   changed <- fit
   changed$refit_args$data$maturity$obs <- changed$refit_args$data$maturity$obs * .8
+  args <- changed$refit_args
+  changed$dat <- do.call(tinyAM::prepare_tam, args[intersect(names(args), names(formals(tinyAM::prepare_tam)))])
   ref <- .assessment_comparison(changed, assessment)$ref
   alignment <- attr(ref, "alignment")
-  testthat::expect_identical(ref$dat$obs, changed$refit_args$data)
+  testthat::expect_identical(ref$dat$obs, changed$dat$obs)
   testthat::expect_identical(ref$dat$years, changed$dat$years)
   testthat::expect_identical(ref$dat$ages, changed$dat$ages)
   testthat::expect_identical(alignment$comparison_scales, assessment$comparison$comparison_scales)

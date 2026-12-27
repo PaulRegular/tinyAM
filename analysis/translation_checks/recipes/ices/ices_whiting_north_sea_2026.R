@@ -5,10 +5,15 @@ reference <- with_estimates$comparison$comparison_outputs
 predictions <- subset(source_data$outputs, measure == "predicted_catch" & age >= 6)
 predicted_plus <- subset(reference, measure == "predicted_catch" & age >= 6)
 predicted_totals <- tapply(predictions$value, predictions$year, sum)
+official <- tinyAM::make_tam_ref(assessment_id, database = source_data)
+recruits <- subset(reference, measure == "numbers_at_age" & year == 2026 & age == 0)
 stopifnot(
   nrow(predicted_plus) == 48L,
   all(predicted_plus$age_group == "6+"),
-  isTRUE(all.equal(predicted_plus$value, as.numeric(predicted_totals[as.character(predicted_plus$year)])))
+  isTRUE(all.equal(predicted_plus$value, as.numeric(predicted_totals[as.character(predicted_plus$year)]))),
+  identical(official$obs_pred$catch$obs, with_estimates$dat$obs$catch$obs),
+  nrow(recruits) == 1L,
+  isTRUE(all.equal(subset(official$pop$recruitment, year == 2026 & !is_proj)$est, recruits$value))
 )
 
 # The model must also be specified without the official estimates.
