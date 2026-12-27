@@ -8,7 +8,6 @@
   entries
 }
 
-
 .assessment_results <- function(tier = "curated") {
   tier <- match.arg(tier, c("curated", "preliminary"))
   file.path(if (exists(".assessment_root", inherits = TRUE)) .assessment_root else
@@ -88,7 +87,8 @@
   if (!all(checks$translation_tier %in% tier)) {
     cli::cli_abort("The saved diagnostics do not match the selected translation tier.")
   }
-  ids <- tinyAM::list_translations(tier)$assessment_id
+  registry <- tinyAM::list_translations(tier)
+  ids <- if (tier == "curated") .manuscript_stocks()$assessment_id else registry$assessment_id
   metrics <- c("ssb", "recruitment", "abundance", "F_bar")
   estimates <- readr::read_csv(file.path(folder, "comparison_summary.csv"), show_col_types = FALSE)
   estimates <- estimates[estimates$metric %in% metrics, ]
@@ -107,8 +107,7 @@
         !identical(checks$tinyAM_revision, archived))) {
       cli::cli_abort("Use one tinyAM revision for the curated comparison.")
     }
-    registry <- tinyAM::list_translations(tier)
-    blocked <- registry$assessment_id[registry$blocked]
+    blocked <- intersect(ids, registry$assessment_id[registry$blocked])
     if (!setequal(ids, checks$assessment_id) || anyDuplicated(checks$assessment_id) ||
         !setequal(checks$assessment_id[checks$status == "translation_failed"], blocked) ||
         !all(checks$status %in% c("translation_failed", "not_converged", "timed_out", "converged"))) {
@@ -138,37 +137,135 @@
        figure_dir = file.path(if (tier == "curated") dirname(folder) else folder, "figures"))
 }
 
-.index_assessment_dashboards <- function(tier = "curated", database = NULL) {
-  selected <- .assessment_cache_key(database)
-  folder <- .assessment_results(tier)
-  dir.create(folder, recursive = TRUE, showWarnings = FALSE)
-  files <- list.files(folder, "[.]html$", recursive = TRUE, full.names = TRUE)
-  relative <- substring(gsub("\\", "/", files, fixed = TRUE), nchar(gsub("\\", "/", folder, fixed = TRUE)) + 2L)
-  keep <- (basename(files) == "dashboard.html" | grepl("(^|/)dashboards/[^/]+[.]html$", relative)) &
-    !grepl("/(check|source|tinyAM[.]Rcheck|experiments)/", relative)
-  relative <- sort(relative[keep])
-  escape <- function(x) {
-    x <- gsub("&", "&amp;", x, fixed = TRUE)
-    x <- gsub("<", "&lt;", x, fixed = TRUE)
-    gsub('"', "&quot;", x, fixed = TRUE)
+.assessment_diagnostics <- function(assessment_id, database, status,
+                                    fit = NULL, elapsed = NA_real_, reason = "") {
+  opt <- if (is.list(fit$opt)) fit$opt else NULL
+  sdrep_ok <- is.list(fit$sdrep) && !inherits(fit$sdrep, "try-error")
+  if (!is.null(fit) && is.null(opt)) {
+    status <- "fit_failed"
+    reason <- paste("Optimizer did not return a result:", paste(as.character(fit$opt), collapse = " "))
   }
-  links <- vapply(relative, function(file) {
-    key <- if (grepl("^cache/([[:xdigit:]]{40}|working-[[:xdigit:]]{32})/", file)) {
-      strsplit(file, "/", fixed = TRUE)[[1]][[2]]
-    } else NA_character_
-    status <- if (is.na(key)) "historical output; source revision unknown" else
-      if (identical(key, selected)) paste0("selected source ", key) else
-        paste0("historical source ", key)
-    paste0('<li><a href="', escape(utils::URLencode(file)), '">',
-      escape(file), '</a> — ', escape(status), '</li>')
-  }, character(1))
-  output <- file.path(folder, "index.html")
-  writeLines(c('<!doctype html><html><head><meta charset="utf-8">',
-    paste0('<title>', tier, ' assessment dashboards</title></head><body>'),
-    paste0('<h1>', tier, ' assessment dashboards</h1>'),
-    paste0('<p>Selected SAIO source: ', escape(selected),
-      '. Source labels identify cached data revisions, not current-script validation.</p>'),
-    '<p>Historical dashboards retain their original estimates and HTML. They are not results from the selected source; review them against their original data and model revisions.</p>',
-    '<ul>', links, '</ul></body></html>'), output, useBytes = TRUE)
-  invisible(output)
+  checks <- if (inherits(fit, "tam_fit")) tinyAM::check_tam(fit) else NULL
+  attempts <- attr(fit, "initialization_attempts")
+  if (!is.null(attempts)) {
+    reason <- paste(c(reason, paste0(attempts$initialization, ": ",
+      ifelse(attempts$is_converged, "converged", "failed numerical checks"),
+      "; gradient=", signif(attempts$max_abs_gradient, 3),
+      "; ", attempts$notes)), collapse = " | ")
+  }
+  data.frame(
+    assessment_id = assessment_id,
+    database_revision = if (length(database$commit)) database$commit[[1]] else NA_character_,
+    database_source = if (length(database$database_source)) database$database_source[[1]] else NA_character_,
+    database_ref = if (length(database$database_ref)) database$database_ref[[1]] else NA_character_,
+    database_selection = if (length(database$database_selection)) database$database_selection[[1]] else NA_character_,
+    database_key = if (length(database$database_key)) database$database_key[[1]] else
+      if (length(database$commit)) database$commit[[1]] else NA_character_,
+    tinyAM_revision = .database_head("."),
+    translation_tier = if (length(database$translation_tier)) database$translation_tier[[1]] else NA_character_,
+    status = status,
+    is_converged = if (is.null(checks)) NA else checks$is_converged,
+    optimizer_code = if (is.null(opt)) NA_integer_ else opt$convergence,
+    optimizer_message = if (is.null(opt) || is.null(opt$message)) "" else opt$message,
+    objective = if (is.null(opt)) NA_real_ else opt$objective,
+    max_abs_gradient = if (is.null(checks)) NA_real_ else checks$max_gradient,
+    raw_max_abs_gradient = if (is.null(checks)) NA_real_ else checks$raw_max_gradient,
+    sdreport_success = if (is.null(fit)) NA else sdrep_ok,
+    positive_definite_hessian = if (is.null(fit)) NA else sdrep_ok && isTRUE(fit$sdrep$pdHess),
+    n_fixed_effects = if (is.null(opt)) NA_integer_ else length(opt$par),
+    n_random_effects = if (is.null(fit)) NA_integer_ else length(fit$obj$env$random),
+    elapsed_seconds = elapsed,
+    reason = reason,
+    stringsAsFactors = FALSE
+  )
+}
+
+# Rebuild complete-run tables without fitting or changing comparison eligibility.
+.assessment_result_tables <- function(runs, save_results = FALSE, tier = "curated") {
+  tiers <- unique(vapply(runs, function(x) {
+    if (is.null(x$translation_tier)) tier else x$translation_tier
+  }, character(1)))
+  if (save_results && any(tiers != tier)) cli::cli_abort("Cannot save mixed translation tiers into one result set.")
+  if (save_results && length(unique(vapply(runs, .assessment_result_key, character(1)))) > 1L) {
+    cli::cli_abort("Cannot save mixed SAIO revisions into one current result set; keep historical batches separate.")
+  }
+  diagnostics <- if (length(runs)) {
+    do.call(rbind, lapply(runs, `[[`, "diagnostics"))
+  } else {
+    data.frame()
+  }
+  summaries <- Filter(
+    function(x) is.data.frame(x) && nrow(x),
+    lapply(runs, `[[`, "summary")
+  )
+  comparison_summary <- if (length(summaries)) {
+    do.call(rbind, summaries)
+  } else {
+    data.frame(
+      assessment_id = character(), metric = character(), unit = character(),
+      comparison_status = character(), definition = character(), reason = character(),
+      figure_derived = logical(), n = integer(), mean_absolute_difference = numeric(),
+      mean_absolute_percent_difference = numeric(),
+      median_absolute_percent_difference = numeric(),
+      terminal_year = integer(), terminal_mean_percent_difference = numeric(),
+      trend_correlation = numeric()
+    )
+  }
+  rownames(diagnostics) <- NULL
+  rownames(comparison_summary) <- NULL
+
+  # Assemble annual population comparisons across stocks.
+  population_metrics <- c("ssb", "recruitment", "abundance", "F_bar")
+  series <- Filter(Negate(is.null), lapply(runs, function(x) {
+    if (!is.data.frame(x$differences)) return(NULL)
+    historical_years <- x$fit$dat$years[!x$fit$dat$is_proj]
+    d <- subset(
+      x$differences,
+      metric %in% population_metrics & year %in% historical_years
+    )
+    if (!nrow(d)) return(NULL)
+    data.frame(assessment_id = x$assessment_id, d)
+  }))
+
+  population_timeseries <- if (length(series)) {
+    do.call(rbind, series)
+  } else {
+    data.frame(
+      assessment_id = character(),
+      metric = character(),
+      year = integer(),
+      age = character(),
+      source = numeric(),
+      tinyAM = numeric(),
+      absolute_difference = numeric(),
+      percent_difference = numeric(),
+      unit = character(),
+      comparison_status = character(),
+      definition = character(),
+      reason = character(), figure_derived = logical()
+    )
+  }
+  rownames(population_timeseries) <- NULL
+
+  if (save_results) {
+    results_dir <- .assessment_results(tier)
+    dir.create(results_dir, recursive = TRUE, showWarnings = FALSE)
+    write.csv(diagnostics, file.path(results_dir, "fit_diagnostics.csv"),
+      row.names = FALSE, na = ""
+    )
+    write.csv(comparison_summary,
+      file.path(results_dir, "comparison_summary.csv"),
+      row.names = FALSE, na = ""
+    )
+    write.csv(
+      population_timeseries,
+      file.path(results_dir, "population_timeseries.csv"),
+      row.names = FALSE,
+      na = ""
+    )
+  }
+  attr(runs, "diagnostics") <- diagnostics
+  attr(runs, "comparison_summary") <- comparison_summary
+  attr(runs, "population_timeseries") <- population_timeseries
+  runs
 }

@@ -6,12 +6,14 @@ library(readr)
 
 ## 1. Check coverage, provenance and matching quantities ----
 root <- "analysis/comp_assessments"
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "translation_registry.R"))
-source(file.path(root, "R", "plot_stock_order.R"))
+pkgload::load_all(".", quiet = TRUE, export_all = FALSE)
+source(file.path(root, "R", "run_assessments.R"))
 plot_database <- if (exists("database", inherits = FALSE)) database else
-  read_database(tables = c("stocks", "assessments"))
+  read_database(release = .saio_comparison_release, tables = c("stocks", "assessments"))
 overview <- .assessment_overview("curated", plot_database)
+if (!identical(plot_database$database_release, .saio_comparison_release)) {
+  cli::cli_abort("Use the manuscript SAIO release {.val {.saio_comparison_release}} for Table S1.")
+}
 checks <- overview$checks
 # Keep the fit provenance when reporting the verified equivalent published data.
 if (!is.null(checks$database_key) &&

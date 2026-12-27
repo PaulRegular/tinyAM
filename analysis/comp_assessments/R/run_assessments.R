@@ -1,13 +1,13 @@
 .assessment_root <- file.path("analysis", "comp_assessments")
 for (.assessment_helper in c(
-  "translation_registry.R", "read_database.R", "audit_assumptions.R"
+  "read_database.R", "results.R", "dashboards.R", "audit_assumptions.R",
+  "observation_readiness.R", "plot_stock_order.R"
 )) {
   sys.source(file.path(.assessment_root, "R", .assessment_helper),
     envir = environment()
   )
 }
 rm(.assessment_helper)
-
 
 .assessment_catch_reporting <- function(fit, reporting) {
   if (is.null(reporting)) {
@@ -50,96 +50,14 @@ rm(.assessment_helper)
   fit
 }
 
-.assessment_diagnostics <- function(assessment_id, database, status,
-                                    fit = NULL, elapsed = NA_real_, reason = "") {
-  opt <- if (is.list(fit$opt)) fit$opt else NULL
-  sdrep_ok <- is.list(fit$sdrep) && !inherits(fit$sdrep, "try-error")
-  if (!is.null(fit) && is.null(opt)) {
-    status <- "fit_failed"
-    reason <- paste("Optimizer did not return a result:", paste(as.character(fit$opt), collapse = " "))
-  }
-  checks <- if (inherits(fit, "tam_fit")) tinyAM::check_tam(fit) else NULL
-  attempts <- attr(fit, "initialization_attempts")
-  if (!is.null(attempts)) {
-    reason <- paste(c(reason, paste0(attempts$initialization, ": ",
-      ifelse(attempts$is_converged, "converged", "failed numerical checks"),
-      "; gradient=", signif(attempts$max_abs_gradient, 3),
-      "; ", attempts$notes)), collapse = " | ")
-  }
-  data.frame(
-    assessment_id = assessment_id,
-    database_revision = if (length(database$commit)) database$commit[[1]] else NA_character_,
-    database_source = if (length(database$database_source)) database$database_source[[1]] else NA_character_,
-    database_ref = if (length(database$database_ref)) database$database_ref[[1]] else NA_character_,
-    database_selection = if (length(database$database_selection)) database$database_selection[[1]] else NA_character_,
-    database_key = if (length(database$database_key)) database$database_key[[1]] else
-      if (length(database$commit)) database$commit[[1]] else NA_character_,
-    tinyAM_revision = .database_head("."),
-    translation_tier = if (length(database$translation_tier)) database$translation_tier[[1]] else NA_character_,
-    status = status,
-    is_converged = if (is.null(checks)) NA else checks$is_converged,
-    optimizer_code = if (is.null(opt)) NA_integer_ else opt$convergence,
-    optimizer_message = if (is.null(opt) || is.null(opt$message)) "" else opt$message,
-    objective = if (is.null(opt)) NA_real_ else opt$objective,
-    max_abs_gradient = if (is.null(checks)) NA_real_ else checks$max_gradient,
-    raw_max_abs_gradient = if (is.null(checks)) NA_real_ else checks$raw_max_gradient,
-    sdreport_success = if (is.null(fit)) NA else sdrep_ok,
-    positive_definite_hessian = if (is.null(fit)) NA else sdrep_ok && isTRUE(fit$sdrep$pdHess),
-    n_fixed_effects = if (is.null(opt)) NA_integer_ else length(opt$par),
-    n_random_effects = if (is.null(fit)) NA_integer_ else length(fit$obj$env$random),
-    elapsed_seconds = elapsed,
-    reason = reason,
-    stringsAsFactors = FALSE
-  )
-}
-
-
-print_sources <- function(assessment) {
-  fields <- c(
-    assessment_url = "Assessment report",
-    framework_url = "Framework / methodology",
-    data_url = "Assessment data",
-    model_url = "Native model / fitted run",
-    repository_url = "Assessment repository"
-  )
-  if (is.null(assessment) || is.null(names(assessment))) {
-    return(character())
-  }
-
-  urls <- vapply(names(fields), function(field) {
-    if (!field %in% names(assessment) ||
-      length(assessment[[field]]) != 1L) {
-      return(NA_character_)
-    }
-    value <- assessment[[field]][[1L]]
-    if (length(value) != 1L || is.na(value)) {
-      return(NA_character_)
-    }
-    as.character(value)
-  }, character(1))
-
-  keep <- !is.na(urls) & nzchar(trimws(urls))
-  if (!any(keep)) {
-    return(character())
-  }
-
-  available_urls <- urls[keep]
-  available_labels <- unname(fields[keep])
-  unique_urls <- unique(available_urls)
-  links <- vapply(unique_urls, function(url) {
-    labels <- available_labels[available_urls == url]
-    paste0("- [", paste(labels, collapse = " / "), "](", url, ")")
-  }, character(1), USE.NAMES = FALSE)
-
-  c("#### Assessment documentation", links)
-}
-
 # The package owns the recipe. Retain its comparison settings so an edited fit
 # can be previewed against the same source without refitting or reloading SAIO.
 .assessment_stock <- function(source, do_fit, silent, tier = NULL, ...,
                               entry = .assessment_translation(source$assessment$assessment_id, tier)) {
   id <- source$assessment$assessment_id[[1L]]
+  keys <- tinyAM:::.comparison_fields
   stock <- list(assessment_id = id, source = source, translation_tier = entry$tier,
+    comparison = stats::setNames(vector("list", length(keys)), keys),
     fit_stage = "translation", fit_started = Sys.time(), fit = NULL)
   links <- print_sources(source$assessment)
   if (entry$blocked) {
@@ -158,8 +76,8 @@ print_sources <- function(assessment) {
     stock$obs <- spec$data
     settings <- tinyAM:::.comparison_settings(entry, recipe, source, spec)
     stock$background <- c(settings$background, stock$background)
-    keys <- tinyAM:::.comparison_fields
-    stock$comparison <- stats::setNames(lapply(keys, function(key) settings[[key]]), keys)
+    settings$background <- NULL
+    stock$comparison[names(settings)] <- settings
     if (do_fit) {
       stock$fit_stage <- "fit"
       stock$fit_started <- Sys.time()
@@ -180,7 +98,7 @@ print_sources <- function(assessment) {
   if (!inherits(fit, "tam_fit")) cli::cli_abort("Supply a fitted tinyAM model as {.arg fit}.")
   if (!is.list(assessment) || is.null(assessment$source$assessment) ||
     !is.list(assessment$comparison)) {
-    cli::cli_abort("Load the assessment context with {.file run_stock.R} or {.fn run_assessment}.")
+    cli::cli_abort("Supply an assessment returned by {.fn run_assessments}.")
   }
   if (!all(c("dat", "pop", "rep", "obs_pred", "fixed_par", "random_par") %in% names(fit)) ||
     !any(vapply(fit$obs_pred, function(x) {
@@ -205,110 +123,6 @@ print_sources <- function(assessment) {
   c(list(fit = fit, ref = ref), tinyAM::compare_estimates(fit, ref))
 }
 
-# Preview a supplied fit without re-running its stock script or exporting results.
-view_assessment <- function(fit, assessment, output_file = NULL, open_file = TRUE) {
-  if (!is.logical(open_file) || length(open_file) != 1L || is.na(open_file)) {
-    cli::cli_abort("{.arg open_file} must be TRUE or FALSE.")
-  }
-  if (!is.null(output_file) && (!is.character(output_file) || length(output_file) != 1L ||
-    is.na(output_file) || !nzchar(output_file))) {
-    cli::cli_abort("{.arg output_file} must be NULL or one HTML file path.")
-  }
-  source_key <- if (!is.null(assessment$source$database_key)) {
-    .assessment_cache_key(assessment$source)
-  } else NA_character_
-  fit_key <- fit$assessment_provenance$database_key
-  if (length(fit_key) && !is.na(source_key) && !identical(fit_key, source_key)) {
-    cli::cli_abort("The supplied fit and assessment use different SAIO source revisions. Supply the original matching assessment context or refit from the selected data; a preview must not relabel historical estimates.")
-  }
-  result <- .assessment_comparison(fit, assessment)
-  result$diagnostics <- .assessment_diagnostics(assessment$assessment_id,
-    assessment$source, "preview",
-    fit = result$fit
-  )
-  result$diagnostics$status <- if (isTRUE(result$diagnostics$is_converged)) {
-    "converged"
-  } else {
-    "not_converged"
-  }
-  if (!isTRUE(result$diagnostics$is_converged)) {
-    cli::cli_warn("This fit has not passed numerical convergence checks. The dashboard is exploratory; inspect {.code check_tam(fit)} before interpreting estimates or uncertainty.")
-  }
-  result$dashboard_file <- if (is.null(output_file)) {
-    tempfile("assessment_preview_", fileext = ".html")
-  } else {
-    output_file
-  }
-  provenance <- paste0("### Source provenance\n\nAssessment source: ",
-    if (is.na(source_key)) "unrecorded" else source_key,
-    ". Fit source: ", if (length(fit_key)) fit_key else
-      "unrecorded; supplied fit provenance has not been verified", ".")
-  digitized <- result$summary$metric[which(result$summary$figure_derived)]
-  if (length(digitized)) {
-    provenance <- c(provenance, "", paste(
-      "† Official values read from published graphs may contain digitization error.",
-      "Affected comparisons include", paste(digitized, collapse = ", ")))
-  }
-  tinyAM::vis_tam(
-    model_list = list(Official = result$ref, tinyAM = result$fit),
-    background = c(if (!isTRUE(result$diagnostics$is_converged)) c(
-      "### Troubleshooting fit", "Numerical checks did not pass. Inspect Diagnostics before interpreting estimates or uncertainty.", ""),
-      assessment$background, "", provenance), output_file = result$dashboard_file,
-    open_file = open_file
-  )
-  invisible(result)
-}
-
-# Rendering is deliberately separate from fitting and numerical eligibility.
-render_assessment_dashboards <- function(runs, open_file = FALSE) {
-  if (!is.list(runs) || any(!vapply(runs, is.list, logical(1)))) {
-    cli::cli_abort("Supply the results returned by run_assessments().")
-  }
-  if (!is.logical(open_file) || length(open_file) != 1L || is.na(open_file)) {
-    cli::cli_abort("open_file must be TRUE or FALSE.")
-  }
-  if (!length(runs)) return(data.frame(assessment_id = character(), status = character(),
-    file = character(), error = character()))
-  tiers <- unique(vapply(runs, function(x) x$translation_tier, character(1)))
-  keys <- unique(vapply(runs, .assessment_result_key, character(1)))
-  if (length(tiers) != 1L || length(keys) != 1L) {
-    cli::cli_abort("Render one translation tier and SAIO snapshot at a time.")
-  }
-  tier <- tiers[[1]]
-  database <- list(database_key = keys[[1]])
-  manifest <- lapply(names(runs), function(id) {
-    result <- runs[[id]]
-    row <- data.frame(assessment_id = id, status = "skipped_no_fit", file = NA_character_,
-      error = "No usable fitted model was returned.", stringsAsFactors = FALSE)
-    if (!inherits(result$fit, "tam_fit")) {
-      reason <- result$diagnostics$reason
-      if (length(reason) && !is.na(reason[[1]]) && nzchar(reason[[1]])) row$error <- reason[[1]]
-      return(row)
-    }
-    row$file <- file.path(.assessment_cache(id, tier, database), "dashboard.html")
-    dir.create(dirname(row$file), recursive = TRUE, showWarnings = FALSE)
-    troubleshooting <- !isTRUE(result$fit$is_converged)
-    cli::cli_inform("Rendering {id}{if (troubleshooting) ' (troubleshooting: numerical checks did not pass)' else ''}.")
-    error <- tryCatch({
-      view_assessment(result$fit, result, output_file = row$file, open_file = FALSE)
-      NULL
-    }, error = conditionMessage)
-    row$status <- if (!is.null(error)) "render_failed" else if (troubleshooting) "troubleshooting" else "rendered"
-    row$error <- if (is.null(error)) NA_character_ else error
-    if (identical(row$status, "troubleshooting")) cli::cli_inform("Troubleshooting dashboard: {.file {row$file}}")
-    row
-  })
-  manifest <- do.call(rbind, manifest)
-  folder <- .assessment_cache_root(tier, database)
-  dir.create(folder, recursive = TRUE, showWarnings = FALSE)
-  write.csv(manifest, file.path(folder, "dashboard_manifest.csv"), row.names = FALSE, na = "")
-  index <- .index_assessment_dashboards(tier, database)
-  cli::cli_inform(c("Dashboards: {sum(manifest$status == 'rendered')} rendered; {sum(manifest$status == 'troubleshooting')} for troubleshooting; {sum(manifest$status == 'render_failed')} failed; {sum(manifest$status == 'skipped_no_fit')} skipped.",
-    "i" = "Fits and numerical comparison eligibility are unchanged. Inspect dashboard_manifest.csv and fit_diagnostics.csv before interpreting results."))
-  if (open_file) utils::browseURL(index)
-  manifest
-}
-
 .assessment_log <- function(path, text) {
   if (!is.null(path)) cat(format(Sys.time(), "%Y-%m-%d %H:%M:%S"), text, "\n",
     file = path, append = TRUE)
@@ -324,7 +138,7 @@ render_assessment_dashboards <- function(runs, open_file = FALSE) {
   invisible(file)
 }
 
-run_assessment <- function(assessment_id, database = NULL, fit = TRUE,
+.run_assessment <- function(assessment_id, database = NULL, fit = TRUE,
                            cache = FALSE, silent = TRUE,
                            log_file = NULL, tier = NULL) {
   entry <- .assessment_translation(assessment_id, tier, required = FALSE)
@@ -405,8 +219,8 @@ run_assessment <- function(assessment_id, database = NULL, fit = TRUE,
     if (isTRUE(fitted$is_converged)) "converged" else "not_converged",
     fit = fitted, elapsed = elapsed
   )
-  cache_dir <- .assessment_cache(assessment_id, tier, database)
   if (cache) {
+    cache_dir <- .assessment_cache(assessment_id, tier, database)
     dir.create(cache_dir, recursive = TRUE, showWarnings = FALSE)
     .assessment_log(log_file, "Saving fitted object.")
     .assessment_save_rds(fitted, file.path(cache_dir, "fit.rds"))
@@ -448,6 +262,15 @@ run_assessment <- function(assessment_id, database = NULL, fit = TRUE,
   result
 }
 
+# Load the current checkout in each isolated R session. Pass only one stock.
+.fit_in_session <- function(id, database, repo_root, fit, cache, log_file, tier) {
+  pkgload::load_all(repo_root, quiet = TRUE, export_all = FALSE)
+  runner <- new.env(parent = globalenv())
+  sys.source(file.path(repo_root, "analysis", "comp_assessments", "R",
+    "run_assessments.R"), envir = runner)
+  runner$.run_assessment(id, database, fit, cache, log_file = log_file, tier = tier)
+}
+
 .assessment_worker <- function(database, repo_root, fit, cache = FALSE,
                                timeout = Inf, tier = NULL, isolated = TRUE, tick = NULL) {
   id <- database$assessment$assessment_id[[1]]
@@ -466,30 +289,20 @@ run_assessment <- function(assessment_id, database = NULL, fit = TRUE,
   result <- tryCatch({
     # A subprocess deadline can also interrupt native optimizer code.
     if (is.finite(timeout)) {
-      callr::r(function(id, database, repo_root, fit, cache, log_file, tier) {
-        pkgload::load_all(repo_root, quiet = TRUE)
-        runner <- new.env(parent = globalenv())
-        sys.source(file.path(repo_root, "analysis", "comp_assessments", "R",
-          "run_assessment.R"), envir = runner)
-        runner$run_assessment(id, database = database, fit = fit,
-          cache = cache, log_file = log_file, tier = tier)
-      }, args = list(id, database, repo_root, fit, cache, log_file, tier),
-      wd = repo_root, libpath = .libPaths(), timeout = timeout,
-      stdout = if (is.null(log_file)) NULL else paste0(log_file, ".output"),
-      stderr = "2>&1")
+      callr::r(.fit_in_session, args = list(id, database, repo_root, fit, cache, log_file, tier),
+        wd = repo_root, libpath = .libPaths(), timeout = timeout,
+        stdout = if (is.null(log_file)) NULL else paste0(log_file, ".output"),
+        stderr = "2>&1")
     } else {
-      # A direct run_assessment() call makes future follow read_database()
+      # A direct .run_assessment() call makes future follow read_database()
       # and export the entire SAIO cache, even for an unused serial branch.
-      runner <- environment(.assessment_worker)
       if (isolated) {
         setwd(repo_root)
-        pkgload::load_all(repo_root, quiet = TRUE)
-        runner <- new.env(parent = globalenv())
-        sys.source(file.path(repo_root, "analysis", "comp_assessments", "R",
-          "run_assessment.R"), envir = runner)
+        .fit_in_session(id, database, repo_root, fit, cache, log_file, tier)
+      } else {
+        runner <- environment(.assessment_worker)
+        runner$.run_assessment(id, database, fit, cache, log_file = log_file, tier = tier)
       }
-      runner$run_assessment(id, database = database, fit = fit,
-        cache = cache, log_file = log_file, tier = tier)
     }
   }, error = function(e) {
     result <- .failed_assessment_run(id, database, e)
@@ -571,94 +384,4 @@ run_assessments <- function(assessment_ids = NULL, database = NULL,
   names(runs) <- assessment_ids
 
   .assessment_result_tables(runs, save_results, tier)
-}
-
-# Rebuild complete-run tables without fitting or changing comparison eligibility.
-.assessment_result_tables <- function(runs, save_results = FALSE, tier = "curated") {
-  tiers <- unique(vapply(runs, function(x) {
-    if (is.null(x$translation_tier)) tier else x$translation_tier
-  }, character(1)))
-  if (save_results && any(tiers != tier)) cli::cli_abort("Cannot save mixed translation tiers into one result set.")
-  if (save_results && length(unique(vapply(runs, .assessment_result_key, character(1)))) > 1L) {
-    cli::cli_abort("Cannot save mixed SAIO revisions into one current result set; keep historical batches separate.")
-  }
-  diagnostics <- if (length(runs)) {
-    do.call(rbind, lapply(runs, `[[`, "diagnostics"))
-  } else {
-    data.frame()
-  }
-  summaries <- Filter(
-    function(x) is.data.frame(x) && nrow(x),
-    lapply(runs, `[[`, "summary")
-  )
-  comparison_summary <- if (length(summaries)) {
-    do.call(rbind, summaries)
-  } else {
-    data.frame(
-      assessment_id = character(), metric = character(), unit = character(),
-      comparison_status = character(), definition = character(), reason = character(),
-      figure_derived = logical(), n = integer(), mean_absolute_difference = numeric(),
-      mean_absolute_percent_difference = numeric(),
-      median_absolute_percent_difference = numeric(),
-      terminal_year = integer(), terminal_mean_percent_difference = numeric(),
-      trend_correlation = numeric()
-    )
-  }
-  rownames(diagnostics) <- NULL
-  rownames(comparison_summary) <- NULL
-
-  # Assemble annual population comparisons across stocks.
-  population_metrics <- c("ssb", "recruitment", "abundance", "F_bar")
-  series <- Filter(Negate(is.null), lapply(runs, function(x) {
-    if (!is.data.frame(x$differences)) return(NULL)
-    historical_years <- x$fit$dat$years[!x$fit$dat$is_proj]
-    d <- subset(
-      x$differences,
-      metric %in% population_metrics & year %in% historical_years
-    )
-    if (!nrow(d)) return(NULL)
-    data.frame(assessment_id = x$assessment_id, d)
-  }))
-
-  population_timeseries <- if (length(series)) {
-    do.call(rbind, series)
-  } else {
-    data.frame(
-      assessment_id = character(),
-      metric = character(),
-      year = integer(),
-      age = character(),
-      source = numeric(),
-      tinyAM = numeric(),
-      absolute_difference = numeric(),
-      percent_difference = numeric(),
-      unit = character(),
-      comparison_status = character(),
-      definition = character(),
-      reason = character(), figure_derived = logical()
-    )
-  }
-  rownames(population_timeseries) <- NULL
-
-  if (save_results) {
-    results_dir <- .assessment_results(tier)
-    dir.create(results_dir, recursive = TRUE, showWarnings = FALSE)
-    write.csv(diagnostics, file.path(results_dir, "fit_diagnostics.csv"),
-      row.names = FALSE, na = ""
-    )
-    write.csv(comparison_summary,
-      file.path(results_dir, "comparison_summary.csv"),
-      row.names = FALSE, na = ""
-    )
-    write.csv(
-      population_timeseries,
-      file.path(results_dir, "population_timeseries.csv"),
-      row.names = FALSE,
-      na = ""
-    )
-  }
-  attr(runs, "diagnostics") <- diagnostics
-  attr(runs, "comparison_summary") <- comparison_summary
-  attr(runs, "population_timeseries") <- population_timeseries
-  runs
 }

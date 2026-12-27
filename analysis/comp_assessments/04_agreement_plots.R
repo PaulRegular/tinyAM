@@ -3,16 +3,13 @@ library(tidyr)
 library(ggplot2)
 library(patchwork)
 
-pkgload::load_all(".", quiet = TRUE)
-
 root <- "analysis/comp_assessments"
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "translation_registry.R"))
+pkgload::load_all(".", quiet = TRUE, export_all = FALSE)
+source(file.path(root, "R", "run_assessments.R"))
 if (!exists("translation_tier", inherits = FALSE)) translation_tier <- "curated"
 plot_database <- if (exists("database", inherits = FALSE)) database else
   read_database(tables = c("stocks", "assessments"))
 overview <- .assessment_overview(translation_tier, plot_database)
-source(file.path(root, "R", "plot_stock_order.R"))
 
 plot_agreement_heatmap <- function(comparison) {
   # Population metrics.
@@ -331,4 +328,3 @@ ggsave(
   dpi = 300,
   bg = "white"
 )
-

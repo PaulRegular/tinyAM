@@ -1,21 +1,17 @@
-
 library(dplyr)
 library(tidyr)
 library(stringr)
 library(ggplot2)
 
 # Run from the tinyAM repository root.
-pkgload::load_all(".", quiet = TRUE)
-
 root <- "analysis/comp_assessments"
-source(file.path(root, "R", "read_database.R"))
-source(file.path(root, "R", "translation_registry.R"))
+pkgload::load_all(".", quiet = TRUE, export_all = FALSE)
+source(file.path(root, "R", "run_assessments.R"))
 if (!exists("translation_tier", inherits = FALSE)) translation_tier <- "curated"
 plot_database <- if (exists("database", inherits = FALSE)) database else
   read_database(tables = c("stocks", "assessments"))
 overview <- .assessment_overview(translation_tier, plot_database)
 comparison <- overview$estimates
-source(file.path(root, "R", "plot_stock_order.R"))
 
 ts <- overview$series
 # Look up fits under the original data key checked by .assessment_overview().
