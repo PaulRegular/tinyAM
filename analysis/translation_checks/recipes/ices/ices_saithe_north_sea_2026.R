@@ -64,17 +64,17 @@ stopifnot(
 catch <- translated$obs$catch
 expected_plus_catch <- tapply(catch$obs[catch$age >= 8], catch$year[catch$age >= 8], sum)
 prepared_plus_catch <- dat$obs$catch[dat$obs$catch$age == 8, ]
-accepted_N <- tinyAM:::.translation_start_surface(
-  outputs, "population", "numbers_at_age",
-  translated$spec$years, 3:10, 1000
-)
-accepted_F <- tinyAM:::.translation_start_surface(
-  translated$comparison$comparison_outputs, "mortality",
-  "fishing_mortality_at_age", translated$spec$years, 3:10
-)
-expected_plus_N <- rowSums(accepted_N[, c("8", "9", "10")])
-expected_plus_F <- rowSums(accepted_F[, c("8", "9", "10")] *
-  accepted_N[, c("8", "9", "10")]) / expected_plus_N
+# Independently sum source numbers (thousands) and weight F for the 8+ group.
+older <- function(x, quantity) {
+  rows <- x[x$measure == quantity & x$age %in% 8:10 & x$year %in% dat$years, ]
+  stopifnot(nrow(rows) == 3 * length(dat$years), !anyDuplicated(rows[c("year", "age")]),
+    all(is.finite(rows$value)), all(rows$value > 0))
+  rows[order(rows$year, rows$age), ]
+}
+n <- older(outputs, "numbers_at_age")
+f <- older(translated$comparison$comparison_outputs, "fishing_mortality_at_age")
+expected_plus_N <- as.numeric(tapply(n$value, n$year, sum))
+expected_plus_F <- as.numeric(tapply(n$value * f$value, n$year, sum)) / expected_plus_N
 stopifnot(
   nrow(dat$obs$catch) == 59L * 6L,
   setequal(dat$plus_ages, 8:10),
@@ -103,7 +103,7 @@ stopifnot(
   )),
   isTRUE(all.equal(
     unname(ref$pop$N$est[ref$pop$N$age == 8]),
-    unname(expected_plus_N / 1000)
+    expected_plus_N
   ))
 )
 cat("Catch and reference F consistently use the age-8 plus group; initial states use package defaults.\n")

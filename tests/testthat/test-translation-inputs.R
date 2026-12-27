@@ -523,34 +523,6 @@ test_that("constant natural mortality expands to each modeled year", {
   expect_equal(fixed_m_inputs, fixed_m_inputs_before)
 })
 
-test_that("starting surfaces use the requested year and age order and require positive values", {
-  rows <- data.frame(
-    type = "population", measure = "numbers_at_age",
-    year = c(2001, 2000, 2001, 2000), age = c(2, 1, 1, 2),
-    value = c(4, 1, 3, 2)
-  )
-  original <- rows
-  surface <- .translation_start_surface(
-    rows, "population", "numbers_at_age",
-    2000:2001, 1:2, 1000
-  )
-  expect_identical(rows, original)
-  expect_identical(dimnames(surface), list(c("2000", "2001"), c("1", "2")))
-  expect_identical(unname(surface), matrix(c(1000, 3000, 2000, 4000), 2))
-  fails <- function(x) {
-    inherits(try(.translation_start_surface(
-      x, "population",
-      "numbers_at_age", 2000:2001, 1:2
-    ), silent = TRUE), "try-error")
-  }
-  expect_true(fails(rows[-1, ]))
-  expect_true(fails(rbind(rows, rows[1, ])))
-  rows$value[1] <- 0
-  expect_true(fails(rows))
-  rows$value[1] <- Inf
-  expect_true(fails(rows))
-})
-
 test_that("common biomass unit names are recognised", {
   expect_true(.translation_biomass_to_kg(12, "metric tons") == 12000)
   expect_true(.translation_biomass_to_kg(12, "metric tonnes") == 12000)

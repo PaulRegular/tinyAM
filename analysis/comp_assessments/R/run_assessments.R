@@ -143,16 +143,9 @@ rm(.assessment_helper)
   sourced <- stock$error
   elapsed <- as.numeric(difftime(Sys.time(), stock$fit_started, units = "secs"))
   if (inherits(sourced, "error")) {
-    attempts <- sourced$initialization_attempts
-    result$initialization_attempts <- attempts
-    failure_reason <- conditionMessage(sourced)
-    if (!is.null(attempts)) {
-      failure_reason <- paste(failure_reason, paste(attempts$initialization,
-        attempts$optimizer_message, attempts$notes, sep = ": ", collapse = " | "))
-    }
     result$diagnostics <- .assessment_diagnostics(
       assessment_id, database, paste0(stock$fit_stage, "_failed"),
-      elapsed = elapsed, reason = failure_reason
+      elapsed = elapsed, reason = conditionMessage(sourced)
     )
     return(result)
   }
