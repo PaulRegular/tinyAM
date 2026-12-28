@@ -17,7 +17,7 @@ testthat::test_that("stock-recruit derivatives with respect to parent SSB are ex
   S <- c(1, 30, 100)
   p <- list(log_sr_alpha = log(4), log_sr_beta = log(.02))
   for (type in c("bh", "ricker")) {
-    obj <- RTMB::MakeADFun(function(s) sum(exp(tinyAM:::.rec_log_curve(log(s$ssb), p, type))),
+    obj <- RTMB::MakeADFun(function(s) sum(exp(tinyAM:::.rec_log_curve(log(s$ssb), p, list(type = type, variant = "standard")))),
       list(ssb = S),
       silent = TRUE
     )
@@ -45,7 +45,7 @@ testthat::test_that("simulated stock-recruit curves use the current biological s
     shared <- intersect(names(p), names(simulated))
     p[shared] <- simulated[shared]
     report <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)$report()
-    expected <- tinyAM:::.rec_log_curve(log(report$S_total[d$rec$eligible - 1L]), p, d$rec$curve$type)
+    expected <- tinyAM:::.rec_log_curve(log(report$S_total[d$rec$eligible - 1L]), p, d$rec$curve)
     testthat::expect_equal(unname(report$rec_log_mean), unname(expected))
     testthat::expect_equal(unname(report$rec_residual), unname(log(report$R[d$rec$eligible]) - expected))
   }

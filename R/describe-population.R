@@ -32,10 +32,20 @@
       latent = "The fit integrates boundary log recruitment as latent states with an unpenalized boundary."
     ),
     recruitment_curve = list(
-      bh = list(
-        label = "Beverton\u2013Holt",
-        equation = r"(g(S)=\frac{\alpha S}{1+\beta S},\qquad \alpha,\beta>0.)"),
-      ricker = list(
+      bh = function(curve) {
+        if (!"shape" %in% names(curve) || isTRUE(curve$shape == 1)) {
+          return(list(label = "Beverton\u2013Holt",
+            equation = r"(g(S)=\frac{\alpha S}{1+\beta S},\qquad \alpha,\beta>0.)"))
+        }
+        list(label = "generalized Beverton\u2013Holt",
+          equation = r"(g(S)=\frac{\alpha}{\beta}\frac{(\beta S)^\gamma}{1+(\beta S)^\gamma},\qquad \alpha,\beta,\gamma>0.)",
+          notation = c(
+            if (is.null(curve$shape)) "The fit estimates the shape parameter $\\gamma$."
+            else paste0("The shape parameter $\\gamma$ is fixed at ", .model_description_number(curve$shape), "."),
+            "The curve approaches a plateau of $\\alpha/\\beta$ and reaches half that level at $S=1/\\beta$.",
+            "When $\\gamma>1$, the curve is sigmoidal and shows depensation at low biomass. In that case, recruitment per unit of spawning biomass falls as the stock declines further."))
+      },
+      ricker = function(curve) list(
         label = "Ricker",
         equation = r"(g(S)=\alpha S e^{-\beta S},\qquad \alpha,\beta>0.)")
     ),
@@ -269,7 +279,8 @@
   selected <- dat$rec
   process <- handlers$R_process[[selected$type]]
   initial <- handlers$R_init[[R$init]]
-  curve <- if (!is.null(selected$curve)) handlers$recruitment_curve[[selected$curve$type]]
+  handler <- if (!is.null(selected$curve)) handlers$recruitment_curve[[selected$curve$type]]
+  curve <- if (!is.null(handler)) handler(selected$curve)
   terms <- .model_description_terms(dat, "R")
   predictor <- c(if (!is.null(curve)) r"(\log g(S_{y-\ell}))",
                  .model_description_predictor("R", "y", selected$matrix, terms))
@@ -309,6 +320,7 @@
       "The systematic recruitment prediction is $\\mu^R_y$ for year $y$.",
       if (!is.null(curve))
         "The function $g$ relates recruitment to spawning stock biomass $S$ using positive parameters $\\alpha$ and $\\beta$.",
+      curve$notation,
       .model_description_predictor_notation(predictor, selected$type %in% c("iid", "ar1")),
       if (selected$type != "off")
         "The recruitment process SD is $\\sigma_{\\eta,R}$.",

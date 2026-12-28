@@ -64,6 +64,15 @@ for_survey <- function(survey, formula) {
       return(walk(spec$formula[[2L]], environment(spec$formula)))
     }
     parts <- as.list(x)[-1L]
+    if (name %in% .recruitment_markers) {
+      # Only the stock quantity is a model input. The remaining arguments
+      # are settings, even if supplied as names from the formula environment.
+      parts <- as.list(match.call(get(name, mode = "function"), x))["ssb"]
+    }
+    if (name == "density_dependent") {
+      args <- as.list(match.call(density_dependent, x))
+      parts <- args[intersect(names(args), c("x", "by"))]
+    }
     if (name %in% c("iid", "rw", "ar1", "double_logistic")) {
       parts <- as.list(match.call(get(name, mode="function"), x))[-1L]
       parts <- parts[!names(parts) %in% c("sd", "phi", "b")]

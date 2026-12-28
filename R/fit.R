@@ -77,6 +77,10 @@
       cli::cli_abort("Starting fit has no stored parameter estimates.")
     }
     start <- source$obj$env$parList(par = source$parameter_values)
+    if (!identical(source$dat$rec$curve, dat$rec$curve)) {
+      # Recalibrate the new curve on the retained cohort and mortality starts.
+      start[names(.rec_curve_parameters(source$dat$rec$curve))] <- NULL
+    }
     start$eta_n_proj <- NULL
     if (!is.null(start$log_n) && dat$N_settings$process != "off" &&
         any(dat$is_proj) && is.numeric(dat$proj_settings$catch)) {

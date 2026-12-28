@@ -33,7 +33,7 @@ rec_cross_simulation <- function(case, stage, seed, sigma = .35, contrast = "nat
     mean <- rep(0, length(d$years))
     if (!is.null(d$rec$curve)) {
       mean[d$rec$eligible] <- tinyAM:::.rec_log_curve(
-        log(S[d$rec$eligible - 1L]), p, d$rec$curve$type
+        log(S[d$rec$eligible - 1L]), p, d$rec$curve
       )
     }
     log_R <- numeric(length(d$years))
@@ -85,7 +85,7 @@ rec_cross_isolated <- function(generated, fitted) {
     mean <- rep(0, length(d$years))
     if (!is.null(d$rec$curve)) {
       mean[d$rec$eligible] <- tinyAM:::.rec_log_curve(
-        log(generated$S[d$rec$eligible - 1L]), p, d$rec$curve$type
+        log(generated$S[d$rec$eligible - 1L]), p, d$rec$curve
       )
     }
     RTMB::ADREPORT(mean)

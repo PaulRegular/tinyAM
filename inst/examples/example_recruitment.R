@@ -13,6 +13,11 @@ independent <- update(base, N_settings = list(process = "off"), R_settings = lis
                       start_par = start)
 beverton_holt <- update(base, N_settings = list(process = "off"), R_settings = list(process = "iid", mu_form = ~ bh(ssb)),
                        start_par = start)
+# Estimate shape from the standard curve. Equivalent to bh(ssb, shape = NULL).
+generalized <- update(beverton_holt,
+  R_settings = list(process = "iid", mu_form = ~ sig_bh(ssb)), start_par = beverton_holt)
+subset(generalized$fixed_par, par == "sr_shape")
+AIC(beverton_holt, generalized)
 ricker_ar1 <- update(base, N_settings = list(process = "off"), R_settings = list(process = "ar1", mu_form = ~ ricker(ssb)),
                      start_par = start)
 
@@ -27,7 +32,7 @@ covariate <- update(base, data = data,
 
 ## Inspect support, not just fitted curves ----
 fits <- list(RW = base, Deterministic = deterministic, IID = independent, BH = beverton_holt,
-             Ricker = ricker_ar1, Covariate = covariate)
+             Generalized = generalized, Ricker = ricker_ar1, Covariate = covariate)
 check_tam(model_list = fits)
 tidy_recruitment(beverton_holt)$pairs
 if (interactive()) vis_tam(model_list = fits)

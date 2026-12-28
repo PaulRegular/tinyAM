@@ -1,3 +1,48 @@
+# Normalize wrappers and explicit types before building the recruitment design.
+.recruitment_curve <- function(x, env, age) {
+  name <- .formula_call_name(x)
+  marker <- get(name, mode = "function")
+  args <- tryCatch(as.list(match.call(marker, x))[-1L], error = function(e) {
+    cli::cli_abort("Invalid {name}() arguments. {conditionMessage(e)}")
+  })
+  if (!identical(.stock_quantity_name(args$ssb), "S_total")) {
+    cli::cli_abort("{name}() must use S_total or ssb, the modeled annual spawning stock biomass.")
+  }
+  lag <- tryCatch(eval(args$lag, env), error = function(e) NA_real_)
+  if (is.null(lag)) lag <- age
+  if (!is.numeric(lag) || length(lag) != 1L || !is.finite(lag) || lag < 0 ||
+      lag != floor(lag) || lag > .Machine$integer.max) {
+    cli::cli_abort("Stock-recruit lag must be one non-negative integer.")
+  }
+  variant <- if (name %in% names(.recruitment_wrappers)) {
+    .recruitment_wrappers[[name]]
+  } else if ("type" %in% names(args)) {
+    tryCatch(eval(args$type, env), error = function(e) NA_character_)
+  } else "standard"
+  if (!is.character(variant) || length(variant) != 1L ||
+      !variant %in% c("standard", .recruitment_wrappers)) {
+    cli::cli_abort('{name}() type must be "standard", "sigmoid" or "saturating".')
+  }
+  curve <- list(type = sub("^(sig|sat)_", "", name), lag = as.integer(lag), variant = unname(variant))
+  control <- switch(curve$variant, sigmoid = "shape", saturating = "x50", NULL)
+  unused <- setdiff(intersect(names(args), c("shape", "x50")), control)
+  if (length(unused)) cli::cli_abort("{name}() with type '{variant}' does not accept {unused}.")
+  if (length(control)) curve[control] <- list(.response_control(args[[control]], env, control))
+  curve
+}
+
+# This list also determines the number of free coefficients in the design check.
+.rec_curve_parameters <- function(curve) {
+  if (is.null(curve)) return(list())
+  p <- list(log_sr_beta = 0, log_sr_alpha = 0)
+  if (curve$variant == "sigmoid" && is.null(curve$shape)) p$log_sr_shape <- 0
+  if (curve$variant == "saturating") {
+    p$sr_effect <- 0.1
+    if (is.null(curve$x50)) p$log_sr_x50 <- 0
+  }
+  p
+}
+
 # Recruitment residuals act on absolute log recruitment, not additional states.
 .parse_recruitment <- function(dat) {
   settings <- dat$R_settings
@@ -48,24 +93,8 @@
     if (type %in% c("iid", "rw", "ar1")) {
       cli::cli_abort("Recruitment residual process terms belong in R_settings$process, not mu_form. Use process = '{type}'.")
     }
-    if (type %in% .model_feature_choices$recruitment_curve) {
-      x[[1L]] <- as.name(type)
-      args <- tryCatch(as.list(match.call(bh, x))[-1L], error = function(e) {
-        cli::cli_abort("Invalid {type}() arguments.")
-      })
-      if (!identical(.stock_quantity_name(args$ssb), "S_total")) {
-        cli::cli_abort("{type}() must use S_total or ssb, the modeled annual spawning stock biomass.")
-      }
-      lag <- if (is.null(args$lag) || identical(args$lag, quote(NULL))) {
-        min(dat$ages)
-      } else {
-        tryCatch(eval(args$lag, environment(form)), error = function(e) NULL)
-      }
-      if (!is.numeric(lag) || length(lag) != 1L || !is.finite(lag) || lag < 0 ||
-        lag != floor(lag) || lag > .Machine$integer.max) {
-        cli::cli_abort("Stock-recruit lag must be one non-negative integer.")
-      }
-      curves[[length(curves) + 1L]] <<- list(type = type, lag = as.integer(lag))
+    if (type %in% .recruitment_markers) {
+      curves[[length(curves) + 1L]] <<- .recruitment_curve(x, environment(form), min(dat$ages))
       return(NULL)
     }
     if (type %in% c("mono", "logistic", "normal", "double_logistic", "|")) {
@@ -76,7 +105,7 @@
     }
     contains <- function(z) {
       is.call(z) &&
-        (.formula_call_name(z) %in% c("iid", "rw", "ar1", "bh", "ricker") ||
+        (.formula_call_name(z) %in% c("iid", "rw", "ar1", .recruitment_markers) ||
           any(vapply(as.list(z)[-1L], contains, logical(1))))
     }
     if (type == "+") {
@@ -106,7 +135,7 @@
   biology <- dat$obs$maturity[dat$obs$maturity$age == min(dat$ages), , drop = FALSE]
   rownames(data) <- rownames(biology)[match(dat$years, biology$year)]
   variables <- .formula_input_variables(fixed_form)
-  if (any(variables %in% c("ssb", "S_total"))) cli::cli_abort("Use modeled spawning stock biomass inside bh() or ricker(); supply other annual covariates explicitly.")
+  if (any(variables %in% c("ssb", "S_total"))) cli::cli_abort("Use modeled spawning stock biomass inside a stock-recruit curve such as bh() or ricker(). Supply other annual covariates explicitly.")
   if (any(!variables %in% names(data))) cli::cli_abort("Recruitment covariates must be columns of data$pop_covariates at the youngest modeled age.")
   first <- if (is.null(curve)) 2L else max(2L, curve$lag + 1)
   if (first > sum(!dat$is_proj)) cli::cli_abort("No historical recruitment years with available parents remain; shorten lag or extend modeled years.")
@@ -169,7 +198,7 @@
   if (!is.null(curve) && ncol(design) && qr(cbind(1, design))$rank < ncol(design) + 1L) {
     cli::cli_abort("Recruitment covariates duplicate the stock-recruit productivity baseline; remove constant or redundant columns.")
   }
-  fixed_parameters <- ncol(design) + if (is.null(curve)) 0L else 2L
+  fixed_parameters <- ncol(design) + length(.rec_curve_parameters(curve))
   if ((ncol(design) && qr(design)$rank < ncol(design)) ||
     fixed_parameters > n ||
     (type != "off" && is.null(rec$sd) && fixed_parameters >= n)) {
@@ -222,17 +251,37 @@
 #' The smooth uses the eligible historical recruitment years to fit the
 #' curve and evaluates it at each projected covariate value.
 #'
-#' `bh(ssb)` rises toward a plateau; `ricker(ssb)` can decline at high spawning
-#' biomass. Either curve supports deterministic recruitment or IID/AR1 residuals. These curves describe
-#' median recruitment, not the arithmetic mean, and use the model's existing
-#' SSB at `data$maturity$spawn_time` (start-of-year by default) and supplied
-#' weight/maturity units. Spawning timing may vary by year and age, changes
-#' both reported and parent SSB, and defaults to terminal age-specific values
-#' in projections.
-#' With parent biomass \eqn{S_{y-\ell}}, their definitions are
-#' \deqn{g_{BH}(S)=\alpha S/(1+\beta S),\qquad
-#' g_{Ricker}(S)=\alpha S\exp(-\beta S),\quad \alpha,\beta>0.}
-#' \deqn{\log R_y=\log g(S_{y-\ell})+
+#' Use `bh(ssb)` for Beverton-Holt or `ricker(ssb)` for Ricker.
+#' Both describe median recruitment at parent spawning biomass \eqn{S}
+#' using the supplied spawning times, weights and maturity. They support
+#' deterministic recruitment or IID/AR1 residuals. For the standard curves
+#' the effective input is \eqn{S^* = S}.
+#' \deqn{g_{BH}(S^*)=\frac{\alpha S^*}{1+\beta S^*},\quad
+#' g_{Ricker}(S^*)=\alpha S^*\exp(-\beta S^*),\quad \alpha,\beta>0.}
+#' On the effective biomass scale, \eqn{1/\beta} locates the Beverton-Holt
+#' half-plateau or the Ricker peak. The Beverton-Holt plateau is
+#' \eqn{\alpha/\beta}.
+#'
+#' `r lifecycle::badge("experimental")` The sigmoid and saturating options
+#' modify effective input before either family applies density regulation.
+#' The model retains actual SSB for reporting and parent-year pairing.
+#'
+#' * `sig_bh(ssb)` and `sig_ricker(ssb)` select `type = "sigmoid"`.
+#'   \deqn{S^* = (\beta S)^\gamma / \beta,\quad \gamma>0.}
+#'   At shape one the standard curve is recovered. Above one, recruitment
+#'   per unit of SSB approaches zero as SSB falls to zero. Below one it
+#'   increases at low SSB. The Ricker exponent also uses effective SSB.
+#' * `sat_bh(ssb)` and `sat_ricker(ssb)` select `type = "saturating"`.
+#'   \deqn{S^* = S\exp\{-b_R H_R/(H_R+S)\},\quad H_R>0.}
+#'   At `x50` (\eqn{H_R}), the log multiplier is \eqn{-b_R/2}.
+#'   Positive \eqn{b_R} reduces effective input at low SSB. At zero the
+#'   standard curve is recovered and the midpoint is unidentified.
+#'   The limiting low-SSB slope is \eqn{\alpha\exp(-b_R)} before covariates.
+#'   A response in recruitment or [natural mortality][density_dependent()]
+#'   alone does not establish a population recovery threshold.
+#'
+#' For a stock-recruit curve with lag \eqn{\ell},
+#' \deqn{\log R_y=\log g(S^*_{y-\ell})+
 #' \mathbf{X}_{R,y}^{\top}\boldsymbol{\beta}_R+h_{R,y}+\eta_{R,y}.}
 #' Here \eqn{h_{R,y}} is an optional structured predictor effect, such as a
 #' penalized smooth; \eqn{\eta_{R,y}} is the recruitment process deviation.
@@ -241,8 +290,11 @@
 #' \eqn{\eta_{R,y}=\phi_R\eta_{R,y-1}+\epsilon_{R,y}}, with innovation variance
 #' \eqn{\sigma_R^2} and stationary first variance
 #' \eqn{\sigma_R^2/(1-\phi_R^2)}. No lognormal mean correction is applied.
-#' Alpha has recruitment-number/SSB units; beta has inverse-SSB units.
-#' Both are optimized on the log scale, independently of equilibrium assumptions.
+#' Alpha has recruitment-number/SSB units and beta has inverse-SSB units.
+#' Positive parameters are estimated on log scales. An estimated shape
+#' starts at one. Shape and the signed coefficient \eqn{b_R} are dimensionless.
+#' See `fit$fixed_par` for `sr_shape`, `sr_effect` and `sr_x50` when estimated.
+#' Fix midpoints for sensitivity analyses when low biomass is poorly sampled.
 #'
 #' Without a curve, IID/AR1 use
 #' \eqn{\log R_y=\mathbf{X}_{R,y}^{\top}\boldsymbol{\beta}_R+h_{R,y}+\eta_{R,y}}.
@@ -280,12 +332,19 @@
 #' Changing recruitment age changes the default lag and boundary states.
 #'
 #' A converged fit does not establish that a curve's shape is well estimated.
-#' Limited SSB variation, correlated covariates, and other population processes
-#' can obscure the relationship. Inspect [check_tam()] and recovery simulations.
+#' Limited observations at low SSB, correlated covariates and other population
+#' processes can obscure the relationship. Compare alternative residual
+#' processes and examine shape uncertainty before inferring depensation.
+#' Inspect [check_tam()] and recovery simulations.
 #'
 #' @param ssb Use `ssb` or `S_total` for the model's annual spawning stock biomass.
 #' @param lag Non-negative integer parent-year lag. `NULL` uses the youngest
 #'   modeled age. SSB uses the supplied `data$maturity$spawn_time`, default zero.
+#' @param type One of `"standard"`, `"sigmoid"` or `"saturating"`.
+#' @param shape For the sigmoid variant, a positive exponent or `NULL` to
+#'   estimate it.
+#' @param x50 For the saturating variant, a positive midpoint in parent SSB
+#'   units or `NULL` to estimate it.
 #' @return Formula markers; direct calls raise an error.
 #' @examples
 #' list(process = "rw", mu_form = NULL)
@@ -293,6 +352,12 @@
 #' list(process = "off", mu_form = ~ bh(ssb))
 #' list(process = "iid", mu_form = ~1)
 #' list(process = "iid", mu_form = ~ bh(ssb))
+#' list(process = "iid", mu_form = ~ sig_bh(ssb))
+#' list(process = "iid", mu_form = ~ bh(ssb, type = "sigmoid"))
+#' list(process = "iid", mu_form = ~ sig_ricker(ssb, shape = 1.5))
+#' list(process = "iid", mu_form = ~ sat_bh(ssb, x50 = 50000))
+#' list(process = "iid", mu_form = ~ sat_ricker(ssb))
+#' list(process = "ar1", mu_form = ~ sig_bh(ssb, lag = 2, shape = 2))
 #' list(process = "ar1", mu_form = ~ ricker(ssb, lag = 2))
 #' # Add temperature to data$pop_covariates at the youngest modeled age, then use:
 #' list(process = "iid", mu_form = ~ bh(ssb) + temperature)
@@ -300,19 +365,49 @@
 #' @seealso [prepare_tam()], [fit_tam()], [sim_tam()], [check_tam()]
 #' @name recruitment_formulas
 #' @export
-bh <- function(ssb, lag = NULL) {
-  cli::cli_abort("bh() is a recruitment formula marker; use it in R_settings$mu_form.")
+bh <- function(ssb, lag = NULL, type = "standard", shape = NULL, x50 = NULL) {
+  .formula_marker_error("bh")
 }
 
 #' @rdname recruitment_formulas
 #' @export
-ricker <- function(ssb, lag = NULL) {
-  cli::cli_abort("ricker() is a recruitment formula marker; use it in R_settings$mu_form.")
+ricker <- function(ssb, lag = NULL, type = "standard", shape = NULL, x50 = NULL) {
+  .formula_marker_error("ricker")
 }
 
-.rec_log_curve <- function(log_S_total, par, type) {
-  density <- par$log_sr_beta + log_S_total
-  par$log_sr_alpha + log_S_total - if (type == "bh") RTMB::logspace_add(0, density) else exp(density)
+#' @rdname recruitment_formulas
+#' @export
+sig_bh <- function(ssb, lag = NULL, shape = NULL) .formula_marker_error("sig_bh")
+
+#' @rdname recruitment_formulas
+#' @export
+sig_ricker <- function(ssb, lag = NULL, shape = NULL) .formula_marker_error("sig_ricker")
+
+#' @rdname recruitment_formulas
+#' @export
+sat_bh <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_bh")
+
+#' @rdname recruitment_formulas
+#' @export
+sat_ricker <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_ricker")
+
+.rec_log_input <- function(log_S, par, curve) {
+  if (curve$variant == "saturating") {
+    log_H <- if (is.null(curve$x50)) par$log_sr_x50 else log(curve$x50)
+    return(log_S - par$sr_effect * .saturating_fraction(log_H, log_S))
+  }
+  if (curve$variant == "sigmoid") {
+    shape <- if (is.null(curve$shape)) exp(par$log_sr_shape) else curve$shape
+    return(log_S + (shape - 1) * (par$log_sr_beta + log_S))
+  }
+  log_S
+}
+
+.rec_log_curve <- function(log_S, par, curve) {
+  input <- .rec_log_input(log_S, par, curve)
+  density <- par$log_sr_beta + input
+  if (curve$type == "ricker") return(par$log_sr_alpha + input - exp(density))
+  par$log_sr_alpha + input - RTMB::logspace_add(0, density)
 }
 
 .rec_mean <- function(par, dat, R_effects = .mean_effects(par, dat, "R")) {
@@ -409,9 +504,9 @@ ricker <- function(ssb, lag = NULL) {
   if (length(dat$covariate_terms$R) && !is.null(covariate_state)) {
     mean <- mean + .covariate_predictor("R", par, dat, covariate_state, T)
   }
-  slopes <- if (!mortality_final && !is.null(covariate_state)) .mortality_density_slopes(par, dat)
+  density <- if (!mortality_final && !is.null(covariate_state)) .mortality_density_responses(par, dat)
   density_effect <- NULL
-  if (length(slopes)) {
+  if (length(density)) {
     density_effect <- matrix(0, T, A, dimnames = dimnames(log_N))
     state_ages <- match(names(dat$M_settings$age_blocks), dat$ages)
     state_years <- if (dat$M_settings$process == "off") integer() else
@@ -431,8 +526,10 @@ ricker <- function(ssb, lag = NULL) {
     }
     density_at_age <- function(y) {
       effect <- numeric(A)
-      if (!is.null(slopes[["N"]])) effect <- effect + slopes[["N"]] * log_N[y, ]
-      if (!is.null(slopes[["B"]])) effect <- effect + slopes[["B"]] * (log_N[y, ] + log(W[y, ]))
+      if (!is.null(density[["N"]])) effect <- effect +
+        .mortality_density_effect(density[["N"]], log_N[y, ], covariate_state, y)
+      if (!is.null(density[["B"]])) effect <- effect +
+        .mortality_density_effect(density[["B"]], log_N[y, ] + log(W[y, ]), covariate_state, y)
       effect
     }
   }
@@ -492,7 +589,7 @@ ricker <- function(ssb, lag = NULL) {
           # Mature ages' January numbers are available before this year's
           # recruitment, which cannot itself contribute to zero-lag parent SSB.
           parent_Z <- Z[y, ]
-          if (y > 1L && (!is.null(slopes[["N"]]) || !is.null(slopes[["B"]]))) {
+          if (y > 1L && (!is.null(density[["N"]]) || !is.null(density[["B"]]))) {
             parent_Z <- F[y, ] + adjusted_M(y, density_at_age(y))
           }
           log(sum(.ssb_contributions(exp(log_N[y, ]), W[y, ], P[y, ], parent_Z, dat,
@@ -502,7 +599,7 @@ ricker <- function(ssb, lag = NULL) {
         } else {
           log_S_total[parent]
         }
-        log_mu_R[y] <- mean[y] + .rec_log_curve(parent_ssb, par, dat$rec$curve$type)
+        log_mu_R[y] <- mean[y] + .rec_log_curve(parent_ssb, par, dat$rec$curve)
       }
       log_pred_R[y] <- switch(dat$rec$type,
         off = log_mu_R[y],
@@ -517,14 +614,15 @@ ricker <- function(ssb, lag = NULL) {
       }
       u[y] <- log_R[y] - log_mu_R[y]
     }
-    if (length(slopes) && y > 1L) {
+    if (length(density) && y > 1L) {
       effect <- density_at_age(y)
-      if (!is.null(slopes$N_total)) {
-        effect <- effect + slopes$N_total * .log_stock_totals(log_N[y, , drop = FALSE])
+      if (!is.null(density$N_total)) {
+        total <- .log_stock_totals(log_N[y, , drop = FALSE])
+        effect <- effect + .mortality_density_effect(density$N_total, total, covariate_state, y)
       }
-      if (!is.null(slopes$B_total)) {
-        effect <- effect + slopes$B_total * .log_stock_totals(
-          log_N[y, , drop = FALSE], W[y, , drop = FALSE])
+      if (!is.null(density$B_total)) {
+        total <- .log_stock_totals(log_N[y, , drop = FALSE], W[y, , drop = FALSE])
+        effect <- effect + .mortality_density_effect(density$B_total, total, covariate_state, y)
       }
       density_effect[y, ] <- effect
       M[y, ] <- adjusted_M(y, effect)
@@ -608,6 +706,21 @@ ricker <- function(ssb, lag = NULL) {
   out
 }
 
+.midpoint_start <- function(log_x) {
+  x <- log_x[is.finite(log_x)]
+  if (!length(x)) cli::cli_abort("No positive historical predictors are available to initialize x50.")
+  stats::median(x)
+}
+
+# Historical predictor matrix for midpoint starts, tables and support checks.
+.mortality_log_input <- function(term, log_N, W, state) {
+  if (term$kind == "N") return(log_N)
+  if (term$kind == "B") return(log_N + log(W))
+  x <- .log_stock_totals(log_N, if (term$kind != "N_total") W)
+  if (term$kind == "ratio") x <- state[, term$name] - x
+  matrix(x, ncol = 1L)
+}
+
 .initialize_rec_curve <- function(par, dat, initialize_states = FALSE) {
   state <- .covariate_process(par, dat)$state
   mean_M <- matrix(
@@ -658,14 +771,29 @@ ricker <- function(ssb, lag = NULL) {
   # subsequently enforces any catch target using its current population states.
   dat$proj_settings$catch <- NULL
   initial <- .population_states(par, dat, F + M, F = F, M = M, covariate_state = state)
+  if (initialize_states && length(par$log_M_x50)) {
+    years <- !dat$is_proj & seq_along(dat$years) > 1L
+    for (term in .mortality_density_terms(dat)) {
+      if (is.null(term$midpoint)) next
+      x <- .mortality_log_input(term, initial$log_N, initial$W, state)
+      par$log_M_x50[term$midpoint] <- .midpoint_start(x[years, , drop = FALSE])
+    }
+    if (is.null(dat$rec$curve)) return(par)
+    initial <- .population_states(par, dat, F + M, F = F, M = M, covariate_state = state)
+  }
   i <- dat$rec$eligible[1L] - dat$rec$curve$lag
   S_total <- sum(initial$S[i, ])
   par$log_sr_beta <- -log(S_total)
+  if (initialize_states && !is.null(par$log_sr_x50)) {
+    parents <- dat$rec$historical - dat$rec$curve$lag
+    par$log_sr_x50 <- .midpoint_start(log(rowSums(initial$S)[parents]))
+  }
   baseline <- .rec_mean(par, dat)
   if (length(dat$covariate_terms$R)) baseline <- baseline +
     .covariate_predictor("R", par, dat, state, length(baseline))
-  par$log_sr_alpha <- par$log_r0 - baseline[dat$rec$eligible[1L]] - log(S_total) +
-    if (dat$rec$curve$type == "bh") log(2) else 1
+  par$log_sr_alpha <- 0
+  par$log_sr_alpha <- par$log_r0 - baseline[dat$rec$eligible[1L]] -
+    .rec_log_curve(log(S_total), par, dat$rec$curve)
   if (initialize_states && dat$rec$type != "off") par$log_r[] <-
     .population_states(par, dat, F + M, initialize = TRUE, F = F, M = M,
       covariate_state = state)$log_R[dat$rec$eligible]
@@ -703,12 +831,30 @@ ricker <- function(ssb, lag = NULL) {
   p <- sdr$par.fixed
   se <- sqrt(pmax(0, diag(sdr$cov.fixed)))
   if (!is.null(rec$curve)) {
-    i <- which(names(p) %in% c("log_sr_alpha", "log_sr_beta"))
-    if (any(2 * stats::qnorm(.975) * se[i] > log(10), na.rm = TRUE)) {
+    i <- which(names(p) %in% c("log_sr_alpha", "log_sr_beta", "log_sr_shape", "log_sr_x50"))
+    wide <- i[which(2 * stats::qnorm(.975) * se[i] > log(10))]
+    if (length(wide)) {
       out <- rbind(out, data.frame(
         issue = "stock_recruit_uncertainty", detail =
-          "A stock-recruit parameter's 95% interval spans more than tenfold. Curve shape is weakly estimated; compare simpler recruitment models before interpreting density dependence."
+          paste0("The 95% interval spans more than tenfold for ",
+            paste(sub("^log_", "", names(p)[wide]), collapse = ", "),
+            ". Compare simpler recruitment models before interpreting density dependence.")
       ))
+    }
+    if (rec$curve$variant == "sigmoid" && is.null(rec$curve$shape) &&
+        "log_sr_beta" %in% names(p) &&
+        length(S) && all(is.finite(S))) {
+      below <- sum(log(S) < -p[["log_sr_beta"]])
+      if (below < 3L) {
+        out <- rbind(out, data.frame(
+          issue = "stock_recruit_low_biomass", detail =
+            paste0("Historical parent SSB falls below the ",
+              if (rec$curve$type == "bh") "half-saturation point" else "Ricker peak",
+              " in ", below,
+              if (below == 1L) " year. " else " years. ",
+              "The data give little information on recruitment at low biomass.")
+        ))
+      }
     }
   }
   i <- which(names(p) == "logit_phi_r")

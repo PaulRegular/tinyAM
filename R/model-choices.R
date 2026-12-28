@@ -22,3 +22,7 @@
   smooth = c("s", "t2"),
   smooth_basis = c("tp", "cr")
 )
+
+.recruitment_wrappers <- c(sig_bh = "sigmoid", sig_ricker = "sigmoid",
+  sat_bh = "saturating", sat_ricker = "saturating")
+.recruitment_markers <- c(.model_feature_choices$recruitment_curve, names(.recruitment_wrappers))

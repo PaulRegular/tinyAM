@@ -153,6 +153,9 @@ ar1 <- function(x, by = NULL, sd = NULL, phi = NULL) .formula_marker_error("ar1"
 logistic <- function(x, by = NULL) .formula_marker_error("logistic")
 
 .formula_marker_error <- function(term) {
+  if (term %in% .recruitment_markers) {
+    cli::cli_abort("{term}() is a recruitment formula marker. Use it in R_settings$mu_form.")
+  }
   cli::cli_abort("{term}() is a formula marker. Use Gaussian terms in q_form, F/M mu_form, or catch/index sd_form; logistic() belongs in q_form or F mu_form.")
 }
 
@@ -178,11 +181,27 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
   is.finite(data$obs) & data$obs > 0
 }
 
+# A NULL control estimates a positive parameter. Resolve constants in the
+# formula environment before building any design matrices or AD tapes.
+.response_control <- function(expr, env, name) {
+  value <- tryCatch(eval(expr, env), error = function(e) NA_real_)
+  if (is.null(value)) return(NULL)
+  if (!is.numeric(value) || length(value) != 1L || !is.finite(value) || value <= 0) {
+    cli::cli_abort("{name} must be one finite positive number or NULL to estimate it.")
+  }
+  as.numeric(value)
+}
+
+# x/(H+x) on log inputs. Exchange the arguments for the stable complement.
+.saturating_fraction <- function(log_x, log_x50) {
+  exp(-RTMB::logspace_add(0, log_x50 - log_x))
+}
+
 .parse_q_formula <- function(formula, data, fixed_design = .projection_model_matrix, scope = NULL) {
   if (!inherits(formula, "formula")) cli::cli_abort("{.arg q_form} must be a formula.")
   if (.contains_scope(formula)) return(.scoped_q_design(formula,data,fixed_design,scope))
-  if (any(c("bh", "ricker") %in% all.names(formula))) {
-    cli::cli_abort("bh() and ricker() are restricted to R_settings$mu_form.")
+  if (any(.recruitment_markers %in% all.names(formula))) {
+    cli::cli_abort("Stock-recruit curves are restricted to R_settings$mu_form.")
   }
   special <- c(.model_feature_choices$formula_process,
     .model_feature_choices$selectivity_curve, .model_feature_choices$smooth, "q_power", "|", "te", "ti")
@@ -1037,7 +1056,7 @@ mono <- function(x, by = NULL) {
     if (!is.null(smooth)) formula <- smooth$formula
     forbidden <- function(x) {
       if (!is.call(x)) return(FALSE)
-      .formula_call_name(x) %in% c("iid", "rw", "ar1", "mono", "logistic", "normal", "double_logistic", "s", "t2", "te", "ti", "bh", "ricker", "|", "offset", "for_fleet", "for_survey") ||
+      .formula_call_name(x) %in% c("iid", "rw", "ar1", "mono", "logistic", "normal", "double_logistic", "s", "t2", "te", "ti", .recruitment_markers, "|", "offset", "for_fleet", "for_survey") ||
         any(vapply(as.list(x)[-1L], forbidden, logical(1)))
     }
     if (forbidden(formula[[2L]])) {

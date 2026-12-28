@@ -92,7 +92,7 @@ rec_isolated_recovery <- function(case, design, seed) {
     if (design == "correlated covariate") p$rec_beta <- c(temperature = .3)
     mean <- tinyAM:::.rec_mean(p, d)
     mean[d$rec$eligible] <- mean[d$rec$eligible] + tinyAM:::.rec_log_curve(
-      log(S[d$rec$eligible - d$rec$curve$lag]), p, d$rec$curve$type
+      log(S[d$rec$eligible - d$rec$curve$lag]), p, d$rec$curve
     )
   }
   u <- numeric(length(d$years))
@@ -114,7 +114,7 @@ rec_isolated_recovery <- function(case, design, seed) {
     mean <- tinyAM:::.rec_mean(p, d)
     if (!is.null(d$rec$curve)) {
       mean[d$rec$eligible] <- mean[d$rec$eligible] +
-        tinyAM:::.rec_log_curve(log(S[d$rec$eligible - d$rec$curve$lag]), p, d$rec$curve$type)
+        tinyAM:::.rec_log_curve(log(S[d$rec$eligible - d$rec$curve$lag]), p, d$rec$curve)
     }
     RTMB::ADREPORT(mean)
     tinyAM:::.rec_nll(log_R, mean, p, d)
@@ -128,7 +128,7 @@ rec_isolated_recovery <- function(case, design, seed) {
   predicted <- tinyAM:::.rec_mean(fitted, d)
   if (!is.null(d$rec$curve)) {
     predicted[d$rec$eligible] <- predicted[d$rec$eligible] +
-      tinyAM:::.rec_log_curve(log(S[d$rec$eligible - d$rec$curve$lag]), fitted, d$rec$curve$type)
+      tinyAM:::.rec_log_curve(log(S[d$rec$eligible - d$rec$curve$lag]), fitted, d$rec$curve)
   }
   prediction_se <- if (is.null(sdr)) {
     rep(NA_real_, length(mean))
@@ -198,7 +198,7 @@ rec_full_recovery <- function(case, seed) {
   } else {
     tab <- tidy_recruitment(fit)$curve
     data.frame(
-      ssb = tab$ssb, truth = exp(tinyAM:::.rec_log_curve(log(tab$ssb), p, d$rec$curve$type)),
+      ssb = tab$ssb, truth = exp(tinyAM:::.rec_log_curve(log(tab$ssb), p, d$rec$curve)),
       estimate = tab$est, lower = tab$lwr, upper = tab$upr
     )
   }

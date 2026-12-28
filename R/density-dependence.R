@@ -9,12 +9,27 @@
 #' positive annual covariate per unit of stock biomass can also be used,
 #' as in `density_dependent(capelin / biomass)`. Register the numerator in
 #' `covariate_settings` with `process_scale = "log"`.
-#' Each term adds a slope times the log of the predictor to log mean mortality.
-#' The slope is shared across ages and can take either sign. Doubling the
-#' predictor multiplies mean mortality by \eqn{2^\beta}, holding other terms
-#' fixed. Keep units consistent when supplying baseline mortality.
+#' Each effect has one signed coefficient \eqn{b_M} shared across ages.
+#' The default power response adds \eqn{b_M \log X} to log mean mortality.
+#' Doubling the predictor \eqn{X} multiplies mortality by \eqn{2^{b_M}},
+#' holding other terms fixed. Keep units consistent when supplying baseline mortality.
 #' Feedback starts in the second model year. When an M process is active,
 #' `N` and `B` require separate mortality states for the ages in that process.
+#'
+#' `r lifecycle::badge("experimental")` Use `type = "saturating"` in the
+#' mortality formula for a bounded response. Each term adds
+#' \eqn{b_M X/(H_M + X)} to log mean mortality. For a ratio, \eqn{X} is
+#' the entire ratio. The midpoint \eqn{H_M} is in the predictor's units.
+#' At that midpoint the term multiplies baseline mortality by \eqn{\exp(b_M/2)}.
+#' With biomass as the predictor, a negative coefficient gives higher mortality
+#' at lower biomass. The multiplier approaches one as biomass falls to zero
+#' and \eqn{\exp(b_M)} at high biomass. A supplied baseline is the level
+#' before applying the multiplier. To estimate an intercept, set
+#' `M_settings$mu_supplied = NULL`.
+#'
+#' The midpoint is unidentified at zero effect. Fix it for sensitivity
+#' analyses when observations cover a limited range of predictor values.
+#' A mortality response alone cannot establish a population recovery threshold.
 #'
 #' In `index_settings$q_form`, all four predictors use stock quantities at
 #' the observation's sampling date. For a total, all ages are advanced to that
@@ -23,20 +38,27 @@
 #' The other predictors add a signed slope times their log to log catchability.
 #' The index prediction still uses abundance at the observed age and its
 #' effective catchability. These terms require the log q link.
-#' Use one density term per survey observation.
+#' Use one density term per survey observation. Surveys support only the
+#' power response.
 #'
 #' @param x Model quantity described above, or a positive covariate divided by
 #'   `B_total` or `biomass` in the natural mortality formula.
 #' @param by Optional grouping column in the survey catchability formula.
 #'   Missing labels leave the corresponding rows without a density effect.
+#' @param type One of `"power"` (default) or `"saturating"` (experimental,
+#'   natural mortality only).
+#' @param x50 Midpoint of a saturating response. Supply one positive number
+#'   to fix it or `NULL` to estimate it. Omit this argument for power terms.
 #' @return A formula marker for [prepare_tam()] and [fit_tam()].
 #' @examples
 #' ~ q_block + density_dependent(N)
 #' ~ q_block + density_dependent(abundance)
 #' ~ 0 + density_dependent(N)  # mortality with a supplied baseline
 #' ~ 1 + density_dependent(capelin / biomass)
+#' ~ 0 + density_dependent(biomass, type = "saturating", x50 = 50000)
+#' ~ 1 + density_dependent(capelin / biomass, type = "saturating")
 #' @export
-density_dependent <- function(x, by = NULL) {
+density_dependent <- function(x, by = NULL, type = "power", x50 = NULL) {
   cli::cli_abort("Use density_dependent() inside index_settings$q_form or M_settings$mu_form.")
 }
 
