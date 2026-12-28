@@ -35,7 +35,8 @@ Each smooth contributes zero on the log scale, its average over those years.
 Annual means and predictions include the fitted smooth for that year.
 \code{reference} identifies the settings used for the curve. Curve intervals use the
 exact curve derivatives and RTMB's fixed-parameter covariance (the delta
-method). Pair, prediction and residual uncertainty comes from RTMB's reported
+method), including uncertainty in the Beverton-Holt shape when estimated.
+Pair, prediction and residual uncertainty comes from RTMB's reported
 derived quantities. Missing
 uncertainty remains \code{NA}. Curve intervals do not include new process noise.
 Recruitment predictions and curves carry abundance \code{unit} labels when

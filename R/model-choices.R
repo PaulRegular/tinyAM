@@ -22,3 +22,6 @@
   smooth = c("s", "t2"),
   smooth_basis = c("tp", "cr")
 )
+
+# sig_bh() is a shortcut for bh() with a different default shape.
+.recruitment_markers <- c(.model_feature_choices$recruitment_curve, "sig_bh")

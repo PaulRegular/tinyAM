@@ -48,9 +48,10 @@
     if (type %in% c("iid", "rw", "ar1")) {
       cli::cli_abort("Recruitment residual process terms belong in R_settings$process, not mu_form. Use process = '{type}'.")
     }
-    if (type %in% .model_feature_choices$recruitment_curve) {
+    if (type %in% .recruitment_markers) {
       x[[1L]] <- as.name(type)
-      args <- tryCatch(as.list(match.call(bh, x))[-1L], error = function(e) {
+      marker <- switch(type, bh = bh, sig_bh = sig_bh, ricker = ricker)
+      args <- tryCatch(as.list(match.call(marker, x))[-1L], error = function(e) {
         cli::cli_abort("Invalid {type}() arguments.")
       })
       if (!identical(.stock_quantity_name(args$ssb), "S_total")) {
@@ -65,7 +66,21 @@
         lag != floor(lag) || lag > .Machine$integer.max) {
         cli::cli_abort("Stock-recruit lag must be one non-negative integer.")
       }
-      curves[[length(curves) + 1L]] <<- list(type = type, lag = as.integer(lag))
+      if (type == "ricker") {
+        curve <- list(type = type, lag = as.integer(lag))
+      } else {
+        # An omitted argument uses the marker default. Explicit NULL requests estimation.
+        shape <- if ("shape" %in% names(args)) {
+          tryCatch(eval(args$shape, environment(form)), error = function(e) NA_real_)
+        } else formals(marker)$shape
+        if (!is.null(shape) && (!is.numeric(shape) || length(shape) != 1L ||
+            !is.finite(shape) || shape <= 0)) {
+          cli::cli_abort("{type}() shape must be one finite positive number or NULL to estimate it.")
+        }
+        curve <- list(type = "bh", lag = as.integer(lag),
+          shape = if (!is.null(shape)) as.numeric(shape))
+      }
+      curves[[length(curves) + 1L]] <<- curve
       return(NULL)
     }
     if (type %in% c("mono", "logistic", "normal", "double_logistic", "|")) {
@@ -76,7 +91,7 @@
     }
     contains <- function(z) {
       is.call(z) &&
-        (.formula_call_name(z) %in% c("iid", "rw", "ar1", "bh", "ricker") ||
+        (.formula_call_name(z) %in% c("iid", "rw", "ar1", .recruitment_markers) ||
           any(vapply(as.list(z)[-1L], contains, logical(1))))
     }
     if (type == "+") {
@@ -106,7 +121,7 @@
   biology <- dat$obs$maturity[dat$obs$maturity$age == min(dat$ages), , drop = FALSE]
   rownames(data) <- rownames(biology)[match(dat$years, biology$year)]
   variables <- .formula_input_variables(fixed_form)
-  if (any(variables %in% c("ssb", "S_total"))) cli::cli_abort("Use modeled spawning stock biomass inside bh() or ricker(); supply other annual covariates explicitly.")
+  if (any(variables %in% c("ssb", "S_total"))) cli::cli_abort("Use modeled spawning stock biomass inside bh(), sig_bh() or ricker(). Supply other annual covariates explicitly.")
   if (any(!variables %in% names(data))) cli::cli_abort("Recruitment covariates must be columns of data$pop_covariates at the youngest modeled age.")
   first <- if (is.null(curve)) 2L else max(2L, curve$lag + 1)
   if (first > sum(!dat$is_proj)) cli::cli_abort("No historical recruitment years with available parents remain; shorten lag or extend modeled years.")
@@ -170,6 +185,7 @@
     cli::cli_abort("Recruitment covariates duplicate the stock-recruit productivity baseline; remove constant or redundant columns.")
   }
   fixed_parameters <- ncol(design) + if (is.null(curve)) 0L else 2L
+  if (.estimate_sr_shape(curve)) fixed_parameters <- fixed_parameters + 1L
   if ((ncol(design) && qr(design)$rank < ncol(design)) ||
     fixed_parameters > n ||
     (type != "off" && is.null(rec$sd) && fixed_parameters >= n)) {
@@ -222,16 +238,28 @@
 #' The smooth uses the eligible historical recruitment years to fit the
 #' curve and evaluates it at each projected covariate value.
 #'
-#' `bh(ssb)` rises toward a plateau; `ricker(ssb)` can decline at high spawning
-#' biomass. Either curve supports deterministic recruitment or IID/AR1 residuals. These curves describe
-#' median recruitment, not the arithmetic mean, and use the model's existing
+#' `bh(ssb)` gives the standard Beverton-Holt curve. Use `sig_bh(ssb)` or
+#' `bh(ssb, shape = NULL)` to estimate its shape \eqn{\gamma}. Values above
+#' one give a sigmoid curve with depensation. At low biomass, recruitment
+#' per unit of spawning biomass then falls as the stock declines. Values
+#' below one give stronger compensation at low biomass. Use
+#' `sig_bh(ssb, shape = 2)` to impose a particular sigmoid shape.
+#' `ricker(ssb)` can decline at high spawning biomass.
+#'
+#' All curves support deterministic recruitment or IID/AR1 residuals.
+#' They describe median recruitment and use the model's existing
 #' SSB at `data$maturity$spawn_time` (start-of-year by default) and supplied
 #' weight/maturity units. Spawning timing may vary by year and age, changes
 #' both reported and parent SSB, and defaults to terminal age-specific values
 #' in projections.
 #' With parent biomass \eqn{S_{y-\ell}}, their definitions are
-#' \deqn{g_{BH}(S)=\alpha S/(1+\beta S),\qquad
-#' g_{Ricker}(S)=\alpha S\exp(-\beta S),\quad \alpha,\beta>0.}
+#' \deqn{g_{BH}(S)=\frac{\alpha}{\beta}
+#' \frac{(\beta S)^\gamma}{1+(\beta S)^\gamma},\quad \alpha,\beta,\gamma>0.}
+#' At \eqn{\gamma=1} this reduces to \eqn{\alpha S/(1+\beta S)}.
+#' The plateau is \eqn{\alpha/\beta} and the biomass at half the plateau
+#' is \eqn{1/\beta} for every shape. Only at \eqn{\gamma=1} does
+#' \eqn{\alpha} give the slope at the origin.
+#' \deqn{g_{Ricker}(S)=\alpha S\exp(-\beta S),\quad \alpha,\beta>0.}
 #' \deqn{\log R_y=\log g(S_{y-\ell})+
 #' \mathbf{X}_{R,y}^{\top}\boldsymbol{\beta}_R+h_{R,y}+\eta_{R,y}.}
 #' Here \eqn{h_{R,y}} is an optional structured predictor effect, such as a
@@ -241,8 +269,10 @@
 #' \eqn{\eta_{R,y}=\phi_R\eta_{R,y-1}+\epsilon_{R,y}}, with innovation variance
 #' \eqn{\sigma_R^2} and stationary first variance
 #' \eqn{\sigma_R^2/(1-\phi_R^2)}. No lognormal mean correction is applied.
-#' Alpha has recruitment-number/SSB units; beta has inverse-SSB units.
-#' Both are optimized on the log scale, independently of equilibrium assumptions.
+#' Alpha has recruitment-number/SSB units and beta has inverse-SSB units.
+#' Shape is dimensionless. Estimated curve parameters use the log scale.
+#' The starting value for an estimated shape is one. Inspect `sr_shape`
+#' in `fit$fixed_par` for the estimate and its interval on the natural scale.
 #'
 #' Without a curve, IID/AR1 use
 #' \eqn{\log R_y=\mathbf{X}_{R,y}^{\top}\boldsymbol{\beta}_R+h_{R,y}+\eta_{R,y}}.
@@ -280,12 +310,16 @@
 #' Changing recruitment age changes the default lag and boundary states.
 #'
 #' A converged fit does not establish that a curve's shape is well estimated.
-#' Limited SSB variation, correlated covariates, and other population processes
-#' can obscure the relationship. Inspect [check_tam()] and recovery simulations.
+#' Limited observations at low SSB, correlated covariates and other population
+#' processes can obscure the relationship. Compare alternative residual
+#' processes and examine shape uncertainty before inferring depensation.
+#' Inspect [check_tam()] and recovery simulations.
 #'
 #' @param ssb Use `ssb` or `S_total` for the model's annual spawning stock biomass.
 #' @param lag Non-negative integer parent-year lag. `NULL` uses the youngest
 #'   modeled age. SSB uses the supplied `data$maturity$spawn_time`, default zero.
+#' @param shape One positive number to fix the Beverton-Holt exponent, or
+#'   `NULL` to estimate it. The default is `1` for `bh()` and `NULL` for `sig_bh()`.
 #' @return Formula markers; direct calls raise an error.
 #' @examples
 #' list(process = "rw", mu_form = NULL)
@@ -293,6 +327,9 @@
 #' list(process = "off", mu_form = ~ bh(ssb))
 #' list(process = "iid", mu_form = ~1)
 #' list(process = "iid", mu_form = ~ bh(ssb))
+#' list(process = "iid", mu_form = ~ sig_bh(ssb))
+#' list(process = "iid", mu_form = ~ bh(ssb, shape = NULL))
+#' list(process = "ar1", mu_form = ~ sig_bh(ssb, lag = 2, shape = 2))
 #' list(process = "ar1", mu_form = ~ ricker(ssb, lag = 2))
 #' # Add temperature to data$pop_covariates at the youngest modeled age, then use:
 #' list(process = "iid", mu_form = ~ bh(ssb) + temperature)
@@ -300,8 +337,14 @@
 #' @seealso [prepare_tam()], [fit_tam()], [sim_tam()], [check_tam()]
 #' @name recruitment_formulas
 #' @export
-bh <- function(ssb, lag = NULL) {
+bh <- function(ssb, lag = NULL, shape = 1) {
   cli::cli_abort("bh() is a recruitment formula marker; use it in R_settings$mu_form.")
+}
+
+#' @rdname recruitment_formulas
+#' @export
+sig_bh <- function(ssb, lag = NULL, shape = NULL) {
+  cli::cli_abort("sig_bh() is a recruitment formula marker; use it in R_settings$mu_form.")
 }
 
 #' @rdname recruitment_formulas
@@ -310,9 +353,20 @@ ricker <- function(ssb, lag = NULL) {
   cli::cli_abort("ricker() is a recruitment formula marker; use it in R_settings$mu_form.")
 }
 
-.rec_log_curve <- function(log_S_total, par, type) {
+.estimate_sr_shape <- function(curve) {
+  "shape" %in% names(curve) && is.null(curve$shape)
+}
+
+.rec_shape <- function(curve, par) {
+  if (.estimate_sr_shape(curve)) return(exp(par$log_sr_shape))
+  if (is.null(curve$shape)) 1 else curve$shape
+}
+
+.rec_log_curve <- function(log_S_total, par, type, shape = 1) {
   density <- par$log_sr_beta + log_S_total
-  par$log_sr_alpha + log_S_total - if (type == "bh") RTMB::logspace_add(0, density) else exp(density)
+  if (type == "ricker") return(par$log_sr_alpha + log_S_total - exp(density))
+  if (identical(shape, 1)) return(par$log_sr_alpha + log_S_total - RTMB::logspace_add(0, density))
+  par$log_sr_alpha - par$log_sr_beta - RTMB::logspace_add(0, -shape * density)
 }
 
 .rec_mean <- function(par, dat, R_effects = .mean_effects(par, dat, "R")) {
@@ -439,6 +493,7 @@ ricker <- function(ssb, lag = NULL) {
   log_mu_R <- log_pred_R <- mean
   u <- numeric(T)
   scale <- .rec_scale(par, dat)
+  shape <- .rec_shape(dat$rec$curve, par)
   if (!is.null(dat$plus_ages)) {
     B <- length(dat$plus_ages)
     log_N_plus <- matrix(0, T, B, dimnames = list(year = dat$years, age = dat$plus_ages))
@@ -502,7 +557,7 @@ ricker <- function(ssb, lag = NULL) {
         } else {
           log_S_total[parent]
         }
-        log_mu_R[y] <- mean[y] + .rec_log_curve(parent_ssb, par, dat$rec$curve$type)
+        log_mu_R[y] <- mean[y] + .rec_log_curve(parent_ssb, par, dat$rec$curve$type, shape)
       }
       log_pred_R[y] <- switch(dat$rec$type,
         off = log_mu_R[y],
@@ -703,12 +758,27 @@ ricker <- function(ssb, lag = NULL) {
   p <- sdr$par.fixed
   se <- sqrt(pmax(0, diag(sdr$cov.fixed)))
   if (!is.null(rec$curve)) {
-    i <- which(names(p) %in% c("log_sr_alpha", "log_sr_beta"))
-    if (any(2 * stats::qnorm(.975) * se[i] > log(10), na.rm = TRUE)) {
+    i <- which(names(p) %in% c("log_sr_alpha", "log_sr_beta", "log_sr_shape"))
+    wide <- i[which(2 * stats::qnorm(.975) * se[i] > log(10))]
+    if (length(wide)) {
       out <- rbind(out, data.frame(
         issue = "stock_recruit_uncertainty", detail =
-          "A stock-recruit parameter's 95% interval spans more than tenfold. Curve shape is weakly estimated; compare simpler recruitment models before interpreting density dependence."
+          paste0("The 95% interval spans more than tenfold for ",
+            paste(sub("^log_", "", names(p)[wide]), collapse = ", "),
+            ". Compare simpler recruitment models before interpreting density dependence.")
       ))
+    }
+    if (.estimate_sr_shape(rec$curve) && "log_sr_beta" %in% names(p) &&
+        length(S) && all(is.finite(S))) {
+      below <- sum(log(S) < -p[["log_sr_beta"]])
+      if (below < 3L) {
+        out <- rbind(out, data.frame(
+          issue = "stock_recruit_low_biomass", detail =
+            paste0("Historical parent SSB falls below half-saturation in ", below,
+              if (below == 1L) " year. " else " years. ",
+              "The data give little information on recruitment at low biomass.")
+        ))
+      }
     }
   }
   i <- which(names(p) == "logit_phi_r")

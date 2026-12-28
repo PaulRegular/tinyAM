@@ -381,8 +381,10 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   on these states; joint uncertainty draws can vary them. See [recruitment_formulas].
 #' - `mu_form`: one-sided formula for the expected log recruitment. `NULL` is
 #'   allowed for RW; off/IID/AR1 require an explicit formula, such as `~ 1` for a
-#'   constant mean. Use [bh()] or [ricker()] for a median stock-recruit curve
-#'   with no residuals or IID/AR1 residuals. Ordinary covariates come from `data$pop_covariates`
+#'   constant mean. Use [bh()], [sig_bh()] or [ricker()] for a median
+#'   stock-recruit curve with no residuals or IID/AR1 residuals.
+#'   `sig_bh(ssb)` estimates the Beverton-Holt shape. `bh(ssb)` fixes it at one.
+#'   Ordinary covariates come from `data$pop_covariates`
 #'   at the youngest modeled age. Use an observed-covariate [smooth][smooth_formulas]
 #'   with off, IID or AR1. See [recruitment_formulas].
 #' - `sd`: positive fixed recruitment SD, or `NULL` to estimate it. This is

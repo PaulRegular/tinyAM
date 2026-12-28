@@ -67,6 +67,8 @@ before the modeled period, named by year.
 or recruitment is deterministic (\code{process = "off"}).
 \item \code{rec_beta}: fixed log-scale covariate coefficients when present.
 \item \code{log_sr_alpha}, \code{log_sr_beta}: positive curve parameters on the log scale.
+\item \code{log_sr_shape}: log Beverton-Holt exponent, initially zero, only
+when estimating shape with \code{\link[=sig_bh]{sig_bh()}} or \code{bh(ssb, shape = NULL)}.
 \item \code{logit_phi_r}: estimated recruitment AR1 correlation when not supplied.
 Curve starts pass through the initial recruitment anchor at the first
 available parent SSB. Warm starts without curve parameters reinitialize

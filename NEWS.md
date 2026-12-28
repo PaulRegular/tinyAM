@@ -1,5 +1,10 @@
 # tinyAM 0.1.1.9003
 
+* Use `sig_bh(ssb)` or `bh(ssb, shape = NULL)` to estimate the Beverton-Holt
+  shape. A fixed shape above one gives a sigmoid curve with depensation at
+  low spawning biomass. Existing `bh(ssb)` calls retain shape one.
+  `tidy_recruitment()` includes shape uncertainty in curve intervals.
+
 * `fit_translation()` warns when SSB upper limits are non-finite for the
   preliminary sandeel assessments in Areas 3r and 4.
 

@@ -79,7 +79,9 @@ estimated fixed state with no process penalty. By default, subsequent \code{log_
 \deqn{\log R_y=\log R_{y-1}+\epsilon_{R,y},\qquad
 \epsilon_{R,y}\stackrel{ind}{\sim}N(0,\sigma_R^2),\quad y>y_0.}
 Alternative \link{recruitment_formulas} allow deterministic recruitment, IID/AR1 residuals, fixed covariates,
-and Beverton-Holt or Ricker curves. For a curve,
+and Beverton-Holt or Ricker curves. The Beverton-Holt shape can be fixed
+or estimated. A shape above one gives depensation at low spawning biomass.
+For a curve,
 \deqn{\log R_y=\log g(S_{y-\ell})+
 \mathbf X_{R,y}^{\mathsf T}\boldsymbol\beta_R+h_{R,y}+\eta_{R,y}.}
 SSB is mature biomass at the configured spawning time, defined below.

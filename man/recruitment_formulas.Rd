@@ -3,10 +3,13 @@
 \name{recruitment_formulas}
 \alias{recruitment_formulas}
 \alias{bh}
+\alias{sig_bh}
 \alias{ricker}
 \title{Recruitment formulas and stock-recruit relationships}
 \usage{
-bh(ssb, lag = NULL)
+bh(ssb, lag = NULL, shape = 1)
+
+sig_bh(ssb, lag = NULL, shape = NULL)
 
 ricker(ssb, lag = NULL)
 }
@@ -15,6 +18,9 @@ ricker(ssb, lag = NULL)
 
 \item{lag}{Non-negative integer parent-year lag. \code{NULL} uses the youngest
 modeled age. SSB uses the supplied \code{data$maturity$spawn_time}, default zero.}
+
+\item{shape}{One positive number to fix the Beverton-Holt exponent, or
+\code{NULL} to estimate it. The default is \code{1} for \code{bh()} and \code{NULL} for \code{sig_bh()}.}
 }
 \value{
 Formula markers; direct calls raise an error.
@@ -43,16 +49,28 @@ recruitment or with IID or AR1 residuals.
 The smooth uses the eligible historical recruitment years to fit the
 curve and evaluates it at each projected covariate value.
 
-\code{bh(ssb)} rises toward a plateau; \code{ricker(ssb)} can decline at high spawning
-biomass. Either curve supports deterministic recruitment or IID/AR1 residuals. These curves describe
-median recruitment, not the arithmetic mean, and use the model's existing
+\code{bh(ssb)} gives the standard Beverton-Holt curve. Use \code{sig_bh(ssb)} or
+\code{bh(ssb, shape = NULL)} to estimate its shape \eqn{\gamma}. Values above
+one give a sigmoid curve with depensation. At low biomass, recruitment
+per unit of spawning biomass then falls as the stock declines. Values
+below one give stronger compensation at low biomass. Use
+\code{sig_bh(ssb, shape = 2)} to impose a particular sigmoid shape.
+\code{ricker(ssb)} can decline at high spawning biomass.
+
+All curves support deterministic recruitment or IID/AR1 residuals.
+They describe median recruitment and use the model's existing
 SSB at \code{data$maturity$spawn_time} (start-of-year by default) and supplied
 weight/maturity units. Spawning timing may vary by year and age, changes
 both reported and parent SSB, and defaults to terminal age-specific values
 in projections.
 With parent biomass \eqn{S_{y-\ell}}, their definitions are
-\deqn{g_{BH}(S)=\alpha S/(1+\beta S),\qquad
-g_{Ricker}(S)=\alpha S\exp(-\beta S),\quad \alpha,\beta>0.}
+\deqn{g_{BH}(S)=\frac{\alpha}{\beta}
+\frac{(\beta S)^\gamma}{1+(\beta S)^\gamma},\quad \alpha,\beta,\gamma>0.}
+At \eqn{\gamma=1} this reduces to \eqn{\alpha S/(1+\beta S)}.
+The plateau is \eqn{\alpha/\beta} and the biomass at half the plateau
+is \eqn{1/\beta} for every shape. Only at \eqn{\gamma=1} does
+\eqn{\alpha} give the slope at the origin.
+\deqn{g_{Ricker}(S)=\alpha S\exp(-\beta S),\quad \alpha,\beta>0.}
 \deqn{\log R_y=\log g(S_{y-\ell})+
 \mathbf{X}_{R,y}^{\top}\boldsymbol{\beta}_R+h_{R,y}+\eta_{R,y}.}
 Here \eqn{h_{R,y}} is an optional structured predictor effect, such as a
@@ -62,8 +80,10 @@ IID residuals have variance \eqn{\sigma_R^2}. AR1 residuals obey
 \eqn{\eta_{R,y}=\phi_R\eta_{R,y-1}+\epsilon_{R,y}}, with innovation variance
 \eqn{\sigma_R^2} and stationary first variance
 \eqn{\sigma_R^2/(1-\phi_R^2)}. No lognormal mean correction is applied.
-Alpha has recruitment-number/SSB units; beta has inverse-SSB units.
-Both are optimized on the log scale, independently of equilibrium assumptions.
+Alpha has recruitment-number/SSB units and beta has inverse-SSB units.
+Shape is dimensionless. Estimated curve parameters use the log scale.
+The starting value for an estimated shape is one. Inspect \code{sr_shape}
+in \code{fit$fixed_par} for the estimate and its interval on the natural scale.
 
 Without a curve, IID/AR1 use
 \eqn{\log R_y=\mathbf{X}_{R,y}^{\top}\boldsymbol{\beta}_R+h_{R,y}+\eta_{R,y}}.
@@ -101,8 +121,10 @@ A zero lag is allowed only when recruits contribute no mature biomass.
 Changing recruitment age changes the default lag and boundary states.
 
 A converged fit does not establish that a curve's shape is well estimated.
-Limited SSB variation, correlated covariates, and other population processes
-can obscure the relationship. Inspect \code{\link[=check_tam]{check_tam()}} and recovery simulations.
+Limited observations at low SSB, correlated covariates and other population
+processes can obscure the relationship. Compare alternative residual
+processes and examine shape uncertainty before inferring depensation.
+Inspect \code{\link[=check_tam]{check_tam()}} and recovery simulations.
 }
 \examples{
 list(process = "rw", mu_form = NULL)
@@ -110,6 +132,9 @@ list(process = "off", mu_form = ~1)
 list(process = "off", mu_form = ~ bh(ssb))
 list(process = "iid", mu_form = ~1)
 list(process = "iid", mu_form = ~ bh(ssb))
+list(process = "iid", mu_form = ~ sig_bh(ssb))
+list(process = "iid", mu_form = ~ bh(ssb, shape = NULL))
+list(process = "ar1", mu_form = ~ sig_bh(ssb, lag = 2, shape = 2))
 list(process = "ar1", mu_form = ~ ricker(ssb, lag = 2))
 # Add temperature to data$pop_covariates at the youngest modeled age, then use:
 list(process = "iid", mu_form = ~ bh(ssb) + temperature)

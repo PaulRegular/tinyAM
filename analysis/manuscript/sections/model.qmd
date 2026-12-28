@@ -90,19 +90,21 @@ $$ {#eq-recruitment}
 
 where $\mathbf{X}_{R,y}$ and $\boldsymbol{\beta}_R$ define regression effects, $h_{R,y}$ can describe a penalized smooth effect ([structured effects](#sec-structured-effects)), and $\eta_{R,y}$ is a [process deviation](#sec-process-variation).
 
-Recruitment can also be linked to spawning stock biomass by adding $\log[g(S_{y'})]$ to the right-hand side of @eq-recruitment, where $y'=y-\ell$ accounts for the lag between spawning and recruitment (by default, $\ell=a_R$). Supported stock–recruitment functions include Beverton–Holt and Ricker,
+Recruitment can also be linked to spawning stock biomass by adding $\log[g(S_{y'})]$ to the right-hand side of @eq-recruitment, where $y'=y-\ell$ accounts for the lag between spawning and recruitment (by default, $\ell=a_R$). The stock–recruitment functions are
 
 $$
 g(S_{y'}) =
 \begin{cases}
-\displaystyle\frac{\alpha S_{y'}}{1+\beta S_{y'}},
+\displaystyle\frac{\alpha}{\beta}\frac{(\beta S_{y'})^\gamma}{1+(\beta S_{y'})^\gamma},
 & \text{Beverton–Holt},\\[8pt]
 \alpha S_{y'} e^{-\beta S_{y'}},
 & \text{Ricker},
 \end{cases}
 $$ {#eq-stock-recruitment-functions}
 
-with positive parameters $\alpha$ and $\beta$. These curves describe median recruitment on the original scale. They allow deterministic recruitment or independent or autoregressive deviations. When a stock–recruitment function is specified, the regression intercept is omitted because $\alpha$ governs baseline productivity.
+where $\alpha$, $\beta$ and $\gamma$ are positive. Both curves describe median recruitment on the original scale and allow deterministic recruitment or independent or autoregressive deviations. The curve supplies the baseline, so the regression intercept is omitted.
+
+The Beverton–Holt curve approaches $\alpha/\beta$ at high spawning biomass and reaches half this value at $S=1/\beta$ for any shape parameter $\gamma$. The standard curve (`bh(ssb)`) fixes $\gamma=1$. When $\gamma>1$, the curve is sigmoidal and exhibits depensation. At low biomass, recruits per unit of spawning biomass decline as the stock declines [@myers2001]. When $0<\gamma<1$, compensation is stronger than in the standard curve. Both `sig_bh(ssb)` and `bh(ssb, shape = NULL)` estimate $\gamma$. A numeric value fixes the shape, as in `bh(ssb, shape = 2)`.
 
 Without a stock–recruitment curve, recruitment can also follow a random walk. Its innovations are successive changes in log recruitment after subtracting the corresponding changes in the linear predictor.
 
