@@ -98,6 +98,7 @@ test_that("stock-recruit descriptions show the fitted curve and fixed or estimat
   expect_match(bh, "Boundary years 2000.2002")
   expect_match(bh, "\\ell=3", fixed = TRUE)
   expect_match(bh, "\\frac{\\alpha S}{1+\\beta S}", fixed = TRUE)
+  expect_false(grepl("\\gamma", bh, fixed = TRUE))
   expect_match(bh, "process SD is fixed at 0.3", fixed = TRUE)
   expect_match(bh, "correlation is fixed at 0.4", fixed = TRUE)
   expect_match(ricker, "Boundary years 2000.2001")
@@ -105,6 +106,35 @@ test_that("stock-recruit descriptions show the fitted curve and fixed or estimat
   expect_match(ricker, "\\alpha S e^{-\\beta S}", fixed = TRUE)
   expect_match(ricker, "estimates the recruitment process SD", fixed = TRUE)
   expect_match(ricker, "estimates the annual recruitment correlation", fixed = TRUE)
+})
+
+test_that("experimental curve cards show the prepared transformation and parameter choices", {
+  card <- function(form) {
+    dat <- description_population_fixture(R_settings = list(process = "iid", mu_form = form))
+    section <- .model_description_population(dat)$recruitment
+    expect_length(section$missing, 0L)
+    .model_description_markdown(list(section), heading = NULL, concise = TRUE)
+  }
+  estimated <- card(~ sig_bh(ssb))
+  fixed <- card(~ bh(ssb, type = "sigmoid", shape = 1.5))
+  expect_match(estimated, r"(\frac{\alpha}{\beta}\frac{(\beta S)^\gamma}{1+(\beta S)^\gamma})", fixed = TRUE)
+  expect_match(estimated, "experimental sigmoid", fixed = TRUE)
+  expect_match(estimated, "estimates the shape parameter $\\gamma$", fixed = TRUE)
+  expect_match(fixed, "shape parameter $\\gamma$ is fixed at 1.5", fixed = TRUE)
+  expect_match(fixed, "S=1/\\beta", fixed = TRUE)
+  ricker <- card(~ sig_ricker(ssb))
+  expect_match(ricker, r"((\beta S)^\gamma e^{-(\beta S)^\gamma})", fixed = TRUE)
+  expect_match(ricker, "peaks at $S=1/\\beta$", fixed = TRUE)
+  bh <- card(~ sat_bh(ssb))
+  expect_match(bh, r"(\frac{\alpha S^*}{1+\beta S^*})", fixed = TRUE)
+  expect_match(bh, "midpoint $H_R$ is estimated", fixed = TRUE)
+  ricker <- card(~ sat_ricker(ssb, x50 = 50))
+  expect_match(ricker, "experimental saturating", fixed = TRUE)
+  expect_match(ricker, "midpoint $H_R$ is fixed at 50", fixed = TRUE)
+  expect_match(ricker, r"(-b_R\frac{H_R}{H_R+S})", fixed = TRUE)
+  expect_match(ricker, r"(\alpha S^* e^{-\beta S^*})", fixed = TRUE)
+  expect_match(ricker, "peaks at $S^*=1/\\beta$", fixed = TRUE)
+  expect_false(grepl("plateau", ricker, fixed = TRUE))
 })
 
 test_that("mortality descriptions preserve fleet scopes, structural zeros and block support", {

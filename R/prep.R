@@ -381,8 +381,12 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   on these states; joint uncertainty draws can vary them. See [recruitment_formulas].
 #' - `mu_form`: one-sided formula for the expected log recruitment. `NULL` is
 #'   allowed for RW; off/IID/AR1 require an explicit formula, such as `~ 1` for a
-#'   constant mean. Use [bh()] or [ricker()] for a median stock-recruit curve
-#'   with no residuals or IID/AR1 residuals. Ordinary covariates come from `data$pop_covariates`
+#'   constant mean. Use [bh()] or [ricker()] for a median stock-recruit
+#'   curve with no residuals or with IID/AR1 residuals. Experimental variants
+#'   allow a variable shape ([sig_bh()], [sig_ricker()]) or a bounded effect
+#'   on effective spawning biomass ([sat_bh()], [sat_ricker()]). Supply a
+#'   positive `shape` or `x50` to fix it, or omit it to estimate it.
+#'   Ordinary covariates come from `data$pop_covariates`
 #'   at the youngest modeled age. Use an observed-covariate [smooth][smooth_formulas]
 #'   with off, IID or AR1. See [recruitment_formulas].
 #' - `sd`: positive fixed recruitment SD, or `NULL` to estimate it. This is
@@ -472,7 +476,10 @@ cut_years <- function(years, breaks) cut_int(years, breaks, ordered = FALSE)
 #'   at age (`N`, `B`) or across the stock (`N_total`, `B_total`).
 #'   It can also use a positive annual covariate per unit of stock biomass
 #'   (`covariate / biomass`). Use single-age blocks for age-specific density
-#'   effects if M is stochastic.
+#'   effects if M is stochastic. The default power response has a constant
+#'   slope on log-log axes. For a bounded response, use the experimental
+#'   `density_dependent(biomass, type = "saturating")`. Supply a positive
+#'   `x50` in the predictor's units to fix the midpoint.
 #' - `mu_supplied`: optional one-sided formula giving supplied (non-estimated)
 #'   \eqn{M}, e.g. `~ I(0.2)` or a column reference such as
 #'   `~ M_assumption` stored in the `data$pop_covariates` data.frame.

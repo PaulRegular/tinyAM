@@ -14,9 +14,25 @@ plot <- plot_trend(curves, x = ~ssb,
   ylab = tinyAM:::.unit_label(curves, "Recruitment"), color = ~model, colors = cols)
 plotly::add_markers(plot, data = pairs[!pairs$is_proj, ], x = ~ssb,
                    y = ~recruitment, color = ~model, colors = cols,
-                   text = ~paste("Parent year:", parent_year, "Recruitment year:", year),
+                   text = ~paste("Parent year:", parent_year, "Recruitment year:", year,
+                                 "Effective SSB:", signif(effective_ssb, 4)),
                    hoverinfo = "text+x+y", inherit = FALSE, showlegend = FALSE)
 ```
+
+### Productivity
+
+```{r}
+productivity <- transform(curves, est = productivity, lwr = productivity_lwr,
+                          upr = productivity_upr, unit = paste(unit, "/", parent_unit))
+plot <- plot_trend(productivity, x = ~ssb, color = ~model, colors = cols,
+  xlab = tinyAM:::.unit_label(transform(curves, unit = parent_unit), "Parent spawning biomass"),
+  ylab = tinyAM:::.unit_label(productivity, "Recruitment per unit of SSB"))
+plotly::add_markers(plot, data = pairs[!pairs$is_proj, ], x = ~ssb, y = ~recruitment / ssb,
+  color = ~model, colors = cols, text = ~paste("Parent year:", parent_year, "Recruitment year:", year),
+  hoverinfo = "text+x+y", inherit = FALSE, showlegend = FALSE)
+```
+
+> Points show historical estimates. Curves use the reference covariates and extend beyond the fitted parent biomass range.
 
 ### Predictions
 
@@ -28,6 +44,9 @@ plot_trend(tabs$recruitment$prediction, color = ~model, colors = cols,
 ### Reference values
 
 ```{r, results='asis'}
+if (is.data.frame(tabs$recruitment$controls)) {
+  print(.dashboard_table(tabs$recruitment$controls))
+}
 if (is.data.frame(tabs$recruitment$reference)) {
   print(.dashboard_table(tabs$recruitment$reference))
 } else cat("This curve has no additional recruitment covariates.")

@@ -63,9 +63,10 @@ exponentiates the formula predictor, while the logit link applies the inverse
 logit and restricts q to between zero and one. Both estimation and simulation
 use the same predictor, including any \code{\link[=mono]{mono()}} increments.
 
-With \code{simulate = TRUE}, mortality states are drawn first. Recruitment and N
-are constructed chronologically, using the same simulated parent SSB for
-stock-recruit relationships. This is followed by
+With \code{simulate = TRUE}, mortality deviations are drawn first. Recruitment and
+N are constructed chronologically. Stock-recruit curves use simulated parent
+SSB, and \code{\link[=density_dependent]{density_dependent()}} mortality uses simulated January 1 stock size
+after the first year. This is followed by
 predictions and observation draws with the SD for each matching row.
 Derived quantities therefore use the same realization as the returned states.
 If biological inputs extend above the modeled plus age, hidden age abundances

@@ -86,8 +86,12 @@ including \code{"off"}, and of older-age \code{N_settings$init}. Simulations con
 on these states; joint uncertainty draws can vary them. See \link{recruitment_formulas}.
 \item \code{mu_form}: one-sided formula for the expected log recruitment. \code{NULL} is
 allowed for RW; off/IID/AR1 require an explicit formula, such as \code{~ 1} for a
-constant mean. Use \code{\link[=bh]{bh()}} or \code{\link[=ricker]{ricker()}} for a median stock-recruit curve
-with no residuals or IID/AR1 residuals. Ordinary covariates come from \code{data$pop_covariates}
+constant mean. Use \code{\link[=bh]{bh()}} or \code{\link[=ricker]{ricker()}} for a median stock-recruit
+curve with no residuals or with IID/AR1 residuals. Experimental variants
+allow a variable shape (\code{\link[=sig_bh]{sig_bh()}}, \code{\link[=sig_ricker]{sig_ricker()}}) or a bounded effect
+on effective spawning biomass (\code{\link[=sat_bh]{sat_bh()}}, \code{\link[=sat_ricker]{sat_ricker()}}). Supply a
+positive \code{shape} or \code{x50} to fix it, or omit it to estimate it.
+Ordinary covariates come from \code{data$pop_covariates}
 at the youngest modeled age. Use an observed-covariate \link[=smooth_formulas]{smooth}
 with off, IID or AR1. See \link{recruitment_formulas}.
 \item \code{sd}: positive fixed recruitment SD, or \code{NULL} to estimate it. This is
@@ -182,7 +186,10 @@ see \link{smooth_formulas}.
 at age (\code{N}, \code{B}) or across the stock (\code{N_total}, \code{B_total}).
 It can also use a positive annual covariate per unit of stock biomass
 (\code{covariate / biomass}). Use single-age blocks for age-specific density
-effects if M is stochastic.
+effects if M is stochastic. The default power response has a constant
+slope on log-log axes. For a bounded response, use the experimental
+\code{density_dependent(biomass, type = "saturating")}. Supply a positive
+\code{x50} in the predictor's units to fix the midpoint.
 \item \code{mu_supplied}: optional one-sided formula giving supplied (non-estimated)
 \eqn{M}, e.g. \code{~ I(0.2)} or a column reference such as
 \code{~ M_assumption} stored in the \code{data$pop_covariates} data.frame.

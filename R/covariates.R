@@ -93,6 +93,14 @@
   terms <- unlist(dat$covariate_terms, recursive = FALSE, use.names = FALSE)
   if (length(terms)) out$beta_cov <- stats::setNames(numeric(length(terms)),
     vapply(terms, `[[`, character(1), "label"))
+  for (term in dat$covariate_terms$M) {
+    if (!identical(term$response, "saturating")) next
+    # At zero effect the midpoint has no influence on the likelihood.
+    out$beta_cov[term$coef] <- -.1
+    if (!is.null(term$midpoint)) {
+      out$log_M_x50[term$label] <- 0
+    }
+  }
   out
 }
 
@@ -128,6 +136,7 @@
   dat$covariate_terms <- setNames(vector("list", length(components)), names(components))
   dat$covariate_formulas <- list()
   next_coef <- 0L
+  next_midpoint <- 0L
   for (component in names(components)) {
     setting <- components[[component]]
     key <- if (component == "q") "q_form" else "mu_form"
@@ -155,7 +164,8 @@
     in_scope <- function(scope) {
       if (is.null(scope)) rep(TRUE, nrow(data)) else as.character(data[[scope$type]]) == scope$name
     }
-    record <- function(kind, name, expr, scope, rows = in_scope(scope), group = NULL) {
+    record <- function(kind, name, expr, scope, rows = in_scope(scope), group = NULL,
+                       response = NULL, x50 = NULL) {
       if (component == "N") rows <- rows & data$year > dat$years[1L] & data$age > dat$ages[1L]
       if (component == "M" && kind %in% c(.density_quantities, "ratio")) {
         rows <- rows & data$year > dat$years[1L]
@@ -165,11 +175,24 @@
       if (!any(supported[rows] & data$year[rows] %in% dat$years[!dat$is_proj])) {
         cli::cli_abort("No eligible historical rows support {component} term {.code {deparse1(expr)}}.")
       }
+      if (identical(response, "saturating")) {
+        expr$type <- response
+        if (!is.null(x50)) expr$x50 <- x50
+      }
       label <- paste(c(component, scope$id, deparse1(expr), group), collapse = ":")
       if (any(vapply(terms, function(t) identical(t$label, label), logical(1)))) cli::cli_abort("Repeated latent covariate term {label}.")
       next_coef <<- next_coef + 1L
-      terms[[length(terms) + 1L]] <<- list(kind = kind, name = name, label = label,
+      term <- list(kind = kind, name = name, label = label,
         coef = next_coef, rows = rows, year = match(data$year[rows], dat$years))
+      if (!is.null(response)) term$response <- response
+      if (identical(response, "saturating")) {
+        term["x50"] <- list(x50)
+        if (is.null(x50)) {
+          next_midpoint <<- next_midpoint + 1L
+          term$midpoint <- next_midpoint
+        }
+      }
+      terms[[length(terms) + 1L]] <<- term
       invisible(NULL)
     }
     strip <- function(x, env, scope = NULL) {
@@ -203,10 +226,25 @@
         return(record("log", name, x, scope))
       }
       if (op == "density_dependent") {
-        args <- as.list(match.call(density_dependent, x))[-1L]
-        value <- args$x
+        args <- tryCatch(as.list(match.call(density_dependent, x))[-1L],
+          error = function(e) cli::cli_abort("Invalid density_dependent() arguments: {conditionMessage(e)}"))
+        response <- if ("type" %in% names(args)) {
+          tryCatch(eval(args$type, env), error = function(e) NULL)
+        } else "power"
+        if (!is.character(response) || length(response) != 1L ||
+            !response %in% c("power", "saturating")) {
+          cli::cli_abort("Use type = 'power' or 'saturating' in density_dependent().")
+        }
+        response <- unname(response)
+        if (response == "power" && "x50" %in% names(args)) {
+          cli::cli_abort("x50 is only available with type = 'saturating' in M_settings$mu_form.")
+        }
+        value <- args[["x"]]
         quantity <- .stock_quantity_name(value)
         if (component == "q") {
+          if (response != "power") {
+            cli::cli_abort("Survey density_dependent() only supports type = 'power'. Use 'saturating' in M_settings$mu_form.")
+          }
           if (length(quantity) && !quantity %in% .density_quantities) {
             cli::cli_abort("In q_form, use density_dependent(N), density_dependent(B), density_dependent(N_total) or density_dependent(B_total).")
           }
@@ -220,8 +258,8 @@
             cli::cli_abort("The grouping column in density_dependent(..., by = ...) must be an index column with fixed group labels.")
           }
           if (quantity == "N") {
-            x[[1L]] <- quote(q_power)
-            return(x)
+            args$type <- NULL
+            return(as.call(c(list(quote(q_power)), args)))
           }
           if (dat$index_settings$q_link != "log") {
             cli::cli_abort("density_dependent() requires index_settings$q_link = 'log'.")
@@ -237,15 +275,17 @@
             selected <- rows
             selected[rows] <- groups$index == id
             record(quantity, NULL, expr, scope, selected,
-              group = if (!is.null(by)) groups$levels[id])
+              group = if (!is.null(by)) groups$levels[id], response = response)
           }
           return(NULL)
         }
         if (component != "M" || !is.null(args$by)) {
           cli::cli_abort("Use density_dependent() in index_settings$q_form or without by in M_settings$mu_form.")
         }
+        x50 <- .response_control(args$x50, env, "x50")
         if (length(quantity) && quantity %in% .density_quantities) {
-          return(record(quantity, NULL, call("density_dependent", as.name(quantity)), scope))
+          return(record(quantity, NULL, call("density_dependent", as.name(quantity)), scope,
+            response = response, x50 = x50))
         }
         if (is.call(value) && length(value) == 3L && identical(value[[1L]], quote(`/`)) && is.symbol(value[[2L]])) {
           if (!identical(.stock_quantity_name(value[[3L]]), "B_total")) {
@@ -256,10 +296,11 @@
             cli::cli_abort("density_dependent({name} / B_total) requires {.val {name}} in covariate_settings with process_scale = 'log'.")
           }
           expr <- call("density_dependent", call("/", value[[2L]], quote(B_total)))
-          return(record("ratio", name, expr, scope))
+          return(record("ratio", name, expr, scope, response = response, x50 = x50))
         }
         cli::cli_abort("For M, use N, B, N_total, B_total, or a positive annual covariate divided by B_total in density_dependent().")
       }
+      if (component == "R" && op %in% .recruitment_markers) return(x)
       if (any(all.vars(x) %in% registered) || .formula_has_call(x, "density_dependent")) {
         cli::cli_abort("Unsupported latent covariate expression {.code {deparse1(x)}}. Use an additive name, log(name), or density_dependent() term.")
       }

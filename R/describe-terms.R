@@ -58,6 +58,12 @@ u_{g,k}\sim\mathcal N(0,\sigma_h^2).)"),
   log = "the latent log covariate"
 )
 
+.model_description_midpoint <- function(symbol, x50, quantity) {
+  paste0("The response midpoint $", symbol, "$ is ",
+    if (is.null(x50)) "estimated" else paste("fixed at", .model_description_number(x50)),
+    " in the units of ", quantity, ".")
+}
+
 .model_description_covariate_effect <- function(term, component, dat) {
   kind <- .model_description_density_handlers[[term$kind]]
   if (is.null(kind)) return(list(missing = paste(component, "covariate effect", term$label)))
@@ -69,6 +75,20 @@ u_{g,k}\sim\mathcal N(0,\sigma_h^2).)"),
       equations = paste0("h_i=\\beta^{\\mathrm{cov}} ", quantity, ".")))
   }
   time <- if (component == "q") "at the survey date" else "at the start of the year, after the initial year"
+  if (identical(term$response, "saturating")) {
+    ratio <- term$kind == "ratio"
+    return(list(
+      prose = paste0("Density effect ", label, " uses ", kind, " ", time, "."),
+      notation = c(
+        paste0("The experimental saturating response uses $D_i$, ", kind, " ", time, "."),
+        .model_description_midpoint("H_M", term$x50, kind),
+        "Each term has a signed coefficient $b_M$ shared across ages. It gives the limiting change in log mortality as $D_i$ increases.",
+        if (ratio)
+          "The numerator has log state $x_y$. At a fixed numerator, a positive coefficient increases mortality as total biomass $B_y$ falls."
+        else "A negative coefficient increases mortality as density falls."),
+      equations = c(r"(h_i^{\mathrm{density}}=b_M\frac{D_i}{H_M+D_i}.)",
+        if (ratio) r"(D_i=e^{x_y}/B_y.)")))
+  }
   list(prose = paste0("Density effect ", label, " uses ", kind, " ", time, "."),
        notation = paste0("The fitted exponent $\\beta_D$ relates the density quantity $D_i$ to ",
          if (component == "q") "catchability." else "natural mortality.",

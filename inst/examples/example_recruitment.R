@@ -13,6 +13,22 @@ independent <- update(base, N_settings = list(process = "off"), R_settings = lis
                       start_par = start)
 beverton_holt <- update(base, N_settings = list(process = "off"), R_settings = list(process = "iid", mu_form = ~ bh(ssb)),
                        start_par = start)
+
+## Experimental responses at low spawning biomass ----
+# Estimate shape with sig_bh(ssb) or bh(ssb, type = "sigmoid").
+generalized <- update(beverton_holt,
+  R_settings = list(process = "iid", mu_form = ~ sig_bh(ssb)), start_par = beverton_holt)
+subset(generalized$fixed_par, par == "sr_shape")
+
+# Fix an illustrative midpoint at 100,000 tonnes of spawning biomass.
+# Omit x50 to estimate it. A positive sr_effect reduces effective biomass.
+saturating <- update(beverton_holt,
+  R_settings = list(process = "iid", mu_form = ~ sat_bh(ssb, x50 = 100000)),
+  start_par = beverton_holt)
+subset(saturating$fixed_par, par == "sr_effect")
+AIC(beverton_holt, generalized, saturating)
+
+# The Ricker family also accepts sig_ricker(ssb) and sat_ricker(ssb, x50 = 100000).
 ricker_ar1 <- update(base, N_settings = list(process = "off"), R_settings = list(process = "ar1", mu_form = ~ ricker(ssb)),
                      start_par = start)
 
@@ -27,6 +43,7 @@ covariate <- update(base, data = data,
 
 ## Inspect support, not just fitted curves ----
 fits <- list(RW = base, Deterministic = deterministic, IID = independent, BH = beverton_holt,
+             Generalized = generalized, Saturating = saturating,
              Ricker = ricker_ar1, Covariate = covariate)
 check_tam(model_list = fits)
 tidy_recruitment(beverton_holt)$pairs

@@ -173,6 +173,13 @@ The fitted effect points in the same direction as the official assessment,
 which also links lower capelin availability to higher cod mortality
 ([DFO 2026](https://www.publications.gc.ca/site/eng/9.963381/publication.html)).
 
+The power response used here assumes that doubling the ratio always
+multiplies mean mortality by the same factor. To explore a bounded effect,
+use the experimental
+[`density_dependent(capelin / B_total, type = "saturating")`](../reference/density_dependent.html).
+Its midpoint, `x50`, is the **ratio** at half the limiting change in log
+mortality. Supply a positive value to fix it or omit it to estimate it.
+
 ## Does the capelin effect improve forecasts?
 
 In a projection, the latent capelin index follows its fitted process.

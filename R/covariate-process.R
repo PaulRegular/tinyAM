@@ -66,13 +66,12 @@
   out
 }
 
-# Ordinary effects use the measured quantity's native scale. log(x) and the
-# numerator of a biomass ratio use the latent log value directly.
+# Only the power response can separate log(C / B) into two additive effects.
 .covariate_predictor <- function(component, par, dat, state, size) {
   "[<-" <- RTMB::ADoverload("[<-")
   out <- numeric(size)
   for (term in dat$covariate_terms[[component]]) {
-    if (term$kind %in% .density_quantities) next
+    if (term$kind %in% .density_quantities || identical(term$response, "saturating")) next
     spec <- dat$covariates[[term$name]]
     rows <- term$rows
     x <- state[term$year, term$name]
@@ -96,18 +95,34 @@
   rows
 }
 
-# These slopes multiply January stock quantities in the annual population
-# calculation. The covariate part of a ratio has already entered its predictor.
-.mortality_density_slopes <- function(par, dat) {
-  slopes <- list()
+# Group by January stock quantity so each total is computed once per year.
+# Power terms can share a slope, but each saturating term has its own scale.
+.mortality_density_responses <- function(par, dat) {
+  responses <- list()
   for (term in .mortality_density_terms(dat)) {
     kind <- if (term$kind == "ratio") "B_total" else term$kind
-    beta <- par$beta_cov[term$coef]
-    if (term$kind == "ratio") beta <- -beta
-    if (is.null(slopes[[kind]])) slopes[[kind]] <- 0
-    slopes[[kind]] <- slopes[[kind]] + beta
+    spec <- responses[[kind]]
+    if (is.null(spec)) spec <- list(power = 0, saturating = list())
+    b <- par$beta_cov[term$coef]
+    if (identical(term$response, "saturating")) {
+      H <- if (is.null(term$x50)) par$log_M_x50[term$midpoint] else log(term$x50)
+      spec$saturating[[length(spec$saturating) + 1L]] <- list(b = b, log_x50 = H, numerator = term$name)
+    } else {
+      # The log numerator of a power ratio already entered .covariate_predictor().
+      spec$power <- spec$power + if (term$kind == "ratio") -b else b
+    }
+    responses[[kind]] <- spec
   }
-  slopes
+  responses
+}
+
+.mortality_density_effect <- function(spec, log_stock, state, y) {
+  effect <- spec$power * log_stock
+  for (term in spec$saturating) {
+    log_x <- if (is.null(term$numerator)) log_stock else state[y, term$numerator] - log_stock
+    effect <- effect + term$b * .saturating_fraction(log_x, term$log_x50)
+  }
+  effect
 }
 
 # Each row represents the whole stock at one date. The shift keeps the

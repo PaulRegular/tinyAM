@@ -39,7 +39,7 @@ test_that("simulated BH/Ricker parents use the same spawning-time population", {
     i <- dat$rec$eligible
     parent <- log(report$S_total[i - dat$rec$curve$lag])
     expect_equal(unname(report$rec_log_parent), unname(parent))
-    expect_equal(population$log_mu_R[i], tinyAM:::.rec_log_curve(parent, par, curve), ignore_attr = TRUE)
+    expect_equal(population$log_mu_R[i], tinyAM:::.rec_log_curve(parent, par, dat$rec$curve), ignore_attr = TRUE)
     expect_true(all(is.finite(report$S_total)))
   }
 })
@@ -57,7 +57,7 @@ test_that("curve initialization anchors the configured spawning-time SSB", {
       parent <- dat$rec$eligible[1L] - dat$rec$curve$lag
       S <- report$S_total[parent]
       expect_equal(unname(exp(par$log_sr_beta)), unname(1 / S))
-      expect_equal(unname(exp(tinyAM:::.rec_log_curve(log(S), par, curve))), exp(par$log_r0))
+      expect_equal(unname(exp(tinyAM:::.rec_log_curve(log(S), par, dat$rec$curve))), exp(par$log_r0))
     }
   }
 })

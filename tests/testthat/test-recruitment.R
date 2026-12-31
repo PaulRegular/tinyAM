@@ -100,12 +100,12 @@ test_that("stock-recruit curves and derivatives match their definitions", {
   S <- c(1, 30, 100)
   for (type in c("bh", "ricker")) {
     expected <- if (type == "bh") 4 * S / (1 + .02 * S) else 4 * S * exp(-.02 * S)
-    expect_equal(exp(tinyAM:::.rec_log_curve(log(S), p, type)), expected)
-    obj <- RTMB::MakeADFun(function(p) sum(tinyAM:::.rec_log_curve(log(S), p, type)), p, silent = TRUE)
+    expect_equal(exp(tinyAM:::.rec_log_curve(log(S), p, list(type = type, variant = "standard"))), expected)
+    obj <- RTMB::MakeADFun(function(p) sum(tinyAM:::.rec_log_curve(log(S), p, list(type = type, variant = "standard"))), p, silent = TRUE)
     expected_grad <- c(3, if (type == "bh") -sum(.02 * S / (1 + .02 * S)) else -sum(.02 * S))
     expect_equal(unname(obj$gr(obj$par)), matrix(expected_grad, 1), tolerance = 1e-10)
     for (s in S) {
-      obj_S <- RTMB::MakeADFun(function(x) tinyAM:::.rec_log_curve(x$log_S, p, type),
+      obj_S <- RTMB::MakeADFun(function(x) tinyAM:::.rec_log_curve(x$log_S, p, list(type = type, variant = "standard")),
         list(log_S = log(s)),
         silent = TRUE
       )
@@ -378,7 +378,7 @@ test_that("curve displays use median numeric covariates and declared factor leve
   ), class = c("tam_fit", "list"))
   tab <- tidy_recruitment(fit)
   expect_equal(tab$reference$value, c("6", "b"))
-  expect_equal(log(tab$curve$est), unname(tinyAM:::.rec_log_curve(log(tab$curve$ssb), p, "bh") + .6))
+  expect_equal(log(tab$curve$est), unname(tinyAM:::.rec_log_curve(log(tab$curve$ssb), p, d$rec$curve) + .6))
   withr::local_options(contrasts = c("contr.sum", "contr.poly"))
   expect_equal(tidy_recruitment(fit)$curve, tab$curve)
   obs$pop_covariates$temp <- 1
@@ -407,7 +407,7 @@ test_that("recruitment curve displays retain fitted covariate bases", {
     expect_equal(tab$reference$value, "6")
     expect_equal(
       log(tab$curve$est),
-      unname(tinyAM:::.rec_log_curve(log(tab$curve$ssb), p, "bh") + offset)
+      unname(tinyAM:::.rec_log_curve(log(tab$curve$ssb), p, d$rec$curve) + offset)
     )
   }
 })

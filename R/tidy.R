@@ -865,7 +865,21 @@ tidy_par <- function(fit, interval = 0.95) {
     df$unit <- if (nm %in% c("log_r0", "log_r_init", "log_r", "log_n0", "log_n")) {
       .population_unit(fit$dat, "N")
     } else if (nm == "d_n0") "log abundance difference" else
-      if (nm == "log_q_power") "unitless" else NA_character_
+      if (nm %in% c("log_q_power", "log_sr_shape", "sr_effect")) "unitless" else NA_character_
+    if (nm %in% c("log_sr_x50", "log_sr_beta", "log_sr_alpha")) {
+      mass <- .population_unit(fit$dat, "S_total")
+      numbers <- .population_unit(fit$dat, "N")
+      if (!is.na(mass)) df$unit <- switch(nm, log_sr_x50 = mass,
+        log_sr_beta = paste("1 /", mass),
+        log_sr_alpha = if (!is.na(numbers)) paste(numbers, "/", mass) else NA_character_)
+    }
+    if (nm %in% c("log_M_x50", "beta_cov")) {
+      for (term in .mortality_density_terms(fit$dat)) {
+        if (!identical(term$response, "saturating")) next
+        df$unit[df$coef == term$label] <- if (nm == "beta_cov") "unitless" else
+          .density_unit(fit$dat, term)
+      }
+    }
     if (any(smooth_fixed)) df$unit[smooth_fixed] <- switch(nm,
       log_mu_f = "log F coefficient",
       mu_n = "log apparent survival coefficient",
@@ -1266,6 +1280,12 @@ stack_nested <- function(x, label = "model",
 #'   reference tables with unknown units remain missing;
 #' - **recruitment** — predictions, residuals and optional stock-recruit curves;
 #'   see [tidy_recruitment()];
+#' - **mortality_density** and **mortality_response** for saturating M terms
+#'   (experimental). The first gives each January input, its log-mean M
+#'   contribution and multiplier from year two onward. The second gives the
+#'   multiplier at fixed inputs with pointwise delta-method intervals. These
+#'   exclude uncertainty in population states and new process variation.
+#'   `extrapolated` flags inputs outside the fitted historical range;
 #' - **fixed_par** — a single stacked data frame of fixed-effect parameters with columns like `par`, `est`, `se`, `lwr`, `upr`, plus indices (e.g., `coef`, `year`, `age`) and the label column when applicable;
 #' - **random_par** — a named list of stacked data frames, one per random-effect block, each with the same schema as `fixed_par` plus block-appropriate indices.
 #' - **covariates** — stacked estimates from [tidy_covariates()] when available.
@@ -1472,6 +1492,12 @@ tidy_tam <- function(..., model_list = NULL, interval = 0.95, label = "model", l
     Filter(function(x) is.data.frame(x) && nrow(x) > 0L, tidy_recruitment(fit, interval))
   })
   out$recruitment <- stack_nested(recruitment, label = id_col, label_type = label_type)
+  density <- lapply(model_list, function(fit) {
+    if (inherits(fit, "tam_fit")) .mortality_density_tables(fit, interval)
+  })
+  if (any(lengths(density))) {
+    out <- c(out, stack_nested(density, label = id_col, label_type = label_type))
+  }
   covariates <- lapply(model_list, function(fit) {
     if (inherits(fit, "tam_fit") && length(fit$dat$covariates)) tidy_covariates(fit, interval)
   })
@@ -1630,7 +1656,14 @@ tidy_covariates <- function(fit, interval = .95) {
 #' Annual means and predictions include the fitted smooth for that year.
 #' `reference` identifies the settings used for the curve. Curve intervals use the
 #' exact curve derivatives and RTMB's fixed-parameter covariance (the delta
-#' method). Pair, prediction and residual uncertainty comes from RTMB's reported
+#' method), including all estimated curve controls and their covariance.
+#' `ssb` is actual parent biomass. `effective_ssb` is the input to the
+#' density regulator. `productivity` is median recruitment per unit of actual
+#' SSB. Curve intervals for productivity condition on that SSB. On the
+#' reference curve `extrapolated` identifies biomass outside the range of
+#' eligible historical pairs. `controls` records fixed and estimated response
+#' parameters for the experimental variants.
+#' Pair, prediction and residual uncertainty comes from RTMB's reported
 #' derived quantities. Missing
 #' uncertainty remains `NA`. Curve intervals do not include new process noise.
 #' Recruitment predictions and curves carry abundance `unit` labels when
@@ -1688,21 +1721,35 @@ tidy_recruitment <- function(fit, interval = .95) {
       mean = out$mean$est, prediction = out$prediction$est,
       residual = if (rec$type == "off") NA_real_ else out$residual$est, is_proj = parent$is_proj
     )
-    curve <- .rec_curve_table(fit, interval)
+    p <- .tam_parameter_summary(fit, "Estimate")
+    out$pairs$effective_ssb <- exp(.rec_log_input(log(parent$est), p, rec$curve))
+    out$pairs$productivity <- out$pairs$mean / parent$est
+    curve <- .rec_curve_table(fit, interval, p)
     out$curve <- curve$curve
     out$curve$unit <- .population_unit(fit$dat, "N")
-    out$curve$parent_unit <- .population_unit(fit$dat, "ssb")
     out$pairs$unit <- .population_unit(fit$dat, "N")
-    out$pairs$parent_unit <- .population_unit(fit$dat, "ssb")
+    out$curve$parent_unit <- out$pairs$parent_unit <- .population_unit(fit$dat, "S_total")
+    variant <- rec$curve$variant
+    if (variant != "standard") {
+      shape <- variant == "sigmoid"
+      control <- if (shape) "shape" else "x50"
+      fixed <- rec$curve[[control]]
+      out$controls <- data.frame(
+        family = rec$curve$type, variant = variant, parameter = control,
+        value = if (is.null(fixed)) exp(p[[paste0("log_sr_", control)]]) else fixed,
+        estimated = is.null(fixed), unit = if (shape) "unitless" else out$curve$parent_unit[1L])
+      if (!shape) out$controls <- rbind(out$controls,
+        transform(out$controls, parameter = "effect", value = p$sr_effect,
+          estimated = TRUE, unit = "unitless"))
+    }
     out$reference <- curve$reference
   }
   attr(out, "interval") <- interval
   out
 }
 
-.rec_curve_table <- function(fit, interval) {
+.rec_curve_table <- function(fit, interval, p) {
   rec <- fit$dat$rec
-  p <- .tam_parameter_summary(fit, "Estimate")
   historic <- if (length(fit$dat$R_terms)) {
     .drop_unused_levels(rec$data[rec$historical, , drop = FALSE])
   } else rec$data[!fit$dat$is_proj, , drop = FALSE]
@@ -1729,22 +1776,23 @@ tidy_recruitment <- function(fit, interval = .95) {
   offset <- if (ncol(X)) drop(X %*% p$rec_beta) else 0
   parent <- exp(fit$rep$rec_log_parent[!fit$dat$is_proj[rec$eligible]])
   S <- seq(.05 * min(parent), 1.2 * max(parent), length.out = 100L)
-  value <- as.numeric(.rec_log_curve(log(S), p, rec$curve$type) + offset)
+  value <- as.numeric(.rec_log_curve(log(S), p, rec$curve) + offset)
   se <- rep(NA_real_, length(S))
   sdr <- fit[["sdrep"]]
   if (is.list(sdr) && isTRUE(sdr$pdHess)) {
-    covariance <- sdr$cov.fixed
-    indices <- c(
-      which(names(sdr$par.fixed) == "log_sr_alpha"),
-      which(names(sdr$par.fixed) == "log_sr_beta"), which(names(sdr$par.fixed) == "rec_beta")
-    )
-    density <- exp(p$log_sr_beta) * S
-    gradient <- cbind(
-      1, if (rec$curve$type == "bh") -density / (1 + density) else -density,
-      matrix(rep(X, each = length(S)), length(S), ncol(X))
-    )
-    if (length(indices) == ncol(gradient) && all(is.finite(covariance[indices, indices, drop = FALSE]))) {
-      se <- sqrt(pmax(0, rowSums((gradient %*% covariance[indices, indices, drop = FALSE]) * gradient)))
+    # Differentiate the fitted curve itself. The linear reference offset
+    # has derivative X and shares covariance with the curve coefficients.
+    parameters <- names(.rec_curve_parameters(rec$curve))
+    indices <- c(match(parameters, names(sdr$par.fixed)), which(names(sdr$par.fixed) == "rec_beta"))
+    V <- sdr$cov.fixed[indices, indices, drop = FALSE]
+    if (nrow(V) == length(parameters) + ncol(X) && all(is.finite(V))) {
+      theta <- unname(unlist(p[parameters]))
+      tape <- RTMB::MakeTape(function(x) {
+        args <- stats::setNames(lapply(seq_along(parameters), function(j) x[j]), parameters)
+        .rec_log_curve(log(S), args, rec$curve)
+      }, theta)
+      gradient <- cbind(tape$jacobian(theta), matrix(rep(X, each = length(S)), length(S), ncol(X)))
+      se <- sqrt(pmax(0, rowSums((gradient %*% V) * gradient)))
     }
   }
   z <- stats::qnorm(.5 + interval / 2)
@@ -1756,11 +1804,14 @@ tidy_recruitment <- function(fit, interval = .95) {
     settings <- rbind(settings, data.frame(covariate = term$smooth$label,
       value = "0 (centered log recruitment contribution)"))
   }
-  list(
-    curve = data.frame(
-      ssb = S, est = exp(value), lwr = exp(value - z * se),
-      upr = exp(value + z * se), se = se, se_scale = "log"
-    ),
-    reference = unique(settings)
+  curve <- data.frame(
+    ssb = S, est = exp(value), lwr = exp(value - z * se),
+    upr = exp(value + z * se), se = se, se_scale = "log",
+    effective_ssb = exp(.rec_log_input(log(S), p, rec$curve)),
+    extrapolated = S < min(parent) | S > max(parent)
   )
+  curve$productivity <- curve$est / S
+  curve$productivity_lwr <- curve$lwr / S
+  curve$productivity_upr <- curve$upr / S
+  list(curve = curve, reference = unique(settings))
 }

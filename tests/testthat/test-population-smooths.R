@@ -113,7 +113,7 @@ test_that("population smooths train on eligible history and hold each fold's ter
   expect_match(recruitment$reference$value, "centered log recruitment contribution")
   curve <- recruitment$curve
   expect_equal(log(curve$est),
-    as.numeric(.rec_log_curve(log(curve$ssb), par, "bh")), tolerance = 1e-9)
+    as.numeric(.rec_log_curve(log(curve$ssb), par, list(type = "bh", variant = "standard"))), tolerance = 1e-9)
   expect_equal(recruitment$pairs$mean, as.numeric(report$R[eligible]), tolerance = 1e-9)
 })
 

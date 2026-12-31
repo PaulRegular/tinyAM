@@ -89,9 +89,9 @@
 #' This initial value does not constrain the fitted SD or age correlation.
 #' Monotonic increments `dq` and `dmu_f`
 #' start at `0.05`; `d_n0` starts at 0.2 per age step for `mono`, or cumulative
-#' 0.2 steps from r0 for `capped`. Logistic curves start from the coordinate range. `log_m`
-#' and F curve states start at their log means so initial process residuals
-#' are zero. Stock-recruit parameters use the anchor and initial SSB;
+#' 0.2 steps from r0 for `capped`. Logistic curves start from the coordinate range.
+#' Mortality states start at their log means before stock density feedback.
+#' Stock-recruit parameters use the anchor and initial SSB;
 #' their recruitment states start on the expected path with zero deviations.
 #' These values initialize the optimizer. Matrices have named rows and columns.
 #'
@@ -109,6 +109,12 @@
 #'     or recruitment is deterministic (`process = "off"`).
 #'   - `rec_beta`: fixed log-scale covariate coefficients when present.
 #'   - `log_sr_alpha`, `log_sr_beta`: positive curve parameters on the log scale.
+#'   - `log_sr_shape`: log exponent for [sig_bh()] or [sig_ricker()] when
+#'     estimated. It starts at zero (shape one).
+#'   - `sr_effect`: signed effect on effective spawning biomass for [sat_bh()]
+#'     or [sat_ricker()]. Positive values reduce this input at low biomass.
+#'   - `log_sr_x50`: log spawning biomass at half the effect on the log scale.
+#'     Supplying `x50` fixes the midpoint and omits this parameter.
 #'   - `logit_phi_r`: estimated recruitment AR1 correlation when not supplied.
 #'   Curve starts pass through the initial recruitment anchor at the first
 #'   available parent SSB. Warm starts without curve parameters reinitialize
@@ -169,9 +175,15 @@
 #'     omitted when the latter is supplied in `covariate_settings`.
 #'   - `log_cov_sd_<name>` and `atanh_cov_phi_<name>`: estimated innovation
 #'     SD and signed AR1 correlation, omitted when supplied.
-#'   - `beta_cov`: fixed slopes for registered covariates and population-density
-#'     effects. Different model components can use the same annual trajectory
-#'     with separate slopes. See [prepare_tam()] and [density_dependent()].
+#'   - `beta_cov`: signed coefficients for registered covariates and population
+#'     density effects. For saturating mortality, each coefficient gives the
+#'     limiting change in log mean M as the predictor increases. Different
+#'     components can use the same trajectory with separate coefficients.
+#'     See [prepare_tam()] and [density_dependent()].
+#'   - `log_M_x50`: log midpoints for experimental saturating mortality
+#'     responses. Fixed midpoints add no parameters. Both recruitment and
+#'     mortality log midpoints start at the median of the corresponding
+#'     historical log predictor values from the initial population trajectory.
 #'
 #' - **Observation model**
 #'   - `log_sd_catch` (length `ncol(dat$sd_catch_modmat)`) adjusting any supplied SDs
@@ -347,9 +359,7 @@ make_par <- function(dat) {
   if (length(dat$rec$boundary) > 1L) {
     par$log_r_init <- setNames(numeric(length(dat$rec$boundary) - 1L), as.character(dat$years[dat$rec$boundary[-1L]]))
   }
-  if (!is.null(dat$rec$curve)) {
-    par$log_sr_alpha <- par$log_sr_beta <- 0
-  }
+  par <- c(par, .rec_curve_parameters(dat$rec$curve))
   if (dat$N_settings$process != "off") {
     state_years <- dat$years[-1L]
     if (any(dat$is_proj) && is.numeric(dat$proj_settings$catch)) {
@@ -430,7 +440,7 @@ make_par <- function(dat) {
     }
   }
 
-  if (!is.null(dat$rec$curve)) {
+  if (!is.null(dat$rec$curve) || length(par$log_M_x50)) {
     par <- .initialize_rec_curve(par, dat, initialize_states = TRUE)
   }
   par

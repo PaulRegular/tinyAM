@@ -78,9 +78,13 @@ Recruitment is \eqn{R_y=N_{a_R,y}}. The first log recruitment \code{log_r0} is a
 estimated fixed state with no process penalty. By default, subsequent \code{log_r} states obey
 \deqn{\log R_y=\log R_{y-1}+\epsilon_{R,y},\qquad
 \epsilon_{R,y}\stackrel{ind}{\sim}N(0,\sigma_R^2),\quad y>y_0.}
-Alternative \link{recruitment_formulas} allow deterministic recruitment, IID/AR1 residuals, fixed covariates,
-and Beverton-Holt or Ricker curves. For a curve,
-\deqn{\log R_y=\log g(S_{y-\ell})+
+Alternative \link{recruitment_formulas} allow deterministic recruitment,
+IID/AR1 residuals, fixed covariates and Beverton-Holt or Ricker curves.
+Standard curves use parent spawning biomass \eqn{S^*=S}. Experimental
+variants change the effective input \eqn{S^*} using a shape parameter
+or a saturating response. With shape above one, recruits per unit of SSB
+approach zero as SSB declines toward zero. For either family,
+\deqn{\log R_y=\log g(S^*_{y-\ell})+
 \mathbf X_{R,y}^{\mathsf T}\boldsymbol\beta_R+h_{R,y}+\eta_{R,y}.}
 SSB is mature biomass at the configured spawning time, defined below.
 Lag defaults to the
@@ -190,8 +194,12 @@ Ordinary and structured predictors define systematic log mortality:
 \deqn{\log\mu^F_{a,y,f}=\mathbf X_{F,a,y,f}^{\mathsf T}\boldsymbol\beta_F+h_{F,a,y,f},}
 \deqn{\log\mu^M_{a,y}=\log M^{supplied}_{a,y}+
 \mathbf X_{M,a,y}^{\mathsf T}\boldsymbol\beta_M+h_{M,a,y}.}
-Structured effects include the supported Gaussian effects, smooths and
-density relationships; F also allows relative selectivity curves.
+Structured effects include Gaussian effects and smooths. F also allows
+relative selectivity curves. From the second year, \code{\link[=density_dependent]{density_dependent()}}
+can add \eqn{b_M\log X} (power) or \eqn{b_M X/(H_M+X)} (experimental
+saturating response) to log mean M. The predictor \eqn{X} uses January 1
+stock size. For prey per unit of stock biomass, the midpoint \eqn{H_M}
+is in units of the ratio.
 An absent F formula contributes zero. Either M contribution may be absent
 (then contributes zero on the log scale), but at least one is required.
 The M formula intercept is removed when supplied M is also present.
@@ -560,8 +568,9 @@ missing. New formula levels cannot be estimated solely from unobserved future
 data. See \link{recruitment_formulas} and \link{smooth_formulas} for terms whose
 fitted contribution is held at the terminal historical year.
 
-\code{\link[=nll_fun]{nll_fun()}} simulation first draws mortality and then advances abundance
-chronologically. Recruitment uses parent SSB from that same realization,
+\code{\link[=nll_fun]{nll_fun()}} simulation advances the population chronologically. Mortality
+feedback uses the simulated stock size each year after the first.
+Recruitment uses parent SSB from that same realization,
 including updated biology within a shortened plus group. Predictions and
 observation draws then use each row's SD. Initial RW
 states are retained: F/M walks start from the supplied first latent row;

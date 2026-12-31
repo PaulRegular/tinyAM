@@ -84,10 +84,18 @@ observation SD receive a caution under the logit link; exact log-link
 variance aliases are rejected before fitting.
 Logistic curves are flagged when the fitted midpoint is outside the observed
 age/size range and its 95\% interval is wider than that range.
+Saturating recruitment and mortality responses are flagged if fewer than
+three historical years contribute inputs on either side of their midpoint,
+or their multiplier changes by less than 5\% over the historical range.
+These are screening rules. A recruitment coefficient below -4 also triggers
+an advisory because effective SSB then decreases near the midpoint.
 Stock-recruit advisories flag limited parent-SSB contrast, wide curve or AR1
 intervals, and absolute correlation above 0.5 between adjacent recruitment
 innovations when at least 15 historical innovations are available. The first
-stationary AR1 residual is excluded. Innovations depend on fitted states;
+stationary AR1 residual is excluded. When estimating Beverton-Holt shape,
+the checks flag fewer than three historical parent years below the fitted
+half-saturation biomass. This is a descriptive check of low-biomass support.
+Innovations depend on fitted states;
 this check can reveal an unsuitable residual process but does not establish
 or rule out a biological stock-recruit relationship.
 These descriptive thresholds identify imprecise estimates; they do not prove

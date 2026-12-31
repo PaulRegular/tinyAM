@@ -28,9 +28,9 @@ test_that("deterministic stock-recruit models use the same chronological parents
     o<-RTMB::MakeADFun(function(p)nll_fun(p,d),p,silent=TRUE)
     r<-o$report();i<-d$rec$eligible
     expect_equal(unname(log(r$R)[d$rec$boundary]),unname(c(p$log_r0,p$log_r_init)))
-    expect_equal(unname(log(r$R)[i]),unname(.rec_log_curve(log(r$S_total[i-lag]),p,curve)),tolerance=1e-10)
+    expect_equal(unname(log(r$R)[i]),unname(.rec_log_curve(log(r$S_total[i-lag]),p,d$rec$curve)),tolerance=1e-10)
     expect_true(all(is.finite(o$gr(o$par))))
-    expect_equal(unname(.rec_log_curve(log(sum(.population_states(p,d,r$Z)$S[i[1]-lag,])),p,curve)),unname(p$log_r0),tolerance=1e-8)
+    expect_equal(unname(.rec_log_curve(log(sum(.population_states(p,d,r$Z)$S[i[1]-lag,])),p,d$rec$curve)),unname(p$log_r0),tolerance=1e-8)
     # Other random processes may change parents; the deterministic relationship still holds.
     sim<-nll_fun(p,d,simulate=TRUE)
     ps<-p

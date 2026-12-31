@@ -46,9 +46,9 @@ to preserve the starting covariance of the original age-year model.
 This initial value does not constrain the fitted SD or age correlation.
 Monotonic increments \code{dq} and \code{dmu_f}
 start at \code{0.05}; \code{d_n0} starts at 0.2 per age step for \code{mono}, or cumulative
-0.2 steps from r0 for \code{capped}. Logistic curves start from the coordinate range. \code{log_m}
-and F curve states start at their log means so initial process residuals
-are zero. Stock-recruit parameters use the anchor and initial SSB;
+0.2 steps from r0 for \code{capped}. Logistic curves start from the coordinate range.
+Mortality states start at their log means before stock density feedback.
+Stock-recruit parameters use the anchor and initial SSB;
 their recruitment states start on the expected path with zero deviations.
 These values initialize the optimizer. Matrices have named rows and columns.
 
@@ -67,6 +67,12 @@ before the modeled period, named by year.
 or recruitment is deterministic (\code{process = "off"}).
 \item \code{rec_beta}: fixed log-scale covariate coefficients when present.
 \item \code{log_sr_alpha}, \code{log_sr_beta}: positive curve parameters on the log scale.
+\item \code{log_sr_shape}: log exponent for \code{\link[=sig_bh]{sig_bh()}} or \code{\link[=sig_ricker]{sig_ricker()}} when
+estimated. It starts at zero (shape one).
+\item \code{sr_effect}: signed effect on effective spawning biomass for \code{\link[=sat_bh]{sat_bh()}}
+or \code{\link[=sat_ricker]{sat_ricker()}}. Positive values reduce this input at low biomass.
+\item \code{log_sr_x50}: log spawning biomass at half the effect on the log scale.
+Supplying \code{x50} fixes the midpoint and omits this parameter.
 \item \code{logit_phi_r}: estimated recruitment AR1 correlation when not supplied.
 Curve starts pass through the initial recruitment anchor at the first
 available parent SSB. Warm starts without curve parameters reinitialize
@@ -132,9 +138,15 @@ in \verb{cov_mean_<name>}; IID/AR1 store all annual states here.
 omitted when the latter is supplied in \code{covariate_settings}.
 \item \verb{log_cov_sd_<name>} and \verb{atanh_cov_phi_<name>}: estimated innovation
 SD and signed AR1 correlation, omitted when supplied.
-\item \code{beta_cov}: fixed slopes for registered covariates and population-density
-effects. Different model components can use the same annual trajectory
-with separate slopes. See \code{\link[=prepare_tam]{prepare_tam()}} and \code{\link[=density_dependent]{density_dependent()}}.
+\item \code{beta_cov}: signed coefficients for registered covariates and population
+density effects. For saturating mortality, each coefficient gives the
+limiting change in log mean M as the predictor increases. Different
+components can use the same trajectory with separate coefficients.
+See \code{\link[=prepare_tam]{prepare_tam()}} and \code{\link[=density_dependent]{density_dependent()}}.
+\item \code{log_M_x50}: log midpoints for experimental saturating mortality
+responses. Fixed midpoints add no parameters. Both recruitment and
+mortality log midpoints start at the median of the corresponding
+historical log predictor values from the initial population trajectory.
 }
 \item \strong{Observation model}
 \itemize{

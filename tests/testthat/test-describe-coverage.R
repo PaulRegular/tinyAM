@@ -100,3 +100,19 @@ test_that("age-specific and total density use the correct quantities", {
     expect_length(.model_description_missing(fit), 0L)
   }
 })
+
+test_that("experimental mortality feedback describes the whole ratio and distinct midpoints", {
+  fit <- description_test_fit(years = 1986:1995,
+    covariate_settings = list(capelin = list(process = "rw", process_scale = "log")),
+    M_settings = list(process = "off", mu_supplied = ~ I(.2),
+      mu_form = ~ 0 + density_dependent(capelin / biomass, type = "saturating", x50 = 2) +
+        density_dependent(abundance, type = "saturating") + density_dependent(B)))
+  md <- describe_model(fit)
+  expect_length(.model_description_missing(fit), 0L)
+  expect_match(md, "experimental saturating", fixed = TRUE)
+  expect_match(md, r"(b_M\frac{D_i}{H_M+D_i})", fixed = TRUE)
+  expect_match(md, r"(D_i=e^{x_y}/B_y)", fixed = TRUE)
+  expect_match(md, r"(\beta_D\log D_i)", fixed = TRUE)
+  expect_match(md, "midpoint $H_M$ is fixed at 2", fixed = TRUE)
+  expect_match(md, "midpoint $H_M$ is estimated in the units of total abundance", fixed = TRUE)
+})
