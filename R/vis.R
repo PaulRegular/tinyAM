@@ -355,7 +355,11 @@ vis_tam.tam_retro <- function(..., model_list = NULL, interval = 0.95, output_fi
   category[par == "mu_n"] <- "Cohort means"
   category[par == "dmu_f" | grepl("^F_(a50|slope|peak|scale)_", par)] <- "Mortality means"
   category[grepl("^(phi_|rho_)", par)] <- "Correlations"
-  category[par %in% c("rec_beta", "sr_alpha", "sr_beta", "sr_shape")] <- "Recruitment"
+  category[par %in% c("rec_beta", "sr_alpha", "sr_beta", "sr_shape", "sr_effect", "sr_x50")] <- "Recruitment"
+  category[par == "M_x50"] <- "Mortality means"
+  if (!is.null(data$coef)) {
+    category[par == "beta_cov" & grepl("^M:density_dependent", data$coef)] <- "Mortality means"
+  }
   category[par %in% c("r0", "r_init", "n0")] <- "Initial abundance"
   category[par == "d_n0"] <- "Initial steps"
   category <- factor(category, levels = c(

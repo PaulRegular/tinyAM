@@ -93,6 +93,12 @@ including explicit reference conversions. Unspecified fitted units remain unspec
 reference tables with unknown units remain missing;
 \item \strong{recruitment} — predictions, residuals and optional stock-recruit curves;
 see \code{\link[=tidy_recruitment]{tidy_recruitment()}};
+\item \strong{mortality_density} and \strong{mortality_response} for saturating M terms
+(experimental). The first gives each January input, its log-mean M
+contribution and multiplier from year two onward. The second gives the
+multiplier at fixed inputs with pointwise delta-method intervals. These
+exclude uncertainty in population states and new process variation.
+\code{extrapolated} flags inputs outside the fitted historical range;
 \item \strong{fixed_par} — a single stacked data frame of fixed-effect parameters with columns like \code{par}, \code{est}, \code{se}, \code{lwr}, \code{upr}, plus indices (e.g., \code{coef}, \code{year}, \code{age}) and the label column when applicable;
 \item \strong{random_par} — a named list of stacked data frames, one per random-effect block, each with the same schema as \code{fixed_par} plus block-appropriate indices.
 \item \strong{covariates} — stacked estimates from \code{\link[=tidy_covariates]{tidy_covariates()}} when available.

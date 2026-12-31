@@ -44,6 +44,11 @@
 #' variance aliases are rejected before fitting.
 #' Logistic curves are flagged when the fitted midpoint is outside the observed
 #' age/size range and its 95% interval is wider than that range.
+#' Saturating recruitment and mortality responses are flagged if fewer than
+#' three historical years contribute inputs on either side of their midpoint,
+#' or their multiplier changes by less than 5% over the historical range.
+#' These are screening rules. A recruitment coefficient below -4 also triggers
+#' an advisory because effective SSB then decreases near the midpoint.
 #' Stock-recruit advisories flag limited parent-SSB contrast, wide curve or AR1
 #' intervals, and absolute correlation above 0.5 between adjacent recruitment
 #' innovations when at least 15 historical innovations are available. The first
@@ -524,7 +529,7 @@ check_tam <- function(fit, ..., grad_tol = NULL, detailed = FALSE, model_list = 
   out <- rbind(
     .mean_process_advisories(fit$dat), .q_process_advisories(fit$dat),
     .sd_process_advisories(fit$dat),
-    .rec_process_advisories(fit$dat), .rec_fit_advisories(fit),
+    .rec_process_advisories(fit$dat), .rec_fit_advisories(fit), .density_advisories(fit),
     .formula_uncertainty_advisories(fit), .age_correlation_advisories(fit), .q_power_advisories(fit),
     .process_sd_advisories(fit$dat), .process_sd_fit_advisories(fit),
     .smooth_design_advisories(fit$dat), .smooth_fit_advisories(fit),

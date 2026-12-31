@@ -35,7 +35,13 @@ Each smooth contributes zero on the log scale, its average over those years.
 Annual means and predictions include the fitted smooth for that year.
 \code{reference} identifies the settings used for the curve. Curve intervals use the
 exact curve derivatives and RTMB's fixed-parameter covariance (the delta
-method), including uncertainty in the Beverton-Holt shape when estimated.
+method), including all estimated curve controls and their covariance.
+\code{ssb} is actual parent biomass. \code{effective_ssb} is the input to the
+density regulator. \code{productivity} is median recruitment per unit of actual
+SSB. Curve intervals for productivity condition on that SSB. On the
+reference curve \code{extrapolated} identifies biomass outside the range of
+eligible historical pairs. \code{controls} records fixed and estimated response
+parameters for the experimental variants.
 Pair, prediction and residual uncertainty comes from RTMB's reported
 derived quantities. Missing
 uncertainty remains \code{NA}. Curve intervals do not include new process noise.

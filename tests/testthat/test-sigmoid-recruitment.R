@@ -91,12 +91,14 @@ test_that("sigmoidal recruitment uses lagged spawning biomass in simulation and 
 test_that("curve intervals include shape, covariate and cross-parameter uncertainty", {
   obs <- cod_obs
   obs$pop_covariates$temp <- (obs$pop_covariates$year - 2000) / 4
-  for (form in list(~ sig_bh(ssb) + temp, ~ bh(ssb, shape = 1.6) + temp)) {
+  for (form in list(~ sig_bh(ssb) + temp, ~ bh(ssb, type = "sigmoid", shape = 1.6) + temp,
+                    ~ sig_ricker(ssb) + temp, ~ sat_bh(ssb) + temp,
+                    ~ sat_ricker(ssb, x50 = 50000) + temp, ~ sat_ricker(ssb) + temp)) {
     dat <- make_test_dat(data = obs, years = 2000:2008, ages = 2:8,
       N_settings = list(process = "off"), R_settings = list(process = "iid", mu_form = form))
     p <- make_par(dat)
     p$rec_beta[] <- .2
-    if (!is.null(p$log_sr_shape)) p$log_sr_shape <- log(1.6)
+    if (!is.null(p$log_sr_shape) && dat$rec$curve$type == "bh") p$log_sr_shape <- log(1.6)
     obj <- RTMB::MakeADFun(function(p) nll_fun(p, dat), p, silent = TRUE)
     # Supply a known, non-diagonal covariance and check against numerical derivatives.
     n <- length(obj$par)
@@ -109,9 +111,17 @@ test_that("curve intervals include shape, covariate and cross-parameter uncertai
     expect_identical(unique(curve$parent_unit), "tonnes")
     expect_identical(unique(recruitment$pairs$parent_unit), "tonnes")
     value <- function(x) {
-      shape <- if ("log_sr_shape" %in% names(x)) exp(x[["log_sr_shape"]]) else 1.6
-      x[["log_sr_alpha"]] - x[["log_sr_beta"]] + x[["rec_beta"]] -
-        log1p((exp(-x[["log_sr_beta"]]) / curve$ssb)^shape)
+      beta <- exp(x[["log_sr_beta"]])
+      S <- curve$ssb
+      if ("sr_effect" %in% names(x)) {
+        H <- if ("log_sr_x50" %in% names(x)) exp(x[["log_sr_x50"]]) else 50000
+        S <- S * exp(-x[["sr_effect"]] * H / (S + H))
+      } else {
+        shape <- if ("log_sr_shape" %in% names(x)) exp(x[["log_sr_shape"]]) else 1.6
+        S <- (beta * S)^shape / beta
+      }
+      cost <- if (dat$rec$curve$type == "bh") log1p(beta * S) else beta * S
+      x[["log_sr_alpha"]] + log(S) + x[["rec_beta"]] - cost
     }
     grad <- vapply(seq_len(n), function(i) {
       h <- numeric(n)
@@ -119,13 +129,17 @@ test_that("curve intervals include shape, covariate and cross-parameter uncertai
       (value(obj$par + h) - value(obj$par - h)) / 2e-5
     }, numeric(nrow(curve)))
     expect_equal(log(curve$est), value(obj$par))
+    expect_equal(curve$productivity, curve$est / curve$ssb)
+    expect_equal(curve$productivity_lwr, curve$lwr / curve$ssb)
+    expect_true(any(curve$extrapolated) && any(!curve$extrapolated))
+    expect_true(all(recruitment$pairs$effective_ssb > 0))
     expect_equal(curve$se, sqrt(diag(grad %*% V %*% t(grad))), tolerance = 1e-7)
     pars <- tidy_par(fit)$fixed
     row <- subset(pars, par == "sr_shape")
     if (is.null(p$log_sr_shape)) {
       expect_equal(nrow(row), 0L)
     } else {
-      expect_equal(row$est, 1.6)
+      expect_equal(row$est, exp(p$log_sr_shape))
       expect_identical(row$unit, "unitless")
       expect_true("sr_shape" %in% .fixed_parameter_groups(pars)$Recruitment$par)
     }
