@@ -203,6 +203,10 @@ plot_model <- function(..., model_list = NULL) {
     paste(unique(paste(labels, "for", series)), collapse = ", ")
   }
   curve <- dat$rec$curve
+  curve_label <- if (!is.null(curve) && curve$variant != "standard")
+    paste(curve$variant, curve$type, "(experimental)") else curve$type
+  saturating_M <- any(vapply(.mortality_density_terms(dat), function(term)
+    identical(term$response, "saturating"), logical(1)))
   predictors <- function(forms, table, data, exclude = character()) {
     forms <- Filter(function(x) inherits(x, "formula"), forms)
     variables <- unique(unlist(lapply(forms, .formula_input_variables), use.names = FALSE))
@@ -254,7 +258,7 @@ plot_model <- function(..., model_list = NULL) {
       "Initial parameters are separate from annual process deviations."), "recruitment_formulas"),
     recruitment = card("Recruitment", c(process(dat$R_settings$process),
       paste("Mean:", form(dat$R_settings$mu_form)),
-      if (!is.null(curve)) paste("Parent-SSB relationship:", curve$type, "; lag", curve$lag),
+      if (!is.null(curve)) paste("Parent-SSB relationship:", curve_label, "; lag", curve$lag),
       "Covariates: pop_covariates."), "recruitment_formulas"),
     population = card("Abundance and cohort survival", c(process(dat$N_settings$process),
       paste("Mean:", form(dat$N_settings$mu_form)),
@@ -273,6 +277,7 @@ plot_model <- function(..., model_list = NULL) {
     natural = card("Natural mortality", c(process(dat$M_settings$process),
       paste("Supplied mean:", form(dat$M_settings$mu_supplied)),
       paste("Mean effects:", form(dat$M_settings$mu_form)),
+      if (saturating_M) "Saturating density feedback is experimental.",
       if (!identical(dat$M_settings$process, "off")) paste("SD:", form(dat$M_settings$sd_form)),
       paste("Age blocks:", block_text(dat$M_settings$age_blocks)),
       if (!identical(dat$M_settings$process, "off")) paste("First process year:", dat$M_settings$first_dev_year),
@@ -304,7 +309,7 @@ plot_model <- function(..., model_list = NULL) {
       if (length(dat$projection_inputs))
         paste("Supplied projection rows:", paste(names(dat$projection_inputs), collapse = ", "))), "tinyAM-model"))
   list(cards = cards, feedback = !is.null(curve),
-    feedback_label = if (!is.null(curve)) paste0("Parent SSB: ", curve$type,
+    feedback_label = if (!is.null(curve)) paste0("Parent SSB: ", curve_label,
       ", lag ", curve$lag) else "", inputs = inputs, formula_labels = formula_labels,
     statuses = c(recruitment = dat$R_settings$process,
       population = dat$N_settings$process, fishing = dat$F_settings$process,

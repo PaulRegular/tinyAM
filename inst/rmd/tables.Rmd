@@ -65,6 +65,17 @@ table_link(fixed_par, table_name = "fixed_par")
 
 ```
 
+```{r, results = "asis"}
+if (is.data.frame(tabs$mortality_density)) {
+  cat("\n### Mortality density effects\n\n")
+  cat(as.character(table_link(tabs$mortality_density, table_name = "mortality_density")), "\n\n")
+  print(.dashboard_table(tabs$mortality_density, digits = 3))
+  cat("\n### Mortality response curves\n\n")
+  cat(as.character(table_link(tabs$mortality_response, table_name = "mortality_response")), "\n\n")
+  print(.dashboard_table(tabs$mortality_response, digits = 3))
+}
+```
+
 ### Random parameters
 
 ```{r, results = "asis", echo = FALSE}

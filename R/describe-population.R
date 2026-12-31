@@ -32,22 +32,16 @@
       latent = "The fit integrates boundary log recruitment as latent states with an unpenalized boundary."
     ),
     recruitment_curve = list(
-      bh = function(curve) {
-        if (!"shape" %in% names(curve) || isTRUE(curve$shape == 1)) {
-          return(list(label = "Beverton\u2013Holt",
-            equation = r"(g(S)=\frac{\alpha S}{1+\beta S},\qquad \alpha,\beta>0.)"))
-        }
-        list(label = "generalized Beverton\u2013Holt",
-          equation = r"(g(S)=\frac{\alpha}{\beta}\frac{(\beta S)^\gamma}{1+(\beta S)^\gamma},\qquad \alpha,\beta,\gamma>0.)",
-          notation = c(
-            if (is.null(curve$shape)) "The fit estimates the shape parameter $\\gamma$."
-            else paste0("The shape parameter $\\gamma$ is fixed at ", .model_description_number(curve$shape), "."),
-            "The curve approaches a plateau of $\\alpha/\\beta$ and reaches half that level at $S=1/\\beta$.",
-            "When $\\gamma>1$, the curve is sigmoidal and shows depensation at low biomass. In that case, recruitment per unit of spawning biomass falls as the stock declines further."))
-      },
-      ricker = function(curve) list(
+      bh = list(
+        label = "Beverton\u2013Holt",
+        standard = r"(g(S)=\frac{\alpha S}{1+\beta S}.)",
+        sigmoid = r"(g(S)=\frac{\alpha}{\beta}\frac{(\beta S)^\gamma}{1+(\beta S)^\gamma}.)",
+        saturating = r"(g(S)=\frac{\alpha S^*}{1+\beta S^*}.)"),
+      ricker = list(
         label = "Ricker",
-        equation = r"(g(S)=\alpha S e^{-\beta S},\qquad \alpha,\beta>0.)")
+        standard = r"(g(S)=\alpha S e^{-\beta S}.)",
+        sigmoid = r"(g(S)=\frac{\alpha}{\beta}(\beta S)^\gamma e^{-(\beta S)^\gamma}.)",
+        saturating = r"(g(S)=\alpha S^* e^{-\beta S^*}.)")
     ),
     N_process = age_year, F_process = age_year, M_process = age_year,
     R_process = list(
@@ -274,13 +268,37 @@
        fishing = fishing, natural = natural)
 }
 
+.model_description_stock_recruit <- function(curve, handlers) {
+  if (is.null(curve)) return(NULL)
+  family <- handlers$recruitment_curve[[curve$type]]
+  variant <- curve$variant
+  equation <- family[[variant]]
+  if (is.null(equation)) return(NULL)
+  saturating <- variant == "saturating"
+  input <- if (saturating) "S^*" else "S"
+  list(label = family$label,
+    equation = c(if (saturating) r"(S^*=S\exp\!\left(-b_R\frac{H_R}{H_R+S}\right).)", equation),
+    notation = c(
+      if (variant == "sigmoid") c(
+        "The experimental sigmoid option raises the scaled spawning biomass to a positive power.",
+        if (is.null(curve$shape)) "The fit estimates the shape parameter $\\gamma$."
+        else paste0("The shape parameter $\\gamma$ is fixed at ", .model_description_number(curve$shape), "."),
+        "When $\\gamma>1$, recruits per unit of spawning biomass decline as the stock declines at low biomass."),
+      if (saturating) c(
+        "The experimental saturating option uses effective spawning biomass $S^*$ in the curve. Reported parent biomass remains $S$.",
+        "The fit estimates the signed effect $b_R$. A positive value reduces effective biomass proportionally more at low stock size.",
+        .model_description_midpoint("H_R", curve$x50, "parent spawning biomass")),
+      if (curve$type == "bh")
+        paste0("The curve approaches a plateau of $\\alpha/\\beta$ and reaches half that level at $", input, "=1/\\beta$.")
+      else paste0("The base Ricker curve peaks at $", input, "=1/\\beta$.")))
+}
+
 .model_description_recruitment <- function(dat, handlers) {
   R <- dat$R_settings
   selected <- dat$rec
   process <- handlers$R_process[[selected$type]]
   initial <- handlers$R_init[[R$init]]
-  handler <- if (!is.null(selected$curve)) handlers$recruitment_curve[[selected$curve$type]]
-  curve <- if (!is.null(handler)) handler(selected$curve)
+  curve <- .model_description_stock_recruit(selected$curve, handlers)
   terms <- .model_description_terms(dat, "R")
   predictor <- c(if (!is.null(curve)) r"(\log g(S_{y-\ell}))",
                  .model_description_predictor("R", "y", selected$matrix, terms))
@@ -314,7 +332,8 @@
     help = "recruitment_formulas",
     missing = c(if (is.null(process)) paste("R process", selected$type),
                 if (is.null(initial)) paste("R initialization", R$init),
-                if (!is.null(selected$curve) && is.null(curve)) paste("Recruitment curve", selected$curve$type),
+                if (!is.null(selected$curve) && is.null(curve))
+                  paste(c("Recruitment curve", selected$curve$type, selected$curve$variant), collapse = " "),
                 terms$missing),
     notation = c(
       "The systematic recruitment prediction is $\\mu^R_y$ for year $y$.",

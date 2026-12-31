@@ -1,9 +1,16 @@
 # tinyAM 0.1.1.9003
 
-* Use `sig_bh(ssb)` or `bh(ssb, shape = NULL)` to estimate the Beverton-Holt
-  shape. A fixed shape above one gives a sigmoid curve with depensation at
-  low spawning biomass. Existing `bh(ssb)` calls retain shape one.
-  `tidy_recruitment()` includes shape uncertainty in curve intervals.
+* Experimental stock-recruit options let you explore reduced productivity
+  at low spawning biomass. Use `sig_bh()` or `sig_ricker()` to vary the shape,
+  and `sat_bh()` or `sat_ricker()` for a bounded effect on effective spawning
+  biomass. Supply a positive `shape` or `x50` to fix it, or omit it to estimate
+  it. `tidy_recruitment()` reports actual and effective spawning biomass and
+  recruitment per unit of actual biomass.
+
+* `density_dependent()` in the natural mortality formula now accepts
+  `type = "saturating"` (experimental). Set `x50` to the predictor value
+  giving half the limiting change in log mortality, or omit it to estimate
+  it. The power response remains the default.
 
 * `fit_translation()` warns when SSB upper limits are non-finite for the
   preliminary sandeel assessments in Areas 3r and 4.

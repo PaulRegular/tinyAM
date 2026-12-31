@@ -54,6 +54,19 @@ test_that("model diagrams show deterministic means and stock-recruit feedback", 
   expect_equal(unname(spec$formula_labels["natural"]), "Mean effects ~temperature")
 })
 
+test_that("model diagrams distinguish experimental feedback from measured data", {
+  midpoint <- 50
+  dat <- make_test_dat(years = 2000:2007, ages = 2:8,
+    R_settings = list(process = "iid", mu_form = ~ sat_ricker(ssb, x50 = midpoint)),
+    M_settings = list(process = "off", mu_supplied = ~ I(.2),
+      mu_form = ~ 0 + density_dependent(biomass, type = "saturating", x50 = midpoint)))
+  dat$pop_data$midpoint <- 5
+  spec <- .model_structure_spec(dat)
+  expect_match(spec$feedback_label, "saturating ricker (experimental)", fixed = TRUE)
+  expect_true(any(grepl("Saturating density feedback is experimental", spec$cards$natural$lines)))
+  expect_identical(unname(spec$inputs[c("recruitment", "natural")]), c("", ""))
+})
+
 test_that("model diagrams retain fleet, survey and shared block definitions", {
   data <- cod_obs
   data$catch <- rbind(transform(data$catch, fleet = "Trawl", obs = .6 * obs),
