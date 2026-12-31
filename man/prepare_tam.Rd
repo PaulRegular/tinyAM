@@ -86,10 +86,8 @@ including \code{"off"}, and of older-age \code{N_settings$init}. Simulations con
 on these states; joint uncertainty draws can vary them. See \link{recruitment_formulas}.
 \item \code{mu_form}: one-sided formula for the expected log recruitment. \code{NULL} is
 allowed for RW; off/IID/AR1 require an explicit formula, such as \code{~ 1} for a
-constant mean. Use \code{\link[=bh]{bh()}}, \code{\link[=sig_bh]{sig_bh()}} or \code{\link[=ricker]{ricker()}} for a median
-stock-recruit curve with no residuals or IID/AR1 residuals.
-\code{sig_bh(ssb)} estimates the Beverton-Holt shape. \code{bh(ssb)} fixes it at one.
-Ordinary covariates come from \code{data$pop_covariates}
+constant mean. Use \code{\link[=bh]{bh()}} or \code{\link[=ricker]{ricker()}} for a median stock-recruit curve
+with no residuals or IID/AR1 residuals. Ordinary covariates come from \code{data$pop_covariates}
 at the youngest modeled age. Use an observed-covariate \link[=smooth_formulas]{smooth}
 with off, IID or AR1. See \link{recruitment_formulas}.
 \item \code{sd}: positive fixed recruitment SD, or \code{NULL} to estimate it. This is

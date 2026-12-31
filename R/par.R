@@ -109,8 +109,6 @@
 #'     or recruitment is deterministic (`process = "off"`).
 #'   - `rec_beta`: fixed log-scale covariate coefficients when present.
 #'   - `log_sr_alpha`, `log_sr_beta`: positive curve parameters on the log scale.
-#'   - `log_sr_shape`: log Beverton-Holt exponent, initially zero, only
-#'     when estimating shape with [sig_bh()] or `bh(ssb, shape = NULL)`.
 #'   - `logit_phi_r`: estimated recruitment AR1 correlation when not supplied.
 #'   Curve starts pass through the initial recruitment anchor at the first
 #'   available parent SSB. Warm starts without curve parameters reinitialize
@@ -351,7 +349,6 @@ make_par <- function(dat) {
   }
   if (!is.null(dat$rec$curve)) {
     par$log_sr_alpha <- par$log_sr_beta <- 0
-    if (.estimate_sr_shape(dat$rec$curve)) par$log_sr_shape <- 0
   }
   if (dat$N_settings$process != "off") {
     state_years <- dat$years[-1L]

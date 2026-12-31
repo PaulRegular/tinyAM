@@ -865,7 +865,7 @@ tidy_par <- function(fit, interval = 0.95) {
     df$unit <- if (nm %in% c("log_r0", "log_r_init", "log_r", "log_n0", "log_n")) {
       .population_unit(fit$dat, "N")
     } else if (nm == "d_n0") "log abundance difference" else
-      if (nm %in% c("log_q_power", "log_sr_shape")) "unitless" else NA_character_
+      if (nm == "log_q_power") "unitless" else NA_character_
     if (any(smooth_fixed)) df$unit[smooth_fixed] <- switch(nm,
       log_mu_f = "log F coefficient",
       mu_n = "log apparent survival coefficient",
@@ -1630,8 +1630,7 @@ tidy_covariates <- function(fit, interval = .95) {
 #' Annual means and predictions include the fitted smooth for that year.
 #' `reference` identifies the settings used for the curve. Curve intervals use the
 #' exact curve derivatives and RTMB's fixed-parameter covariance (the delta
-#' method), including uncertainty in the Beverton-Holt shape when estimated.
-#' Pair, prediction and residual uncertainty comes from RTMB's reported
+#' method). Pair, prediction and residual uncertainty comes from RTMB's reported
 #' derived quantities. Missing
 #' uncertainty remains `NA`. Curve intervals do not include new process noise.
 #' Recruitment predictions and curves carry abundance `unit` labels when
@@ -1692,8 +1691,9 @@ tidy_recruitment <- function(fit, interval = .95) {
     curve <- .rec_curve_table(fit, interval)
     out$curve <- curve$curve
     out$curve$unit <- .population_unit(fit$dat, "N")
+    out$curve$parent_unit <- .population_unit(fit$dat, "ssb")
     out$pairs$unit <- .population_unit(fit$dat, "N")
-    out$curve$parent_unit <- out$pairs$parent_unit <- .population_unit(fit$dat, "S_total")
+    out$pairs$parent_unit <- .population_unit(fit$dat, "ssb")
     out$reference <- curve$reference
   }
   attr(out, "interval") <- interval
@@ -1729,24 +1729,20 @@ tidy_recruitment <- function(fit, interval = .95) {
   offset <- if (ncol(X)) drop(X %*% p$rec_beta) else 0
   parent <- exp(fit$rep$rec_log_parent[!fit$dat$is_proj[rec$eligible]])
   S <- seq(.05 * min(parent), 1.2 * max(parent), length.out = 100L)
-  shape <- .rec_shape(rec$curve, p)
-  value <- as.numeric(.rec_log_curve(log(S), p, rec$curve$type, shape) + offset)
+  value <- as.numeric(.rec_log_curve(log(S), p, rec$curve$type) + offset)
   se <- rep(NA_real_, length(S))
   sdr <- fit[["sdrep"]]
   if (is.list(sdr) && isTRUE(sdr$pdHess)) {
     covariance <- sdr$cov.fixed
-    # Differentiate log median recruitment with respect to the fitted log parameters.
-    log_density <- p$log_sr_beta + log(S)
-    if (rec$curve$type == "bh") {
-      slope <- shape * stats::plogis(-shape * log_density)
-      gradient <- cbind(1, slope - 1)
-      if (.estimate_sr_shape(rec$curve)) gradient <- cbind(gradient, slope * log_density)
-    } else {
-      gradient <- cbind(1, -exp(log_density))
-    }
-    gradient <- cbind(gradient, matrix(rep(X, each = length(S)), length(S), ncol(X)))
-    parameters <- c("log_sr_alpha", "log_sr_beta", "log_sr_shape", "rec_beta")
-    indices <- unlist(lapply(parameters, function(nm) which(names(sdr$par.fixed) == nm)))
+    indices <- c(
+      which(names(sdr$par.fixed) == "log_sr_alpha"),
+      which(names(sdr$par.fixed) == "log_sr_beta"), which(names(sdr$par.fixed) == "rec_beta")
+    )
+    density <- exp(p$log_sr_beta) * S
+    gradient <- cbind(
+      1, if (rec$curve$type == "bh") -density / (1 + density) else -density,
+      matrix(rep(X, each = length(S)), length(S), ncol(X))
+    )
     if (length(indices) == ncol(gradient) && all(is.finite(covariance[indices, indices, drop = FALSE]))) {
       se <- sqrt(pmax(0, rowSums((gradient %*% covariance[indices, indices, drop = FALSE]) * gradient)))
     }

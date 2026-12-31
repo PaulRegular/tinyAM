@@ -160,7 +160,7 @@ rprocess <- function(ny, na = 1, sd = 1, phi = 0, rho = 0) {
     if (!is.call(x)) {
       return(FALSE)
     }
-    .formula_call_name(x) %in% c("iid", "rw", "ar1", "mono", "logistic", "normal", "double_logistic", .recruitment_markers, "|") ||
+    .formula_call_name(x) %in% c("iid", "rw", "ar1", "mono", "logistic", "normal", "double_logistic", "bh", "ricker", "|") ||
       any(vapply(as.list(x)[-1L], walk, logical(1)))
   }
   if (walk(formula[[2L]]) || "year" %in% all.vars(formula)) {

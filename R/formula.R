@@ -181,8 +181,8 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
 .parse_q_formula <- function(formula, data, fixed_design = .projection_model_matrix, scope = NULL) {
   if (!inherits(formula, "formula")) cli::cli_abort("{.arg q_form} must be a formula.")
   if (.contains_scope(formula)) return(.scoped_q_design(formula,data,fixed_design,scope))
-  if (any(.recruitment_markers %in% all.names(formula))) {
-    cli::cli_abort("bh(), sig_bh() and ricker() are restricted to R_settings$mu_form.")
+  if (any(c("bh", "ricker") %in% all.names(formula))) {
+    cli::cli_abort("bh() and ricker() are restricted to R_settings$mu_form.")
   }
   special <- c(.model_feature_choices$formula_process,
     .model_feature_choices$selectivity_curve, .model_feature_choices$smooth, "q_power", "|", "te", "ti")
@@ -1037,7 +1037,7 @@ mono <- function(x, by = NULL) {
     if (!is.null(smooth)) formula <- smooth$formula
     forbidden <- function(x) {
       if (!is.call(x)) return(FALSE)
-      .formula_call_name(x) %in% c("iid", "rw", "ar1", "mono", "logistic", "normal", "double_logistic", "s", "t2", "te", "ti", .recruitment_markers, "|", "offset", "for_fleet", "for_survey") ||
+      .formula_call_name(x) %in% c("iid", "rw", "ar1", "mono", "logistic", "normal", "double_logistic", "s", "t2", "te", "ti", "bh", "ricker", "|", "offset", "for_fleet", "for_survey") ||
         any(vapply(as.list(x)[-1L], forbidden, logical(1)))
     }
     if (forbidden(formula[[2L]])) {
