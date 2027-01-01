@@ -96,7 +96,8 @@ test_that("age-specific and total density use the correct quantities", {
       mu_supplied = ~ I(0.3), mu_form = forms[[i]]))
     text <- describe_model(fit)
     expect_match(text, .model_description_density_handlers[[i]], fixed = TRUE)
-    expect_match(text, "at the start of the year", fixed = TRUE)
+    onset <- if (1L %in% fit$dat$covariate_terms$M[[1L]]$year) "every year" else "each year from year two"
+    expect_match(text, paste("at the start of", onset), fixed = TRUE)
     expect_length(.model_description_missing(fit), 0L)
   }
 })

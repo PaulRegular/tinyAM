@@ -37,7 +37,14 @@ Each effect has one signed coefficient \eqn{b_M} shared across ages.
 The default power response adds \eqn{b_M \log X} to log mean mortality.
 Doubling the predictor \eqn{X} multiplies mortality by \eqn{2^{b_M}},
 holding other terms fixed. Keep units consistent when supplying baseline mortality.
-Feedback starts in the second model year. When an M process is active,
+Feedback starts in year one when the January predictor is available.
+With exponential initialization, focal-age effects apply as each age is
+initialized, but whole-stock totals and ratios start in year two.
+If the initial split plus group has unequal stock weights, biomass terms
+and ratios also start in year two because the initial shares depend on M.
+These exceptions apply separately to each term. The start of random M
+deviations is controlled independently by \code{M_settings$first_dev_year}.
+When an M process is active,
 \code{N} and \code{B} require separate mortality states for the ages in that process.
 
 \ifelse{html}{\href{https://lifecycle.r-lib.org/articles/stages.html#experimental}{\figure{lifecycle-experimental.svg}{options: alt='[Experimental]'}}}{\strong{[Experimental]}} Use \code{type = "saturating"} in the

@@ -471,14 +471,6 @@ sat_ricker <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_r
     mono = par$log_r0 - cumsum(par$d_n0),
     capped = par$log_r0 - par$d_n0
   )
-  for (a in older) {
-    pred_log_N[1L, a] <- log_N[1L, a - 1L] - Z[1L, a - 1L]
-    log_N[1L, a] <- if (dat$N_settings$init == "exp") {
-      pred_log_N[1L, a]
-    } else {
-      initial[a - 1L]
-    }
-  }
   cohort_mean <- if (!is.null(par[["mu_n"]])) matrix(drop(dat$N_modmat %*% par[["mu_n"]]), T, A) else NULL
   if (length(dat$N_terms)) {
     smooth <- matrix(N_effects$contribution, T, A)
@@ -504,34 +496,56 @@ sat_ricker <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_r
   if (length(dat$covariate_terms$R) && !is.null(covariate_state)) {
     mean <- mean + .covariate_predictor("R", par, dat, covariate_state, T)
   }
-  density <- if (!mortality_final && !is.null(covariate_state)) .mortality_density_responses(par, dat)
+  all_density <- if (!mortality_final && !is.null(covariate_state)) .mortality_density_responses(par, dat)
   density_effect <- NULL
-  if (length(density)) {
+  if (length(all_density)) {
     density_effect <- matrix(0, T, A, dimnames = dimnames(log_N))
     state_ages <- match(names(dat$M_settings$age_blocks), dat$ages)
     state_years <- if (dat$M_settings$process == "off") integer() else
       match(dat$M_settings$years, dat$years)
+    rw <- .process_type(dat$M_settings$process) == "rw"
     rw_anchor <- numeric(A)
     # Fitted absolute M states already contain their density effect. Simulated
     # RW states retain their supplied first level and accrue changes thereafter.
-    adjusted_M <- function(y, effect) {
+    adjusted_M <- function(y, effect, ages = seq_len(A)) {
       if (y %in% state_years) {
-        if (!simulate) {
-          effect[state_ages] <- 0
-        } else if (.process_type(dat$M_settings$process) == "rw") {
-          if (y == state_years[1L]) effect[state_ages] <- 0 else effect <- effect - rw_anchor
-        }
+        if (!simulate || (rw && y == state_years[1L])) {
+          effect[ages %in% state_ages] <- 0
+        } else if (rw) effect <- effect - rw_anchor[ages]
       }
-      M[y, ] * exp(effect)
+      M[y, ages] * exp(effect)
     }
-    density_at_age <- function(y) {
-      effect <- numeric(A)
+    density_at_age <- function(y, ages = seq_len(A)) {
+      effect <- numeric(length(ages))
       if (!is.null(density[["N"]])) effect <- effect +
-        .mortality_density_effect(density[["N"]], log_N[y, ], covariate_state, y)
+        .mortality_density_effect(density[["N"]], log_N[y, ages], covariate_state, y)
       if (!is.null(density[["B"]])) effect <- effect +
-        .mortality_density_effect(density[["B"]], log_N[y, ] + log(W[y, ]), covariate_state, y)
+        .mortality_density_effect(density[["B"]], log_N[y, ages] + log(W[y, ages]), covariate_state, y)
       effect
     }
+    density_for_year <- function(y) {
+      effect <- density_at_age(y)
+      if (!is.null(density$N_total)) {
+        total <- .log_stock_totals(log_N[y, , drop = FALSE])
+        effect <- effect + .mortality_density_effect(density$N_total, total, covariate_state, y)
+      }
+      if (!is.null(density$B_total)) {
+        total <- .log_stock_totals(log_N[y, , drop = FALSE], W[y, , drop = FALSE])
+        effect <- effect + .mortality_density_effect(density$B_total, total, covariate_state, y)
+      }
+      effect
+    }
+  }
+  density <- all_density[!.initial_density_circular(dat, names(all_density))]
+  if (dat$N_settings$init == "exp") {
+    # Focal-age feedback is recursive, even though whole-stock totals
+    # cannot be known until all initial ages have been populated.
+    for (a in older - 1L) {
+      z <- if (length(density)) F[1L, a] + adjusted_M(1L, density_at_age(1L, a), a) else Z[1L, a]
+      log_N[1L, a + 1L] <- log_N[1L, a] - z
+    }
+  } else {
+    log_N[1L, older] <- initial
   }
   log_mu_R <- log_pred_R <- mean
   u <- numeric(T)
@@ -542,6 +556,7 @@ sat_ricker <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_r
   }
   for (y in seq_len(T)) {
     if (y > 1L) {
+      density <- all_density
       pred_log_N[y, older] <- log_N[y - 1L, older - 1L] - Z[y - 1L, older - 1L]
       pred_log_N[y, A] <- RTMB::logspace_add(pred_log_N[y, A], log_N[y - 1L, A] - Z[y - 1L, A])
       if (!is.null(cohort_mean)) pred_log_N[y, older] <- pred_log_N[y, older] + cohort_mean[y, older]
@@ -561,8 +576,10 @@ sat_ricker <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_r
     }
     if (!is.null(dat$plus_ages)) {
       if (y == 1L) {
-        components <- -(seq_len(B) - 1L) * Z[1L, A]
-        components[-B] <- components[-B] + log(-expm1(-Z[1L, A]))
+        # The initial shares use the same terminal Z as the first cohort transition.
+        z <- if (length(density)) F[1L, A] + adjusted_M(1L, density_for_year(1L)[A], A) else Z[1L, A]
+        components <- -(seq_len(B) - 1L) * z
+        components[-B] <- components[-B] + log(-expm1(-z))
       } else {
         components <- c(log_N[y - 1L, A - 1L] - Z[y - 1L, A - 1L], log_N_plus[y - 1L, -B] - Z[y - 1L, A])
         components[B] <- RTMB::logspace_add(components[B], log_N_plus[y - 1L, B] - Z[y - 1L, A])
@@ -589,7 +606,7 @@ sat_ricker <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_r
           # Mature ages' January numbers are available before this year's
           # recruitment, which cannot itself contribute to zero-lag parent SSB.
           parent_Z <- Z[y, ]
-          if (y > 1L && (!is.null(density[["N"]]) || !is.null(density[["B"]]))) {
+          if (!is.null(density[["N"]]) || !is.null(density[["B"]])) {
             parent_Z <- F[y, ] + adjusted_M(y, density_at_age(y))
           }
           log(sum(.ssb_contributions(exp(log_N[y, ]), W[y, ], P[y, ], parent_Z, dat,
@@ -614,23 +631,16 @@ sat_ricker <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_r
       }
       u[y] <- log_R[y] - log_mu_R[y]
     }
-    if (length(density) && y > 1L) {
-      effect <- density_at_age(y)
-      if (!is.null(density$N_total)) {
-        total <- .log_stock_totals(log_N[y, , drop = FALSE])
-        effect <- effect + .mortality_density_effect(density$N_total, total, covariate_state, y)
-      }
-      if (!is.null(density$B_total)) {
-        total <- .log_stock_totals(log_N[y, , drop = FALSE], W[y, , drop = FALSE])
-        effect <- effect + .mortality_density_effect(density$B_total, total, covariate_state, y)
-      }
+    if (length(density)) {
+      effect <- density_for_year(y)
       density_effect[y, ] <- effect
       M[y, ] <- adjusted_M(y, effect)
-      if (simulate && .process_type(dat$M_settings$process) == "rw" && y == state_years[1L]) {
+      if (simulate && rw && y == state_years[1L]) {
         rw_anchor[state_ages] <- effect[state_ages]
       }
       Z[y, ] <- F[y, ] + M[y, ]
     }
+    if (y == 1L) pred_log_N[1L, older] <- log_N[1L, older - 1L] - Z[1L, older - 1L]
     solve_catch <- !mortality_final && dat$is_proj[y] && !is.null(dat$proj_settings$catch) && !is.null(F)
     if (solve_catch && fleet_targets) {
       terminal <- max(which(!dat$is_proj))
@@ -773,9 +783,9 @@ sat_ricker <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_r
   dat$proj_settings$catch <- NULL
   initial <- .population_states(par, dat, F + M, F = F, M = M, covariate_state = state)
   if (initialize_states && length(par$log_M_x50)) {
-    years <- !dat$is_proj & seq_along(dat$years) > 1L
     for (term in .mortality_density_terms(dat)) {
       if (is.null(term$midpoint)) next
+      years <- !dat$is_proj & seq_along(dat$years) %in% term$year
       x <- .mortality_log_input(term, initial$log_N, initial$W, state)
       par$log_M_x50[term$midpoint] <- .midpoint_start(x[years, , drop = FALSE])
     }

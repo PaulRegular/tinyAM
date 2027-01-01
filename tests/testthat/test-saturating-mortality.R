@@ -46,8 +46,8 @@ test_that("a bounded mortality term has its specified midpoint and a zero-effect
   baseline <- saturating_M_data(NULL)
   par <- make_par(baseline)
   report <- RTMB::MakeADFun(function(p) nll_fun(p, baseline), par, silent = TRUE)$report()
-  # Feedback starts after year one, so the first exposed cohort is unchanged.
-  H <- report$N[2, 3]
+  # The initial recruitment is a boundary value and does not depend on M.
+  H <- report$N[1, 1]
   d <- saturating_M_data(~ 0 + density_dependent(N, type = "saturating", x50 = H))
   p <- make_par(d)
   expect_null(p$log_M_x50)
@@ -55,9 +55,8 @@ test_that("a bounded mortality term has its specified midpoint and a zero-effect
   expect_equal(nll_fun(p, d), nll_fun(par, baseline))
   p$beta_cov[] <- -log(4)
   r <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)$report()
-  expect_equal(unname(r$M[2, 3]), .1)
+  expect_equal(unname(r$M[1, 1]), .1)
   expected <- .2 * exp(-log(4) * r$N / (H + r$N))
-  expected[1, ] <- .2
   expect_equal(r$M, expected)
 })
 
@@ -77,7 +76,7 @@ test_that("mixed mortality terms transform the whole ratio once and propagate de
   total <- rowSums(r$N * r$W)
   ratio <- exp(r$covariate_state[, "prey"]) / total
   expected <- .2 * r$N^.02 * exp(.25 * ratio / (.04 + ratio) - .4 * total / (20 + total))
-  expected[1L, ] <- .2
+  expected[1L, ] <- .2 * r$N[1L, ]^.02
   expect_equal(r$M, expected)
   y <- which(dat$is_proj)
   catch <- r$N[y, ] * r$F[y, ] / r$Z[y, ] * -expm1(-r$Z[y, ])
@@ -89,6 +88,26 @@ test_that("mixed mortality terms transform the whole ratio once and propagate de
     fd <- (obj$fn(obj$par + h) - obj$fn(obj$par - h)) / 2e-5
     expect_equal(grad[i], as.numeric(fd), tolerance = 1e-5)
   }
+})
+
+test_that("saturating biomass and prey ratios use the initial year for effects and midpoint starts", {
+  d <- cod_obs
+  d$pop_covariates$prey <- exp(sin(d$pop_covariates$year))
+  d$pop_covariates$prey_sd <- .1
+  dat <- make_test_dat(data = d, years = 2000:2006, ages = 2:20,
+    N_settings = list(process = "iid", init = "latent"),
+    M_settings = list(mu_supplied = ~ I(.2), mu_form = ~ 0 +
+      density_dependent(B_total, type = "saturating") +
+      density_dependent(prey / biomass, type = "saturating", x50 = .04)),
+    covariate_settings = list(prey = list(process = "rw", process_scale = "log")))
+  p <- make_par(dat)
+  p$beta_cov[] <- c(-.4, .25)
+  r <- RTMB::MakeADFun(function(p) nll_fun(p, dat), p, silent = TRUE)$report()
+  H <- exp(p$log_M_x50[[1L]])
+  expect_equal(log(H), median(log(r$B_total)))
+  ratio <- exp(r$covariate_state[, "prey"]) / r$B_total
+  expected <- .2 * exp(-.4 * r$B_total / (H + r$B_total) + .25 * ratio / (.04 + ratio))
+  expect_equal(r$M[, 1L], expected)
 })
 
 test_that("bounded feedback preserves delayed mortality states and spawning-time alignment", {

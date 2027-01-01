@@ -74,7 +74,9 @@ u_{g,k}\sim\mathcal N(0,\sigma_h^2).)"),
       notation = "The annual covariate state is $x_y$ on the modelling scale. Its fitted coefficient is $\\beta^{\\mathrm{cov}}$.",
       equations = paste0("h_i=\\beta^{\\mathrm{cov}} ", quantity, ".")))
   }
-  time <- if (component == "q") "at the survey date" else "at the start of the year, after the initial year"
+  time <- if (component == "q") "at the survey date" else if (1L %in% term$year) {
+    "at the start of every year"
+  } else "at the start of each year from year two"
   if (identical(term$response, "saturating")) {
     ratio <- term$kind == "ratio"
     return(list(

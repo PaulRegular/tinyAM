@@ -20,10 +20,11 @@
     h <- if (free) unname(p$log_M_x50[term$midpoint]) else log(term$x50)
     metadata <- data.frame(term = term$label, effect = b, x50 = exp(h),
       x50_estimated = free, unit = .density_unit(d, term))
-    log_x <- as.vector(x[-1L, , drop = FALSE])
+    years <- unique(term$year)
+    log_x <- as.vector(x[years, , drop = FALSE])
     effect <- b * .saturating_fraction(log_x, h)
-    history <- data.frame(year = rep(d$years[-1L], length(age)),
-      age = rep(age, each = length(d$years) - 1L), is_proj = rep(d$is_proj[-1L], length(age)),
+    history <- data.frame(year = rep(d$years[years], length(age)),
+      age = rep(age, each = length(years)), is_proj = rep(d$is_proj[years], length(age)),
       input = exp(log_x), log_effect = effect, multiplier = exp(effect))
     effects[[term$label]] <- data.frame(metadata, history)
     if (is.null(interval)) next

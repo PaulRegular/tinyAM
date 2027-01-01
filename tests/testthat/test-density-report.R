@@ -12,18 +12,18 @@ test_that("mortality contrasts use historical support and propagate midpoint cov
   V <- diag(.01, length(obj$par)) + .003
   sdr <- RTMB::sdreport(obj, par.fixed = obj$par, hessian.fixed = solve(V),
     getReportCovariance = FALSE)
-  # Deliberately extreme first and projected years must not extend historical support.
-  N <- outer(c(300, 1:7, 100, 110), seq(-.2, .2, .1), "+")
+  # Initial N contributes to the focal response but not the circular biomass term.
+  N <- outer(c(.3, 1:7, 100, 110), seq(-.2, .2, .1), "+")
   fit <- list(dat = d, sdrep = sdr, rep = list(N = N, W = N * 0 + 2))
   out <- .mortality_density_tables(fit, .95)
   for (free in c(FALSE, TRUE)) {
     rows <- subset(out$mortality_density, x50_estimated == free)
     curve <- subset(out$mortality_response, x50_estimated == free)
-    x <- if (free) rowSums(2 * N[-1, ]) else as.vector(N[-1, ])
+    x <- if (free) rowSums(2 * N[-1, ]) else as.vector(N)
     b <- if (free) -.06 else .8
     H <- if (free) 35 else 5.5
-    expect_equal(rows$year, rep(2001:2009, length.out = length(x)))
-    expect_equal(rows$age, if (free) rep(NA_integer_, 9) else rep(2:6, each = 9))
+    expect_equal(rows$year, if (free) 2001:2009 else rep(2000:2009, 5))
+    expect_equal(rows$age, if (free) rep(NA_integer_, 9) else rep(2:6, each = 10))
     expect_equal(rows$is_proj, rows$year > 2007)
     expect_equal(rows$input, x)
     expect_equal(rows$log_effect, b * x / (H + x))
