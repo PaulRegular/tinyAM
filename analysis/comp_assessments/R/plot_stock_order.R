@@ -1,3 +1,11 @@
+# Use the paper's fixed sample and numbering even as the package registry grows.
+.manuscript_stocks <- function() {
+  notes <- read.csv("analysis/comp_assessments/manuscript_assessments.csv",
+    fileEncoding = "UTF-8", stringsAsFactors = FALSE)
+  stopifnot(nrow(notes) == 41L, !anyDuplicated(notes$assessment_id))
+  notes
+}
+
 # Higher groups follow Betancur-R. et al. (2017), doi:10.1186/s12862-017-0958-3.
 # Additional genera/families checked against Eschmeyer's Catalog of Fishes (2026):
 # https://researcharchive.calacademy.org/research/ichthyology/catalog/SpeciesByFamily.asp
@@ -68,10 +76,9 @@ assessment_plot_stocks <- function(assessments, stocks, assessment_ids, manuscri
   info$stock[use_label] <- label[use_label]
   if (manuscript) {
     # Preserve Table S1 numbers even for panels with no comparable estimates.
-    notes <- read.csv("analysis/comp_assessments/translation_notes/manuscript.csv",
-                      fileEncoding = "UTF-8", stringsAsFactors = FALSE)
+    notes <- .manuscript_stocks()
     number <- match(info$assessment_id, notes$assessment_id)
-    stopifnot(!anyNA(number), !anyDuplicated(notes$assessment_id))
+    stopifnot(!anyNA(number))
     info$number <- number
     info$short_name <- notes$short_name[number]
     info$label <- paste0(number, ". ", info$short_name)

@@ -1,5 +1,47 @@
 # tinyAM 0.1.1.9003
 
+* `fit_translation()` warns when SSB upper limits are non-finite for the
+  preliminary sandeel assessments in Areas 3r and 4.
+
+* Official references now show the same pooled ages and historical survey
+  years as the fitted model. Dashboard catch adjustments leave saved fits
+  unchanged.
+
+* Gulf of Alaska pollock now uses the supplied catch weights for predicted
+  yield and production. Refit this translation before using those quantities
+  or their uncertainty. Translations also recognize equivalent count units
+  such as `thousand fish` and `thousands of fish`.
+
+* Catch projections now refine the fishing mortality multiplier during
+  automatic differentiation. This keeps the projected mean fishing
+  mortality used for uncertainty estimates consistent with the reported
+  value for small catch targets.
+
+* Northern cod now uses January stock weights for biomass and midyear
+  catch weights for yield in both `cod_obs` (2026) and the 2025 SAIO
+  recipe. When working with the weight table directly, select rows by
+  `type` (`"stock"` or `"catch"`) before matching years and ages.
+  Refit saved models to update yield, surplus production and forecasts
+  that use catch biomass.
+
+* `vignette("translate-assessments", package = "tinyAM")` shows how to
+  find and fit assessments, compare estimates with official results and
+  test a change in model settings across stocks.
+
+* Use `make_tam_ref()` to read official estimates from SAIO and
+  `compare_estimates()` to compare a fit with those estimates or another fit.
+  The tables report paired estimates, biological definitions and the reasons
+  why some quantities cannot be compared.
+
+* `list_translations()` lists each SAIO assessment once across the curated
+  and preliminary tiers. Use `!blocked` in place of the former status filter to find packaged
+  recipes. Use `translate_assessment()` to inspect or edit a model and
+  `fit_translation()` to fit it. Request preliminary IDs explicitly with
+  `tier = "preliminary"`. The package and comparison workflow share
+  36 curated and 64 preliminary recipes. Source limitations block five
+  curated and 14 preliminary assessments. Check data coverage in the
+  selected SAIO release and inspect fit diagnostics separately.
+
 * Density-dependent natural mortality now uses available January predictors
   in the first year. Terms that depend on mortality to initialize abundance
   or split the plus group still begin in year two. Refit affected models

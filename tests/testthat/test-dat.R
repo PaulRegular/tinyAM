@@ -87,9 +87,12 @@ test_that("prepare_tam aggregates data for ages beyond max(ages) into a plus gro
     comp <- merge(fun_out, test_out, by = "year")
     expect_equal(comp$obs.x, comp$obs.y)
   }
-  for (nm in c("weight", "maturity")) {
-    expected <- subset(cod_obs[[nm]], age == 10)$obs
-    expect_equal(subset(dat$obs[[nm]], age == 10)$obs, expected)
+  expect_equal(subset(dat$obs$maturity, age == 10)$obs, subset(cod_obs$maturity, age == 10)$obs)
+  for (kind in c("stock", "catch")) {
+    expected <- subset(cod_obs$weight, age == 10 & type == kind)
+    actual <- subset(dat$obs$weight, age == 10 & type == kind)
+    expect_equal(actual$year, expected$year)
+    expect_equal(actual$obs, expected$obs)
   }
 })
 
@@ -185,9 +188,12 @@ test_that("prepare_tam appends projection years and shapes obs correctly with pr
   m <- dat$obs$maturity
   ref_years <- (maxy - n_mean + 1):maxy
   for (a in sort(unique(w$age))) {
-    mw <- mean(subset(w, !is_proj & year %in% ref_years & age == a)$obs, na.rm = TRUE)
+    for (kind in c("stock", "catch")) {
+      weights <- subset(w, type == kind & age == a)
+      mw <- mean(subset(weights, !is_proj & year %in% ref_years)$obs, na.rm = TRUE)
+      expect_equal(unique(subset(weights, is_proj)$obs), mw, tolerance = 1e-12)
+    }
     mm <- mean(subset(m, !is_proj & year %in% ref_years & age == a)$obs, na.rm = TRUE)
-    expect_equal(unique(subset(w, is_proj & age == a)$obs), mw, tolerance = 1e-12)
     expect_equal(unique(subset(m, is_proj & age == a)$obs), mm, tolerance = 1e-12)
   }
 })

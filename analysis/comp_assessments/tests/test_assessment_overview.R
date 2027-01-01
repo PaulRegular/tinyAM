@@ -1,8 +1,9 @@
+pkgload::load_all(".", quiet = TRUE, export_all = FALSE)
 # Exercise the export guards using the tracked tables, without refitting or
 # touching local caches. The raw inputs use the same diagnostic and metric fields.
 local({
   root <- "analysis/comp_assessments"
-  sys.source(file.path(root, "R", "translation_registry.R"), envir = environment())
+  sys.source(file.path(root, "R", "run_assessments.R"), envir = environment())
   tables <- file.path(root, "results", "tables")
   cases <- readr::read_csv(file.path(tables, "table_s1.csv"), show_col_types = FALSE)
   estimates <- readr::read_csv(file.path(tables, "comparison_summary.csv"), show_col_types = FALSE)

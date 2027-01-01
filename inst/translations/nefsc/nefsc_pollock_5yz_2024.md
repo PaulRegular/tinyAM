@@ -1,0 +1,14 @@
+### Atlantic pollock 5YZ: official 2024 ASAP assessment
+
+| Component | Official assessment | tinyAM representation | Reason for difference |
+|---|---|---|---|
+| Years and ages | 1970-2023, ages 1-9+, one sex-combined stock. | Fit the same years and ages. | The complete source model grid is retained. |
+| N and recruitment | ASAP estimates annual abundance at age and age-1 recruitment. | Use exponential initial abundance and an IID abundance process. | tinyAM does not reproduce ASAP's initial-state integration or recruitment likelihood. |
+| F | One combined fishery has six age-specific selectivity blocks; directed and discard F are reported separately. | Combine F components in the reference and fit an age-specific AR1 F process around age-specific means. | The six selectivity blocks and separate removal components are not represented. |
+| M | Fixed M = 0.20 yr-1 at ages 1-9+. | Use the same supplied M values without an M process. | Fixed M agreement is an input check, not an estimated comparison. |
+| Catch | Total catch and dead discards have separate biomass likelihoods and age-composition likelihoods with different effective sample sizes. | Sum landings and discard numbers-at-age and fit one age-specific catch series with an estimated observation SD. | tinyAM does not reproduce the separate total-biomass likelihoods, composition weights, or their uncertainty. Zero age cells remain missing in the lognormal likelihood. |
+| Surveys and q | Four active spring/fall trawl indices use aggregate biomass indices, biomass-scale age compositions, source CVs and composition ESS. | Reconstruct age-specific abundance indices from the aggregate survey index, normalized age composition and source survey weights; estimate survey-by-age q and use the transformed aggregate CV as a shared log-scale SD. | The aggregate CV is applied to each age and age-composition sampling uncertainty is not propagated; the source annual q-deviation structure is simplified. |
+| Biology and SSB | Fixed maturity, three distinct annual weight matrices, and start-of-year SSB. | Use the same maturity and SSB weights; use the source survey weights to reconstruct survey abundance indices. | The source matrices retain their separate biological meanings. |
+| Outputs | Native point estimates include N-at-age, directed and discard F-at-age, biomass, SSB and Fbar ages 5-7. | Compare common year-age surfaces and derived total abundance. | Full time-age uncertainty is unavailable; derived totals have no uncertainty. |
+
+The 2024 model is the latest detailed, accepted official assessment found for this stock. The 2026 SASI file is a projection update only. tinyAM uses only the four active surveys; the summer index present in the ASAP input is inactive. The source observations and inputs are not adjusted using fitted q or other estimated parameters.

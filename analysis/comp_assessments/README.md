@@ -1,37 +1,26 @@
 # Comparing stock assessments with tinyAM
 
-Source data are maintained in the independent **SAIO — Stock Assessment Inputs and Outputs Database**. This folder contains tinyAM translations and comparisons.
+This study compares tinyAM estimates with official assessments. The
+[manuscript assessment list](manuscript_assessments.csv) fixes the 41 assessment
+IDs, short names and notes for Table S1. The
+[package registry](../../inst/translations/registry.csv) can grow as
+translations are added or reviewed. The package author, P. Regular,
+reviewed the curated entries. Preliminary translations were developed
+with OpenAI's GPT-6 model and await author review.
 
-## Curated and preliminary translations
+For fitting one stock, editing a model or applying common settings across
+stocks, start with the [comparative assessment vignette](../../vignettes/translate-assessments.Rmd).
+To reproduce this study, use the workflow below.
 
-- [Curated scripts](scripts/curated/) cover all 41 assessments selected for the manuscript. They include cases blocked before fitting, unsuccessful fits and converged fits, regardless of agreement with the reference.
-- [Preliminary scripts](scripts/preliminary/) cover additional translations and alternative specifications outside that comparison.
-- [The registry](translations.csv) records the tier and origin of each script. An assessment can have a version in each tier.
+## Get the data
 
-Default batches use curated assessments available in the selected SAIO release.
-Set `tier = "preliminary"` in `run_assessments()` to run the preliminary batch.
-For a single assessment, `run_assessment()` uses the curated version when both
-tiers contain the same ID. Move a script and update the registry together after
-reviewing the source data, assumptions and comparisons.
-
-The registry's `source_commit` records the origin of migrated scripts. New
-recipes leave it blank. Use Git history and run diagnostics to identify the
-model revision. The SAIO data revision is recorded separately.
-
-The [stock notes](translation_notes/) explain data limitations and any
-conversions needed before fitting. A preliminary script that stops because
-the source data are insufficient reports `source_readiness_failed`.
-
-## 1. Read local SAIO data
-
-Run these commands from the tinyAM repository root in RStudio. Install SAIO
-once, then download the [digitization release](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-23-digitization)
-used for the manuscript. SAIO verifies the files and reuses an intact copy.
+Run the scripts in R from the tinyAM repository root. Install the
+[Stock Assessment Inputs and Outputs Database (SAIO) package](https://github.com/PaulRegular/saio) with
+`pak::pak("PaulRegular/saio")`. Download the
+[manuscript release](https://github.com/PaulRegular/saio/releases/tag/saio-2026-12-23-digitization)
+once, or set `SAIO_DATABASE_DIR` to its existing folder containing `manifest.csv`.
 
 ```r
-install.packages("pak")
-pak::pak("PaulRegular/saio")
-
 tag <- "saio-2026-12-23-digitization"
 saio::download_database(
   release = tag,
@@ -39,104 +28,108 @@ saio::download_database(
 )
 ```
 
-Both tiers can now run offline. To inspect one assessment before fitting, use
+The analysis can then run offline. The first script reads the five SAIO
+tables once. A worker receives only the records for its assigned assessment.
+
+## Reproduce the comparison
+
+Open each script in order. Step 1 uses the manuscript list by default,
+with ten workers and a 20-minute limit per assessment. Set `workers <- 1L`
+to troubleshoot one assessment at a time. You can rerun the reporting
+steps from saved results without repeating the fits.
+
+Use the fitted model for yield and production. Dashboard catch panels
+may show reported annual totals or seasonal catch weights. Refit older
+Gulf of Alaska pollock runs before using their production estimates.
+
+| Script | What it does |
+|---|---|
+| [01_fit_assessments.R](01_fit_assessments.R) | Select the manuscript assessments, check input coverage, fit models and save diagnostics and paired estimates. |
+| [02_render_dashboards.R](02_render_dashboards.R) | Optionally render dashboards from the saved fits. Open `results/curated/index.html` to inspect them. |
+| [03_summary_tables.R](03_summary_tables.R) | Check the complete batch and rebuild [Table S1](results/tables/table_s1.csv) and the [comparison summary](results/tables/comparison_summary.csv). |
+| [04_agreement_plots.R](04_agreement_plots.R) | Rebuild the [agreement heatmap](results/figures/agreement_heatmap.png). |
+| [05_trend_plots.R](05_trend_plots.R) | Rebuild the [time series](results/figures/) for spawning stock biomass, recruitment, abundance and mean fishing mortality. |
+
+To reproduce the saved PNGs, make the Arial font and the `ragg` package
+available before running steps 4 and 5. We verified the five figures on
+Windows with `ragg` 1.5.2. Without it, `ggsave()` may use a different
+graphics device. Table S1 records the processing time and source revisions,
+so those fields can differ between runs.
+
+For a preliminary batch, set `translation_tier <- "preliminary"` in
+step 1 and use the same tier for steps 2, 4 and 5. Skip step 3.
+Preliminary plots go to `results/preliminary/figures/`.
+
+The [manuscript](../manuscript/README.md) reads the two tables and five
+figures. Review them together before updating the paper. The
+[manuscript checks](../manuscript/scripts/assessment-results.R) verify
+coverage, assessment outcomes and the numerical statements in the text.
+
+The original comparison had **34 converged fits**, five assessments blocked
+before fitting, one failed numerical check (Alaska plaice) and one timeout
+(Bering Sea and Aleutian Islands Pacific ocean perch). The 136 summary rows
+include 110 matched, 18 approximate, four non-equivalent and four unavailable
+comparisons. Only matched and approximate series contribute to agreement
+statistics. Each stock contributes one value per comparable quantity.
+A dagger marks series that use official point estimates read from figures.
+
+## Work with a subset
+
+For a trial, leave `cache` and `save_results` at their default `FALSE`
+so the manuscript results stay intact. For example, fit North Sea herring
+using the same diagnostics and comparison rules.
 
 ```r
-source("analysis/comp_assessments/R/run_assessment.R")
-plaice <- read_database(assessment_id = "dfo_american_plaice_4t_2016")
-plaice$database_release
+pkgload::load_all(".", export_all = FALSE)
+source("analysis/comp_assessments/R/run_assessments.R")
+id <- "ices_herring_north_sea_2026"
+db <- read_database(assessment_id = id, release = "saio-2026-12-23-digitization")
+runs <- run_assessments(id, database = db)
+runs[[id]]$diagnostics
+runs[[id]]$summary
 ```
 
-A single-stock run scans the compressed tables and keeps the selected rows in
-memory. A batch reads all five tables once. Plots need only the two catalogues
-and saved results. The scripts look for the manuscript release in the folder
-above, then in SAIO's standard download folder. To select another copy, use
-`Sys.setenv(SAIO_DATABASE_DIR = "D:/SAIO/data")` or pass `database_dir` to
-`read_database()`. Supply `release` to check a specific tag.
+Use `tinyAM::list_translations()` to find other IDs. Set
+`tier = "preliminary"` for preliminary assessments. A blocked entry has
+a note explaining why fitting stops. For an input check only, use
+`fit = FALSE`. A direct `run_assessments()` call uses your current future
+plan and defaults to no time limit.
 
-SAIO identifies values read from graphs with `source_type = "digitized"`.
-Check `notes` to see which fields were digitized. A dagger marks comparisons
-that use a digitized point estimate. It does not apply when only the
-uncertainty limits came from a graph.
+## Inspect and verify results
 
-The saved fits predate publication. All five tables were checked for the
-41 curated assessments and their rows were identical to the published data.
-[Table S1](results/tables/table_s1.csv) records the published release and
-retains the original fit identifiers in `fit_database_ref` and `fit_database_key`.
-This check applies only to that curated batch.
+- `cache = TRUE` saves completed attempts in
+  `results/<tier>/cache/<SAIO key>/`. Starting another fit runs it again.
+  `save_results = TRUE` writes the aggregate CSVs after fitting. Use this for
+  complete runs.
+- `render_assessment_dashboards(runs)` records skipped, troubleshooting and
+  failed renders in `dashboard_manifest.csv` under the same cache folder.
+  Models that fail numerical checks may have troubleshooting dashboards.
+  They stay excluded from numerical comparisons. Rendering never refits
+  a model.
+- For a preview of an edited model, use `.view_assessment(edited_fit, runs[[id]])`.
+  The preview uses the saved source and the supplied fit.
+- With the [archived fits](tests/README.md#rebuild-the-reference-fits),
+  run `source("analysis/comp_assessments/tests/test_paper_comparisons.R")`
+  to check all 41 outcomes, the five reasons for exclusion and all 136
+  comparisons without refitting.
+- To revise a recipe, see the [translation protocol](TINYAM_TRANSLATION.md),
+  [capability gaps](CAPABILITY_GAPS.md) and
+  [translation checks](../translation_checks/README.md).
 
-For the historical 28-stock comparison, use
-`read_database(revision = "c36cc22df29dc0efb9a96b7e2500caf4bec36c86")`.
-This path reads the five tables from the historical SAIO Git commit.
-Set `SAIO_REPO` if the checkout is in another location. If its LFS objects
-are missing locally, run `git lfs fetch origin <sha>` from the SAIO checkout.
-Pass the same `database` to the fitting and overview scripts.
+### Continue a fit from its last estimates
 
-## 2. Fit assessments
-
-For one stock, open `scripts/run_stock.R`, select `translation_tier` and `assessment_id`, and source its Fit section. The literal model call remains in the registered recipe. The workspace exposes its inputs, fit and comparison context. Rerun the Preview line after editing the model; previewing never refits it.
-
-For a batch, open [run_all.R](scripts/run_all.R) and set `translation_tier`, `workers` and `timeout` at the top. The defaults are the curated set, ten workers and 20 minutes per assessment. Use `workers <- 1L` for troubleshooting. The script restores your previous future plan after fitting.
-
-To fit a batch directly in R, choose a plan first.
+For example, the preliminary 3LNO American plaice fit exceeded the
+gradient tolerance. To explore whether another optimization step resolves
+the problem, use its fitted parameters as starting values. Keep the
+original fit and its diagnostics for comparison.
 
 ```r
-source("analysis/comp_assessments/R/run_assessment.R")
-database <- read_database()
-future::plan(future::multisession, workers = 10)
-runs <- run_assessments(database = database, tier = "curated",
-  cache = TRUE, save_results = TRUE, timeout = 20 * 60)
-future::plan(future::sequential)
+pkgload::load_all(".", export_all = FALSE)
+source("analysis/comp_assessments/R/run_assessments.R")
+id <- "nafo_american_plaice_3lno_2021"
+db <- read_database(assessment_id = id, release = "saio-2026-12-23-digitization")
+first <- run_assessments(id, database = db, tier = "preliminary")[[id]]
+continued <- update(first$fit, start_par = first$fit)
+tinyAM::check_tam(continued)
+.view_assessment(continued, first)
 ```
-
-`run_assessments()` uses the caller's plan. The parent session keeps the full SAIO database in memory and sends each worker the data for one assessment at a time. The default `timeout = Inf` allows unrestricted fitting. A finite limit uses a supervised R subprocess so native optimizer code can be stopped. Failed and timed-out attempts remain in the diagnostics.
-
-Each completed assessment is checkpointed immediately when caching is enabled. Checkpoints are replaced only after serialization completes. `cache` saves results; it never skips fitting. Aggregate CSVs are written only with `save_results = TRUE`, after workers finish. Targeted trials must not overwrite the canonical batch summaries.
-
-## 3. Render and inspect dashboards
-
-```r
-dashboards <- render_assessment_dashboards(runs)
-```
-
-This stage uses returned fits and their original source context. It does not reread SAIO, refit models or calculate OSA residuals. Nonconverged fits with usable predictions may produce clearly identified **troubleshooting** dashboards; they do not become numerically eligible comparisons. Missing fits and render errors remain in `dashboard_manifest.csv`. A rendering failure never loses the saved fit.
-
-Open `results/<tier>/index.html`. Inspect Fisheries/Surveys residuals, Tables → Diagnostics and Model structure before interpreting trends. Rerun dashboard generation independently after fixing a plotting problem. For an edited individual fit, use `view_assessment(fit, assessment)`; explicit mismatches between fit and source revisions remain errors.
-
-## 4. Update the manuscript comparison
-
-The last section of `run_all.R` updates the [tables](results/tables/) and [figures](results/figures/) after a complete curated run. You can also run it on its own from the repository root using saved results. Dashboard rendering is optional.
-
-```r
-translation_tier <- "curated"
-source("analysis/comp_assessments/scripts/summary_tables.R")
-source("analysis/comp_assessments/scripts/stats_plots.R")
-source("analysis/comp_assessments/scripts/trend_plots.R")
-```
-
-The scripts check coverage and data revisions before replacing the tracked files. Review the updated [Table S1](results/tables/table_s1.csv) and [agreement heatmap](results/figures/agreement_heatmap.png) together. Git retains previous versions. Preliminary plots stay in `results/preliminary/figures/`.
-
-## Retrospectives and hindcasts
-
-The same caller-owned future plan controls package evaluation functions:
-
-```r
-future::plan(future::multisession, workers = 10)
-retro <- fit_retro(fit, folds = 5)
-hind <- fit_hindcast(fit, folds = 5, start_from_fit = TRUE)
-print(hind)
-vis_tam(hind)
-future::plan(future::sequential)
-```
-
-By default, the forecast uses observed catch biomass and holds out survey observations and catch composition. Use `proj_settings = list(F_mult = 1)` for a forecast with status-quo fishing mortality.
-
-The printed summary pools forecast errors by age for each survey. Its root mean squared error (RMSE) uses the original survey units. A mean absolute scaled error (MASE) below one indicates smaller errors than carrying the observed index at each age forward by the forecast horizon. The scores include sampled zeros. Compare models in one `fit_hindcast()` call to score them on the same observations. See `hind$scores` for detailed at-age, survey-total, and catch composition scores, `hind$fold_diagnostics` for forecast coverage and failed fits, and `?fit_retro` for score definitions.
-
-## Results and translation guidance
-
-The [19 December audit](snapshots/2026-12-19-manuscript/README.md) describes the 41 translations and the definitions of comparable quantities. The [earlier 29-stock comparison](snapshots/2026-12-18-manuscript/README.md) documents the previous selection.
-
-Generated results remain local and ignored under `results/curated/` and `results/preliminary/`. Fits, checkpoints and dashboards are separated by `cache/<SAIO data key>/<assessment_id>/`. Batch checkpoints share that revision folder. Cached fits record the SAIO release tag and a key from its manifest, or the selected historical SAIO commit, along with the tinyAM revision. Existing historical results keep their original provenance.
-
-The scientific translation instructions remain in [TINYAM_TRANSLATION.md](TINYAM_TRANSLATION.md). Stock-specific assumptions and inherited reviews are in [translation_notes/](translation_notes/README.md); official source evidence is maintained in SAIO. The migration record is in [migration/](migration/README.md). No operational assessment or study hypothesis is changed by this workflow.

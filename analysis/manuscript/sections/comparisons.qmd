@@ -10,7 +10,7 @@ For each specification, we repeated the comparison of abundance at age with thre
 
 ## Selection and alignment of assessments
 
-We obtained assessment inputs and outputs from the Stock Assessment Inputs and Outputs Database (SAIO), which we compiled from publicly available assessment reports and model files [@regular2026saio]. The initial list of stocks was drawn from the Age-structured Marine Fish Database [@charbonneau2022]. We retained all selected assessments in Table S1 regardless of the outcome of translation or agreement with the source.
+We obtained assessment inputs and outputs from the Stock Assessment Inputs and Outputs Database (SAIO), which we compiled from publicly available assessment reports and model files [@regular2026saio]. The initial list of stocks was drawn from the Age-structured Marine Fish Database [@charbonneau2022]. We checked which years and ages the catch and survey data covered, whether they corresponded to the selected assessment run and how the official estimates were defined. We then assessed whether `tinyAM` could represent the observations and produce comparable estimates. We retained all selected assessments in Table S1 regardless of the outcome of translation or agreement with the source.
 
 We compared each series over common years. When the modelled ages or biological inputs differed, we recalculated reference quantities from published estimates at age wherever possible. For example, we calculated mean fishing mortality for 4T American plaice by weighting the published medians for ages 4–9 and 10+ by the abundance in each group. This weighted mean can differ from the posterior median for all ages combined.
 
@@ -18,3 +18,8 @@ We classified a series as matched when both estimates represented the same quant
 
 For each stock and quantity, we divided each absolute annual difference by its reference estimate, expressed the result as a percentage and took the median across years. Years with a zero reference were omitted from this calculation. We calculated Pearson correlations using paired annual levels. In regional and overall summaries, each stock with a usable series contributed one value per quantity, irrespective of time-series length.
 
+## Reproducing and extending the comparisons
+
+The scripts in `analysis/comp_assessments` reproduce the comparisons in Section 5 using the assessments in Table S1 and the 23 December 2026 release of SAIO. In `tinyAM`, `list_translations()` gives the assessment identifiers and flags assessments that could not be translated. Passing an identifier to `fit_translation()` fits the corresponding model using SAIO data. After checking convergence, readers can use `make_tam_ref()` to construct reference series from the official estimates and `compare_estimates()` to pair them with the fitted estimates.
+
+Readers can also modify the observations and model settings returned by `translate_assessment()` before passing them to `fit_translation()`. For example, to compare recruitment models across stocks, they could fit each stock twice, modelling recruitment first as a random walk and then as a first-order autoregressive process while holding all other settings fixed.

@@ -24,6 +24,8 @@ navbar:
       menu:
       - text: Cheatsheet
         href: cheatsheet/tinyAM_cheatsheet.pdf
+      - text: Comparative stock assessment with tinyAM and SAIO
+        href: articles/translate-assessments.html
       - text: Compare assessment structures
         href: articles/compare-assessments.html
       - text: Fit multiple fisheries and surveys
@@ -35,6 +37,7 @@ navbar:
 articles:
 - title: Guides
   contents:
+  - '`translate-assessments`'
   - '`articles/compare-assessments`'
   - '`articles/multiple-fisheries-surveys`'
   - '`articles/handling-zeros`'
@@ -48,6 +51,9 @@ reference:
 - title: Prepare inputs
 - contents:
   - make_tam_data
+  - translate_assessment
+  - make_tam_ref
+  - compare_estimates
   - cut_int
   - prepare_tam
   - make_par

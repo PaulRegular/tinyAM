@@ -135,6 +135,7 @@ test_that("fleet blocks and correlation groups describe only applicable states",
 
 test_that("typed fleet weights calculate distinct yields and projection targets", {
   obs <- fleet_test_data()
+  obs$weight <- subset(obs$weight, type == "stock")
   obs$weight <- rbind(transform(obs$weight, type = "stock", fleet = NA_character_),
     transform(obs$weight, type = "catch", fleet = "Trawl", obs = 2 * obs),
     transform(obs$weight, type = "catch", fleet = "Gillnet", obs = 3 * obs))

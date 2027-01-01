@@ -1,0 +1,60 @@
+source_data <- read_assessment("afsc_pollock_ebs_2024", database)
+translated <- .prepare_stock(source_data)
+obs <- translated$obs
+documentation <- print_sources(source_data$assessment)
+stopifnot(
+  length(documentation) >= 2L,
+  all(documentation %in% translated$background),
+  any(grepl(source_data$assessment$assessment_url[[1L]],
+    translated$background,
+    fixed = TRUE
+  ))
+)
+settings <- translated$spec[endsWith(names(translated$spec), "_settings")]
+
+tinyAM::check_tam_data(obs)
+dat <- translated$dat
+
+survey_names <- sort(unique(as.character(obs$index$survey)))
+age1_ats <- obs$index[
+  obs$index$survey == "NMFS acoustic-trawl" & obs$index$age == 1, ,
+  drop = FALSE
+]
+ats_old_age1 <- age1_ats[age1_ats$year < 2024, , drop = FALSE]
+m_values <- unique(obs$pop_covariates[c("age", "M_assumption")])
+m_values <- m_values[order(m_values$age), ]
+
+stopifnot(
+  identical(translated$spec$years, 1964:2024),
+  identical(translated$spec$ages, 1:15),
+  translated$comparison$age_plus_group == 15,
+  identical(dat$years, 1964:2024),
+  identical(dat$ages, 1:15),
+  identical(settings$N_settings$process, "off"),
+  identical(settings$N_settings$init, "exp"),
+  identical(settings$F_settings$process, "cor_rw"),
+  identical(settings$M_settings$process, "off"),
+  identical(settings$M_settings$mu_form, NULL),
+  grepl("M_assumption",
+        paste(deparse(settings$M_settings$mu_supplied), collapse = "")),
+  grepl("logistic(age, by = survey)", paste(deparse(settings$index_settings$q_form), collapse = ""), fixed = TRUE),
+  grepl("survey", paste(deparse(settings$index_settings$sd_form), collapse = "")),
+  identical(deparse(settings$catch_settings$sd_form), "~1"),
+  identical(
+    survey_names,
+    sort(c("NMFS bottom-trawl VAST", "NMFS acoustic-trawl"))
+  ),
+  !"NMFS acoustic-trawl age-1 index" %in% survey_names,
+  nrow(ats_old_age1) > 0L,
+  !any(age1_ats$year == 2024),
+  any(obs$index$age >= 9),
+  ncol(dat$q_modmat) == length(survey_names),
+  all(m_values$age == 1:15),
+  isTRUE(all.equal(m_values$M_assumption, c(0.9, 0.45, rep(0.3, 13)))),
+  identical(translated$comparison$comparison_age_groups$N[["10+"]], 10:15),
+  identical(translated$comparison$comparison_age_groups$B[["3+"]], 3:15),
+  identical(translated$comparison$comparison_definitions$ssb$status, "matched"),
+  all(obs$maturity$spawn_time == 0.25)
+)
+
+cat("EBS pollock translation tests passed.\n")

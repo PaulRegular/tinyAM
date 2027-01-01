@@ -17,7 +17,12 @@ test_that("the cod example retains core observations and mortality covariates", 
   expect_identical(is.na(spring$capelin), is.na(spring$capelin_sd))
   expect_true(all(spring$capelin_sd > 0, na.rm = TRUE))
   key <- function(x) paste(x$year, x$age)
-  weight <- cod_obs$weight$obs[match(key(covariates), key(cod_obs$weight))]
+  stock <- subset(cod_obs$weight, type == "stock")
+  fishery <- subset(cod_obs$weight, type == "catch")
+  expect_equal(nrow(stock), 72L * 21L)
+  expect_setequal(key(stock), key(fishery))
+  expect_false(identical(stock$obs, fishery$obs))
+  weight <- stock$obs[match(key(covariates), key(stock))]
   multiplier <- covariates$allometric_M_assumption / weight^(-0.305)
   expect_true(all(is.finite(multiplier) & multiplier > 0))
   expect_equal(multiplier, rep(multiplier[1], length(multiplier)), tolerance = 1e-10)
@@ -25,7 +30,7 @@ test_that("the cod example retains core observations and mortality covariates", 
 
 population_fixture <- function() {
   data <- cod_obs
-  data$pop_covariates <- data$weight[c("year", "age")]
+  data$pop_covariates <- data$catch[c("year", "age")]
   data$pop_covariates$M_assumption <- .3
   data$pop_covariates$group <- factor(ifelse(data$pop_covariates$age < 5, "young", "old"))
   data$catch$group <- factor(ifelse(data$catch$age < 5, "young", "old"))

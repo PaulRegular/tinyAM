@@ -34,12 +34,17 @@ test_that("catch solver agrees with independent equations and derivatives", {
   k <- .solve_catch(target, N, W, F, M, 2000)
   expect_equal(k, stats::uniroot(independent, c(0, 5), N = N, tol = 1e-11)$root, tolerance = 1e-8)
   obj <- RTMB::MakeADFun(function(p) .solve_catch(target, exp(p$logN), W, F, M, 2000), list(logN = log(N)), silent = TRUE)
+  expect_equal(as.numeric(obj$fn()), k, tolerance = 1e-8)
+  # Check the taped solution when the target is a small fraction of biomass.
+  large <- 1000 * N
+  projected <- as.numeric(obj$fn(log(large)))
+  expect_lt(abs(independent(projected, large)) / target, 1e-8)
   step <- 1e-5
   finite <- vapply(seq_along(N), function(i) {
     a <- b <- log(N); a[i] <- a[i] + step; b[i] <- b[i] - step
     (.solve_catch(target, exp(a), W, F, M, 2000) - .solve_catch(target, exp(b), W, F, M, 2000)) / (2 * step)
   }, numeric(1))
-  expect_equal(as.numeric(obj$gr()), finite, tolerance = 1e-6)
+  expect_equal(as.numeric(obj$gr(log(N))), finite, tolerance = 1e-6)
   expect_equal(.solve_catch(0, N, W, F, M, 2000), 0)
   expect_error(.solve_catch(sum(N * W), N, W, F, M, 2000), "2000.*infeasible")
   expect_equal(.baranov_fraction(c(0, .2)), c(1, (1 - exp(-.2)) / .2))

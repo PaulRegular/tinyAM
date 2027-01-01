@@ -1,6 +1,5 @@
 typed_weights <- function(data, multiplier = 2) {
-  stock <- data$weight
-  stock$type <- "stock"
+  stock <- subset(data$weight, type == "stock")
   catch <- stock
   catch$type <- "catch"
   catch$obs <- stock$obs * multiplier
@@ -32,9 +31,11 @@ test_that("typed weights require complete valid weights and a common unit", {
 })
 
 test_that("catch weights leave historical numbers likelihood and stock biology unchanged", {
-  untyped <- make_test_dat()
-  stock <- cod_obs; stock$weight$type <- "stock"
-  stock <- make_test_dat(data = stock)
+  data <- cod_obs
+  data$weight <- subset(data$weight, type == "stock")
+  stock <- make_test_dat(data = data)
+  data$weight$type <- NULL
+  untyped <- make_test_dat(data = data)
   both <- make_test_dat(data = typed_weights(cod_obs, 1))
   changed <- make_test_dat(data = typed_weights(cod_obs, 2))
   expect_equal(untyped$W, stock$W)

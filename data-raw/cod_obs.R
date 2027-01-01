@@ -2,6 +2,7 @@
 library(tinyAM) # for cut_years and cut_ages functions
 
 ## Re-work small sub-set of inputs for the Northern Cod Assessment Model into TAM structure
+# 2026 assessment inputs from PaulRegular/NCAM at 7cfe2f65cc56274d7260fbebebcb23287da6e921.
 inputs <- NCAM::inputs
 
 catch <- as.data.frame.table(inputs$catch.num, responseName = "obs", stringsAsFactors = FALSE)
@@ -54,6 +55,13 @@ pop_covariates$allometric_M_assumption <-
     paste(pop_covariates$year, pop_covariates$age), paste(weight$year, weight$age)
   )]
 # plot(pop_covariates$age, pop_covariates$allometric_M_assumption, log = "y", xlab = "age", ylab = "Allometric M")
+
+# Keep January weights for stock biomass and the allometric M calculation.
+# NCAM uses midyear weights for catch biomass at the same ages and years.
+weight <- rbind(
+  transform(weight, type = "stock"),
+  transform(weight, obs = inputs$pwts$midyw, type = "catch")
+)
 
 ## Impose consistent year range
 pop_covariates <- pop_covariates[pop_covariates$year >= min(catch$year) &

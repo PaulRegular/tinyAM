@@ -1,0 +1,38 @@
+x <- read_assessment("joint_hake_coastal_2025", database)
+original <- x
+s <- .prepare_stock(x)
+recipe <- tinyAM:::.load_translation(.assessment_translation(x$assessment$assessment_id))
+inputs <- recipe$hake_inputs(x$inputs, s$spec$years)
+stopifnot(identical(x,original),is.null(s$fit),identical(s$spec$years,1975:2024),
+  identical(s$spec$ages,2:15),!"start_par" %in% names(s$spec),
+  all(s$obs$maturity$spawn_time==0),all(s$obs$index$samp_time==.5),
+  s$spec$R_settings$sd==1.4,
+  identical(s$spec$R_settings$process,"iid"),
+  identical(deparse(s$spec$R_settings$mu_form),"~1"),
+  is.null(s$dat$rec$curve),length(s$dat$M_terms)==1L,
+  abs(unique(s$dat$log_mu_supplied_m)+1.60944)<1e-12,
+  identical(levels(s$obs$index$q_block),as.character(2:6)),
+  all(s$obs$index$q_block[s$obs$index$age>=6]=="6"),
+  all(abs(tapply(inputs$value[inputs$measure=="proportion_at_age"],
+    inputs$observation_id[inputs$measure=="proportion_at_age"],sum)-1)<1e-10))
+i <- x$inputs
+for(measure in c("weight_at_age","maturity_fecundity_at_age")) {
+  z <- i[i$measure==measure & i$age>=15 & i$year %in% s$spec$years,]
+  stopifnot(all(vapply(split(z$value,paste(z$type,z$survey,z$fleet,z$year)),
+    function(v)max(v)-min(v)<1e-10,logical(1))))
+}
+w <- s$obs$weight
+m <- s$obs$maturity
+source_product <- i[i$measure=="maturity_fecundity_at_age",]
+expected <- source_product$value[match(paste(w$year,w$age),paste(source_product$year,source_product$age))]*.5
+stopifnot(max(abs(w$obs*m$obs-expected))<1e-10)
+ref <- tinyAM:::.database_to_tam_ref(x$assessment$assessment_id,s$comparison$comparison_outputs,
+  obs=s$obs,years=s$spec$years,ages=s$spec$ages,age_plus_group=15,assumptions=x$assumptions,
+  comparison_definitions=s$comparison$comparison_definitions)
+stopifnot(nrow(ref$pop$recruitment)==50,all(ref$pop$recruitment$unit=="million fish"),
+  is.null(ref$pop$F) || all(is.na(ref$pop$F$est)))
+# The settled recipe uses one direct call, constant-mean age-2 recruitment,
+# and bounded effective q; it no longer has a source-state retry.
+stopifnot(is.null(attr(s$spec, "warm_start")),
+  identical(s$spec$index_settings$q_link, "logit"))
+cat("Coastal hake native-percent conversion, fecundity/sex scaling, q sharing, plus biology and fit-disabled preparation passed.\n")

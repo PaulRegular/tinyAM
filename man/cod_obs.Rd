@@ -15,7 +15,9 @@ are candidate fishing-mortality mean groups.
 (\code{year}, \code{age}, \code{obs}), with \code{survey}, survey timing \code{samp_time = 0.8},
 and catchability age group \code{q_block}. Survey observations have been expanded using
 12,048,556 trawl units and expressed in thousands of fish.
-\item \strong{\code{weight}}: Annual stock weight at age (\code{obs}, kg).
+\item \strong{\code{weight}}: Two weights per year and age (\code{obs}, kg per fish).
+January weights (\code{type = "stock"}) determine stock biomass. Midyear
+weights (\code{type = "catch"}) convert catch numbers to yield.
 \item \strong{\code{maturity}}: Annual proportion mature at age (\code{obs}, from 0 to 1).
 \item \strong{\code{pop_covariates}}: A complete year-age table with \code{M_a_block}
 (candidate natural-mortality age groups), \code{allometric_M_assumption}
@@ -31,7 +33,9 @@ likelihood even when the stock model has no covariate effect.
 }
 \source{
 Adapted from \code{NCAM::inputs} for the 2026 Northern cod assessment using
-observations through 2025. The Fisheries Science Advisory Report (DFO 2026)
+observations through 2025. The \code{pwts} table supplies January stock weights
+(\code{weight}) and midyear catch weights (\code{midyw}).
+The Fisheries Science Advisory Report (DFO 2026)
 summarizes the assessment. Regular et al. (in press) describe the data
 and methods in detail. See \code{data-raw/cod_obs.R} in the tinyAM repository
 for the preparation steps.
@@ -60,7 +64,7 @@ the published stock assessment.
 \strong{Natural mortality assumptions.} \code{allometric_M_assumption} uses
 \code{M = M0 * weight^(-0.305)}, following the weight-scaling approach of
 Lorenzen (1996). The multiplier \code{M0} is calibrated so that the arithmetic
-mean of these M values over source weight records for ages 5-14 is 0.30 per
+mean of these M values over January stock weights for ages 5-14 is 0.30 per
 year, before restricting the example to the catch years. The mean over the
 packaged subset can therefore differ from 0.30.
 This is a constructed example baseline, not an independently estimated
