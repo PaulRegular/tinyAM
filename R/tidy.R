@@ -1617,6 +1617,9 @@ tidy_covariates <- function(fit, interval = .95) {
 #' @param interval Confidence level, default `0.95`.
 #' @return A named list of tables: `mean`, `prediction`, `residual`, `innovation`,
 #'   and, for stock-recruit models, `pairs`, `curve`, and `reference`.
+#'   If historical parent spawning biomass is invalid, the annual pairs
+#'   remain available for diagnosis. The curve and its reference settings
+#'   are omitted. See [check_tam()].
 #' @details Recruitment and curve estimates are medians with log-scale SEs.
 #' Residuals are signed log-scale deviations with SEs on their reported scale.
 #' RW residuals are increments; AR1 residuals are deviations from the baseline,
@@ -1688,19 +1691,22 @@ tidy_recruitment <- function(fit, interval = .95) {
       mean = out$mean$est, prediction = out$prediction$est,
       residual = if (rec$type == "off") NA_real_ else out$residual$est, is_proj = parent$is_proj
     )
-    curve <- .rec_curve_table(fit, interval)
-    out$curve <- curve$curve
-    out$curve$unit <- .population_unit(fit$dat, "N")
-    out$curve$parent_unit <- .population_unit(fit$dat, "ssb")
     out$pairs$unit <- .population_unit(fit$dat, "N")
     out$pairs$parent_unit <- .population_unit(fit$dat, "ssb")
-    out$reference <- curve$reference
+    history <- .rec_parent_ssb(fit)
+    if (history$valid) {
+      curve <- .rec_curve_table(fit, interval, history$ssb)
+      out$curve <- curve$curve
+      out$curve$unit <- out$pairs$unit[1L]
+      out$curve$parent_unit <- out$pairs$parent_unit[1L]
+      out$reference <- curve$reference
+    }
   }
   attr(out, "interval") <- interval
   out
 }
 
-.rec_curve_table <- function(fit, interval) {
+.rec_curve_table <- function(fit, interval, parent) {
   rec <- fit$dat$rec
   p <- .tam_parameter_summary(fit, "Estimate")
   historic <- if (length(fit$dat$R_terms)) {
@@ -1727,8 +1733,9 @@ tidy_recruitment <- function(fit, interval = .95) {
     X[, columns] <- ordinary[, columns, drop = FALSE]
   }
   offset <- if (ncol(X)) drop(X %*% p$rec_beta) else 0
-  parent <- exp(fit$rep$rec_log_parent[!fit$dat$is_proj[rec$eligible]])
-  S <- seq(.05 * min(parent), 1.2 * max(parent), length.out = 100L)
+  limits <- range(parent) * c(.05, 1.2)
+  if (limits[1L] <= 0 || !is.finite(limits[2L])) limits <- range(parent)
+  S <- seq(limits[1L], limits[2L], length.out = 100L)
   value <- as.numeric(.rec_log_curve(log(S), p, rec$curve$type) + offset)
   se <- rep(NA_real_, length(S))
   sdr <- fit[["sdrep"]]

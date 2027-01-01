@@ -10,6 +10,24 @@ make_check_fit <- function() {
   ), class = "tam_fit")
 }
 
+test_that("only historical parent SSB determines the stock-recruit check", {
+  fit <- make_check_fit()
+  expect_false("parent_ssb" %in% check_tam(fit)$numerical$check)
+  fit$dat$rec <- list(type = "iid", curve = list(type = "bh"), eligible = 2:5)
+  fit$dat$is_proj <- c(FALSE, FALSE, FALSE, FALSE, TRUE)
+  fit$rep$rec_log_parent <- log(c(100, 200, 300, NA_real_))
+  expect_true(check_tam(fit)$is_converged)
+
+  for (value in c(NaN, Inf, -Inf, -1000, 1000)) {
+    fit$rep$rec_log_parent[2L] <- value
+    checks <- check_tam(fit)
+    expect_false(checks$is_converged)
+    failed <- subset(checks$numerical, status != "pass")
+    expect_identical(failed$check, "parent_ssb")
+    expect_match(failed$detail, "1 of 3 historical")
+  }
+})
+
 test_that("multiple-model checks preserve individual diagnostics and inputs", {
   base <- make_check_fit()
   alternative <- make_check_fit()

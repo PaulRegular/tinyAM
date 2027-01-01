@@ -1,5 +1,9 @@
 # tinyAM 0.1.1.9003
 
+* `check_tam()` flags invalid historical parent spawning biomass in
+  stock-recruit models. `fit_tam()` retains the failed fit and annual
+  pairs for diagnosis and omits the recruitment curve.
+
 * Stock-recruit models now initialize correctly when fishing mortality
   follows a random walk by fleet without an estimated mean.
 

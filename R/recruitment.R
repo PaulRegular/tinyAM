@@ -673,6 +673,14 @@ ricker <- function(ssb, lag = NULL) {
   par
 }
 
+# Historical recruitment years only. Keep invalid SSB values visible in pairs.
+.rec_parent_ssb <- function(fit) {
+  historical <- !fit$dat$is_proj[fit$dat$rec$eligible]
+  ssb <- exp(fit$rep$rec_log_parent[historical])
+  invalid <- sum(!is.finite(ssb) | ssb <= 0)
+  list(ssb = ssb, invalid = invalid, valid = length(ssb) > 0L && invalid == 0L)
+}
+
 .rec_fit_advisories <- function(fit) {
   out <- data.frame(issue = character(), detail = character())
   rec <- fit$dat$rec
@@ -680,8 +688,8 @@ ricker <- function(ssb, lag = NULL) {
     return(out)
   }
   if (!is.null(rec$curve)) {
-    S <- exp(fit$rep$rec_log_parent[!fit$dat$is_proj[rec$eligible]])
-    if (length(S) && all(is.finite(S)) && max(S) / min(S) < 2) {
+    parent <- .rec_parent_ssb(fit)
+    if (parent$valid && max(parent$ssb) / min(parent$ssb) < 2) {
       out <- rbind(out, data.frame(
         issue = "stock_recruit_support", detail =
           "Fitted parent SSB varies by less than a factor of two. Stock-recruit curve shape may be weakly supported; examine uncertainty and covariate sensitivity."
