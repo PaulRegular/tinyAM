@@ -1,5 +1,8 @@
 # tinyAM 0.1.1.9003
 
+* Stock-recruit models now initialize correctly when fishing mortality
+  follows a random walk by fleet without an estimated mean.
+
 * `fit_tam()` reports annual surplus production (`production`) and its
   rate relative to starting biomass (`production_rate`). Both include
   uncertainty on the original scale and omit the final modeled year.

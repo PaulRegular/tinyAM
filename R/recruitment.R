@@ -624,8 +624,9 @@ ricker <- function(ssb, lag = NULL) {
       exp(par[["log_m"]][, dat$M_settings$age_blocks, drop = FALSE])
   }
   F <- matrix(0, length(dat$years), length(dat$ages))
+  log_mu_f <- if (is.null(par$log_mu_f)) dat$log_mu_f else par$log_mu_f
   if (dat$has_fleet) {
-    rates <- .F_matrix(drop(dat$F_modmat %*% par$log_mu_f) + .mean_effects(par, dat, "F")$contribution, dat)
+    rates <- .F_matrix(drop(dat$F_modmat %*% log_mu_f) + .mean_effects(par, dat, "F")$contribution, dat)
     if (length(dat$covariate_terms$F)) rates[] <- rates +
       .covariate_predictor("F", par, dat, state, length(rates))
     index <- dat$F_settings$state_index
@@ -633,7 +634,7 @@ ricker <- function(ssb, lag = NULL) {
     rates <- exp(rates); rates[, index == 0L] <- 0
     F <- .F_total(rates, dat)
   } else if (dat$F_settings$process == "off") {
-    mean <- matrix(drop(dat$F_modmat %*% par$log_mu_f) + .mean_effects(par, dat, "F")$contribution, length(dat$years), length(dat$ages))
+    mean <- matrix(drop(dat$F_modmat %*% log_mu_f) + .mean_effects(par, dat, "F")$contribution, length(dat$years), length(dat$ages))
     if (length(dat$covariate_terms$F)) mean[] <- mean +
       .covariate_predictor("F", par, dat, state, length(mean))
     F[!dat$is_proj, ] <- exp(mean[!dat$is_proj, , drop = FALSE])
