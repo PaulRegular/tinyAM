@@ -14,6 +14,8 @@
 #' positive-definite Hessian. At an active parameter bound, the gradient is
 #' adjusted for the direction in which the parameter is allowed to move. Both
 #' raw and adjusted gradients are retained.
+#' Stock-recruit models also require positive, finite parent spawning
+#' biomass for each historical recruitment year.
 #'
 #' ### Structure and advisory findings
 #'
@@ -218,6 +220,18 @@ check_tam <- function(fit, ..., grad_tol = NULL, detailed = FALSE, model_list = 
       "Log predictions and positive observation SDs must be finite, except structurally unfished ages and deliberately zero projected catches."
     )
   )
+  if (!is.null(fit$dat$rec$curve)) {
+    parent <- .rec_parent_ssb(fit)
+    numerical <- rbind(numerical, row("parent_ssb", parent$valid,
+      if (parent$valid) {
+        "Historical parent SSB is positive and finite."
+      } else if (!length(parent$ssb)) {
+        "No historical parent SSB estimates are available for the stock-recruit curve."
+      } else {
+        sprintf("Invalid parent SSB in %d of %d historical recruitment years. Stock-recruit curve unavailable.",
+          parent$invalid, length(parent$ssb))
+      }))
+  }
   structural <- .check_tam_structure(fit$dat, fit$parameter_map)
   structural_status <- if (!nrow(structural) || all(structural$status == "not_assessed")) {
     "not_assessed"

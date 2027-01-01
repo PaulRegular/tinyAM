@@ -54,6 +54,13 @@
   curated and 14 preliminary assessments. Check data coverage in the
   selected SAIO release and inspect fit diagnostics separately.
 
+* `check_tam()` flags invalid historical parent spawning biomass in
+  stock-recruit models. `fit_tam()` retains the failed fit and annual
+  pairs for diagnosis and omits the recruitment curve.
+
+* Stock-recruit models now initialize correctly when fishing mortality
+  follows a random walk by fleet without an estimated mean.
+
 * `fit_tam()` reports annual surplus production (`production`) and its
   rate relative to starting biomass (`production_rate`). Both include
   uncertainty on the original scale and omit the final modeled year.

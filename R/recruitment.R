@@ -737,8 +737,9 @@ sat_ricker <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_r
       exp(par[["log_m"]][, dat$M_settings$age_blocks, drop = FALSE])
   }
   F <- matrix(0, length(dat$years), length(dat$ages))
+  log_mu_f <- if (is.null(par$log_mu_f)) dat$log_mu_f else par$log_mu_f
   if (dat$has_fleet) {
-    rates <- .F_matrix(drop(dat$F_modmat %*% par$log_mu_f) + .mean_effects(par, dat, "F")$contribution, dat)
+    rates <- .F_matrix(drop(dat$F_modmat %*% log_mu_f) + .mean_effects(par, dat, "F")$contribution, dat)
     if (length(dat$covariate_terms$F)) rates[] <- rates +
       .covariate_predictor("F", par, dat, state, length(rates))
     index <- dat$F_settings$state_index
@@ -746,7 +747,7 @@ sat_ricker <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_r
     rates <- exp(rates); rates[, index == 0L] <- 0
     F <- .F_total(rates, dat)
   } else if (dat$F_settings$process == "off") {
-    mean <- matrix(drop(dat$F_modmat %*% par$log_mu_f) + .mean_effects(par, dat, "F")$contribution, length(dat$years), length(dat$ages))
+    mean <- matrix(drop(dat$F_modmat %*% log_mu_f) + .mean_effects(par, dat, "F")$contribution, length(dat$years), length(dat$ages))
     if (length(dat$covariate_terms$F)) mean[] <- mean +
       .covariate_predictor("F", par, dat, state, length(mean))
     F[!dat$is_proj, ] <- exp(mean[!dat$is_proj, , drop = FALSE])
@@ -800,6 +801,14 @@ sat_ricker <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_r
   par
 }
 
+# Historical recruitment years only. Keep invalid SSB values visible in pairs.
+.rec_parent_ssb <- function(fit) {
+  historical <- !fit$dat$is_proj[fit$dat$rec$eligible]
+  ssb <- exp(fit$rep$rec_log_parent[historical])
+  invalid <- sum(!is.finite(ssb) | ssb <= 0)
+  list(ssb = ssb, invalid = invalid, valid = length(ssb) > 0L && invalid == 0L)
+}
+
 .rec_fit_advisories <- function(fit) {
   out <- data.frame(issue = character(), detail = character())
   rec <- fit$dat$rec
@@ -807,8 +816,8 @@ sat_ricker <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_r
     return(out)
   }
   if (!is.null(rec$curve)) {
-    S <- exp(fit$rep$rec_log_parent[!fit$dat$is_proj[rec$eligible]])
-    if (length(S) && all(is.finite(S)) && max(S) / min(S) < 2) {
+    parent <- .rec_parent_ssb(fit)
+    if (parent$valid && max(parent$ssb) / min(parent$ssb) < 2) {
       out <- rbind(out, data.frame(
         issue = "stock_recruit_support", detail =
           "Fitted parent SSB varies by less than a factor of two. Stock-recruit curve shape may be weakly supported; examine uncertainty and covariate sensitivity."
@@ -842,9 +851,8 @@ sat_ricker <- function(ssb, lag = NULL, x50 = NULL) .formula_marker_error("sat_r
       ))
     }
     if (rec$curve$variant == "sigmoid" && is.null(rec$curve$shape) &&
-        "log_sr_beta" %in% names(p) &&
-        length(S) && all(is.finite(S))) {
-      below <- sum(log(S) < -p[["log_sr_beta"]])
+        "log_sr_beta" %in% names(p) && parent$valid) {
+      below <- sum(log(parent$ssb) < -p[["log_sr_beta"]])
       if (below < 3L) {
         out <- rbind(out, data.frame(
           issue = "stock_recruit_low_biomass", detail =

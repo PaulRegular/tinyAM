@@ -1643,6 +1643,9 @@ tidy_covariates <- function(fit, interval = .95) {
 #' @param interval Confidence level, default `0.95`.
 #' @return A named list of tables: `mean`, `prediction`, `residual`, `innovation`,
 #'   and, for stock-recruit models, `pairs`, `curve`, and `reference`.
+#'   If historical parent spawning biomass is invalid, the annual pairs
+#'   remain available for diagnosis. The curve and its reference settings
+#'   are omitted. See [check_tam()].
 #' @details Recruitment and curve estimates are medians with log-scale SEs.
 #' Residuals are signed log-scale deviations with SEs on their reported scale.
 #' RW residuals are increments; AR1 residuals are deviations from the baseline,
@@ -1724,11 +1727,16 @@ tidy_recruitment <- function(fit, interval = .95) {
     p <- .tam_parameter_summary(fit, "Estimate")
     out$pairs$effective_ssb <- exp(.rec_log_input(log(parent$est), p, rec$curve))
     out$pairs$productivity <- out$pairs$mean / parent$est
-    curve <- .rec_curve_table(fit, interval, p)
-    out$curve <- curve$curve
-    out$curve$unit <- .population_unit(fit$dat, "N")
     out$pairs$unit <- .population_unit(fit$dat, "N")
-    out$curve$parent_unit <- out$pairs$parent_unit <- .population_unit(fit$dat, "S_total")
+    out$pairs$parent_unit <- .population_unit(fit$dat, "S_total")
+    history <- .rec_parent_ssb(fit)
+    if (history$valid) {
+      curve <- .rec_curve_table(fit, interval, p, history$ssb)
+      out$curve <- curve$curve
+      out$curve$unit <- out$pairs$unit[1L]
+      out$curve$parent_unit <- out$pairs$parent_unit[1L]
+      out$reference <- curve$reference
+    }
     variant <- rec$curve$variant
     if (variant != "standard") {
       shape <- variant == "sigmoid"
@@ -1737,18 +1745,17 @@ tidy_recruitment <- function(fit, interval = .95) {
       out$controls <- data.frame(
         family = rec$curve$type, variant = variant, parameter = control,
         value = if (is.null(fixed)) exp(p[[paste0("log_sr_", control)]]) else fixed,
-        estimated = is.null(fixed), unit = if (shape) "unitless" else out$curve$parent_unit[1L])
+        estimated = is.null(fixed), unit = if (shape) "unitless" else out$pairs$parent_unit[1L])
       if (!shape) out$controls <- rbind(out$controls,
         transform(out$controls, parameter = "effect", value = p$sr_effect,
           estimated = TRUE, unit = "unitless"))
     }
-    out$reference <- curve$reference
   }
   attr(out, "interval") <- interval
   out
 }
 
-.rec_curve_table <- function(fit, interval, p) {
+.rec_curve_table <- function(fit, interval, p, parent) {
   rec <- fit$dat$rec
   historic <- if (length(fit$dat$R_terms)) {
     .drop_unused_levels(rec$data[rec$historical, , drop = FALSE])
@@ -1774,8 +1781,9 @@ tidy_recruitment <- function(fit, interval = .95) {
     X[, columns] <- ordinary[, columns, drop = FALSE]
   }
   offset <- if (ncol(X)) drop(X %*% p$rec_beta) else 0
-  parent <- exp(fit$rep$rec_log_parent[!fit$dat$is_proj[rec$eligible]])
-  S <- seq(.05 * min(parent), 1.2 * max(parent), length.out = 100L)
+  limits <- range(parent) * c(.05, 1.2)
+  if (limits[1L] <= 0 || !is.finite(limits[2L])) limits <- range(parent)
+  S <- seq(limits[1L], limits[2L], length.out = 100L)
   value <- as.numeric(.rec_log_curve(log(S), p, rec$curve) + offset)
   se <- rep(NA_real_, length(S))
   sdr <- fit[["sdrep"]]

@@ -134,6 +134,12 @@ test_that("curve intervals include shape, covariate and cross-parameter uncertai
     expect_true(any(curve$extrapolated) && any(!curve$extrapolated))
     expect_true(all(recruitment$pairs$effective_ssb > 0))
     expect_equal(curve$se, sqrt(diag(grad %*% V %*% t(grad))), tolerance = 1e-7)
+    invalid <- fit
+    invalid$rep$rec_log_parent[1L] <- NaN
+    diagnostic <- tidy_recruitment(invalid)
+    expect_null(diagnostic$curve)
+    expect_identical(diagnostic$controls, recruitment$controls)
+    expect_identical(diagnostic$pairs$parent_unit, recruitment$pairs$parent_unit)
     pars <- tidy_par(fit)$fixed
     row <- subset(pars, par == "sr_shape")
     if (is.null(p$log_sr_shape)) {

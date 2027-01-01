@@ -226,6 +226,14 @@ test_that("recruitment reports exclude boundaries and keep uncertainty scales", 
   expect_true(all(is.na(tab$curve$se)))
   expect_equal(nrow(tab$reference), 0L)
   expect_false(any(grepl("^rec_", names(tidy_sdrep(fit)))))
+  fit$rep$rec_log_parent[2L] <- NaN
+  invalid <- tidy_recruitment(fit)
+  expect_null(invalid$curve)
+  expect_null(invalid$reference)
+  expect_true(is.nan(invalid$pairs$ssb[2L]))
+  expect_equal(invalid$pairs$parent_year, tab$pairs$parent_year)
+  expect_equal(invalid$pairs$recruitment, tab$pairs$recruitment)
+  expect_identical(invalid$prediction, tab$prediction)
   obs <- cod_obs
   obs$pop_covariates$constant <- 1
   expect_error(prepare_tam(obs,

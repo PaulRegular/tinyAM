@@ -23,6 +23,19 @@ test_that("one labeled fleet preserves the single-fishery likelihood and derivat
   }
 })
 
+test_that("stock-recruit starts use the fixed or fitted mean F for each fleet", {
+  for (form in list(NULL, ~ 0 + fleet:year)) {
+    d <- make_test_dat(data = fleet_test_data(), years = 2000:2005, ages = 2:6,
+      F_settings = list(process = "cor_rw", mu_form = form),
+      R_settings = list(process = "iid", mu_form = ~ bh(ssb)))
+    p <- make_par(d)
+    expect_equal(length(p$log_mu_f), if (is.null(form)) 0L else 2L)
+    obj <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)
+    expect_true(is.finite(obj$fn()))
+    expect_equal(unname(p$log_sr_beta), -unname(obj$report()$rec_log_parent[1L]))
+  }
+})
+
 test_that("fleet inputs have complete explanatory grids and explicit routing", {
   obs <- fleet_test_data()
   expect_true(check_tam_data(obs))
