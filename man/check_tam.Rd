@@ -53,6 +53,8 @@ a sufficiently small gradient, and successful uncertainty calculation with a
 positive-definite Hessian. At an active parameter bound, the gradient is
 adjusted for the direction in which the parameter is allowed to move. Both
 raw and adjusted gradients are retained.
+Stock-recruit models also require positive, finite parent spawning
+biomass for each historical recruitment year.
 }
 
 \subsection{Structure and advisory findings}{

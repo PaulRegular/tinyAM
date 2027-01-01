@@ -33,7 +33,7 @@ comparison$AIC <- aic[comparison$model, "AIC"]
 comparison$cAIC <- caic[comparison$model, "cAIC"]
 comparison$model <- toupper(comparison$model)
 
-## Survey catchability and terminal spawning stock biomass ----
+## Survey catchability, biomass in the Smith Sound survey year and terminal SSB ----
 # The monotone curve can reach its plateau before the final age block.
 cod_plateau <- vapply(models, function(fit) {
   index <- fit$obs_pred$index
@@ -43,12 +43,15 @@ cod_plateau <- vapply(models, function(fit) {
   c(age = age, q = q)
 }, numeric(2))
 cod_ssb <- subset(get_ssb(models), year == max(scaa$dat$years) & !is_proj)
-stopifnot(identical(as.character(cod_ssb$model), names(models)), all(cod_ssb$unit == "tonnes"))
+cod_2001 <- subset(get_biomass(models), year == 2001 & !is_proj)
+stopifnot(identical(as.character(cod_ssb$model), names(models)), all(cod_ssb$unit == "tonnes"),
+          identical(as.character(cod_2001$model), names(models)), all(cod_2001$unit == "tonnes"))
 
 ## Save one row per model, retaining unrounded estimates ----
 cod <- data.frame(
   comparison[c("model", "AIC", "cAIC", "rho_ssb", "rho_recruitment", "rho_F_bar", "RMSE", "MASE")],
-  q_age = cod_plateau["age", ], q = cod_plateau["q", ], ssb_tonnes = cod_ssb$est,
+  q_age = cod_plateau["age", ], q = cod_plateau["q", ],
+  biomass_2001_tonnes = cod_2001$est, ssb_tonnes = cod_ssb$est,
   negative_residuals, n_indices = nrow(rv$scaa),
   residual_seed = vapply(res, attr, integer(1), which = "residual_seed"),
   first_year = min(scaa$dat$years), last_year = max(scaa$dat$years),

@@ -463,9 +463,12 @@
 #' each survey and forecast horizon. Match by peel, survey, year, age, units
 #' and observed value, using the same modeled ages and plus-group definition.
 #' Include sampled zeros. Missing observations at other ages do not exclude
-#' a valid observation. For lognormal indices, the forecast arithmetic mean is
-#' the fitted median times \eqn{\exp(\sigma^2/2)}, where \eqn{\sigma} is the
-#' forecast log SD.
+#' a valid observation. The summary scores the arithmetic mean of the survey
+#' observation given the projected population states and fitted parameters.
+#' For lognormal indices, this is the predicted median times
+#' \eqn{\exp(\sigma^2/2)}, where \eqn{\sigma} is the observation SD on the
+#' log scale. This conversion does not average over uncertainty in the
+#' population states or parameters.
 #'
 #' Calculate mean squared error within each age. The pooled root mean squared
 #' error (RMSE) is the square root of the mean of those errors across ages.
@@ -533,8 +536,9 @@
 #' @return A `tam_retro` list with `fits` nested by model and terminal year;
 #'   stacked `pop` and `obs_pred` with model, fold and horizon (zero historically);
 #'   `mohns_rho`; detailed `scores`; `forecast_pairs`; `fold_diagnostics`;
-#'   and resolved `projection_controls`. Original-scale forecasts at age are
-#'   in `forecast_pairs$index_age`, with observed lag pairs in
+#'   and resolved `projection_controls`. For lognormal indices, `pred` holds
+#'   conditional medians in `forecast_pairs$index` and conditional arithmetic
+#'   means in `forecast_pairs$index_age`. Observed lag pairs are in
 #'   `survey_age_benchmark`. Survey totals are in `forecast_pairs$aggregate_index`
 #'   and `survey_benchmark`. Failed references make rho unavailable.
 #'   When there are eligible forecasts from delta or Tweedie models, also returns

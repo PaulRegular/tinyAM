@@ -4,14 +4,23 @@
   obj <- .conditional_objective(fit, report = TRUE)
   tape <- RTMB::GetTape(obj)
   index <- obj$env$ADreportIndex()
-  if (any(lengths(index[names(.annual_reports)]) != length(dat$years)) ||
+  annual <- index[names(.annual_reports)]
+  expected <- length(dat$years) - (names(annual) %in% .production_reports)
+  if (any(lengths(annual) != expected) ||
       length(index$pred) != nrow(dat$obs_map)) {
     cli::cli_abort("The model reports do not match the years and observations.")
   }
   pars <- matrix(states, ncol = length(obj$par))
   reports <- vapply(seq_len(nrow(pars)), function(i) tape(pars[i, ]),
     numeric(sum(lengths(index))))
-  if (any(!is.finite(reports))) cli::cli_abort("Non-finite predictions in the sampled states.")
+  invalid <- !is.finite(reports)
+  if (any(invalid)) {
+    # Only the production rate can be missing when starting biomass is zero.
+    rate <- index$production_rate
+    start <- index$B_total[seq_along(rate)]
+    invalid[rate, ] <- invalid[rate, ] & reports[start, ] != 0
+    if (any(invalid)) cli::cli_abort("Non-finite predictions in the sampled states.")
+  }
 
   # Each column is one complete state. Sum before converting to draw arrays.
   as_draws <- function(x, labels = list(row = NULL)) {
@@ -19,8 +28,8 @@
     if (is.null(dims)) dims <- list(NULL, NULL)
     array(t(x), c(dim(states)[1:2], nrow(x)), dimnames = c(dims, labels))
   }
-  population <- lapply(index[names(.annual_reports)], function(i) {
-    as_draws(reports[i, , drop = FALSE], list(year = as.character(dat$years)))
+  population <- lapply(annual, function(i) {
+    as_draws(reports[i, , drop = FALSE], list(year = as.character(dat$years[seq_along(i)])))
   })
   names(population) <- unname(.annual_reports)
 

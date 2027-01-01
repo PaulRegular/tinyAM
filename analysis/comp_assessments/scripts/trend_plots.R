@@ -18,7 +18,10 @@ comparison <- overview$estimates
 source(file.path(root, "R", "plot_stock_order.R"))
 
 ts <- overview$series
-batch_runs <- .assessment_cached_runs(translation_tier, plot_database)
+# Look up fits under the original data key checked by .assessment_overview().
+fit_database <- if (is.null(overview$checks$database_key)) plot_database else
+  list(database_key = unique(overview$checks$database_key))
+batch_runs <- .assessment_cached_runs(translation_tier, fit_database)
 
 # Match the heatmap: ocean, phylogenetic group, species and stock.
 stock_info <- assessment_plot_stocks(plot_database$assessments, plot_database$stocks,
@@ -145,7 +148,7 @@ plot_comparison <- function(metric_name) {
   model_rows <- lapply(unavailable$assessment_id, function(id) {
 
     fit <- if (!is.null(batch_runs)) batch_runs[[id]]$fit else
-      .assessment_cached_fit(id, translation_tier, plot_database)
+      .assessment_cached_fit(id, translation_tier, fit_database)
     if (!inherits(fit, "tam_fit")) return(NULL)
     pop <- fit$pop[[metric_name]]
 

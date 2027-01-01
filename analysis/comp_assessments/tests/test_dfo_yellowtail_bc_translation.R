@@ -17,7 +17,7 @@ testthat::test_that("BC Yellowtail uses matched age samples, timing and native b
     c("survey", "logistic(age, by = survey)"))
   testthat::expect_false(stock$dat$has_fleet)
   testthat::expect_equal(stock$dat$rec$sd, 0.9)
-  testthat::expect_equal(exp(stock$dat$log_mu_supplied_m[1]), 0.08 / sqrt(1.09))
+  testthat::expect_equal(as.numeric(exp(stock$dat$log_mu_supplied_m[1])), 0.08 / sqrt(1.09))
   testthat::expect_equal(stock$dat$M_terms[[1]]$sd, sqrt(log(1.09)))
 
   catch <- stock$obs$catch

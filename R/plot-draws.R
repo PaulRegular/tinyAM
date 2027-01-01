@@ -5,7 +5,7 @@
 #'
 #' @param x Conditional samples from [sample_tam()] or simulations from [sim_tam()].
 #' @param variable Annual quantity. Choose `"ssb"`, `"abundance"`, `"biomass"`,
-#'   `"recruitment"`, `"F_bar"` or `"M_bar"`.
+#'   `"recruitment"`, `"F_bar"`, `"M_bar"`, `"production"` or `"production_rate"`.
 #' @param n Maximum number of complete trajectories to display. The plot selects
 #'   evenly spaced draws across the chains or simulations. All draws contribute
 #'   to the median and interval.
@@ -28,7 +28,8 @@
 plot_draws <- function(x, variable = "ssb", n = 50, interval = 0.95) {
   .validate_interval(interval)
   labels <- c(ssb = "SSB", abundance = "Abundance", biomass = "Biomass",
-    recruitment = "Recruitment", F_bar = "Average F", M_bar = "Average M")
+    recruitment = "Recruitment", F_bar = "Average F", M_bar = "Average M",
+    production = "Surplus production", production_rate = "Surplus production rate")
   if (!is.character(variable) || length(variable) != 1L || !variable %in% names(labels)) {
     cli::cli_abort("{.arg variable} must be one of {.val {names(labels)}}.")
   }
@@ -90,6 +91,7 @@ plot_draws <- function(x, variable = "ssb", n = 50, interval = 0.95) {
     plotly::layout(xaxis = list(title = "Year"),
       yaxis = list(title = .unit_label(data, labels[[variable]]),
         range = .trend_range(c(paths, stats$lwr, stats$upr))),
-      shapes = .projection_shapes(data, ~year), updatemenus = .log_linear_buttons,
+      shapes = .projection_shapes(data, ~year),
+      updatemenus = if (!variable %in% .production_reports) .log_linear_buttons,
       legend = list(orientation = "h"))
 }

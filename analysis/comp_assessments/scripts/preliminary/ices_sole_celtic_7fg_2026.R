@@ -48,9 +48,9 @@ comparison_definitions <- list(
     reason = "Age and units match; the process and initial-state treatments differ."
   ),
   F_bar = list(
-    status = "non_equivalent",
-    definition = "Source Fbar ages 3-8 compared with tinyAM's abundance-weighted F over ages 3-8.",
-    reason = "The source report does not establish the same weighting convention as tinyAM."
+    status = "matched",
+    definition = "Population-weighted mean F over ages 3-8, using each model's own numbers at age.",
+    reason = "Recomputed from official N and F at age. The published Fbar is retained separately."
   ),
   M = list(
     status = "approximate",

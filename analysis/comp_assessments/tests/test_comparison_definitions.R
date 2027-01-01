@@ -24,7 +24,7 @@ stopifnot(
       age_group = if (is.null(x$age_group)) "" else x$age_group,
       value = x$est, se = NA_real_, lwr = NA_real_, upr = NA_real_,
       unit = if (!is.null(x$unit)) x$unit else if (metric %in% c("N", "abundance", "recruitment")) "fish" else if (metric %in% c("F", "M", "F_bar")) "per year" else "kg",
-      source_type = "fixture", source_reference = "fixture", notes = ""
+      source_type = if (is.null(x$source_type)) "fixture" else x$source_type, source_reference = "fixture", notes = ""
     )
   })
   fit$rep <- fit$obs_pred <- fit$random_par <- list()
@@ -76,6 +76,49 @@ stopifnot(
   all(abs(x$source[x$metric == "F_bar"] - 0.3) < 1e-12),
   all(x$percent_difference[x$metric == "N"] == 0)
 )
+# Only plotted values contributing to the selected ages and years get a flag.
+plotted <- reference
+plotted$pop$N$source_type <- ifelse(n$year == 2001 & n$age %in% c(0, 3),
+                                    "digitized", "official_table")
+z <- .compare_fixture(fit, plotted)
+stopifnot(identical(which(z$figure_derived),
+                    which(z$year == 2001 & ((z$metric == "N" & z$age == "3") |
+                      z$metric %in% c("abundance", "biomass", "ssb", "F_bar")))))
+summary <- .assessment_comparison_summary(z, "fixture")
+stopifnot(setequal(summary$metric[which(summary$figure_derived)],
+                   c("N", "abundance", "biomass", "ssb", "F_bar")))
+
+# Numerical medians with graph-read limits retain their numerical point source.
+plotted$pop$N$source_type <- "official_document"
+stopifnot(!any(.compare_fixture(fit, plotted)$figure_derived, na.rm = TRUE))
+grouped <- reference
+grouped$pop$F <- data.frame(year = years, age = NA_integer_, age_group = "2-3",
+                           est = 0.3, source_type = c("official_table", "digitized", "official_table"))
+z <- .compare_fixture(fit, grouped, comparison_age_groups = list(F = list(`2-3` = 2:3)),
+                      comparison_definitions = list(F_bar = list(weight_groups = TRUE)))
+stopifnot(identical(z$year[z$metric == "F_bar" & z$figure_derived], 2001L),
+          identical(z$year[z$metric == "F" & z$figure_derived], 2001L))
+
+# A native total is safe only when the recipe verifies its age range.
+totals <- list(pop = list(
+  abundance = data.frame(year = years, est = 30, age_group = "2+", source_type = "digitized"),
+  biomass = data.frame(year = years, est = 60, source_type = "official_table")
+), comparison_scales = reference$comparison_scales)
+reported <- function(x, enabled) {
+  .compare_fixture(fit, x, comparison_aggregates = c("abundance", "biomass"),
+    comparison_definitions = list(
+      abundance = list(use_reported = enabled, status = "approximate"),
+      biomass = list(use_reported = enabled, status = "approximate")))
+}
+z <- reported(totals, TRUE)
+stopifnot(sum(z$metric == "abundance" & z$figure_derived, na.rm = TRUE) == 3,
+          all(z$percent_difference[z$metric %in% c("biomass", "abundance")] == 0),
+          !any(z$figure_derived[z$metric == "biomass"]),
+          !any(is.finite(reported(totals, FALSE)$source)))
+totals$pop$abundance$age_group <- "3+"
+z <- reported(totals, TRUE)
+stopifnot(!any(is.finite(z$source[z$metric == "abundance"])))
+
 timed_fit <- fit
 timed_fit$dat$spawn_time <- matrix(.25, length(timed_fit$dat$years), length(timed_fit$dat$ages))
 timed_comparison <- .compare_fixture(timed_fit, reference)
@@ -175,7 +218,7 @@ stopifnot(
 )
 
 # A tinyAM plug-in M baseline must not become an invented official M surface.
-db <- read_database()
+db <- read_database(assessment_id = "dfo_cod_2j3kl_2025", tables = "outputs")
 output <- db$outputs[db$outputs$assessment_id == "dfo_cod_2j3kl_2025" &
   db$outputs$measure == "SSB", ][1, ]
 obs <- list(pop_covariates = data.frame(year = output$year, age = 2L, M_assumption = 0.3))

@@ -38,6 +38,8 @@ random effects and simulate observations only.}
 A \strong{named list of data frames}, each stacked across \code{n} simulations with a
 \code{sim} column. Population tables use model report names, including \code{N},
 \code{B} and \code{S} at age and \code{N_total}, \code{B_total} and \code{S_total} by year.
+\code{production} and \code{production_rate} use the simulated biomass change and
+predicted yield in each draw. Both series omit the final year.
 }
 \description{
 Generate possible catch and survey observations from a fitted model, with

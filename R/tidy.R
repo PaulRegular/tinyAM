@@ -366,7 +366,9 @@ tidy_obs_pred <- function(fit, add_osa_res = FALSE, interval = .95,
 
 .population_summary_names <- c(N_total = "abundance", B_total = "biomass",
   S_total = "ssb", R = "recruitment")
-.annual_reports <- c(.population_summary_names, F_bar = "F_bar", M_bar = "M_bar")
+.production_reports <- c(production = "production", production_rate = "production_rate")
+.annual_reports <- c(.population_summary_names, F_bar = "F_bar", M_bar = "M_bar",
+  .production_reports)
 
 #' Tidy reported trends
 #'
@@ -379,6 +381,8 @@ tidy_obs_pred <- function(fit, add_osa_res = FALSE, interval = .95,
 #' A named list of data frames (e.g., `N`, `N_total`, `S_total`, `F`, `F_bar`),
 #' where each data frame has one column per dimension (e.g., `year`, `age`),
 #' a value column `est`, and an `is_proj` column.
+#' `production` and `production_rate` cover years with a following biomass
+#' estimate. See [tinyAM-model] for their definitions.
 #'
 #' @example inst/examples/example_fit_default.R
 #' @examples
@@ -415,6 +419,7 @@ tidy_rep <- function(fit) {
     rep, function(x) length(dim(x)) >= 2L || length(x) == length(dat$years),
     logical(1)
   )
+  keep[names(keep) %in% .production_reports] <- TRUE
   keep[grepl("^eta_(q|mu_[FMNR]|sd_catch|sd_index)_(increments|smooth)$", names(keep))] <- FALSE
   keep[startsWith(names(keep), "rec_")] <- FALSE
   keep[names(keep) %in% c("initial_log_N", "log_n_projection", "arima_coef")] <- FALSE
@@ -430,10 +435,11 @@ tidy_rep <- function(fit) {
       return(d)
     }
 
+    i <- seq_along(x)
     data.frame(
-      year = dat$years,
+      year = dat$years[i],
       est = unname(x),
-      is_proj = dat$is_proj,
+      is_proj = dat$is_proj[i],
       stringsAsFactors = FALSE
     )
   })
@@ -485,9 +491,14 @@ trans_est <- function(data, transform = exp, scale = 1) {
 #' Estimates and limits are reported in the units of each population quantity.
 #'
 #' @details
-#' Estimates and SEs come from RTMB's reported log-scale quantities.
-#' Annual series have one entry per modeled year. Arrays also retain age or
-#' fleet indices. A leading `"log_"` is removed from table names.
+#' Annual surplus production (`production`) and its rate (`production_rate`)
+#' can be negative. Estimates, SEs and limits stay on the reported scale
+#' (`se_scale = "reported"`). Each row uses the starting year of a pair of
+#' consecutive biomass estimates. See [tinyAM-model].
+#'
+#' Other annual series have one entry per modeled year. Arrays also retain
+#' age or fleet indices. For quantities reported on the log scale, a leading
+#' `"log_"` is removed from table names.
 #' Construct the interval on the log scale as `est ± z * se` with
 #' `z = qnorm(1 - (1 - interval) / 2)`.
 #' Estimates and confidence limits are then exponentiated. The `se` column is
@@ -521,20 +532,18 @@ tidy_sdrep <- function(fit, interval = 0.95) {
   fit <- .require_tam_fit(fit, arg = "fit")
 
   if (is.null(fit[["sdrep"]])) {
-    series <- intersect(
-      c(names(.population_summary_names), "F_bar", "M_bar"),
-      names(fit$rep)
-    )
+    series <- intersect(names(.annual_reports), names(fit$rep))
     return(stats::setNames(lapply(series, function(nm) {
+      i <- seq_along(fit$rep[[nm]])
       data.frame(
-        year = fit$dat$years, est = unname(fit$rep[[nm]]),
-        lwr = NA_real_, upr = NA_real_, se = NA_real_, se_scale = "log",
-        is_proj = fit$dat$is_proj, unit = .population_unit(fit$dat, nm)
+        year = fit$dat$years[i], est = unname(fit$rep[[nm]]),
+        lwr = NA_real_, upr = NA_real_, se = NA_real_,
+        se_scale = if (nm %in% .production_reports) "reported" else "log",
+        is_proj = fit$dat$is_proj[i], unit = .population_unit(fit$dat, nm)
       )
     }), series))
   }
 
-  ## assumes all ADREPORTED objects are equal length to years and are in log space
   vals <- as.list(fit[["sdrep"]], "Estimate", report = TRUE)
   ses <- as.list(fit[["sdrep"]], "Std. Error", report = TRUE)
   vals <- vals[!grepl("^(q_link_prediction|log_q_base|eta_(q|mu_[FMNR]|sd_catch|sd_index)_(increments|smooth))$", names(vals))]
@@ -546,27 +555,32 @@ tidy_sdrep <- function(fit, interval = 0.95) {
   vals$tweedie_power_report <- NULL
   vals$arima_coef <- NULL
   ses <- ses[names(vals)]
+  # A constant NA on the tape has a zero derivative, not an estimated SE.
+  if (!is.null(vals$production_rate)) ses$production_rate[is.na(vals$production_rate)] <- NA_real_
+  z <- qnorm(1 - (1 - interval) / 2)
   df <- lapply(seq_along(vals), function(i) {
     if (length(dim(vals[[i]])) >= 2L) {
       dimnames(vals[[i]]) <- dimnames(fit$rep[[sub("^log_", "", names(vals)[i])]])
       d <- tidy_array(vals[[i]], value_name = "est")
       d$se <- as.vector(ses[[i]])
-      d$lwr <- d$est - qnorm(1 - ((1 - interval) / 2)) * d$se
-      d$upr <- d$est + qnorm(1 - ((1 - interval) / 2)) * d$se
+      d$lwr <- d$est - z * d$se
+      d$upr <- d$est + z * d$se
       d$se_scale <- "log"
       d$is_proj <- d$year %in% fit$dat$years[fit$dat$is_proj]
       return(trans_est(d, transform = exp))
     }
+    years <- seq_along(vals[[i]])
+    signed <- names(vals)[i] %in% .production_reports
     d <- data.frame(
-      year = fit$dat$years,
+      year = fit$dat$years[years],
       est = vals[[i]],
-      lwr = vals[[i]] - qnorm(1 - ((1 - interval) / 2)) * ses[[i]],
-      upr = vals[[i]] + qnorm(1 - ((1 - interval) / 2)) * ses[[i]],
+      lwr = vals[[i]] - z * ses[[i]],
+      upr = vals[[i]] + z * ses[[i]],
       se = ses[[i]],
-      se_scale = "log",
-      is_proj = fit$dat$is_proj
-    ) |>
-      trans_est(transform = exp)
+      se_scale = if (signed) "reported" else "log",
+      is_proj = fit$dat$is_proj[years]
+    )
+    if (signed) d else trans_est(d)
   })
   names(df) <- gsub("log_", "", names(vals))
   for (nm in names(df)) df[[nm]]$unit <- .population_unit(fit$dat, nm)
@@ -1245,8 +1259,9 @@ stack_nested <- function(x, label = "model",
 #'   if no model has these metadata.
 #' - **pop** — a named list of stacked data frames (e.g., `ssb`, `N`, `M`, `mu_M`, `F`, `mu_F`, `Z`, …).
 #'   Conditional samples contribute annual abundance, biomass, SSB,
-#'   recruitment, average F and average M, plus predicted yield and summed
-#'   survey indices. Totals are calculated within draws. For these draws, `est` is the
+#'   recruitment, average F and M, surplus production and its rate, plus
+#'   predicted yield and summed survey indices. Totals are calculated within
+#'   draws. For these draws, `est` is the
 #'   posterior median, `se` is the sample standard deviation and `lwr` and
 #'   `upr` are central quantiles. The credible intervals hold fixed parameters
 #'   at their fitted values. When samples are included, `interval_type` identifies
@@ -1620,6 +1635,9 @@ tidy_covariates <- function(fit, interval = .95) {
 #' @param interval Confidence level, default `0.95`.
 #' @return A named list of tables: `mean`, `prediction`, `residual`, `innovation`,
 #'   and, for stock-recruit models, `pairs`, `curve`, and `reference`.
+#'   If historical parent spawning biomass is invalid, the annual pairs
+#'   remain available for diagnosis. The curve and its reference settings
+#'   are omitted. See [check_tam()].
 #' @details Recruitment and curve estimates are medians with log-scale SEs.
 #' Residuals are signed log-scale deviations with SEs on their reported scale.
 #' For random walks and ARIMA with `d = 1`, residuals are annual changes in
@@ -1692,19 +1710,22 @@ tidy_recruitment <- function(fit, interval = .95) {
       mean = out$mean$est, prediction = out$prediction$est,
       residual = if (rec$type == "off") NA_real_ else out$residual$est, is_proj = parent$is_proj
     )
-    curve <- .rec_curve_table(fit, interval)
-    out$curve <- curve$curve
-    out$curve$unit <- .population_unit(fit$dat, "N")
-    out$curve$parent_unit <- .population_unit(fit$dat, "ssb")
     out$pairs$unit <- .population_unit(fit$dat, "N")
     out$pairs$parent_unit <- .population_unit(fit$dat, "ssb")
-    out$reference <- curve$reference
+    history <- .rec_parent_ssb(fit)
+    if (history$valid) {
+      curve <- .rec_curve_table(fit, interval, history$ssb)
+      out$curve <- curve$curve
+      out$curve$unit <- out$pairs$unit[1L]
+      out$curve$parent_unit <- out$pairs$parent_unit[1L]
+      out$reference <- curve$reference
+    }
   }
   attr(out, "interval") <- interval
   out
 }
 
-.rec_curve_table <- function(fit, interval) {
+.rec_curve_table <- function(fit, interval, parent) {
   rec <- fit$dat$rec
   p <- .tam_parameter_summary(fit, "Estimate")
   historic <- if (length(fit$dat$R_terms)) {
@@ -1731,8 +1752,9 @@ tidy_recruitment <- function(fit, interval = .95) {
     X[, columns] <- ordinary[, columns, drop = FALSE]
   }
   offset <- if (ncol(X)) drop(X %*% p$rec_beta) else 0
-  parent <- exp(fit$rep$rec_log_parent[!fit$dat$is_proj[rec$eligible]])
-  S <- seq(.05 * min(parent), 1.2 * max(parent), length.out = 100L)
+  limits <- range(parent) * c(.05, 1.2)
+  if (limits[1L] <= 0 || !is.finite(limits[2L])) limits <- range(parent)
+  S <- seq(limits[1L], limits[2L], length.out = 100L)
   value <- as.numeric(.rec_log_curve(log(S), p, rec$curve$type) + offset)
   se <- rep(NA_real_, length(S))
   sdr <- fit[["sdrep"]]

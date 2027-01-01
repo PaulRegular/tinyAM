@@ -44,6 +44,7 @@ test_that("population descriptions distinguish every supported process distribut
   d <- description_population_fixture(F_settings = list(process = "cor_rw", mu_form = NULL))
   fishing <- .model_description_population(d)$fishing
   expect_length(fishing$missing, 0L)
+  expect_match(description_population_text(fishing), "The annual change has mean zero", fixed = TRUE)
   expect_match(description_population_text(fishing), "correlated random walk", fixed = TRUE)
   expect_match(description_population_text(fishing), "\\rho_{F}^{d(a,a')}", fixed = TRUE)
 })

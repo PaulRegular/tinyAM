@@ -25,9 +25,14 @@ biomass, spawning biomass, average F and M, and reported age-specific arrays.
 Estimates and limits are reported in the units of each population quantity.
 }
 \details{
-Estimates and SEs come from RTMB's reported log-scale quantities.
-Annual series have one entry per modeled year. Arrays also retain age or
-fleet indices. A leading \code{"log_"} is removed from table names.
+Annual surplus production (\code{production}) and its rate (\code{production_rate})
+can be negative. Estimates, SEs and limits stay on the reported scale
+(\code{se_scale = "reported"}). Each row uses the starting year of a pair of
+consecutive biomass estimates. See \link{tinyAM-model}.
+
+Other annual series have one entry per modeled year. Arrays also retain
+age or fleet indices. For quantities reported on the log scale, a leading
+\code{"log_"} is removed from table names.
 Construct the interval on the log scale as \verb{est ± z * se} with
 \code{z = qnorm(1 - (1 - interval) / 2)}.
 Estimates and confidence limits are then exponentiated. The \code{se} column is

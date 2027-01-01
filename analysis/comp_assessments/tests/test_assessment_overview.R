@@ -28,6 +28,20 @@ local({
 
   folder <- .assessment_results("curated")
   diagnostics <- file.path(folder, "fit_diagnostics.csv")
+  # Only the complete, verified curated batch can cross the publication boundary.
+  original <- transform(cases, database_key = "38de444195f685e416ff4afd8f5a053723ec235c",
+                        tinyAM_revision = "7a7d838da5a35169a28329a2382b9dca45be2f6e")
+  published <- list(database_key = "10063e04ce46ddb1c2a0f902549fd5f87af60d0b")
+  readr::write_csv(original, diagnostics)
+  saved <- .assessment_overview("curated", published)
+  stopifnot(identical(saved$checks$database_key, original$database_key))
+  readr::write_csv(transform(original, translation_tier = "preliminary"),
+                   file.path(.assessment_results("preliminary"), "fit_diagnostics.csv"))
+  testthat::expect_error(.assessment_overview("preliminary", published), "another or unknown")
+  original$database_key[1] <- published$database_key
+  readr::write_csv(original, diagnostics)
+  testthat::expect_error(.assessment_overview("curated", published), "another or unknown")
+
   readr::write_csv(cases[-1, ], diagnostics)
   testthat::expect_error(.assessment_overview("curated", database), "complete curated")
   readr::write_csv(transform(cases, translation_tier = "preliminary"), diagnostics)

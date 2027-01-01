@@ -4,17 +4,25 @@ Transferred from the [SAIO source review](https://github.com/PaulRegular/saio/bl
 
 Official assessment evidence is maintained in [SAIO](https://github.com/PaulRegular/saio/blob/main/data-raw/source_reviews/ck_ices_wgbfas_morhua_bs.md).
 
-## Expanded-library review
+## Comparisons using the digitization release
 
-### tinyAM 2026 comparison
+Both runs use the catch numbers in thousands of fish, survey indices on their original scale and sampling times from their respective SAM fits. The translations omit the SAM catch likelihood weights. Both fits confirm that the two tables labelled total mortality actually give F at age and Fbar. Count the shared F at ages 5–7+ once per year. The arithmetic Fbar over ages 3–5 and the population-weighted mean in tinyAM have different definitions. ICES considers F unreliable for advice.
 
-The restricted recipe uses 1985–2023 and ages 1–7+. This avoids missing age-0 maturity and the missing age-7+ stock weights in 2024–2025. It retains BITS Q1 and Q4 for 2001–2023 at ages 1–3; the reported age-4 row is pooled 4+ and is not treated as a single age. FEJUCS is omitted because it indexes age 0. Survey timing is carried forward from the 2025 native SAM fit (Q1 0.1653494, Q4 0.8477816) because the 2026 report does not provide within-quarter fractions. SSB is calculated at the start of the year by setting spawning time to zero. The fitted model uses IID N and F processes, IID age-1 recruitment, fixed source M, and the package's default initialization; no source-based starting values were used.
+The 2025 translation keeps ages 0–7+ and all three surveys. The 2026 translation starts at the reported recruitment age of 1 and ends in 2023 because the age-7+ stock weights are blank in print and zero in SAM in 2024 and 2025. It keeps the SAM observations, including the 2022 age-2 catch of 197 thousand fish and missing 2023 age-6 catch. The age-7+ stock weight in 2023 is 5.352 kg in SAM and 6.543 kg in print.
+
+For 2026, retain BITS Q1 and Q4 at ages 1–3 from 2001 as described in the report. The fitted object includes earlier observations. Omit the pooled 4+ indices and the age-0 FEJUCS survey. The model uses IID recruitment and older-cohort deviations, random walks in F, fixed M and correlated Q1 observation errors across ages. Both SAM pre-spawning mortality fractions are zero. Age 0 has zero maturity, so excluding it leaves the start-of-year SSB definition unchanged.
+
+## Earlier fit diagnostics
+
+These results predate the revised inputs. The earlier 2026 fit used IID F and report tables.
+
+### 2026 assessment
 
 The default fit passed numerical checks: optimizer code 0, objective 455.812, maximum absolute gradient 0.00066, successful uncertainty estimation, and a positive-definite Hessian (23 fixed and 539 random effects). `check_tam()` also flagged residual spreads outside its reference range, large standardized residuals, and adjacent-year residual correlation in some groups.
 
-Over the common 1985–2023 period, mean absolute percent differences were 17.5% for N-at-age, 13.1% for total abundance, 14.0% for recruitment, and 14.5% for approximate SSB. Their trend correlations were 0.952, 0.980, 0.970 and 0.980, respectively. At 2023, tinyAM was 62.3% lower for the mean age-specific N comparison, 14.0% lower for total abundance, 4.5% lower for recruitment and 6.7% lower for approximate SSB. Total biomass had a 14.0% mean absolute percent difference and 0.984 trend correlation, but was 54.7% lower in 2023. Fixed M-at-age matches by construction; F-at-age and Fbar are unavailable from the report. The SSB comparison is approximate because age 0 is excluded. These results are a restricted comparison to published trend estimates, not a reconstruction of the unverified WBCod2026 SAM fit. The dashboard is cached locally at `results/cache/ices_cod_western_baltic_2026/dashboard.html`.
+Over the common 1985–2023 period, mean absolute percent differences were 17.5% for N-at-age, 13.1% for total abundance, 14.0% for recruitment, and 14.5% for approximate SSB. Their trend correlations were 0.952, 0.980, 0.970 and 0.980, respectively. At 2023, tinyAM was 62.3% lower for the mean age-specific N comparison, 14.0% lower for total abundance, 4.5% lower for recruitment and 6.7% lower for approximate SSB. Total biomass had a 14.0% mean absolute percent difference and 0.984 trend correlation, but was 54.7% lower in 2023. This earlier analysis omitted F and treated SSB as approximate before the native SAM inputs were verified.
 
-### tinyAM fit result
+### 2025 assessment
 
 The default-initialized tinyAM fit passed numerical checks: optimizer code 0,
 objective 671.63, maximum absolute gradient 0.000356, successful uncertainty

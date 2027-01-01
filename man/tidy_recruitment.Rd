@@ -14,6 +14,9 @@ tidy_recruitment(fit, interval = 0.95)
 \value{
 A named list of tables: \code{mean}, \code{prediction}, \code{residual}, \code{innovation},
 and, for stock-recruit models, \code{pairs}, \code{curve}, and \code{reference}.
+If historical parent spawning biomass is invalid, the annual pairs
+remain available for diagnosis. The curve and its reference settings
+are omitted. See \code{\link[=check_tam]{check_tam()}}.
 }
 \description{
 Collect recruitment predictions and process residuals. For stock-recruit

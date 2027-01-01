@@ -3,8 +3,8 @@ assessment_tables <- "../comp_assessments/results/tables"
 cases <- read.csv(file.path(assessment_tables, "table_s1.csv"), fileEncoding = "UTF-8")
 cells <- read.csv(file.path(assessment_tables, "comparison_summary.csv"), fileEncoding = "UTF-8")
 stopifnot(
-  "Review the SAIO release links and audit description in both documents." =
-    identical(unique(cases$database_ref), "saio-2026-12-19-audit")
+  "Review the SAIO release links and citation in both documents." =
+    identical(unique(cases$database_ref), "saio-2026-12-23-digitization")
 )
 
 ## Assessment coverage ----
@@ -57,6 +57,6 @@ ne_models <- subset(cases, ocean == "Northeast Atlantic")
 stopifnot(all(grepl("SAM", ne_models$model_family)),
           all(by_ocean["Northeast Atlantic", ] == apply(by_ocean, 2, min)),
           all(cor_by_ocean["Northeast Atlantic", ] == apply(cor_by_ocean, 2, max)))
-diff_range <- sprintf("%.1f", range(differences))
+diff_range <- round(range(differences))
 cor_range <- sprintf("%.2f", range(correlations))
-ssb_pct <- setNames(sprintf("%.1f", ssb_region), names(ssb_region))
+ssb_pct <- round(ssb_region)

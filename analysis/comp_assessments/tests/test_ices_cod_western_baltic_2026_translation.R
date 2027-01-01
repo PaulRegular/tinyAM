@@ -9,11 +9,31 @@ obs <- translation$obs
 years <- translation$years
 ages <- translation$ages
 
+stopifnot(identical(translation$comparison_age_groups$F, list(`5-7+` = 5:7)),
+          translation$comparison_definitions$F$status == "matched",
+          translation$comparison_definitions$ssb$status == "matched")
+
+native_index <- subset(source_data$inputs, type == "index" & measure == "numbers_at_age")
+matched <- merge(obs$index, native_index, by = c("survey", "year", "age"))
+outputs <- source_data$outputs
+
 stopifnot(
   identical(years, 1985:2023),
   identical(ages, 1:7),
   nrow(obs$catch) == 273L,
+  sum(is.finite(obs$catch$obs)) == 272L,
+  is.na(subset(obs$catch, year == 2023 & age == 6)$obs),
+  isTRUE(all.equal(subset(obs$catch, year == 2022 & age == 2)$obs, 197)),
+  isTRUE(all.equal(subset(obs$weight, year == 2023 & age == 7)$obs, 5.352)),
+  subset(source_data$inputs, type == "maturity" & age == 0)$value == 0,
+  sum(outputs$measure == "fishing_mortality_at_age") == 210L,
+  sum(outputs$measure == "Fbar") == 42L,
+  !any(grepl("total_mortality", outputs$measure)),
   nrow(obs$index) == 138L,
+  nrow(matched) == 138L,
+  all(obs$index$unit == "native survey-index units"),
+  isTRUE(all.equal(matched$obs, matched$value)),
+  isTRUE(all.equal(matched$samp_time, matched$sampling_time)),
   setequal(unique(obs$index$survey), c("BITS Q1", "BITS Q4")),
   identical(as.integer(sort(unique(obs$index$year))), 2001:2023),
   identical(as.integer(sort(unique(obs$index$age))), 1:3),

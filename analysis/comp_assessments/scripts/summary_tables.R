@@ -1,5 +1,5 @@
 # Run from the repository root after the complete curated batch.
-# Build Table S1 and the data behind the heatmap from the saved results.
+# Build Table S1 and the stock comparison summary from the saved results.
 library(dplyr)
 library(tidyr)
 library(readr)
@@ -13,13 +13,21 @@ plot_database <- if (exists("database", inherits = FALSE)) database else
   read_database(tables = c("stocks", "assessments"))
 overview <- .assessment_overview("curated", plot_database)
 checks <- overview$checks
+# Keep the fit provenance when reporting the verified equivalent published data.
+if (!is.null(checks$database_key) &&
+    !identical(unique(checks$database_key), plot_database$database_key)) {
+  checks <- checks |>
+    mutate(fit_database_ref = database_ref, fit_database_key = database_key,
+           database_ref = plot_database$database_ref, database_key = plot_database$database_key,
+           database_revision = plot_database$commit)
+}
 estimates <- overview$estimates
 metrics <- overview$metrics
 cases <- assessment_plot_stocks(plot_database$assessments, plot_database$stocks,
   checks$assessment_id, manuscript = TRUE)
 stopifnot(identical(cases$number, 1:41))
 
-## 2. Assemble Table S1 and the data behind the heatmap ----
+## 2. Assemble Table S1 and the stock comparison summary ----
 table_s1 <- cases |>
   select(number, assessment_id, short_name, stock, scientific_name, ocean, translation_note) |>
   left_join(plot_database$assessments |>

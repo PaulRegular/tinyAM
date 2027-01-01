@@ -28,7 +28,9 @@ test_that("conditional annual draws preserve chain order, biological units and i
   x <- .sample_reports(fit, .stan_states(draws, .state_labels(fit)))$population
   expect_identical(dimnames(x$ssb)$year, as.character(fit$dat$years))
   report <- obj$report(draws[1, 2, seq_along(u)])
-  expected <- c(.population_summary_names, F_bar = "F_bar", M_bar = "M_bar")
+  expected <- c(.population_summary_names, F_bar = "F_bar", M_bar = "M_bar",
+    production = "production", production_rate = "production_rate")
+  expect_identical(dimnames(x$production)$year, as.character(head(fit$dat$years, -1)))
   for (name in names(expected)) {
     expect_equal(unname(x[[expected[[name]]]][1, 2, ]), as.numeric(report[[name]]))
   }

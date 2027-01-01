@@ -131,7 +131,8 @@ get_m <- function(..., model_list = NULL, interval = 0.95) {
 .draw_summary <- function(values, interval) {
   tail <- (1 - interval) / 2
   year_dim <- length(dim(values))
-  q <- apply(values, year_dim, stats::quantile, probs = c(tail, 0.5, 1 - tail), names = FALSE)
+  q <- apply(values, year_dim, stats::quantile, probs = c(tail, 0.5, 1 - tail),
+    names = FALSE, na.rm = TRUE)
   data.frame(est = q[2L, ], lwr = q[1L, ], upr = q[3L, ],
     se = apply(values, year_dim, stats::sd), row.names = NULL)
 }

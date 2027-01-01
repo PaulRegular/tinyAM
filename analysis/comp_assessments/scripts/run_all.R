@@ -25,7 +25,7 @@ dashboards <- render_assessment_dashboards(runs)
 
 ## Refresh tables and figures from saved results ----
 if (translation_tier == "curated") {
-  source(file.path(root, "scripts", "manuscript_comparison.R"))
+  source(file.path(root, "scripts", "summary_tables.R"))
 }
 source(file.path(root, "scripts", "stats_plots.R"))
 source(file.path(root, "scripts", "trend_plots.R"))

@@ -67,7 +67,8 @@
 #' @return With `simulate = FALSE`, a scalar joint negative log-likelihood.
 #'   When used inside [RTMB::MakeADFun()], reported population and observation
 #'   quantities are available through the resulting object's `report()` method;
-#'   selected log population summaries also receive uncertainty via `sdreport()`.
+#'   `sdreport()` provides uncertainty for selected log population summaries
+#'   and for `production` and `production_rate` on their original scales.
 #'   With `TRUE`, a list containing `log_r`, `log_obs`, `log_f` when its process
 #'   is active, and applicable
 #'   `log_n0`, `log_n`, `eta_n_proj`, and `log_m` values. Missing observations
@@ -520,10 +521,19 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   log_N_total <- log(N_total)
   B <- W * N
   B_total <- rowSums(B)
-  log_B_total <- log(B_total)
   S <- population$S
   S_total <- rowSums(S)
-  log_S_total <- log(S_total)
+
+  # Keep log(0) and division by zero off the derivative tape when all
+  # stock weights are zero. Include older ages hidden in the plus group.
+  zero_B <- base::rowSums(dat$W) == 0
+  if (!is.null(dat$plus_ages)) zero_B <- zero_B & base::rowSums(dat$W_plus_input) == 0
+  log_B_total <- log(B_total + zero_B)
+  log_S_total <- log(S_total + zero_B)
+  if (any(zero_B)) {
+    log_B_total[zero_B] <- -Inf
+    log_S_total[zero_B] <- -Inf
+  }
 
   pred <- exp(log_pred)
   C_obs <- C_pred <- empty_mat
@@ -547,6 +557,14 @@ nll_fun <- function(par, dat, simulate = FALSE) {
     total_yield <- rowSums(yield_by_fleet, na.rm = TRUE)
     total_yield_pred <- rowSums(yield_pred_by_fleet, na.rm = TRUE)
   }
+
+  # Assign each biomass change and the corresponding removals to the starting year.
+  from <- seq_len(n_years - 1L)
+  production <- total_yield_pred[from] + (B_total[from + 1L] - B_total[from])
+  production_rate <- production / (B_total[from] + zero_B[from])
+  if (any(zero_B[from])) production_rate[zero_B[from]] <- NA_real_
+  ADREPORT(production)
+  ADREPORT(production_rate)
 
   # Conditional draws need natural-scale predictions, including exact zeros.
   # Keep these values off the ordinary fit's uncertainty-reporting tape.
@@ -625,6 +643,8 @@ nll_fun <- function(par, dat, simulate = FALSE) {
   REPORT(Z)
   REPORT(B)
   REPORT(B_total)
+  REPORT(production)
+  REPORT(production_rate)
   REPORT(S)
   REPORT(S_total)
 

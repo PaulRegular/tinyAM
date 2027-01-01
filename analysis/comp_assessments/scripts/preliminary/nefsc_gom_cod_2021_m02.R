@@ -20,9 +20,11 @@ obs$catch$F_period <- cut(obs$catch$year, c(1981, 1988, 2004, 2019))
 ## Background and comparisons ----
 age_plus_group <- 9
 comparison_outputs <- source$outputs[
-  source$outputs$measure %in% c("SSB", "recruitment"), , drop = FALSE
+  source$outputs$measure %in% c("SSB", "recruitment", "numbers_at_age",
+                                "total_numbers", "total_biomass"), , drop = FALSE
 ]
-comparison_aggregates <- "ssb"
+comparison_age_groups <- list(N = list(`4+` = 4:9))
+comparison_aggregates <- c("ssb", "abundance", "biomass")
 comparison_definitions <- list(
   ssb = list(
     status = "approximate",
@@ -40,9 +42,15 @@ comparison_definitions <- list(
     reason = "The source report does not identify the fully selected age range and no numeric official F-at-age surface was recovered."
   ),
   abundance = list(
-    status = "unavailable",
-    definition = "Total beginning-of-year abundance.",
-    reason = "The source report does not publish numeric fitted N-at-age, so total abundance cannot be derived."
+    status = "matched",
+    definition = "Total beginning-of-year numbers across ages 1 to 9+.",
+    reason = "Ages 4 to 9+ form one group in the reference. Rounded group totals can differ slightly from the plotted stack height."
+  ),
+  biomass = list(
+    use_reported = TRUE,
+    status = "approximate",
+    definition = "Total biomass at ages 1 to 9+.",
+    reason = "The M02 total biomass plot does not specify within-year timing. The translation uses January weights."
   )
 )
 
@@ -59,7 +67,7 @@ background <- c(
   "| Catch | Total fishery catch-at-age after gear-specific commercial discard mortality and 15% recreational release mortality; source CV 0.05. | Apply a common estimated multiplier to the log SD derived from the total catch CV, allowing extra age-composition error. | tinyAM uses one lognormal age-specific likelihood, not the source's full likelihood structure. |",
   "| Surveys and q | NEFSC spring and fall, plus MADMF spring; survey catchability is time-constant. The source also applies survey-specific CV reweighting. | Use NEFSC spring and fall abundance-at-age with survey-specific age-logistic q and estimated survey-level observation SD. | Published abundance-at-age estimates stand in for the source's index and composition likelihoods. MADMF age values and annual survey errors were not recovered. Sampling times 0.25 and 0.75 are seasonal approximations. |",
   "| Biology and SSB | Female time-series-average maturity and January 1 / stock weights; exact numeric M02 maturity values are not published. | Use weights from Table 8.3 and a rounded digitization of the female maturity curve; set spawn time to 0. | The digitized maturity values and January 1 timing choice are approximate. |",
-  "| Outputs | SSB, age-1 recruitment, and fully selected F are tabulated for 2012–2019; fitted N-at-age and F-at-age are shown only in figures. | Compare SSB and recruitment over 2012–2019. | F-at-age, total abundance, and uncertainty cannot be recovered. The fully selected F age range is not specified, so it is not compared to tinyAM F summaries. |",
+  "| Outputs | Table 1 gives SSB, age-1 recruitment and fully selected F for 2012–2019. The M02 supplement plots historical estimates. | Compare SSB, recruitment, abundance and biomass over 1982–2019. Compare numbers at ages 1, 2 and 3 and sum tinyAM ages 4–9+ for the older group. | Figures 3.1–3.3 and 5.23 supply graph readings. One pixel in the stacked bars represents about 86,000 fish. Older ages cannot be separated reliably. Fully selected F does not identify age-specific rates or their abundance-weighted mean. |",
   "",
   "The 2021 combined Gulf of Maine unit is historical. The 2023 research track replaced it with four stock units; none of the old-unit inputs or outputs are assigned to those successors."
 )

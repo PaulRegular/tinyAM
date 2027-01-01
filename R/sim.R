@@ -225,6 +225,8 @@
 #' A **named list of data frames**, each stacked across `n` simulations with a
 #' `sim` column. Population tables use model report names, including `N`,
 #' `B` and `S` at age and `N_total`, `B_total` and `S_total` by year.
+#' `production` and `production_rate` use the simulated biomass change and
+#' predicted yield in each draw. Both series omit the final year.
 #'
 #' @example inst/examples/example_fit_default.R
 #' @examples

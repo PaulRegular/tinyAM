@@ -15,13 +15,26 @@ sys.source(
 obs <- translation$obs
 years <- translation$years
 ages <- translation$ages
+
+stopifnot(identical(translation$comparison_age_groups$F, list(`5-7` = 5:7)))
+f <- subset(translation$comparison_outputs, measure == "fishing_mortality_at_age")
+stopifnot(!any(f$age == 0, na.rm = TRUE), sum(f$age_group == "5-7", na.rm = TRUE) == 41L)
 catch <- obs$catch
 index <- obs$index
+counts <- subset(source_data$inputs, type == "catch" & measure == "numbers_at_age")
+matched <- merge(catch, counts, by = c("year", "age"))
 
 stopifnot(
   identical(years, 1985:2025),
   identical(ages, 0:7),
+  sum(is.finite(catch$obs)) == 277L,
+  nrow(matched) == 277L,
+  all(matched$unit == "thousand fish"),
+  isTRUE(all.equal(matched$obs, matched$value)),
+  sum(translation$comparison_outputs$measure == "Fbar") == 41L,
+  !any(grepl("total_mortality", translation$comparison_outputs$measure)),
   nrow(index) == 263L,
+  all(index$unit == "native survey-index units"),
   setequal(unique(index$survey), c("BITS Q4", "BITS Q1", "FEJUCS")),
   all(index$samp_time[index$survey == "BITS Q4"] == 0.8477816),
   all(index$samp_time[index$survey == "BITS Q1"] == 0.1653494),

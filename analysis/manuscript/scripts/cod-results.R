@@ -14,16 +14,16 @@ resid_ages <- hc$resid_first_age:hc$resid_last_age
 n_indices <- hc$n_indices
 cod_seed <- hc$residual_seed
 negative_residuals <- setNames(comparison$negative_residuals, tolower(comparison$model))
-cod_q_age <- hc$q_age
-cod_q_text <- knitr::combine_words(sprintf("%.2f", comparison$q), oxford_comma = FALSE)
-cod_ssb_kt <- setNames(comparison$ssb_tonnes / 1000, comparison$model)
-cod_ssb_text <- knitr::combine_words(round(cod_ssb_kt), oxford_comma = FALSE)
+# Compare the two high-catchability fits with the January 2001 Smith Sound survey.
+cod_2001 <- with(comparison, biomass_2001_tonnes[model %in% c("SCAA", "SAM")])
 cod_mase <- comparison$MASE[comparison$model == "NCAM"]
 cod_reduction <- round(100 * (1 - cod_mase))
 
 # Flag changes that would require revisiting the interpretation in the text.
 rho <- comparison[c("rho_ssb", "rho_recruitment", "rho_F_bar")]
 stopifnot(
+  length(cod_2001) == 2L, all(cod_2001 < 25000),
+  with(comparison, all(q[model != "NCAM"] > q[model == "NCAM"])),
   n_indices > 0, all(negative_residuals[c("scaa", "sam")] == n_indices),
   with(comparison, AIC[model == "NCAM"] < AIC[model == "SCAA"]),
   with(comparison, model[which.min(cAIC)] == "SAM"),

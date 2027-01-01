@@ -116,6 +116,7 @@ rm(.assessment_helper)
       comparison_status = if ("comparison_status" %in% names(x)) x$comparison_status[[1]] else "matched",
       definition = if ("definition" %in% names(x)) x$definition[[1]] else "",
       reason = if ("reason" %in% names(x)) x$reason[[1]] else "",
+      figure_derived = if (nrow(valid)) any(valid$figure_derived %in% TRUE) else NA,
       n = nrow(valid),
       mean_absolute_difference = if (nrow(valid)) mean(abs(valid$tinyAM - valid$source)) else NA_real_,
       mean_absolute_percent_difference = if (length(percent)) mean(abs(percent)) else NA_real_,
@@ -323,6 +324,12 @@ view_assessment <- function(fit, assessment, output_file = NULL, open_file = TRU
     if (is.na(source_key)) "unrecorded" else source_key,
     ". Fit source: ", if (length(fit_key)) fit_key else
       "unrecorded; supplied fit provenance has not been verified", ".")
+  digitized <- result$summary$metric[which(result$summary$figure_derived)]
+  if (length(digitized)) {
+    provenance <- c(provenance, "", paste(
+      "† Official values read from published graphs may contain digitization error.",
+      "Affected comparisons include", paste(digitized, collapse = ", ")))
+  }
   tinyAM::vis_tam(
     model_list = list(Official = result$ref, tinyAM = result$fit),
     background = c(if (!isTRUE(result$diagnostics$is_converged)) c(
@@ -674,7 +681,7 @@ run_assessments <- function(assessment_ids = NULL, database = NULL,
     data.frame(
       assessment_id = character(), metric = character(), unit = character(),
       comparison_status = character(), definition = character(), reason = character(),
-      n = integer(), mean_absolute_difference = numeric(),
+      figure_derived = logical(), n = integer(), mean_absolute_difference = numeric(),
       mean_absolute_percent_difference = numeric(),
       median_absolute_percent_difference = numeric(),
       terminal_year = integer(), terminal_mean_percent_difference = numeric(),
@@ -712,7 +719,7 @@ run_assessments <- function(assessment_ids = NULL, database = NULL,
       unit = character(),
       comparison_status = character(),
       definition = character(),
-      reason = character()
+      reason = character(), figure_derived = logical()
     )
   }
   rownames(population_timeseries) <- NULL

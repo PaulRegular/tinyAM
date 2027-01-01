@@ -23,6 +23,19 @@ test_that("one labeled fleet preserves the single-fishery likelihood and derivat
   }
 })
 
+test_that("stock-recruit starts use the fixed or fitted mean F for each fleet", {
+  for (form in list(NULL, ~ 0 + fleet:year)) {
+    d <- make_test_dat(data = fleet_test_data(), years = 2000:2005, ages = 2:6,
+      F_settings = list(process = "cor_rw", mu_form = form),
+      R_settings = list(process = "iid", mu_form = ~ bh(ssb)))
+    p <- make_par(d)
+    expect_equal(length(p$log_mu_f), if (is.null(form)) 0L else 2L)
+    obj <- RTMB::MakeADFun(function(p) nll_fun(p, d), p, silent = TRUE)
+    expect_true(is.finite(obj$fn()))
+    expect_equal(unname(p$log_sr_beta), -unname(obj$report()$rec_log_parent[1L]))
+  }
+})
+
 test_that("fleet inputs have complete explanatory grids and explicit routing", {
   obs <- fleet_test_data()
   expect_true(check_tam_data(obs))
@@ -136,6 +149,11 @@ test_that("typed fleet weights calculate distinct yields and projection targets"
   expect_equal(r$W_catch_fleet[, , "Trawl"], 2 * r$W, ignore_attr = TRUE)
   expect_equal(r$W_catch_fleet[, , "Gillnet"], 3 * r$W, ignore_attr = TRUE)
   expect_equal(r$total_yield_pred, rowSums(r$yield_pred_by_fleet), ignore_attr = TRUE)
+  production <- tidy_rep(list(dat = d, rep = r))$production
+  yield <- rowSums(r$catch_pred_by_fleet * r$W_catch_fleet)
+  expect_equal(production$est, unname(diff(r$B_total) + head(yield, -1)))
+  expect_identical(production$year, head(d$years, -1))
+  expect_identical(production$is_proj, head(d$is_proj, -1))
   bad <- obs; bad$weight$fleet[bad$weight$type == "catch"][1L] <- NA
   expect_error(check_tam_data(bad), "mix shared")
 })

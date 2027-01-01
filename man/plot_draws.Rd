@@ -10,7 +10,7 @@ plot_draws(x, variable = "ssb", n = 50, interval = 0.95)
 \item{x}{Conditional samples from \code{\link[=sample_tam]{sample_tam()}} or simulations from \code{\link[=sim_tam]{sim_tam()}}.}
 
 \item{variable}{Annual quantity. Choose \code{"ssb"}, \code{"abundance"}, \code{"biomass"},
-\code{"recruitment"}, \code{"F_bar"} or \code{"M_bar"}.}
+\code{"recruitment"}, \code{"F_bar"}, \code{"M_bar"}, \code{"production"} or \code{"production_rate"}.}
 
 \item{n}{Maximum number of complete trajectories to display. The plot selects
 evenly spaced draws across the chains or simulations. All draws contribute

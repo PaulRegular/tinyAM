@@ -28,7 +28,7 @@ stopifnot(
     c(as.character(1:6), "7-8", "7-8")),
   identical(translated$settings$M_settings$process, "off"),
   identical(paste(deparse(translated$settings$index_settings$q_form), collapse = ""), "~0 + q_key"),
-  translated$comparison_definitions$F_bar$status == "non_equivalent",
+  translated$comparison_definitions$F_bar$status == "matched",
   translated$comparison_definitions$ssb$status == "matched",
   !is.null(translated$fit_call),
   is.null(translated$warm_call)

@@ -419,7 +419,11 @@ compute_mohns_rho <- function(data) {
 #' combining surveys. Conflicting observations for the same key cause an error.
 #' Repeated copies of the same observation across folds count only once per
 #' prediction. Each matched forecast receives equal weight.
-#' Matched rows from `result$forecast_pairs$index` are also accepted directly.
+#' With `log = FALSE`, the function scores `pred` as supplied. For lognormal
+#' survey indices, pass `result$forecast_pairs$index` to score conditional
+#' medians or `result$forecast_pairs$index_age` to score conditional arithmetic
+#' means. The [fit_hindcast()] summary also matches cases across models and
+#' gives each age equal weight.
 #'
 #' On the natural scale,
 #' \deqn{\mathrm{RMSE}=\sqrt{\frac{1}{K}\sum_i(Y_i-\widetilde Y_i)^2}.}

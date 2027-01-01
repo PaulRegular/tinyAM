@@ -7,6 +7,17 @@
   stationary annual changes (`d = 1`). Fishing projections still follow
   the specified catch targets or F multipliers.
 
+* `check_tam()` flags invalid historical parent spawning biomass in
+  stock-recruit models. `fit_tam()` retains the failed fit and annual
+  pairs for diagnosis and omits the recruitment curve.
+
+* Stock-recruit models now initialize correctly when fishing mortality
+  follows a random walk by fleet without an estimated mean.
+
+* `fit_tam()` reports annual surplus production (`production`) and its
+  rate relative to starting biomass (`production_rate`). Both include
+  uncertainty on the original scale and omit the final modeled year.
+
 * `make_par()` uses matched survey and catch observations to initialize
   log catchability for simple survey designs with a single fishery and
   lognormal observations. If the optimizer raises an error or returns a

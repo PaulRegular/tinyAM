@@ -47,8 +47,10 @@
 #'   parameter. Matrix parameters use R's column order. The final column
 #'   `lp__` contains the log density. `fixed` contains
 #'   the held estimates. `population` contains arrays by retained iteration,
-#'   chain and year for abundance, biomass, SSB, recruitment, mean F and
-#'   mean M. `predictions` contains arrays with the same first two dimensions
+#'   chain and year for abundance, biomass, SSB, recruitment, mean F, mean M,
+#'   surplus production and its rate. The last two use consecutive biomass
+#'   estimates and omit the final year. `predictions` contains arrays with
+#'   the same first two dimensions
 #'   for catches and survey indices by age, annual yield, fleet yield where
 #'   applicable and summed survey indices. The last dimension follows the rows
 #'   of `prediction_metadata`. Each draw uses the observation predictions from
@@ -127,6 +129,8 @@ sample_tam <- function(fit, chains = 4L, iter = if (method == "mle-mvn") 1000L e
   out <- structure(c(list(method = method, seed = seed, fixed = fit$opt$par,
     source = .sample_source(fit)), sampler), class = "tam_samples")
   reports <- .sample_reports(fit, .sample_states(out))
+  # Saved fits from before surplus production have no metadata for those series.
+  reports$population <- reports$population[intersect(names(reports$population), names(fit$pop))]
   out$metadata <- lapply(fit$pop[names(reports$population)], function(x) {
     x[intersect(c("year", "is_proj", "unit", "spawn_time", "timing"), names(x))]
   })

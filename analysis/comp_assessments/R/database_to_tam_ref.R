@@ -742,6 +742,7 @@ database_to_tam_ref <- function(assessment_id, outputs, obs = NULL, years = NULL
       tab$comparison_status <- rows$comparison_status[index]
       tab$notes <- rows$reason[index]
       tab$source_type <- "common_definition_comparison"
+      tab$figure_derived <- rows$figure_derived[index]
       out$pop[[metric]] <- tab
     }
   }

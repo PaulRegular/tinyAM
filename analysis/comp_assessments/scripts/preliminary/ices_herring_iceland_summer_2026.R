@@ -89,7 +89,7 @@ comparison_outputs <- rbind(
     "Official N-at-age (thousand fish) multiplied by stock weight and maturity at start of model year; no uncertainty reported."
   )
 )
-comparison_aggregates <- c("abundance", "biomass", "ssb")
+comparison_aggregates <- c("abundance", "biomass", "ssb", "F_bar")
 comparison_definitions <- list(
   abundance = list(
     status = "approximate",
@@ -132,9 +132,9 @@ comparison_definitions <- list(
     reason = "The tinyAM process and terminal-age treatment simplify the SAM state structure."
   ),
   F_bar = list(
-    status = "non_equivalent",
-    definition = "Official Fbar over ages 5-10 versus tinyAM's abundance-weighted Fbar over ages 5-10.",
-    reason = "The two Fbar calculations use different weighting conventions."
+    status = "matched",
+    definition = "Population-weighted mean F over ages 5-10, using each model's own numbers at age.",
+    reason = "Recomputed from official N and F at age. The published Fbar is retained separately."
   ),
   M = list(
     status = "unavailable",

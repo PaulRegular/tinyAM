@@ -48,6 +48,28 @@
   if (length(rows)) do.call(rbind, rows) else NULL
 }
 
+# Combine already N-weighted rates only when groups partition all mean ages.
+.assessment_grouped_rate <- function(rate, groups, ages, numbers) {
+  mapped <- unlist(groups, use.names = FALSE)
+  if (is.null(names(groups)) || anyDuplicated(names(groups)) ||
+      !length(mapped) || anyDuplicated(mapped) || !setequal(mapped, ages) ||
+      !all(c("age_group", "year", "est") %in% names(rate))) return(NULL)
+  rows <- lapply(names(groups), function(label) {
+    w <- .assessment_age_summary(numbers, groups[[label]], model_ages = ages)
+    r <- rate[which(rate$age_group == label), ]
+    if (is.null(w) || !nrow(r) || anyDuplicated(r$year)) return(NULL)
+    data.frame(year = w$year, group = label, n = w$est,
+               f = r$est[match(w$year, r$year)])
+  })
+  x <- do.call(rbind, rows)
+  if (is.null(x)) return(NULL)
+  do.call(rbind, lapply(split(x, x$year), function(z) {
+    if (!setequal(z$group, names(groups)) || any(!is.finite(z$f)) ||
+        any(z$n < 0) || sum(z$n) <= 0) return(NULL)
+    data.frame(year = z$year[1], est = weighted.mean(z$f, z$n))
+  }))
+}
+
 .assessment_age_comparison_cells <- function(source, tiny, ages, groups = NULL,
                                              group_weights = NULL,
                                              group_aggregation = "sum") {
@@ -118,6 +140,8 @@
     return(list(rows = NULL, reason = "tinyAM age rows do not map uniquely within year."))
   }
 
+  from_figure <- source$source_type %in% "digitized"
+  if (!length(from_figure)) from_figure <- rep(FALSE, nrow(source))
   rows <- list()
   mapped_ages <- if (length(groups)) unlist(groups, use.names = FALSE) else numeric()
   direct_age <- suppressWarnings(as.integer(source_label))
@@ -133,6 +157,7 @@
     if (length(keep)) {
       rows[[length(rows) + 1L]] <- data.frame(
         year = source$year[selected[keep]], age = as.character(direct_age[selected[keep]]),
+        figure_derived = from_figure[selected[keep]],
         source = source$est[selected[keep]], tinyAM = tiny$est[index[keep]],
         definition = paste0(
           "Reported age ", direct_age[selected[keep]],
@@ -164,6 +189,8 @@
           next
         }
         tiny_value <- stats::weighted.mean(tiny_group$est, weights)
+        if (any(group_weights$year == year & group_weights$age %in% groups[[label]] &
+                group_weights$source_type %in% "digitized")) from_figure[selected] <- TRUE
       }
       age_text <- if (length(groups[[label]]) > 1L &&
         all(diff(sort(groups[[label]])) == 1L)) {
@@ -173,7 +200,7 @@
       }
       rows[[length(rows) + 1L]] <- data.frame(
         year = year, age = label, source = source$est[selected],
-        tinyAM = tiny_value,
+        tinyAM = tiny_value, figure_derived = from_figure[selected],
         definition = if (group_aggregation == "n_weighted_mean") {
           paste0("Reported age group ", label,
             " compared with the official-N-weighted mean of tinyAM ages ",
@@ -272,8 +299,24 @@
   ages <- fit$dat$ages
   rows <- lapply(names(scales), function(metric) {
     source <- native[[metric]]
+    contributors <- list(source)
     tiny <- fit$pop[[metric]]
     unit <- .assessment_comparison_unit(metric, scales[[metric]])
+    # Track the values used, independently of biological definition matching.
+    contributing_ages <- ages
+    contributing_groups <- character()
+    from_figure <- function(year) {
+      years <- unlist(lapply(contributors, function(z) {
+        keep <- z$source_type %in% "digitized"
+        if (length(keep) && !is.null(z$age) && any(!is.na(z$age))) {
+          keep <- keep & (z$age %in% contributing_ages |
+            z$age %in% contributing_groups |
+            z$age %in% paste0(max(contributing_ages), "+"))
+        }
+        z$year[keep]
+      }))
+      year %in% years
+    }
     definition <- "Matching annual age-specific states"
     reason <- "No numerical output is available on the matching definition."
     status <- "unavailable"
@@ -314,7 +357,7 @@
         return(common[c(
           "metric", "year", "age", "source", "tinyAM",
           "unit",
-          "comparison_status", "definition", "reason"
+          "comparison_status", "definition", "reason", "figure_derived"
         )])
       }
       status <- if (grepl("no explicit comparison_age_groups", cells$reason, fixed = TRUE)) {
@@ -334,6 +377,8 @@
           any(!selected %in% ages) || (metric == "recruitment" && length(selected) != 1L)) {
         stop("Invalid comparison ages for ", metric, ".")
       }
+      contributing_ages <- selected
+      contributors <- list(native[[field]])
       source <- .assessment_age_summary(native[[field]], selected, model_ages = ages)
       tiny <- .assessment_age_summary(fit$pop[[field]], selected, model_ages = ages)
       definition <- paste(field, "at ages", paste(selected, collapse = ","))
@@ -353,6 +398,8 @@
     }
     if (is.null(selected) && metric %in% c("abundance", "biomass", "ssb")) {
       if (metric == "abundance") {
+        contributors <- list(native$N)
+        contributing_groups <- names(comparison_age_groups[["N"]])
         cells <- .assessment_age_comparison_cells(
           native$N, fit$pop$N, ages, comparison_age_groups[["N"]]
         )
@@ -379,6 +426,7 @@
         }
       } else {
         age_metric <- if (metric == "biomass") "B" else "S"
+        contributors <- list(native[[age_metric]])
         source <- .assessment_age_summary(native[[age_metric]], ages,
           model_ages = fit$dat$ages
         )
@@ -388,11 +436,13 @@
         if (is.null(source) && metric %in% c("biomass", "ssb") &&
           !is.null(native$N) && !is.null(fit$dat$W)) {
           n <- native$N
+          contributors <- list(n)
           index <- cbind(match(n$year, fit$dat$years), match(n$age, ages))
           biology <- fit$dat$W[index]
           if (metric == "ssb") {
             biology <- biology * fit$dat$P[index]
             if (!start_of_year) {
+              contributors <- c(contributors, native[c("F", "M")])
               # Spawning survival needs official F and M, never fitted tinyAM rates.
               rates <- lapply(native[c("F", "M")], function(rate) {
                 if (is.null(rate) || !all(c("year", "age", "est") %in% names(rate)) ||
@@ -420,6 +470,7 @@
         if (is.null(source) && metric %in% comparison_aggregates &&
           metric == "ssb" && !is.null(native$ssb) &&
           (!"age" %in% names(native$ssb) || all(is.na(native$ssb$age)))) {
+          contributors <- list(native$ssb)
           source <- native$ssb[c("year", "est")]
           definition <- "Reported aggregate female SSB; source age-specific contributions are unavailable"
         }
@@ -442,11 +493,33 @@
         }
       }
     }
+    # Only opt in after checking the native total covers the full modeled ages.
+    if (is.null(selected) && is.null(source) && metric %in% comparison_aggregates &&
+      metric %in% c("abundance", "biomass") && isTRUE(comparison_definition$use_reported)) {
+      total <- native[[metric]]
+      group <- paste0(min(ages), "+")
+      if (!is.null(total) && (is.null(total$age) || all(is.na(total$age)) ||
+          all(!is.na(total$age) & total$age == group))) {
+        contributors <- list(total)
+        contributing_groups <- group
+        source <- total[c("year", "est")]
+        tiny <- fit$pop[[metric]]
+        definition <- paste("Reported total", metric, "over the modeled ages")
+      }
+    }
     if (metric %in% c("F_bar", "M_bar")) {
       rate <- if (metric == "F_bar") "F" else "M"
       mean_ages <- fit$dat[[paste0(rate, "_settings")]]$mean_ages
+      contributing_ages <- mean_ages
+      if (isTRUE(comparison_definition$weight_groups)) {
+        contributing_groups <- names(comparison_age_groups[[rate]])
+      }
+      contributors <- list(native[[rate]], native$N)
       source <- if (is.null(native$N)) {
         NULL
+      } else if (isTRUE(comparison_definition$weight_groups)) {
+        .assessment_grouped_rate(native[[rate]], comparison_age_groups[[rate]],
+                                 mean_ages, native$N)
       } else {
         .assessment_age_summary(native[[rate]], mean_ages, native$N,
           model_ages = fit$dat$ages
@@ -472,6 +545,7 @@
           common$source <- common$source * scales[[metric]]
           common$tinyAM <- common$tinyAM * scales[[metric]]
           common$metric <- metric
+          common$figure_derived <- from_figure(common$year)
           common$unit <- unit
           common$comparison_status <- if (is.null(comparison_definition$status)) {
             "matched"
@@ -490,7 +564,7 @@
           }
           return(common[c(
             "metric", "year", "age", "source", "tinyAM",
-            "unit", "comparison_status", "definition", "reason"
+            "unit", "comparison_status", "definition", "reason", "figure_derived"
           )])
         }
       } else {
@@ -501,6 +575,7 @@
       metric = metric, year = NA_integer_, age = NA_character_, source = NA_real_,
       tinyAM = NA_real_,
       unit = unit, comparison_status = status, definition = definition, reason = reason,
+      figure_derived = NA,
       stringsAsFactors = FALSE
     )
   })
@@ -520,6 +595,6 @@
   )
   common[c(
     "metric", "year", "age", "source", "tinyAM", "absolute_difference",
-    "percent_difference", "unit", "comparison_status", "definition", "reason"
+    "percent_difference", "unit", "comparison_status", "definition", "reason", "figure_derived"
   )]
 }
