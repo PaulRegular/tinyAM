@@ -157,7 +157,7 @@
     }
     record <- function(kind, name, expr, scope, rows = in_scope(scope), group = NULL) {
       if (component == "N") rows <- rows & data$year > dat$years[1L] & data$age > dat$ages[1L]
-      if (component == "M" && kind %in% c(.density_quantities, "ratio")) {
+      if (component == "M" && .initial_density_circular(dat, kind)) {
         rows <- rows & data$year > dat$years[1L]
       }
       rows <- which(rows)
@@ -315,17 +315,26 @@
   dat
 }
 
+# An exponential age structure needs Z before totals are known. A split
+# plus group's initial weight needs terminal Z unless all its weights agree.
+.initial_density_circular <- function(dat, kind) {
+  split <- !is.null(dat$plus_ages) && length(unique(dat$W_plus_input[1L, ])) > 1L
+  (dat$N_settings$init == "exp" & kind %in% c("N_total", "B_total", "ratio")) |
+    (split & kind %in% c("B", "B_total", "ratio"))
+}
+
 .check_density_weights <- function(dat, mortality_kinds, q_terms) {
   q_biomass <- Filter(function(term) term$kind %in% c("B", "B_total"), q_terms)
   if (!any(mortality_kinds %in% c("B", "B_total", "ratio")) && !length(q_biomass)) return(invisible(NULL))
   positive <- dat$W > 0
   if (!is.null(dat$plus_ages)) positive[, ncol(positive)] <- rowSums(dat$W_plus_input > 0) > 0L
   any_at_age <- rowSums(positive) > 0L
-  if ("B" %in% mortality_kinds && any(!positive[-1L, , drop = FALSE])) {
-    cli::cli_abort("Density-dependent M using B requires positive stock weights at every modeled age after initialization.")
+  used <- function(kind) seq_along(dat$years) > as.integer(.initial_density_circular(dat, kind))
+  if ("B" %in% mortality_kinds && any(!positive[used("B"), , drop = FALSE])) {
+    cli::cli_abort("Density-dependent M using B requires positive stock weights at every modeled age in each year of feedback.")
   }
-  if (any(mortality_kinds %in% c("B_total", "ratio")) && any(!any_at_age[-1L])) {
-    cli::cli_abort("Density-dependent M requires positive stock biomass weights in each year after initialization.")
+  if (any(mortality_kinds %in% c("B_total", "ratio")) && any(!any_at_age[used("B_total")])) {
+    cli::cli_abort("Density-dependent M requires positive stock biomass weights in each year of feedback.")
   }
   for (term in q_biomass) {
     valid <- if (term$kind == "B") {

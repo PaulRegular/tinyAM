@@ -13,7 +13,14 @@
 #' The slope is shared across ages and can take either sign. Doubling the
 #' predictor multiplies mean mortality by \eqn{2^\beta}, holding other terms
 #' fixed. Keep units consistent when supplying baseline mortality.
-#' Feedback starts in the second model year. When an M process is active,
+#' Feedback starts in year one when the January predictor is available.
+#' With exponential initialization, focal-age effects apply as each age is
+#' initialized, but whole-stock totals and ratios start in year two.
+#' If the initial split plus group has unequal stock weights, biomass terms
+#' and ratios also start in year two because the initial shares depend on M.
+#' These exceptions apply separately to each term. The start of random M
+#' deviations is controlled independently by `M_settings$first_dev_year`.
+#' When an M process is active,
 #' `N` and `B` require separate mortality states for the ages in that process.
 #'
 #' In `index_settings$q_form`, all four predictors use stock quantities at

@@ -384,14 +384,6 @@ ricker <- function(ssb, lag = NULL) {
     mono = par$log_r0 - cumsum(par$d_n0),
     capped = par$log_r0 - par$d_n0
   )
-  for (a in older) {
-    pred_log_N[1L, a] <- log_N[1L, a - 1L] - Z[1L, a - 1L]
-    log_N[1L, a] <- if (dat$N_settings$init == "exp") {
-      pred_log_N[1L, a]
-    } else {
-      initial[a - 1L]
-    }
-  }
   cohort_mean <- if (!is.null(par[["mu_n"]])) matrix(drop(dat$N_modmat %*% par[["mu_n"]]), T, A) else NULL
   if (length(dat$N_terms)) {
     smooth <- matrix(N_effects$contribution, T, A)
@@ -421,32 +413,53 @@ ricker <- function(ssb, lag = NULL) {
   if (length(dat$covariate_terms$R) && !is.null(covariate_state)) {
     mean <- mean + .covariate_predictor("R", par, dat, covariate_state, T)
   }
-  slopes <- if (!mortality_final && !is.null(covariate_state)) .mortality_density_slopes(par, dat)
+  all_slopes <- if (!mortality_final && !is.null(covariate_state)) .mortality_density_slopes(par, dat)
   density_effect <- NULL
-  if (length(slopes)) {
+  if (length(all_slopes)) {
     density_effect <- matrix(0, T, A, dimnames = dimnames(log_N))
     state_ages <- match(names(dat$M_settings$age_blocks), dat$ages)
     state_years <- if (dat$M_settings$process == "off") integer() else
       match(dat$M_settings$years, dat$years)
+    rw <- .is_integrated(dat$M_settings)
     rw_anchor <- numeric(A)
     # Fitted absolute M states already contain their density effect. Simulated
     # RW states retain their supplied first level and accrue changes thereafter.
-    adjusted_M <- function(y, effect) {
+    adjusted_M <- function(y, effect, ages = seq_len(A)) {
       if (y %in% state_years) {
-        if (!simulate) {
-          effect[state_ages] <- 0
-        } else if (.is_integrated(dat$M_settings)) {
-          if (y == state_years[1L]) effect[state_ages] <- 0 else effect <- effect - rw_anchor
-        }
+        if (!simulate || (rw && y == state_years[1L])) {
+          effect[ages %in% state_ages] <- 0
+        } else if (rw) effect <- effect - rw_anchor[ages]
       }
-      M[y, ] * exp(effect)
+      M[y, ages] * exp(effect)
     }
-    density_at_age <- function(y) {
-      effect <- numeric(A)
-      if (!is.null(slopes[["N"]])) effect <- effect + slopes[["N"]] * log_N[y, ]
-      if (!is.null(slopes[["B"]])) effect <- effect + slopes[["B"]] * (log_N[y, ] + log(W[y, ]))
+    density_at_age <- function(y, ages = seq_len(A)) {
+      effect <- numeric(length(ages))
+      if (!is.null(slopes[["N"]])) effect <- effect + slopes[["N"]] * log_N[y, ages]
+      if (!is.null(slopes[["B"]])) effect <- effect + slopes[["B"]] * (log_N[y, ages] + log(W[y, ages]))
       effect
     }
+    density_for_year <- function(y) {
+      effect <- density_at_age(y)
+      if (!is.null(slopes$N_total)) {
+        effect <- effect + slopes$N_total * .log_stock_totals(log_N[y, , drop = FALSE])
+      }
+      if (!is.null(slopes$B_total)) {
+        effect <- effect + slopes$B_total * .log_stock_totals(
+          log_N[y, , drop = FALSE], W[y, , drop = FALSE])
+      }
+      effect
+    }
+  }
+  slopes <- all_slopes[!.initial_density_circular(dat, names(all_slopes))]
+  if (dat$N_settings$init == "exp") {
+    # Focal-age feedback is recursive, even though whole-stock totals
+    # cannot be known until all initial ages have been populated.
+    for (a in older - 1L) {
+      z <- if (length(slopes)) F[1L, a] + adjusted_M(1L, density_at_age(1L, a), a) else Z[1L, a]
+      log_N[1L, a + 1L] <- log_N[1L, a] - z
+    }
+  } else {
+    log_N[1L, older] <- initial
   }
   log_mu_R <- log_pred_R <- mean
   u <- numeric(T)
@@ -461,6 +474,7 @@ ricker <- function(ssb, lag = NULL) {
   }
   for (y in seq_len(T)) {
     if (y > 1L) {
+      slopes <- all_slopes
       pred_log_N[y, older] <- log_N[y - 1L, older - 1L] - Z[y - 1L, older - 1L]
       pred_log_N[y, A] <- RTMB::logspace_add(pred_log_N[y, A], log_N[y - 1L, A] - Z[y - 1L, A])
       if (!is.null(cohort_mean)) pred_log_N[y, older] <- pred_log_N[y, older] + cohort_mean[y, older]
@@ -491,8 +505,10 @@ ricker <- function(ssb, lag = NULL) {
     }
     if (!is.null(dat$plus_ages)) {
       if (y == 1L) {
-        components <- -(seq_len(B) - 1L) * Z[1L, A]
-        components[-B] <- components[-B] + log(-expm1(-Z[1L, A]))
+        # The initial shares use the same terminal Z as the first cohort transition.
+        z <- if (length(slopes)) F[1L, A] + adjusted_M(1L, density_for_year(1L)[A], A) else Z[1L, A]
+        components <- -(seq_len(B) - 1L) * z
+        components[-B] <- components[-B] + log(-expm1(-z))
       } else {
         components <- c(log_N[y - 1L, A - 1L] - Z[y - 1L, A - 1L], log_N_plus[y - 1L, -B] - Z[y - 1L, A])
         components[B] <- RTMB::logspace_add(components[B], log_N_plus[y - 1L, B] - Z[y - 1L, A])
@@ -519,7 +535,7 @@ ricker <- function(ssb, lag = NULL) {
           # Mature ages' January numbers are available before this year's
           # recruitment, which cannot itself contribute to zero-lag parent SSB.
           parent_Z <- Z[y, ]
-          if (y > 1L && (!is.null(slopes[["N"]]) || !is.null(slopes[["B"]]))) {
+          if (!is.null(slopes[["N"]]) || !is.null(slopes[["B"]])) {
             parent_Z <- F[y, ] + adjusted_M(y, density_at_age(y))
           }
           log(sum(.ssb_contributions(exp(log_N[y, ]), W[y, ], P[y, ], parent_Z, dat,
@@ -547,22 +563,16 @@ ricker <- function(ssb, lag = NULL) {
       }
       u[y] <- log_R[y] - log_mu_R[y]
     }
-    if (length(slopes) && y > 1L) {
-      effect <- density_at_age(y)
-      if (!is.null(slopes$N_total)) {
-        effect <- effect + slopes$N_total * .log_stock_totals(log_N[y, , drop = FALSE])
-      }
-      if (!is.null(slopes$B_total)) {
-        effect <- effect + slopes$B_total * .log_stock_totals(
-          log_N[y, , drop = FALSE], W[y, , drop = FALSE])
-      }
+    if (length(slopes)) {
+      effect <- density_for_year(y)
       density_effect[y, ] <- effect
       M[y, ] <- adjusted_M(y, effect)
-      if (simulate && .is_integrated(dat$M_settings) && y == state_years[1L]) {
+      if (simulate && rw && y == state_years[1L]) {
         rw_anchor[state_ages] <- effect[state_ages]
       }
       Z[y, ] <- F[y, ] + M[y, ]
     }
+    if (y == 1L) pred_log_N[1L, older] <- log_N[1L, older - 1L] - Z[1L, older - 1L]
     solve_catch <- !mortality_final && dat$is_proj[y] && !is.null(dat$proj_settings$catch) && !is.null(F)
     if (solve_catch && fleet_targets) {
       terminal <- max(which(!dat$is_proj))

@@ -194,6 +194,10 @@
 #' An absent F formula contributes zero. Either M contribution may be absent
 #' (then contributes zero on the log scale), but at least one is required.
 #' The M formula intercept is removed when supplied M is also present.
+#' January [density_dependent()] terms enter the mean from the first year
+#' unless their input needs that year's mortality to initialize abundance or
+#' split the plus group. Such terms enter from year two. The initial mortality
+#' determines survival into the second year.
 #' F designs use catch covariates; M designs use population covariates.
 #' With AR1 M residuals, one age-defined IID random-slope mean term may be
 #' added. Its group slopes are drawn once and multiplied by a supplied numeric

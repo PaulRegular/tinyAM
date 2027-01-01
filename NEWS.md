@@ -7,6 +7,11 @@
   stationary annual changes (`d = 1`). Fishing projections still follow
   the specified catch targets or F multipliers.
 
+* Density-dependent natural mortality now uses available January predictors
+  in the first year. Terms that depend on mortality to initialize abundance
+  or split the plus group still begin in year two. Refit affected models
+  to update initial mortality and subsequent survival.
+
 * `check_tam()` flags invalid historical parent spawning biomass in
   stock-recruit models. `fit_tam()` retains the failed fit and annual
   pairs for diagnosis and omits the recruitment curve.
