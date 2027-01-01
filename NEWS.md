@@ -42,6 +42,11 @@
   curated and 14 preliminary assessments. Check data coverage in the
   selected SAIO release and inspect fit diagnostics separately.
 
+* Density-dependent natural mortality now uses available January predictors
+  in the first year. Terms that depend on mortality to initialize abundance
+  or split the plus group still begin in year two. Refit affected models
+  to update initial mortality and subsequent survival.
+
 * `check_tam()` flags invalid historical parent spawning biomass in
   stock-recruit models. `fit_tam()` retains the failed fit and annual
   pairs for diagnosis and omits the recruitment curve.
