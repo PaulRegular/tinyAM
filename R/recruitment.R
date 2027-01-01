@@ -624,8 +624,9 @@ ricker <- function(ssb, lag = NULL) {
       exp(par[["log_m"]][, dat$M_settings$age_blocks, drop = FALSE])
   }
   F <- matrix(0, length(dat$years), length(dat$ages))
+  log_mu_f <- if (is.null(par$log_mu_f)) dat$log_mu_f else par$log_mu_f
   if (dat$has_fleet) {
-    rates <- .F_matrix(drop(dat$F_modmat %*% par$log_mu_f) + .mean_effects(par, dat, "F")$contribution, dat)
+    rates <- .F_matrix(drop(dat$F_modmat %*% log_mu_f) + .mean_effects(par, dat, "F")$contribution, dat)
     if (length(dat$covariate_terms$F)) rates[] <- rates +
       .covariate_predictor("F", par, dat, state, length(rates))
     index <- dat$F_settings$state_index
@@ -633,7 +634,7 @@ ricker <- function(ssb, lag = NULL) {
     rates <- exp(rates); rates[, index == 0L] <- 0
     F <- .F_total(rates, dat)
   } else if (dat$F_settings$process == "off") {
-    mean <- matrix(drop(dat$F_modmat %*% par$log_mu_f) + .mean_effects(par, dat, "F")$contribution, length(dat$years), length(dat$ages))
+    mean <- matrix(drop(dat$F_modmat %*% log_mu_f) + .mean_effects(par, dat, "F")$contribution, length(dat$years), length(dat$ages))
     if (length(dat$covariate_terms$F)) mean[] <- mean +
       .covariate_predictor("F", par, dat, state, length(mean))
     F[!dat$is_proj, ] <- exp(mean[!dat$is_proj, , drop = FALSE])
@@ -672,6 +673,14 @@ ricker <- function(ssb, lag = NULL) {
   par
 }
 
+# Historical recruitment years only. Keep invalid SSB values visible in pairs.
+.rec_parent_ssb <- function(fit) {
+  historical <- !fit$dat$is_proj[fit$dat$rec$eligible]
+  ssb <- exp(fit$rep$rec_log_parent[historical])
+  invalid <- sum(!is.finite(ssb) | ssb <= 0)
+  list(ssb = ssb, invalid = invalid, valid = length(ssb) > 0L && invalid == 0L)
+}
+
 .rec_fit_advisories <- function(fit) {
   out <- data.frame(issue = character(), detail = character())
   rec <- fit$dat$rec
@@ -679,8 +688,8 @@ ricker <- function(ssb, lag = NULL) {
     return(out)
   }
   if (!is.null(rec$curve)) {
-    S <- exp(fit$rep$rec_log_parent[!fit$dat$is_proj[rec$eligible]])
-    if (length(S) && all(is.finite(S)) && max(S) / min(S) < 2) {
+    parent <- .rec_parent_ssb(fit)
+    if (parent$valid && max(parent$ssb) / min(parent$ssb) < 2) {
       out <- rbind(out, data.frame(
         issue = "stock_recruit_support", detail =
           "Fitted parent SSB varies by less than a factor of two. Stock-recruit curve shape may be weakly supported; examine uncertainty and covariate sensitivity."
