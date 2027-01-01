@@ -50,8 +50,9 @@
 #' Ordinary terms provide intercepts, and `sd_supplied` supplies an offset on
 #' the corresponding log-dispersion scale.
 #'
-#' N, M, R and F smooths support `process = "off"`, `"iid"` or `"ar1"`.
-#' N, M and F also support `"cor_iid"` and `"cor_ar1"` with smooths.
+#' N, M, R and F smooths support `process = "off"`, `"iid"`, `"ar1"`
+#' or `"arima"` with `d = 0`. N, M and F also support the correlated
+#' variants of these stationary processes.
 #' Set the recruitment process explicitly when adding a smooth because
 #' recruitment defaults to a random walk. Smooth means with
 #' residual variation are experimental: both may describe the same pattern.
@@ -220,12 +221,12 @@ NULL
 
 # Population smooths are compiled on eligible state rows, then put back on
 # the full process grid. The inactive rows carry no part of the fitted curve.
-.population_smooth_design <- function(formula, data, historical, active, component, process) {
+.population_smooth_design <- function(formula, data, historical, active, component, settings) {
   smooth_calls <- c("s", "t2", "te", "ti")
   if (!.formula_has_call(formula, smooth_calls)) return(NULL)
   setting <- paste0(component, "_settings$mu_form")
-  if (.process_type(process) == "rw") {
-    cli::cli_abort("{setting} smooths require process = 'off', 'iid' or 'ar1', including correlated IID and AR1.")
+  if (.is_integrated(settings)) {
+    cli::cli_abort("{setting} smooths require process = 'off' or stationary residuals.")
   }
   if (.formula_has_call(formula, setdiff(smooth_calls, "s"))) {
     cli::cli_abort("{setting} supports univariate s() terms only.")
@@ -449,9 +450,9 @@ NULL
     terms <- Filter(function(x) x$type == "smooth", dat[[paste0(component, "_terms")]])
     if (!length(terms)) next
     if (component %in% population &&
-        .process_type(dat[[paste0(component, "_settings")]]$process) %in% c("iid", "ar1")) {
+        .process_type(dat[[paste0(component, "_settings")]]$process) %in% c("iid", "ar1", "arima")) {
       out <- rbind(out, data.frame(issue = paste0("smooth_", component, "_residuals"),
-        detail = paste("A smooth", component, "mean and IID or AR1 residuals may explain",
+        detail = paste("A smooth", component, "mean and process deviations may explain",
           "the same changes. Inspect uncertainty in their SDs and compare a simpler model.")))
     }
     d <- .smooth_component_data(dat, component)
@@ -481,7 +482,7 @@ NULL
   for (component in c("F", "N", "M", "R")) {
     terms <- Filter(function(x) x$type == "smooth", dat[[paste0(component, "_terms")]])
     if (!length(terms) ||
-        !.process_type(dat[[paste0(component, "_settings")]]$process) %in% c("iid", "ar1")) next
+        !.process_type(dat[[paste0(component, "_settings")]]$process) %in% c("iid", "ar1", "arima")) next
     smooth <- vapply(terms, `[[`, character(1), "sd_parameter")
     residual <- if (component == "R") "log_sd_r" else dat$process_sd[[component]]$parameter
     i <- which(names(sdr$par.fixed) %in% smooth)

@@ -20,7 +20,7 @@
   if (rec$type != "off" && length(rec$historical)) {
     eta_R <- .rec_deviations(population$log_R, population$log_mu_R, rec, rec$historical)
     scale <- .rec_scale(par, dat)
-    out$recruitment <- .standardized_innovations(eta_R, scale$sd, rec$type, scale$phi)
+    out$recruitment <- .standardized_innovations(eta_R, scale$sd, rec$type, scale$phi, arima = scale$arima)
   }
   states <- list(
     N = if (!is.null(par[["log_n"]])) population$log_N[-1L, -1L, drop = FALSE] - population$pred_log_N[-1L, -1L, drop = FALSE],
@@ -32,7 +32,7 @@
     process <- dat[[paste0(component, "_settings")]]$process
     if (is.null(x) || process == "off") next
     x <- x[rownames(x) %in% historical, , drop = FALSE]
-    walk <- .process_type(process) == "rw"
+    walk <- .is_integrated(dat[[paste0(component, "_settings")]])
     if (nrow(x) <= as.integer(walk)) next
     sd <- .process_sd(par, dat, component)
     if (component == "F" && dat$has_fleet) {
@@ -42,12 +42,12 @@
         columns <- which(dat$F_states$fleet == dat$fleets[f])
         cor <- .process_correlations(par, dat, component, f)
         z[, columns] <- .standardized_innovations(x[, columns, drop = FALSE],
-          if (length(sd) == 1L) sd else sd[columns], process, cor$phi, cor$rho)
+          if (length(sd) == 1L) sd else sd[columns], process, cor$phi, cor$rho, cor$arima)
       }
       out[[component]] <- z
     } else {
       cor <- .process_correlations(par, dat, component)
-      out[[component]] <- .standardized_innovations(x, sd, process, cor$phi, cor$rho)
+      out[[component]] <- .standardized_innovations(x, sd, process, cor$phi, cor$rho, cor$arima)
     }
   }
   do.call(c, lapply(out, as.vector))
@@ -62,7 +62,7 @@
     x <- par[[paste0("log_", tolower(component))]]
     process <- dat[[paste0(component, "_settings")]]$process
     if (is.null(x) || process == "off") next
-    if (.process_type(process) == "rw") x <- x[-1L, , drop = FALSE]
+    if (.is_integrated(dat[[paste0(component, "_settings")]])) x <- x[-1L, , drop = FALSE]
     x <- x[rownames(x) %in% as.character(dat$years[!dat$is_proj]), , drop = FALSE]
     d <- expand.grid(year = as.numeric(rownames(x)), coordinate = colnames(x), stringsAsFactors = FALSE)
     if (component == "M" || (component == "F" && .f_blocked(dat))) {
@@ -154,7 +154,9 @@
 #' A process innovation is the difference between a state and its prediction
 #' under the process model. tinyAM divides annual innovations by their fitted
 #' SDs. Random walks use annual increments. AR(1) processes use the stationary
-#' SD for the first deviation. For a `cor_` process, tinyAM then removes
+#' SD for the first deviation. ARIMA processes use the one-step prediction
+#' error SD given the history available each year. Early errors can have a
+#' larger SD because earlier shocks are unknown. For a `cor_` process, tinyAM then removes
 #' correlation between neighbouring ages or age blocks within each year.
 #'
 #' The calculation adapts the single conditional draw diagnostic of Thygesen

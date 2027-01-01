@@ -110,7 +110,7 @@ NULL
 
 .has_unpenalized_states <- function(dat) {
   intrinsic <- vapply(c("N", "F", "M"), function(x) {
-    dat[[paste0(x, "_settings")]]$process %in% c("rw", "cor_rw")
+    .is_integrated(dat[[paste0(x, "_settings")]])
   }, logical(1))
   any(intrinsic) || identical(dat$N_settings$init, "latent") ||
     identical(dat$R_settings$init, "latent")

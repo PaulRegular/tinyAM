@@ -38,7 +38,10 @@ with missing SEs and limits. Parameter names identify their transformations:
 \item \code{atanh_} → \code{tanh()} for signed correlations (and the prefix is dropped).
 }
 
-For N, F and M, \verb{phi_*} measures persistence between years and \verb{rho_*}
+For an ARIMA process, \verb{phi_*} and \verb{theta_*} give the AR and MA
+coefficients by lag and group. Their SEs use the delta method on the
+reported scale. For an AR(1) process, \verb{phi_*} measures persistence
+between years. For N, F and M, \verb{rho_*}
 measures the correlation of annual innovations in adjacent age states.
 A component reports only the correlations it uses. Process SDs such as
 \code{sd_f} refer to the annual innovation at one age.

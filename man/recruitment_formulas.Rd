@@ -26,8 +26,8 @@ for environmental effects or a relationship with spawning biomass. The
 default \verb{process = "rw", mu_form = NULL} retains the original random walk.
 }
 \details{
-Choose \code{"iid"}, \code{"rw"}, or \code{"ar1"} in \code{process}; process markers and grouping
-are not supported in recruitment mean formulas. Off/IID/AR1 require \code{mu_form},
+Choose \code{"iid"}, \code{"rw"}, \code{"ar1"} or \code{"arima"} in \code{process}; process markers and grouping
+are not supported in recruitment mean formulas. Deterministic and stationary models require \code{mu_form},
 with \code{~ 1} for a constant baseline. Ordinary covariates are read from
 \code{data$pop_covariates} at the youngest
 modeled age; their values at older ages may be \code{NA}. Covariates refer to the
@@ -39,12 +39,12 @@ value. Registered latent covariates follow their process. See \code{\link[=prepa
 Add a centered \link[=smooth_formulas]{smooth} such as \code{s(temperature, k = 5)}
 to model a nonlinear effect of an observed annual covariate on log median
 recruitment. It can accompany a stock-recruit curve under deterministic
-recruitment or with IID or AR1 residuals.
+recruitment or with stationary residuals, including ARIMA with \code{d = 0}.
 The smooth uses the eligible historical recruitment years to fit the
 curve and evaluates it at each projected covariate value.
 
 \code{bh(ssb)} rises toward a plateau; \code{ricker(ssb)} can decline at high spawning
-biomass. Either curve supports deterministic recruitment or IID/AR1 residuals. These curves describe
+biomass. Either curve supports deterministic recruitment or stationary residuals. These curves describe
 median recruitment, not the arithmetic mean, and use the model's existing
 SSB at \code{data$maturity$spawn_time} (start-of-year by default) and supplied
 weight/maturity units. Spawning timing may vary by year and age, changes
@@ -65,7 +65,7 @@ IID residuals have variance \eqn{\sigma_R^2}. AR1 residuals obey
 Alpha has recruitment-number/SSB units; beta has inverse-SSB units.
 Both are optimized on the log scale, independently of equilibrium assumptions.
 
-Without a curve, IID/AR1 use
+Without a curve, stationary models use
 \eqn{\log R_y=\mathbf{X}_{R,y}^{\top}\boldsymbol{\beta}_R+h_{R,y}+\eta_{R,y}}.
 A RW instead obeys
 \deqn{\log R_y-\log R_{y-1}=
@@ -74,6 +74,13 @@ Constant columns cancel and are removed. \code{sd} is estimated unless supplied;
 estimated AR1 correlation is positive, or a fixed \code{phi} in \verb{[0, 1)} can be
 supplied. See \link{formula_effects} for these process conventions, \code{\link[=dprocess]{dprocess()}}
 for the density and \code{\link[=process_residuals]{process_residuals()}} for the standardized innovations.
+
+With \code{process = "arima"}, supply \code{order = c(p, d, q)}. The process applies
+to deviations from predicted log recruitment. With \code{d = 0} the first
+eligible deviation has the stationary distribution. With \code{d = 1} the
+first annual change starts at the preceding fitted recruitment level.
+The same restrictions on mean terms and stock-recruit curves apply as for
+a random walk. No drift is added automatically. See \link{tinyAM-model}.
 
 With \code{process = "off"}, an explicit \code{mu_form} determines eligible recruitment
 exactly, without an annual random state, process SD or residual density.
@@ -111,6 +118,8 @@ list(process = "off", mu_form = ~ bh(ssb))
 list(process = "iid", mu_form = ~1)
 list(process = "iid", mu_form = ~ bh(ssb))
 list(process = "ar1", mu_form = ~ ricker(ssb, lag = 2))
+list(process = "arima", order = c(2, 0, 0), mu_form = ~ 1)
+list(process = "arima", order = c(0, 1, 1), mu_form = NULL)
 # Add temperature to data$pop_covariates at the youngest modeled age, then use:
 list(process = "iid", mu_form = ~ bh(ssb) + temperature)
 # Runnable fitting examples are in inst/examples/example_recruitment.R.

@@ -30,6 +30,7 @@ Settings lists are updated by entry name: omitted entries retain their original
 values. Formulas and vectors are replaced in full. Explicit \code{NULL} clears
 optional entries; \code{proj_settings = NULL} disables projections. An empty list
 changes nothing. Initial fits instead fill omitted settings from package defaults.
+Switching from ARIMA to a different process clears the previous \code{order}.
 
 Supplied future rows carry over with the original data. To replace a
 scenario, supply updated \code{data}. Setting \code{proj_settings = NULL} or

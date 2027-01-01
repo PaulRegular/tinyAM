@@ -1,11 +1,11 @@
 abundance_mortality_data <- function(process = "off", form = ~ 0 + density_dependent(N),
-                                     breaks = 3:7, first = NULL, ...) {
+                                     breaks = 3:7, first = NULL, order = NULL, ...) {
   make_test_dat(
     years = 1983:1989, ages = 2:6,
     N_settings = list(process = "off"),
     F_settings = list(process = "off", mu_form = ~ 1),
     M_settings = list(process = process, mu_form = form, mu_supplied = ~ I(.3),
-      age_breaks = breaks, first_dev_year = first),
+      age_breaks = breaks, first_dev_year = first, order = order),
     index_settings = list(q_form = ~ 1), ...
   )
 }
@@ -90,8 +90,9 @@ test_that("abundance-dependent mortality uses January numbers at the focal age, 
 })
 
 test_that("abundance feedback preserves absolute M states in simulation and projections", {
-  for (process in c("ar1", "rw")) for (first in c(1983L, 1985L)) {
+  for (process in c("ar1", "rw", "arima")) for (first in c(1983L, 1985L)) {
     dat <- abundance_mortality_data(process = process, first = first,
+      order = if (process == "arima") c(1, 1, 0),
       proj_settings = list(n_proj = 2L, F_mult = .8))
     p <- make_par(dat)
     p$log_sd_m <- log(.1)
@@ -110,7 +111,7 @@ test_that("abundance feedback preserves absolute M states in simulation and proj
     ages <- dat$M_settings$age_block_start
     expect_equal(unname(log(r$M[ys, ages])), unname(with_effect$log_m))
     shift <- log(expected[ys, ages] / .3)
-    if (process == "rw") shift <- sweep(shift, 2, shift[1L, ], "-")
+    if (process %in% c("rw", "arima")) shift <- sweep(shift, 2, shift[1L, ], "-")
     expect_equal(unname(with_effect$log_m - no_effect$log_m), unname(shift))
   }
   expect_error(abundance_mortality_data(process = "ar1", breaks = c(2, 7)),

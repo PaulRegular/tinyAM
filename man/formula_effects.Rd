@@ -84,8 +84,8 @@ numeric \code{by = age} instead multiplies one shared trajectory by age.
 One temporal mean term is permitted on each set of applicable F/M rows,
 with IID residuals or the residual process off. Disjoint \code{\link[=for_fleet]{for_fleet()}} scopes
 can therefore have different temporal means. A random walk or AR1 effect in
-the mean cannot be combined with RW or AR1 residuals because both processes
-can explain the same changes over time.
+the mean cannot be combined with RW, AR1 or ARIMA residuals because both
+processes can explain the same changes over time.
 Two estimated IID variances on the same states are also rejected.
 Known design redundancies are checked, but sparse observations and the
 trade-off between F, M, recruitment and catchability can still make a

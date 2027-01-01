@@ -58,8 +58,8 @@
 #' One temporal mean term is permitted on each set of applicable F/M rows,
 #' with IID residuals or the residual process off. Disjoint [for_fleet()] scopes
 #' can therefore have different temporal means. A random walk or AR1 effect in
-#' the mean cannot be combined with RW or AR1 residuals because both processes
-#' can explain the same changes over time.
+#' the mean cannot be combined with RW, AR1 or ARIMA residuals because both
+#' processes can explain the same changes over time.
 #' Two estimated IID variances on the same states are also rejected.
 #' Known design redundancies are checked, but sparse observations and the
 #' trade-off between F, M, recruitment and catchability can still make a
@@ -752,7 +752,8 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
 #'
 #' ## Mean fishing mortality
 #'
-#' Mean F curves support `"off"`, `"iid"`, `"cor_iid"`, `"ar1"` or `"cor_ar1"`.
+#' Mean F curves support `"off"` and stationary residuals, including
+#' `"arima"` or `"cor_arima"` with `d = 0`.
 #' Ordinary terms provide the baseline F. One curve is allowed
 #' on each set of applicable rows; [for_fleet()] can give fleets different curves.
 #' Its numeric coordinate must be age or an age-derived catch-table column
@@ -768,7 +769,7 @@ logistic <- function(x, by = NULL) .formula_marker_error("logistic")
 #' F equals this mean. Otherwise realized F fluctuates around it.
 #' `mu_F` is the exponential of expected log F, rather than an arithmetic
 #' average over lognormal process draws.
-#' Static curves are rejected with RW/correlated-RW residuals because they
+#' Static curves are rejected with RW or integrated ARIMA residuals because they
 #' cancel from the increments. Gaussian structured mean terms retain their
 #' existing IID-residual or no-residual-process restriction, including with a curve.
 #' `dmu_f` has the same zero bounds and boundary-inference limitations as `dq`.
@@ -1033,7 +1034,7 @@ mono <- function(x, by = NULL) {
     active <- .n_state_rows(dat)
     historical <- active & !dat$is_proj[match(d$year, dat$years)]
     smooth <- .population_smooth_design(formula, d, historical, active,
-      component, dat$N_settings$process)
+      component, dat$N_settings)
     if (!is.null(smooth)) formula <- smooth$formula
     forbidden <- function(x) {
       if (!is.call(x)) return(FALSE)
@@ -1053,13 +1054,13 @@ mono <- function(x, by = NULL) {
       terms <- smooth$terms
     }
     informative <- design
-    if (.process_type(dat$N_settings$process) == "rw" && ncol(design)) {
+    if (.is_integrated(dat$N_settings) && ncol(design)) {
       informative <- .rw_mean_increments(design, d$year[historical])
     }
     if ((!ncol(design) && !length(terms) && !length(dat$covariate_terms$N)) ||
         (ncol(design) && (nrow(informative) < ncol(design) || qr(informative)$rank < ncol(design)))) {
       cli::cli_abort(c("N_settings$mu_form has redundant or unsupported mean directions.",
-        i = if (.process_type(dat$N_settings$process) == "rw") "Constant mean directions cancel under an intrinsic RW. Use ~ 0 + time-varying covariates with independent temporal contrasts." else "Remove redundant columns and provide variation over destination years and ages."))
+        i = if (.is_integrated(dat$N_settings)) "Constant mean directions cancel from annual differences. Use ~ 0 + time-varying covariates with independent temporal contrasts." else "Remove redundant columns and provide variation over destination years and ages."))
     }
     out <- matrix(0, nrow(d), ncol(full), dimnames = list(NULL, colnames(full)))
     out[active, ] <- full
@@ -1069,7 +1070,7 @@ mono <- function(x, by = NULL) {
     .population_data(dat, formula, paste0(component, "_settings$mu_form"))
   d <- .mean_formula_data(dat, component)
   smooth <- if (component == "M") .population_smooth_design(formula, d,
-    !d$is_proj, rep(TRUE, nrow(d)), component, dat$M_settings$process) else NULL
+    !d$is_proj, rep(TRUE, nrow(d)), component, dat$M_settings) else NULL
   if (!is.null(smooth)) formula <- smooth$formula
   fixed_design <- if (component == "F") function(formula, data) {
     .fixed_mean_design(formula, data, !data$is_proj, carry_terminal = TRUE,
@@ -1078,8 +1079,8 @@ mono <- function(x, by = NULL) {
   design <- .parse_q_formula(formula, d, fixed_design, scope=if(component == "F") "fleet" else NULL)
   terms <- design$q_terms
   has_smooth <- any(vapply(terms,function(x)x$type == "smooth",logical(1)))
-  if (component == "F" && has_smooth && .process_type(dat$F_settings$process) == "rw") {
-    cli::cli_abort("Smooth F means do not support intrinsic RW residuals. Use 'off', 'iid', 'cor_iid', 'ar1' or 'cor_ar1'.")
+  if (component == "F" && has_smooth && .is_integrated(dat$F_settings)) {
+    cli::cli_abort("Smooth F means do not support intrinsic RW or integrated ARIMA residuals. Use 'off' or stationary residuals.")
   }
   curves <- Filter(.is_selectivity_curve, terms)
   mono <- design$q_mono_steps
@@ -1089,8 +1090,8 @@ mono <- function(x, by = NULL) {
     if (component != "F") cli::cli_abort("M_settings$mu_form does not support catchability curves; they are enabled for F only.")
     scoped <- length(design$q_scope_components) > 0L
     if (!scoped && n_mono + length(curves) != 1L) cli::cli_abort("Use one mono() or parametric selectivity curve in F_settings$mu_form, or disjoint for_fleet() scopes.")
-    if (.process_type(dat$F_settings$process) == "rw") {
-      cli::cli_abort("F mean curves require process = 'off', 'iid' or 'ar1', including correlated IID and AR1. Static age curves cancel from RW increments.")
+    if (.is_integrated(dat$F_settings)) {
+      cli::cli_abort("F mean curves require process = 'off' or stationary residuals. Static age curves cancel from annual differences.")
     }
     .check_f_curve_design(design, d, terms)
     if (n_mono) {
